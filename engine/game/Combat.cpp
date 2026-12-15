@@ -24,10 +24,10 @@ void GameCore::sysTargeting(Simulation& sim) {
     GameState& gs = state(sim);
     // targeting.overkill: damage already flying at each unit (projectiles in flight, by entity index)
     std::map<uint32_t, Real> incoming;
-    if (rules_.overkill)
+    if (rules_->overkill)
         w.each<Projectile>([&](Entity, Projectile& p) { if (p.target.valid() && p.effList < 0) incoming[p.target.index] += p.damage; });
     auto doomed = [&](Entity t) {
-        if (!rules_.overkill) return false;
+        if (!rules_->overkill) return false;
         auto it = incoming.find(t.index);
         if (it == incoming.end()) return false;
         const Unit& tu = w.get<Unit>(t);
@@ -44,9 +44,9 @@ void GameCore::sysTargeting(Simulation& sim) {
         if (mechOn(sim) && !mechCanAcquire(sim, e)) { if (c.autoTarget && w.alive(c.target)) { c.target = kNullEntity; if (!w.has<Orders>(e) || w.get<Orders>(e).queue.empty()) stopMoving(sim, e); } return; }   // agent-mech
         if (w.alive(c.target) && !campaignGuardCanTarget(w, e, c.target)) c.target = kNullEntity;
         if (++c.acquireTimer < 4) return;
-        if (rules_.advancedEffects && (statusFlags(sim, e) & (kStBlind | kStStun | kStDisarm))) return;
+        if (rules_->advancedEffects && (statusFlags(sim, e) & (kStBlind | kStStun | kStDisarm))) return;
         c.acquireTimer = 0;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         auto* ord = w.tryGet<Orders>(e);
         if (ord && !ord->queue.empty()) {
             OrderType ot = ord->queue.front().type;
@@ -55,9 +55,9 @@ void GameCore::sysTargeting(Simulation& sim) {
         if (auto* gd = w.tryGet<Guard>(e); gd && gd->returning) return;
         if (w.alive(c.target) && w.has<Unit>(c.target)) {
             if (!c.autoTarget) return;
-            const Real keep = radarAcq ? fxMax(stat(sim, e, Stat::Sight), maxWeaponRange(rules_.types[u.type]) + stat(sim, e, Stat::Range)) : stat(sim, e, Stat::Sight);
+            const Real keep = radarAcq ? fxMax(stat(sim, e, Stat::Sight), maxWeaponRange(rules_->types[u.type]) + stat(sim, e, Stat::Range)) : stat(sim, e, Stat::Sight);
             if (dist2D(w.get<Transform>(c.target).pos, tr.pos) <= keep + kOne && !doomed(c.target)) {
-                if (rules_.overkill && !t.weapons.empty()) incoming[c.target.index] += t.weapons[0].damage;   // its next shot is spoken for
+                if (rules_->overkill && !t.weapons.empty()) incoming[c.target.index] += t.weapons[0].damage;   // its next shot is spoken for
                 return;
             }
         }
@@ -75,11 +75,11 @@ void GameCore::sysTargeting(Simulation& sim) {
             if (cand == e || !campaignGuardCanTarget(w, e, cand)) return;
             auto* cu = w.tryGet<Unit>(cand);
             if (!cu || cu->hp <= Real{}) return;
-            const UnitType& ct = rules_.types[cu->type];
+            const UnitType& ct = rules_->types[cu->type];
             if (ct.invulnerable || std::none_of(t.weapons.begin(), t.weapons.end(), [&](const WeaponDef& wd) { return weaponTargetMatches(wd, ct.layer, ct.tags); })) return;
             if (sensorsOn && !anyWeaponHitsTarget(w, u.type, cu->type)) return;   // underwater: torpedoes only
             if (!hostile(sim, o.player, w.get<Owner>(cand).player)) return;
-            if (rules_.advancedEffects) { uint32_t fl = statusFlags(sim, cand); if (fl & kStUntargetable) return; if ((fl & kStInvisible) && !(fl & kStRevealed) && !(rules_.mech.detection && detected(sim, cand, o.player))) return; }
+            if (rules_->advancedEffects) { uint32_t fl = statusFlags(sim, cand); if (fl & kStUntargetable) return; if ((fl & kStInvisible) && !(fl & kStRevealed) && !(rules_->mech.detection && detected(sim, cand, o.player))) return; }
             Vec3 cp = w.get<Transform>(cand).pos;
             Real d = dist2D(cp, tr.pos);
             if (d > sight) return;
@@ -87,10 +87,10 @@ void GameCore::sysTargeting(Simulation& sim) {
             if (aspect != kOne && !inRangeEllipse(tr.pos, cp, sight, aspect)) return;
             // high ground hides units from those below unless revealed (any ally vision of that cell)
             // (heightfield: vision already follows line of sight, so the target must simply be in sight)
-            if (rules_.heights.blockVision && !(ct.layer & kLayerAir) && (hf || levelAt(sim, cp) > myLevel) && !isVisible(sim, o.player, cp) &&
+            if (rules_->heights.blockVision && !(ct.layer & kLayerAir) && (hf || levelAt(sim, cp) > myLevel) && !isVisible(sim, o.player, cp) &&
                 !(radarAcq && radarTracked(sim, *this, cand, o.player))) return;
             if (doomed(cand)) return;   // targeting.overkill: shots in flight already kill it
-            if (rules_.acquisitionOrder == AcquisitionOrder::RowMajor) {
+            if (rules_->acquisitionOrder == AcquisitionOrder::RowMajor) {
                 // Compare map cells, independent of spatial-hash bucket size and traversal.
                 const int cell = gs.grid.cellOf(cp);
                 const auto key = std::make_tuple(ct.weapons.empty(), cell < 0 ? std::numeric_limits<int>::max() : cell, cand.packed());
@@ -102,7 +102,7 @@ void GameCore::sysTargeting(Simulation& sim) {
         });
         c.target = best;
         c.autoTarget = true;
-        if (rules_.overkill && best.valid() && !t.weapons.empty()) incoming[best.index] += t.weapons[0].damage;   // later choosers this pass see it
+        if (rules_->overkill && best.valid() && !t.weapons.empty()) incoming[best.index] += t.weapons[0].damage;   // later choosers this pass see it
     });
 }
 
@@ -148,11 +148,11 @@ void GameCore::dealDamage(Simulation& sim, Entity target, Real dmg, uint16_t dmg
             return fin;
         }
         void hit(Entity t, Entity s, Real fin) {
-            if ((m.rules_.mech.veterancy || m.rules_.mech.infection || m.rules_.mech.morale) && sim.world().alive(s)) m.mechOnHit(sim, t, s, fin);   // agent-mech: last hitter, morale
+            if ((m.rules_->mech.veterancy || m.rules_->mech.infection || m.rules_->mech.morale) && sim.world().alive(s)) m.mechOnHit(sim, t, s, fin);   // agent-mech: last hitter, morale
         }
-        void afterHit(Entity t, Entity s, const WeaponDef* wd, bool killed) { if (m.rules_.originals) m.afterHit(sim, t, s, wd, killed); }   // crews, infection, eaters
+        void afterHit(Entity t, Entity s, const WeaponDef* wd, bool killed) { if (m.rules_->originals) m.afterHit(sim, t, s, wd, killed); }   // crews, infection, eaters
     };
-    applyDamage(sim, rules_, target, dmg, dmgType, source, sourceOwner, wd, Hooks{*this, sim});
+    applyDamage(sim, *rules_, target, dmg, dmgType, source, sourceOwner, wd, Hooks{*this, sim});
 }
 
 void GameCore::sysWeapons(Simulation& sim) {
@@ -168,12 +168,12 @@ void GameCore::sysWeapons(Simulation& sim) {
     Real maxTargetExtent{};
     bool extentReady = false;
     auto statusOnHit = [&](Entity e) -> int16_t {   // first status of the attacker that enchants its weapons
-        if (!rules_.advancedEffects) return -1;
-        if (auto* st = w.tryGet<Statuses>(e)) for (auto& in : st->list) if (rules_.statuses[in.def].onHit >= 0) return rules_.statuses[in.def].onHit;
+        if (!rules_->advancedEffects) return -1;
+        if (auto* st = w.tryGet<Statuses>(e)) for (auto& in : st->list) if (rules_->statuses[in.def].onHit >= 0) return rules_->statuses[in.def].onHit;
         return -1;
     };
     w.each<Combat, Unit, Owner, Transform>([&](Entity e, Combat& c, Unit& u, Owner& o, Transform& tr) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         Real atkSpeed = fxMax(stat(sim, e, Stat::AttackSpeed), Real::fromRatio(1, 10));
         using namespace lib::mechanics;
         // Scope guard also covers early returns and rejected shots: unused credit
@@ -205,10 +205,10 @@ void GameCore::sysWeapons(Simulation& sim) {
         auto tryFire = [&] {
         if (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitInHand)) return;
         if (auto* b = w.tryGet<Buffs>(e); b && b->stunUntil > sim.tick()) return;
-        if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStDisarm))) return;
+        if (rules_->advancedEffects && (statusFlags(sim, e) & (kStStun | kStDisarm))) return;
         if (!w.alive(c.target) || !w.has<Unit>(c.target) || (w.get<Unit>(c.target).flags & kUnitOffMap)) { c.target = kNullEntity; return; }
         const Unit& tu = w.get<Unit>(c.target);
-        const UnitType& tt = rules_.types[tu.type];
+        const UnitType& tt = rules_->types[tu.type];
         if (tu.hp <= Real{} || !campaignGuardCanTarget(w, e, c.target)) return;
         if (std::any_of(t.weapons.begin(), t.weapons.end(), [](const WeaponDef& wd) { return wd.targetTags || wd.ignoreTags; }) &&
             std::none_of(t.weapons.begin(), t.weapons.end(), [&](const WeaponDef& wd) { return weaponTargetMatches(wd, tt.layer, tt.tags); })) { c.target = kNullEntity; return; }
@@ -218,7 +218,7 @@ void GameCore::sysWeapons(Simulation& sim) {
         Vec3 tp = w.get<Transform>(c.target).pos;
         // height advantage in levels: whole cliff levels, or height difference / levelHeight on heightfields
         const Real adv = (t.layer & kLayerAir) || (tt.layer & kLayerAir) ? Real{} : heightAdvantage(sim, tr.pos, tp);
-        Real rangeBonus = stat(sim, e, Stat::Range) + (adv > Real{} ? rules_.heights.rangePerLevel * adv : Real{});
+        Real rangeBonus = stat(sim, e, Stat::Range) + (adv > Real{} ? rules_->heights.rangePerLevel * adv : Real{});
         Real range = maxWeaponRange(t) + rangeBonus;
         // idle units with an automatic target chase it (unless holding / guarding a structure)
         if (c.autoTarget && ord && ord->queue.empty() && m && !(u.flags & (kUnitHold | kUnitInCargo)) && dist > range) {
@@ -235,7 +235,7 @@ void GameCore::sysWeapons(Simulation& sim) {
         Real baseMult = stat(sim, e, Stat::Damage);
         if (t.members > 1) baseMult = baseMult * membersAlive(sim, e) / t.members;
         Real mult = baseMult;
-        if (adv > Real{}) mult = mult * (kOne + rules_.heights.damagePerLevel * adv);
+        if (adv > Real{}) mult = mult * (kOne + rules_->heights.damagePerLevel * adv);
         for (size_t i = 0; i < t.weapons.size() && i < 4; ++i) {
             const WeaponDef& wd = t.weapons[i];
             if (!weaponTargetMatches(wd, tt.layer, tt.tags) || c.cooldown[i] > Real{} || dist > wd.range + rangeBonus || dist < wd.minRange) continue;
@@ -285,7 +285,7 @@ void GameCore::sysWeapons(Simulation& sim) {
                 commitAttackRelease(phase, wd.backswing);
             }
             sim.emit({wd.windup > Real{} ? kEvAttackReleased : kEvAttack, o.player, e, c.target, int64_t(i), tr.pos});
-            if (rules_.possession.firstPerson && w.has<Possessed>(e))
+            if (rules_->possession.firstPerson && w.has<Possessed>(e))
                 w.get<CampaignFight>(e).shotNoisePending = true;
             if (phased && wd.backswing == Real{})
                 sim.emit({kEvAttackRecoveryEnd, o.player, e, c.target, int64_t(i), tr.pos});
@@ -304,35 +304,35 @@ void GameCore::sysWeapons(Simulation& sim) {
                     const auto* ct = w.tryGetConst<Transform>(candidate);
                     if (!cu || !co || !ct || cu->hp <= Real{} || (cu->flags & kUnitOffMap) ||
                         !hostile(sim, o.player, co->player)) return;
-                    const auto& targetType = rules_.types[cu->type];
+                    const auto& targetType = rules_->types[cu->type];
                     if (targetType.invulnerable || !weaponTargetMatches(wd, targetType.layer, targetType.tags) ||
                         !targetTagsMatch(targetType.tags, wd.extraTargetTags, wd.extraIgnoreTags)) return;
                     if (gs.surface && gs.surface->bodyAt(tr.pos) != gs.surface->bodyAt(ct->pos)) return;
                     if (!weaponHitsTarget(w, u.type, i, cu->type)) return;
-                    if (rules_.advancedEffects) {
+                    if (rules_->advancedEffects) {
                         const uint32_t flags = statusFlags(sim, candidate);
                         if (flags & kStUntargetable) return;
                         if ((flags & kStInvisible) && !(flags & kStRevealed) &&
-                            !(rules_.mech.detection && detected(sim, candidate, o.player))) return;
+                            !(rules_->mech.detection && detected(sim, candidate, o.player))) return;
                     }
                     const Real d = contactDistance(sim, e, candidate);
                     const Real h = (t.layer & kLayerAir) || (targetType.layer & kLayerAir) ?
                         Real{} : heightAdvantage(sim, tr.pos, ct->pos);
                     const Real reach = wd.range + stat(sim, e, Stat::Range) +
-                        (h > Real{} ? rules_.heights.rangePerLevel * h : Real{});
+                        (h > Real{} ? rules_->heights.rangePerLevel * h : Real{});
                     if (d > reach || d < wd.minRange) return;
                     if (wd.rangeAspect != kOne && !inRangeEllipse(tr.pos, ct->pos, reach, wd.rangeAspect)) return;
-                    if (rules_.heights.blockVision && !(targetType.layer & kLayerAir) &&
+                    if (rules_->heights.blockVision && !(targetType.layer & kLayerAir) &&
                         (gs.grid.hf || levelAt(sim, ct->pos) > levelAt(sim, tr.pos)) &&
                         !isVisible(sim, o.player, ct->pos)) return;
                     secondary.consider(candidate, d);
                 };
-                if (rules_.heights.rangePerLevel != Real{}) {
+                if (rules_->heights.rangePerLevel != Real{}) {
                     // Height-dependent range has no fixed local upper bound.
                     w.eachExistingConst<Unit>([&](Entity candidate, const Unit&) { consider(candidate); });
                 } else {
                     if (!extentReady) {
-                        for (const auto& type : rules_.types) {
+                        for (const auto& type : rules_->types) {
                             maxTargetExtent = fxMax(maxTargetExtent, type.radius);
                             if (type.structure) maxTargetExtent = fxMax(maxTargetExtent,
                                 Real::fromInt(type.footprintW + type.footprintH));
@@ -348,13 +348,13 @@ void GameCore::sysWeapons(Simulation& sim) {
                               Vec3 victimFace, int bulletCount) {
             // shooting uphill can miss; the roll uses the shared deterministic RNG
             // (a full level or more below: the whole chance; less on a heightfield slope: proportionally less)
-            if (victimAdv < Real{} && rules_.heights.missUphill > Real{} && sim.rng().unit() < rules_.heights.missUphill * fxMin(kOne, -victimAdv)) {
+            if (victimAdv < Real{} && rules_->heights.missUphill > Real{} && sim.rng().unit() < rules_->heights.missUphill * fxMin(kOne, -victimAdv)) {
                 sim.emit({kEvMiss, o.player, e, victim, 0, victimPos});
                 return;
             }
             Real dmg = wd.damage * victimMult;
             uint16_t dtype = wd.damageType;
-            if (rules_.armor.model == ArmorModel::Classes) classDamage(sim, e, i, victim, dmg, dtype);   // class attacks
+            if (rules_->armor.model == ArmorModel::Classes) classDamage(sim, e, i, victim, dmg, dtype);   // class attacks
             const int16_t enchant = statusOnHit(e);
             const bool proc = wd.onHit >= 0 && (wd.onHitChance >= kOne || sim.rng().unit() < wd.onHitChance);
             if (wd.projectileSpeed <= Real{}) {
@@ -391,12 +391,12 @@ void GameCore::sysWeapons(Simulation& sim) {
             for (const auto& entry : secondary) {
                 const Entity victim = entry.entity;
                 if (!w.alive(victim) || !w.has<Unit>(victim) || w.get<Unit>(victim).hp <= Real{}) continue;
-                const auto& targetType = rules_.types[w.get<Unit>(victim).type];
+                const auto& targetType = rules_->types[w.get<Unit>(victim).type];
                 const Vec3 victimPos = w.get<Transform>(victim).pos;
                 const Real victimAdv = (t.layer & kLayerAir) || (targetType.layer & kLayerAir) ?
                     Real{} : heightAdvantage(sim, tr.pos, victimPos);
                 Real victimMult = baseMult;
-                if (victimAdv > Real{}) victimMult = victimMult * (kOne + rules_.heights.damagePerLevel * victimAdv);
+                if (victimAdv > Real{}) victimMult = victimMult * (kOne + rules_->heights.damagePerLevel * victimAdv);
                 fireAt(victim, victimPos, victimAdv, victimMult, flat(victimPos - tr.pos), 1);
             }
             if (precisePhases) {
@@ -452,14 +452,14 @@ void GameCore::sysProjectiles(Simulation& sim) {
         tr.prevPos = tr.pos;
         if (pr.effList >= 0) {
             // ability projectile: homing / ballistic arc / hits the first enemy on its way
-            const EffectDef& e = rules_.payloads[size_t(pr.effList)][size_t(pr.effIndex)];
+            const EffectDef& e = rules_->payloads[size_t(pr.effList)][size_t(pr.effIndex)];
             if (w.alive(pr.target) && w.has<Unit>(pr.target)) { pr.aim = flat(w.get<Transform>(pr.target).pos); }
             Real step = pr.speed * dt;
             if (e.delivery.collide) {
                 Entity hit;
                 gs.hash.query(tr.pos, kOne, [&](Entity s) {
                     if (hit.valid() || s == pr.source || !w.has<Unit>(s)) return;
-                    Real r = rules_.types[w.get<Unit>(s).type].radius + Real::fromRatio(1, 4);
+                    Real r = rules_->types[w.get<Unit>(s).type].radius + Real::fromRatio(1, 4);
                     if (dist2D(w.get<Transform>(s).pos, tr.pos) <= r && filterOk(sim, e.filter, s, pr.owner, pr.source)) hit = s;
                 });
                 if (hit.valid()) { pr.target = hit; impacts.push_back(p); return; }
@@ -521,16 +521,16 @@ bool GameCore::canCast(Simulation& sim, Entity caster, int index) const {
     World& w = sim.world();
     auto* u = w.tryGet<Unit>(caster);
     if (!u || u->hp <= Real{} || (u->flags & (kUnitUnderConstruction | kUnitDisabled))) return false;
-    const UnitType& t = rules_.types[u->type];
+    const UnitType& t = rules_->types[u->type];
     if (index < 0 || size_t(index) >= t.abilities.size() || index >= 8) return false;
-    const AbilityDef& a = rules_.advancedEffects ? abilityFor(sim, caster, index) : t.abilities[size_t(index)];
+    const AbilityDef& a = rules_->advancedEffects ? abilityFor(sim, caster, index) : t.abilities[size_t(index)];
     if (a.aura) return false;
     if (auto* b = w.tryGet<Buffs>(caster); b && b->stunUntil > sim.tick()) return false;
     if (auto* h = w.tryGet<Hero>(caster); h && h->level < a.requiredLevel) return false;
-    if (rules_.heroes.skills && w.has<Hero>(caster) && !skillLearned(sim, caster, index)) return false;
+    if (rules_->heroes.skills && w.has<Hero>(caster) && !skillLearned(sim, caster, index)) return false;
     if (u->energy < a.energyCost) return false;
     auto* st = w.tryGet<AbilityState>(caster);
-    if (rules_.advancedEffects) {
+    if (rules_->advancedEffects) {
         if (statusFlags(sim, caster) & (kStStun | kStSilence)) return false;
         const uint8_t owner = w.get<Owner>(caster).player;
         for (int rq : a.requires_) if (!requirementsMet(sim, owner, {Requirement{(rq & 0x8000) != 0, uint16_t(rq & 0x7FFF)}})) return false;
@@ -549,7 +549,7 @@ void GameCore::castAbility(Simulation& sim, Entity caster, int index, Entity tar
     if (fieldOpsRules(sim.world())) fieldOpsOnCast(sim, caster, index);   // uses a stockpile charge
     Unit& u = w.get<Unit>(caster);
     const uint16_t casterType = u.type;
-    const AbilityDef a = rules_.types[casterType].abilities[size_t(index)]; // copy: spawning may move vectors? (rules are stable, but be safe)
+    const AbilityDef a = rules_->types[casterType].abilities[size_t(index)]; // copy: spawning may move vectors? (rules are stable, but be safe)
     const uint8_t owner = w.get<Owner>(caster).player;
     u.energy -= a.energyCost;
     if (auto* st = w.tryGet<AbilityState>(caster)) st->readyAt[index] = sim.tick() + uint32_t((a.cooldown * int64_t(sim.tickRate())).toInt());
@@ -557,8 +557,8 @@ void GameCore::castAbility(Simulation& sim, Entity caster, int index, Entity tar
     if (w.alive(target) && w.has<Transform>(target)) point = w.get<Transform>(target).pos;
     sim.emit({kEvAbility, owner, caster, target, index, point});
     if (encounterConfig(sim.world())) encOnAbility(sim, *this, caster, index, target, point);   // telegraphed attacks bound to the ability
-    if (rules_.mech.toggles && mechToggle(sim, caster, index)) return;   // agent-mech: cloak / burrow / siege mode
-    if (!rules_.advancedEffects) { applyEffects(sim, caster, owner, casterType, a.effects, target, point); return; }
+    if (rules_->mech.toggles && mechToggle(sim, caster, index)) return;   // agent-mech: cloak / burrow / siege mode
+    if (!rules_->advancedEffects) { applyEffects(sim, caster, owner, casterType, a.effects, target, point); return; }
     const AbilityDef& al = abilityFor(sim, caster, index);
     pay(sim, owner, al.cost, {}, false);
     if (auto* st = w.tryGet<AbilityState>(caster)) {
@@ -600,7 +600,7 @@ void GameCore::applyEffects(Simulation& sim, Entity caster, uint8_t owner, uint1
             state(sim).hash.query(point, ef.radius, [&](Entity s) {
                 auto* su = w.tryGet<Unit>(s);
                 if (!su || su->hp <= Real{} || (su->flags & kUnitOffMap) || dist2D(w.get<Transform>(s).pos, point) > ef.radius) return;
-                if (!targetTagsMatch(rules_.types[su->type].tags, ef.filter.tags, ef.filter.ignoreTags)) return;
+                if (!targetTagsMatch(rules_->types[su->type].tags, ef.filter.tags, ef.filter.ignoreTags)) return;
                 uint8_t so = w.get<Owner>(s).player;
                 bool enemy = hostile(sim, owner, so);
                 bool ally = so == owner || (so != 0 && so != kHostileNeutral && owner != kHostileNeutral && sim.allied(so, owner));
@@ -608,7 +608,7 @@ void GameCore::applyEffects(Simulation& sim, Entity caster, uint8_t owner, uint1
             });
             std::sort(hits.begin(), hits.end(), [](Entity x, Entity y) { return x.packed() < y.packed(); });
         } else if (w.alive(target) && w.has<Unit>(target)) {
-            if (targetTagsMatch(rules_.types[w.get<Unit>(target).type].tags, ef.filter.tags, ef.filter.ignoreTags)) hits.push_back(target);
+            if (targetTagsMatch(rules_->types[w.get<Unit>(target).type].tags, ef.filter.tags, ef.filter.ignoreTags)) hits.push_back(target);
         }
         const uint32_t until = sim.tick() + uint32_t((ef.duration * int64_t(ticks)).toInt());
         Real amount = ef.amount;
@@ -638,7 +638,7 @@ void GameCore::applyEffects(Simulation& sim, Entity caster, uint8_t owner, uint1
             if (!w.alive(caster)) break;
             auto& g = state(sim).grid;
             int x, y; g.cellXY(point, x, y);
-            const UnitType& ct = rules_.types[w.get<Unit>(caster).type];
+            const UnitType& ct = rules_->types[w.get<Unit>(caster).type];
             if (g.passable(x, y, ct.pathLayer)) {
                 Transform& tr = w.get<Transform>(caster);
                 tr.pos = flat(point);
@@ -677,17 +677,17 @@ void GameCore::sysAbilities(Simulation& sim) {
         std::vector<AuraHit> hits;
         w.each<AbilityState, Unit, Owner, Transform>([&](Entity e, AbilityState&, Unit& u, Owner& o, Transform& tr) {
             if (u.hp <= Real{} || (u.flags & kUnitUnderConstruction)) return;
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             for (size_t ai = 0; ai < t.abilities.size(); ++ai) {
-                const AbilityDef& a = rules_.heroes.skills && w.has<Hero>(e) && rules_.advancedEffects ? abilityFor(sim, e, int(ai)) : t.abilities[ai];
+                const AbilityDef& a = rules_->heroes.skills && w.has<Hero>(e) && rules_->advancedEffects ? abilityFor(sim, e, int(ai)) : t.abilities[ai];
                 if (!a.aura) continue;
                 if (auto* h = w.tryGet<Hero>(e); h && h->level < a.requiredLevel) continue;
-                if (rules_.heroes.skills && w.has<Hero>(e) && !skillLearned(sim, e, int(ai))) continue;
+                if (rules_->heroes.skills && w.has<Hero>(e) && !skillLearned(sim, e, int(ai))) continue;
                 for (auto& ef : a.effects) {
                     if (ef.kind != EffectKind::Buff) continue;
                     gs.hash.query(tr.pos, a.auraRadius, [&](Entity s) {
                         if (!w.has<Unit>(s) || dist2D(w.get<Transform>(s).pos, tr.pos) > a.auraRadius) return;
-                        if (!targetTagsMatch(rules_.types[w.get<Unit>(s).type].tags, ef.filter.tags, ef.filter.ignoreTags)) return;
+                        if (!targetTagsMatch(rules_->types[w.get<Unit>(s).type].tags, ef.filter.tags, ef.filter.ignoreTags)) return;
                         uint8_t so = w.get<Owner>(s).player;
                         bool enemy = hostile(sim, o.player, so);
                         bool ally = so == o.player || (so != 0 && so != kHostileNeutral && o.player != kHostileNeutral && sim.allied(so, o.player));
@@ -699,9 +699,9 @@ void GameCore::sysAbilities(Simulation& sim) {
         for (auto& h : hits) if (auto* b = w.tryGet<Buffs>(h.target)) upsertTimedBuff(*b, h.buff);
     }
     // charges regenerate one per cooldown
-    if (rules_.advancedEffects)
+    if (rules_->advancedEffects)
         w.each<AbilityState, Unit>([&](Entity, AbilityState& st, Unit& u) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             for (size_t i = 0; i < t.abilities.size() && i < 8; ++i) {
                 const AbilityDef& a = t.abilities[i];
                 if (a.chargesMax <= 0 || st.charges[i] >= a.chargesMax || tick < st.chargeAt[i]) continue;
@@ -714,14 +714,14 @@ void GameCore::sysAbilities(Simulation& sim) {
         struct Cast { Entity caster; int index; Entity target; Vec3 point; };
         std::vector<Cast> casts;
         w.each<AbilityState, Unit, Owner, Transform>([&](Entity e, AbilityState&, Unit& u, Owner& o, Transform& tr) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             auto* c = w.tryGet<Combat>(e);
             Entity enemy = c && w.alive(c->target) ? c->target : kNullEntity;
             if (auto* ord = w.tryGet<Orders>(e); ord && !ord->queue.empty() && ord->queue.front().type == OrderType::Cast) return;
             for (size_t i = 0; i < t.abilities.size() && i < 8; ++i) {
-                const AbilityDef& a = rules_.advancedEffects ? abilityFor(sim, e, int(i)) : t.abilities[i];
+                const AbilityDef& a = rules_->advancedEffects ? abilityFor(sim, e, int(i)) : t.abilities[i];
                 if (!a.autocast || a.aura || !canCast(sim, e, int(i))) continue;
-                if (rules_.advancedEffects && (a.smart != SmartRule::Auto || a.target > TargetKind::Point)) {
+                if (rules_->advancedEffects && (a.smart != SmartRule::Auto || a.target > TargetKind::Point)) {
                     Vec3 pt; Entity tg;
                     if (o.player != 0 && smartTarget(sim, o.player, a.payload, a.target, a.smart, pt, tg, tr.pos, a.range)) {
                         if (a.target == TargetKind::Unit && !tg.valid()) continue;
@@ -738,7 +738,7 @@ void GameCore::sysAbilities(Simulation& sim) {
                     gs.hash.query(tr.pos, a.range, [&](Entity s) {
                         auto* su = w.tryGet<Unit>(s);
                         if (!su || su->hp <= Real{} || w.get<Owner>(s).player != o.player) return;
-                        if (rules_.types[su->type].structure || dist2D(w.get<Transform>(s).pos, tr.pos) > a.range) return;
+                        if (rules_->types[su->type].structure || dist2D(w.get<Transform>(s).pos, tr.pos) > a.range) return;
                         Real frac = su->hp / fxMax(stat(sim, s, Stat::MaxHp), kOne);
                         if (frac < bestFrac) { bestFrac = frac; best = s; }
                     });
@@ -766,14 +766,14 @@ void GameCore::grantKill(Simulation& sim, Entity victim, uint8_t killer) {
     World& w = sim.world();
     GameState& gs = state(sim);
     const Unit& vu = w.get<Unit>(victim);
-    const UnitType& vt = rules_.types[vu.type];
+    const UnitType& vt = rules_->types[vu.type];
     const Vec3 vp = w.get<Transform>(victim).pos;
     const uint8_t victimOwner = w.get<Owner>(victim).player;
     if (victimOwner == 0 && arsenalRules(sim.world())) { arsenalNeutralKill(sim, *this, victim, killer); return; }   // parked cars (rules arsenal.payNeutral)
     if (killer == 0 || killer == kHostileNeutral || !hostile(sim, killer, victimOwner)) return;
     // bounty
     payUnitBounty(sim, victim, killer);
-    if (rules_.originals) gainOn(sim, killer, &ResourceDef::gainKill, kOne);
+    if (rules_->originals) gainOn(sim, killer, &ResourceDef::gainKill, kOne);
     // score (lane battlers, arcade modes)
     uint8_t team = teamOf(sim, killer);
     if (team < gs.score.size()) gs.score[team] += vt.score;
@@ -792,12 +792,12 @@ void GameCore::addHeroXp(Simulation& sim, Entity h, Real xp, uint8_t player) {
     auto* hr = w.tryGet<Hero>(h);
     if (!hr) return;
     Unit& hu = w.get<Unit>(h);
-    const UnitType& ht = rules_.types[hu.type];
+    const UnitType& ht = rules_->types[hu.type];
     hr->xp += xp;
     while (size_t(hr->level - 1) < ht.xpLevels.size() && hr->xp >= Real::fromInt(ht.xpLevels[size_t(hr->level - 1)])) {
         Real before = stat(sim, h, Stat::MaxHp);
         ++hr->level;
-        if (rules_.heroes.skills) ++hr->points;
+        if (rules_->heroes.skills) ++hr->points;
         Real after = stat(sim, h, Stat::MaxHp);
         hu.hp += after - before;
         sim.emit({kEvLevelUp, player, h, kNullEntity, hr->level, w.get<Transform>(h).pos});
@@ -810,22 +810,22 @@ void GameCore::sysDeath(Simulation& sim) {
     std::vector<Entity> dead;
     w.each<Unit>([&](Entity e, Unit& u) {
         if (u.hp > Real{}) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (t.invulnerable && t.resourceNode < 0 && !(u.flags & kUnitSilent)) { u.hp = t.maxHp; return; }
         dead.push_back(e);
     });
     struct Leftover { uint16_t type; Vec3 pos; int16_t res; Real amount; uint8_t owner = 0; };
     std::vector<std::pair<Entity, Real>> soulTraps;   // areas that turn the dead into units for their owner
-    if (rules_.advancedEffects && !dead.empty())
+    if (rules_->advancedEffects && !dead.empty())
         w.each<Area, Transform>([&](Entity a, Area& ar, Transform&) {
-            if (ar.effList >= 0 && rules_.payloads[size_t(ar.effList)][size_t(ar.effIndex)].delivery.deathSpawn != kNoType && sim.tick() >= ar.fireAt) soulTraps.push_back({a, ar.radius});
+            if (ar.effList >= 0 && rules_->payloads[size_t(ar.effList)][size_t(ar.effIndex)].delivery.deathSpawn != kNoType && sim.tick() >= ar.fireAt) soulTraps.push_back({a, ar.radius});
         });
     std::vector<Leftover> leftovers;
-    const int wreckType = rules_.findType("wreck");
+    const int wreckType = rules_->findType("wreck");
     for (Entity e : dead) {
         // Death handlers below can spawn units and move the Unit pool: never keep a Unit& across them.
         const Unit& u = w.get<Unit>(e);
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const uint8_t owner = w.get<Owner>(e).player;
         const Vec3 pos = w.get<Transform>(e).pos;
         const bool silent = u.flags & kUnitSilent;
@@ -846,11 +846,11 @@ void GameCore::sysDeath(Simulation& sim) {
                 uint8_t ao = w.get<Owner>(a).player;
                 if (t.structure || !hostile(sim, ao, owner) || dist2D(w.get<Transform>(a).pos, pos) > r) continue;
                 const Area& ar = w.get<Area>(a);
-                leftovers.push_back({rules_.payloads[size_t(ar.effList)][size_t(ar.effIndex)].delivery.deathSpawn, pos, -1, Real{}, ao});
+                leftovers.push_back({rules_->payloads[size_t(ar.effList)][size_t(ar.effIndex)].delivery.deathSpawn, pos, -1, Real{}, ao});
                 break;
             }
-            if (rules_.advancedEffects) noteDeathInAreas(sim, e, pos);   // onDeath areas (SkillObjects.cpp)
-            if (rules_.anyDeathGain) payDeathGain(sim, e, owner);
+            if (rules_->advancedEffects) noteDeathInAreas(sim, e, pos);   // onDeath areas (SkillObjects.cpp)
+            if (rules_->anyDeathGain) payDeathGain(sim, e, owner);
             grantKill(sim, e, w.get<Unit>(e).lastAttacker);
             if (!t.wreck.empty() && wreckType >= 0) leftovers.push_back({uint16_t(wreckType), pos, int16_t(t.wreck[0].res), t.wreck[0].value});
             const Unit& now = w.get<Unit>(e);
@@ -858,8 +858,8 @@ void GameCore::sysDeath(Simulation& sim) {
             death.subjectType = now.type; death.subjectOwner = owner; death.subjectKey = e.packed();
             sim.emit(death);
         }
-        if (rules_.originals) onDeathOriginals(sim, e, owner, pos, silent);   // explosions, infection, dead heroes
-        if (rules_.fidelity && !silent) deathFidelity(sim, e);                // the foundation goes with the structure
+        if (rules_->originals) onDeathOriginals(sim, e, owner, pos, silent);   // explosions, infection, dead heroes
+        if (rules_->fidelity && !silent) deathFidelity(sim, e);                // the foundation goes with the structure
         w.destroyLater(e);
     }
     if (!dead.empty()) w.flush(); // free footprints/ids before leftovers are placed
@@ -867,7 +867,7 @@ void GameCore::sysDeath(Simulation& sim) {
         Entity n = spawn(sim, l.type, l.owner, l.pos);
         if (auto* rs = w.tryGet<ResourceStock>(n); rs && l.res >= 0) { rs->res = l.res; rs->amount = l.amount; rs->infinite = l.amount < Real{}; }
     }
-    if (rules_.originals) flushDeathSpawns(sim);
+    if (rules_->originals) flushDeathSpawns(sim);
     flushAreaDeaths(sim);
 }
 

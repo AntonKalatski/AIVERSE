@@ -22,7 +22,7 @@ bool entityLess(const Entity& a, const Entity& b) { return a.index != b.index ? 
 
 void GameCore::updateFogMemory(Simulation& sim) {
     GameState& gs = state(sim);
-    const uint8_t want = rules_.fog.memory;
+    const uint8_t want = rules_->fog.memory;
     World& w = sim.world();
     if (!want || gs.fogMode == uint8_t(FogMode::None)) { clearSides<SideFogMemory>(w); return; }
     const size_t np = game::sideCount<game::SideVision>(w);
@@ -31,8 +31,8 @@ void GameCore::updateFogMemory(Simulation& sim) {
     std::vector<FogMemoryRecord> objects;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
         if (u.flags & kUnitOffMap) return;
-        if (u.type >= rules_.types.size()) return;
-        const UnitType& ut = rules_.types[u.type];
+        if (u.type >= rules_->types.size()) return;
+        const UnitType& ut = rules_->types[u.type];
         if (!(want & (ut.structure ? FogRules::kMemoryStructures : FogRules::kMemoryUnits))) return;
         FogMemoryRecord r;
         r.entity = e; r.type = u.type; r.owner = o.player;

@@ -25,10 +25,10 @@ namespace aiverse::lib::worldprocess {
 // A regular AIVERSE game, server or editor that compiles the project's
 // native modules then gets the same deterministic components from its map.
 //
-// GameCore::setupMap has already created its `mapPlaced()` before native_.load()
+// GameCore::setupMap has already created its `mapPlaced(world)` before native_.load()
 // invokes this setup. The Simulation registry is still open at this point.
 // This adapter stores no authoritative data outside World and has no game-specific
-// checks. It does not install on world-space HostSystems without mapPlaced().
+// checks. It does not install on world-space HostSystems without mapPlaced(world).
 // Re-resolve the canonical immutable Surface each tick, including after
 // rollback. No second legacy/CROWD trace producer on planetary maps.
 inline void installGameCoreSurfaceTrails(Simulation& sim){
@@ -105,7 +105,7 @@ public:
         const CrowdInstaller crowdInstaller=host.surface(sim)?
             (flags.crowdGravitySupport?&installGameCoreGravitySurfaceCrowd:
                                       &installGameCoreSurfaceCrowd):nullptr;
-        (void)authoring::hydrateMap(sim,host.matchMap(),host.mapPlaced(),flags,
+        (void)authoring::hydrateMap(sim,host.matchMap(),aiverse::game::mapPlaced(sim.world()),flags,
             host.surface(sim)?&installGameCoreSurfaceTrails:nullptr,
             crowdInstaller,
             host.surface(sim)?&evolve::registerSurfaceAreaPersistence:nullptr,

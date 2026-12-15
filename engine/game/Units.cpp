@@ -18,7 +18,7 @@ Entity GameCore::findNearestDropoff(Simulation& sim, uint8_t owner, Vec3 p, int 
     Real bestD{};
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
         if (o.player != owner || (u.flags & kUnitUnderConstruction)) return;
-        if (!(rules_.types[u.type].dropoffMask & (1u << res))) return;
+        if (!(rules_->types[u.type].dropoffMask & (1u << res))) return;
         Real d = dist2D(p, t.pos);
         if (!best.valid() || d < bestD) { best = e; bestD = d; }
     });
@@ -31,7 +31,7 @@ Entity GameCore::findNearestResource(Simulation& sim, uint8_t owner, Vec3 p, int
     Real bestD{};
     w.each<ResourceStock, Unit, Owner, Transform>([&](Entity e, ResourceStock& rs, Unit& u, Owner& o, Transform& t) {
         if (rs.res != res || (!rs.infinite && rs.amount <= Real{}) || (u.flags & kUnitUnderConstruction)) return;
-        if (rules_.types[u.type].ownerOnly && o.player != owner) return;
+        if (rules_->types[u.type].ownerOnly && o.player != owner) return;
         Real d = dist2D(p, t.pos);
         if (d > maxDist) return;
         if (!best.valid() || d < bestD) { best = e; bestD = d; }
@@ -49,7 +49,7 @@ void GameCore::moveToFlow(Simulation& sim, Entity e, Vec3 goal, Real radius) {
     World& w = sim.world();
     auto* m = w.tryGet<Mobile>(e);
     if (!m) return;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     MapGrid& g = state(sim).grid;
     if (t.layer & kLayerAir) { moveTo(sim, e, goal, radius); return; }   // fliers go straight anyway
     struct Timed { MapGrid& g; int64_t t0; ~Timed() { if (g.clockNs) g.pathNs += g.clockNs() - t0; } } timed{g, g.clockNs ? g.clockNs() : 0};
@@ -75,7 +75,7 @@ void GameCore::sysFlowFields(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    if (!rules_.movement.flow.enabled()) return;
+    if (!rules_->movement.flow.enabled()) return;
     struct Timed { MapGrid& g; int64_t t0; ~Timed() { if (g.clockNs) g.pathNs += g.clockNs() - t0; } } timed{g, g.clockNs ? g.clockNs() : 0};
     g.flowResetRefs();
     const uint32_t tick = sim.tick();
@@ -89,7 +89,7 @@ void GameCore::sysFlowFields(Simulation& sim) {
             else m.flowGoalCell = -1;
             return;
         }
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         // arrival: in the goal radius, or touching a unit that already arrived at the same goal (within twice the
         // radius): it stops, and the crowd settles from the goal outward instead of pushing into the ones in front
         const Real dg = dist2D(tr.pos, m.goal);
@@ -113,7 +113,7 @@ void GameCore::sysFlowFields(Simulation& sim) {
                 if (arrive || o == e) return;
                 auto* om = w.tryGet<Mobile>(o);
                 if (!om || om->moving || om->flowArrived != m.flowGoalCell) return;
-                const Real touch = t.radius + rules_.types[w.get<Unit>(o).type].radius + Real::fromRatio(3, 10);
+                const Real touch = t.radius + rules_->types[w.get<Unit>(o).type].radius + Real::fromRatio(3, 10);
                 if (dist2D(w.get<Transform>(o).pos, tr.pos) <= touch) arrive = true;
             });
         }
@@ -142,7 +142,7 @@ void GameCore::sysFlowFields(Simulation& sim) {
 
 void GameCore::unitPath(Simulation& sim, Entity, Mobile& m, const UnitType& t, Vec3 from, int maxNodes, int clearance, bool soft, int8_t priority) {
     m.pathPos = 0;
-    if (!rules_.movement.asyncPaths) {
+    if (!rules_->movement.asyncPaths) {
         state(sim).grid.findPath(from, m.goal, t.pathLayer, m.path, maxNodes, clearance, soft);
         return;
     }
@@ -163,7 +163,7 @@ void GameCore::unitPath(Simulation& sim, Entity, Mobile& m, const UnitType& t, V
 // request order; pathBudget searches per tick, each run whole from the unit's current position (findPath, the same
 // search as the synchronous mode). Units that stopped meanwhile drop their request.
 void GameCore::servePathWaits(Simulation& sim) {
-    if (!rules_.movement.asyncPaths) return;
+    if (!rules_->movement.asyncPaths) return;
     World& w = sim.world();
     struct Wait { uint32_t seq; Entity e; };
     std::vector<Wait> waits;
@@ -175,8 +175,8 @@ void GameCore::servePathWaits(Simulation& sim) {
     if (waits.empty()) return;
     std::sort(waits.begin(), waits.end(), [](const Wait& a, const Wait& b) { return a.seq < b.seq; });
     nav::PathQueueConfig cfg;
-    cfg.budgetPerTick = uint32_t(rules_.movement.pathBudget);
-    cfg.agingTicks = uint32_t(rules_.movement.pathAging);
+    cfg.budgetPerTick = uint32_t(rules_->movement.pathBudget);
+    cfg.agingTicks = uint32_t(rules_->movement.pathAging);
     cfg.cacheEntries = 0;   // every request searches from its own unit's position
     nav::PathRequestQueue<uint32_t, std::vector<Vec3>> queue(cfg);
     for (size_t i = 0; i < waits.size(); ++i) {   // key = index into waits; ids follow the same order
@@ -187,7 +187,7 @@ void GameCore::servePathWaits(Simulation& sim) {
     const auto done = queue.tick(sim.tick(), 0, [&](uint32_t key, std::vector<Vec3>& out, uint32_t& work) {
         const Entity e = waits[key].e;
         const Mobile& m = w.get<Mobile>(e);
-        const UnitType& t = rules_.types[w.get<Unit>(e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(e).type];
         work = 1;
         return g.findPath(w.get<Transform>(e).pos, m.goal, t.pathLayer, out, m.pathWaitNodes, m.pathWaitClear, m.pathWaitSoft != 0);
     });
@@ -206,7 +206,7 @@ void GameCore::moveToVia(Simulation& sim, Entity e, Vec3 goal, Real radius, bool
     World& w = sim.world();
     auto* m = w.tryGet<Mobile>(e);
     if (!m) return;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     m->goal = goal;
     m->goalRadius = radius;
     m->stuck = Real{};
@@ -236,8 +236,8 @@ bool GameCore::attackSlot(Simulation& sim, Entity e, Entity target, Real range, 
     MapGrid& g = state(sim).grid;
     auto* c = w.tryGet<Combat>(e);
     if (!c || !w.alive(target)) return false;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
-    const UnitType& tt = rules_.types[w.get<Unit>(target).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
+    const UnitType& tt = rules_->types[w.get<Unit>(target).type];
     const Vec3 tp = w.get<Transform>(target).pos, me = w.get<Transform>(e).pos;
     Real rT = tt.structure ? Real::fromInt(std::max(tt.footprintW, tt.footprintH)) / 2 : tt.radius;
     Real ring = rT + t.radius + range / 2 + Real::fromRatio(1, 20);
@@ -247,7 +247,7 @@ bool GameCore::attackSlot(Simulation& sim, Entity e, Entity target, Real range, 
         return true;
     }
     // drop the old claim
-    for (auto& cl : slotClaims_) if (cl.claimer == e.packed()) cl.target = 0;
+    for (auto& cl : coreScratch(sim.world()).slotClaims) if (cl.claimer == e.packed()) cl.target = 0;
     int n = int((ring * 6283 / 1000 / (t.radius * 2 + Real::fromRatio(1, 10))).toInt());
     n = std::clamp(n, 4, 32);
     const int stride = 32 / n;
@@ -264,9 +264,9 @@ bool GameCore::attackSlot(Simulation& sim, Entity e, Entity target, Real range, 
         Vec3 p = S ? S->project(tp + S->fromPlane(tp, dir32(dirIdx) * ring)) : tp + dir32(dirIdx) * ring;
         if (!g.passableAt(p, t.pathLayer)) continue;
         bool taken = false;
-        for (auto& cl : slotClaims_) if (cl.target == target.packed() && cl.slot == dirIdx && cl.claimer != e.packed()) taken = true;
+        for (auto& cl : coreScratch(sim.world()).slotClaims) if (cl.target == target.packed() && cl.slot == dirIdx && cl.claimer != e.packed()) taken = true;
         if (taken) continue;
-        slotClaims_.push_back({target.packed(), dirIdx, e.packed()});
+        coreScratch(sim.world()).slotClaims.push_back({target.packed(), dirIdx, e.packed()});
         c->slotTarget = target; c->slot = int8_t(dirIdx); c->slotTick = sim.tick(); c->slotPos = p;
         out = p;
         return true;
@@ -279,7 +279,7 @@ bool GameCore::attackSlot(Simulation& sim, Entity e, Entity target, Real range, 
 bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* cargo = w.tryGet<Cargo>(e);
     auto* m = w.tryGet<Mobile>(e);
     if (!cargo) return true;
@@ -300,7 +300,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
             // any field resource this unit can carry when res < 0
             bool found = false;
             if (res >= 0) found = findNearestFieldCell(sim, from, res, cell).valid();
-            else for (auto& g : t.gathers) if (!found && rules_.resources[g.res].field && findNearestFieldCell(sim, from, g.res, cell).valid()) { found = true; res = g.res; }
+            else for (auto& g : t.gathers) if (!found && rules_->resources[g.res].field && findNearestFieldCell(sim, from, g.res, cell).valid()) { found = true; res = g.res; }
             if (!found || !gatherDef(res)) {
                 // field exhausted: bring home what we have
                 if (cargo->amount > Real{}) { Order r; r.type = OrderType::Return; o = r; return false; }
@@ -349,7 +349,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
         o.target = n;
         o.state = 0;
     }
-    const UnitType& nt = rules_.types[w.get<Unit>(o.target).type];
+    const UnitType& nt = rules_->types[w.get<Unit>(o.target).type];
     auto& rs0 = w.get<ResourceStock>(o.target);
     const GatherDef* gd = gatherDef(rs0.res);
     if (!gd || (nt.ownerOnly && w.get<Owner>(o.target).player != owner) || w.has<Construction>(o.target)) return true;
@@ -378,7 +378,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
                 const int16_t nres = w.get<ResourceStock>(o.target).res;
                 w.each<ResourceStock, Unit, Transform>([&](Entity n, ResourceStock& rs, Unit& nu, Transform& ntr) {
                     if (n == o.target || rs.res != nres || nu.hp <= Real{}) return;
-                    const UnitType& at2 = rules_.types[nu.type];
+                    const UnitType& at2 = rules_->types[nu.type];
                     if (at2.ownerOnly && w.get<Owner>(n).player != owner) return;
                     if (at2.maxGatherers > 0 && gatherersAt(sim, n) >= at2.maxGatherers) return;
                     Real d = dist2D(ntr.pos, at);
@@ -388,7 +388,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
                 return false;
             }
             stopMoving(sim, e); o.state = 2; o.timer = gd->time / fxMax(stat(sim, e, Stat::GatherRate), Real::fromRatio(1, 10));
-            if (nt.maxGatherers > 0) { gatherersAt(sim, o.target); if (gatherCount_.size() <= o.target.index) gatherCount_.resize(o.target.index + 1, 0); gatherCount_[o.target.index]++; }
+            if (nt.maxGatherers > 0) { gatherersAt(sim, o.target); auto& gc = coreScratch(sim.world()).gatherCount; if (gc.size() <= o.target.index) gc.resize(o.target.index + 1, 0); gc[o.target.index]++; }
         }
         else if (m && !m->moving) o.state = 0;
         return false;
@@ -406,7 +406,7 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
             nu.hp = Real{};
             nu.flags |= kUnitSilent; // depleted: removed by the death system
         }
-        if (rules_.resources[size_t(res)].kind == ResourceKind::Flow || nt.dropoffMask & (1u << res)) {
+        if (rules_->resources[size_t(res)].kind == ResourceKind::Flow || nt.dropoffMask & (1u << res)) {
             // reclaim (TA) or gather-in-place (farm that is its own dropoff): credit directly
             addResource(sim, owner, uint16_t(res), take * gatherMultFor(sim, owner, res));
             sim.emit({kEvGathered, owner, e, o.target, res, nodePos});
@@ -432,25 +432,25 @@ bool GameCore::runGather(Simulation& sim, Entity e, Order& o) {
 
 bool GameCore::runBuild(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* m = w.tryGet<Mobile>(e);
     if (o.state == 0) {
         if (o.target.valid()) { o.state = 2; return false; } // helping an existing construction
         if (o.param < 0) return true;
-        const UnitType& bt = rules_.types[size_t(o.param)];
+        const UnitType& bt = rules_->types[size_t(o.param)];
         moveTo(sim, e, o.point, bt.radius + t.radius + Real::fromRatio(5, 10));
         o.state = 1;
         return false;
     }
     if (o.state == 1) {
-        const UnitType& bt = rules_.types[size_t(o.param)];
+        const UnitType& bt = rules_->types[size_t(o.param)];
         Real d = dist2D(w.get<Transform>(e).pos, o.point) - bt.radius - t.radius;
         if (d > kOne && m && m->moving) return false;
         if (d > Real::fromInt(2)) { o.state = 0; return m && !m->moving && d > Real::fromInt(4); }
         stopMoving(sim, e);
         const uint8_t owner = w.get<Owner>(e).player;
         if (!canPlace(sim, owner, uint16_t(o.param), o.point, e)) return true;
-        if (rules_.costModel == CostModel::Upfront && !pay(sim, owner, upfrontCost(bt.cost), {})) return true; // goods are delivered later
+        if (rules_->costModel == CostModel::Upfront && !pay(sim, owner, upfrontCost(bt.cost), {})) return true; // goods are delivered later
         const BuildMode mode = t.buildMode;
         Entity s = placeStructure(sim, owner, uint16_t(o.param), o.point, e, false); // invalidates references
         if (mode == BuildMode::Morph) {
@@ -478,7 +478,7 @@ bool GameCore::runBuild(Simulation& sim, Entity e, Order& o) {
     // state 2: building (progress is applied by sysConstruction)
     if (!w.alive(o.target) || !w.has<Construction>(o.target)) return true;
     if (contactDistance(sim, e, o.target) > Real::fromRatio(8, 10)) {
-        if (m && !m->moving) moveTo(sim, e, w.get<Transform>(o.target).pos, rules_.types[w.get<Unit>(o.target).type].radius + t.radius + Real::fromRatio(3, 10));
+        if (m && !m->moving) moveTo(sim, e, w.get<Transform>(o.target).pos, rules_->types[w.get<Unit>(o.target).type].radius + t.radius + Real::fromRatio(3, 10));
     } else if (m && m->moving) stopMoving(sim, e);
     return false;
 }
@@ -486,19 +486,19 @@ bool GameCore::runBuild(Simulation& sim, Entity e, Order& o) {
 bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     Unit& u = w.get<Unit>(e);
-    const UnitType& t = rules_.types[u.type];
+    const UnitType& t = rules_->types[u.type];
     auto* m = w.tryGet<Mobile>(e);
     auto* combat = w.tryGet<Combat>(e);
 
     auto rangeTo = [&](Entity target) {
         Real r = maxWeaponRange(t) + stat(sim, e, Stat::Range);
         Real adv = heightAdvantage(sim, w.get<Transform>(e).pos, w.get<Transform>(target).pos);
-        if (adv > Real{} && !(t.layer & kLayerAir)) r += rules_.heights.rangePerLevel * adv;
+        if (adv > Real{} && !(t.layer & kLayerAir)) r += rules_->heights.rangePerLevel * adv;
         return r;
     };
     auto chase = [&](Entity target) -> bool { // true while the target is valid
         if (!w.alive(target) || !w.has<Unit>(target)) return false;
-        const auto& tt = rules_.types[w.get<Unit>(target).type];
+        const auto& tt = rules_->types[w.get<Unit>(target).type];
         if (std::any_of(t.weapons.begin(), t.weapons.end(), [](const WeaponDef& wd) { return wd.targetTags || wd.ignoreTags; }) &&
             std::none_of(t.weapons.begin(), t.weapons.end(), [&](const WeaponDef& wd) { return weaponTargetMatches(wd, tt.layer, tt.tags); })) return false;
         Real range = rangeTo(target);
@@ -510,7 +510,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         Vec3 tp = w.get<Transform>(target).pos;
         // melee: head for a free slot around the target, walking around allies already fighting
         Vec3 slot;
-        if (range < Real::fromInt(2) && (t.layer & kLayerGround) && !(rules_.types[w.get<Unit>(target).type].layer & kLayerAir) &&
+        if (range < Real::fromInt(2) && (t.layer & kLayerGround) && !(rules_->types[w.get<Unit>(target).type].layer & kLayerAir) &&
             attackSlot(sim, e, target, range, slot)) {
             if (!m->moving || dist2D(m->goal, slot) > kHalf || (sim.tick() + e.index) % 20 == 0) moveToVia(sim, e, slot, Real::fromRatio(1, 5), true);
             return true;
@@ -518,7 +518,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         if (!m->moving || dist2D(m->goal, tp) > kOne || (sim.tick() + e.index) % 20 == 0) moveTo(sim, e, tp, range);
         return true;
     };
-    const Real spreadK = o.flow ? rules_.movement.flow.spread : Real::fromRatio(4, 10);
+    const Real spreadK = o.flow ? rules_->movement.flow.spread : Real::fromRatio(4, 10);
     auto spread = [&](int movers) { return Real::fromRatio(3, 10) + fxSqrt(Real::fromInt(std::max(1, movers))) * spreadK; };
 
     switch (o.type) {
@@ -575,7 +575,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         auto* cargo = w.tryGet<Cargo>(e);
         if (!cargo || cargo->res < 0 || cargo->amount <= Real{}) return true;
         const uint8_t owner = w.get<Owner>(e).player;
-        if (!w.alive(o.target) || !(rules_.types[w.get<Unit>(o.target).type].dropoffMask & (1u << cargo->res)) ||
+        if (!w.alive(o.target) || !(rules_->types[w.get<Unit>(o.target).type].dropoffMask & (1u << cargo->res)) ||
             (w.get<Unit>(o.target).flags & kUnitUnderConstruction) || w.get<Owner>(o.target).player != owner) {
             o.target = findNearestDropoff(sim, owner, w.get<Transform>(e).pos, cargo->res);
             o.state = 0;
@@ -583,7 +583,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
         }
         if (o.state == 0) {
             // goal radius from the short side: a 3x2 refinery must not count as reached 1.5 cells away from its long side
-            const UnitType& dt = rules_.types[w.get<Unit>(o.target).type];
+            const UnitType& dt = rules_->types[w.get<Unit>(o.target).type];
             Real near = dt.structure ? Real::fromInt(std::min(dt.footprintW, dt.footprintH)) / 2 : dt.radius;
             moveTo(sim, e, w.get<Transform>(o.target).pos, near + t.radius + Real::fromRatio(4, 10));
             o.state = 1;
@@ -621,7 +621,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
     case OrderType::Repair: {
         if (!w.alive(o.target) || !w.has<Unit>(o.target)) return true;
         Unit& tu = w.get<Unit>(o.target);
-        const UnitType& tt = rules_.types[tu.type];
+        const UnitType& tt = rules_->types[tu.type];
         Real maxHp = stat(sim, o.target, Stat::MaxHp);
         if (tu.hp >= maxHp || w.has<Construction>(o.target)) return true;
         if (contactDistance(sim, e, o.target) > Real::fromRatio(8, 10)) {
@@ -655,7 +655,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
             return m == nullptr;
         }
         stopMoving(sim, e);
-        if (rules_.advancedEffects) {
+        if (rules_->advancedEffects) {
             const AbilityDef& al = abilityFor(sim, e, o.param);
             if (al.castTime > Real{}) {
                 // windup: interrupted by stun / silence (canCast) or a new order
@@ -702,11 +702,11 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
             Vec3 tp = w.get<Transform>(o.target).pos;
             m->goal = tp; m->goalRadius = Real{}; m->path = {tp}; m->pathPos = 0; m->moving = true;
             // close to the target (a crowd at the door) walk straight in instead of asking for a path every tick
-            const bool near = rules_.originals && dist2D(tr.pos, tp) < Real::fromInt(4);
+            const bool near = rules_->originals && dist2D(tr.pos, tp) < Real::fromInt(4);
             if (!state(sim).roadsOnly && !near) moveTo(sim, e, tp, Real{});
             o.state = 1;
         }
-        const bool crewing = rules_.originals && rules_.types[w.get<Unit>(o.target).type].crewed && !w.has<Garrison>(o.target);
+        const bool crewing = rules_->originals && rules_->types[w.get<Unit>(o.target).type].crewed && !w.has<Garrison>(o.target);
         if (const Real cd = contactDistance(sim, e, o.target); cd > (crewing ? Real::fromRatio(6, 10) : Real::fromRatio(2, 10))) {
             // stopped next to the door: a path ends on the centre of the cell beside the footprint, half a cell out,
             // which a small unit (radius < 0.3) never closes -> it would walk to the same spot forever
@@ -717,21 +717,21 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
             }
         }
         // arrived: man an empty vehicle (Z), reinforce, assault or capture
-        if (rules_.originals && rules_.types[w.get<Unit>(o.target).type].crewed && !w.has<Garrison>(o.target)) { crewEnter(sim, e, o.target); return true; }
-        if (rules_.advancedEffects) { enterGarrison(sim, e, o.target); return true; }
+        if (rules_->originals && rules_->types[w.get<Unit>(o.target).type].crewed && !w.has<Garrison>(o.target)) { crewEnter(sim, e, o.target); return true; }
+        if (rules_->advancedEffects) { enterGarrison(sim, e, o.target); return true; }
         auto* g = w.tryGet<Garrison>(o.target);
         const uint8_t me = w.get<Owner>(e).player;
         Owner& to = w.get<Owner>(o.target);
-        const UnitType& tt = rules_.types[w.get<Unit>(o.target).type];
+        const UnitType& tt = rules_->types[w.get<Unit>(o.target).type];
         if (g) {
             if (to.player == me || (to.player != 0 && to.player != kHostileNeutral && sim.allied(to.player, me))) {
                 ++g->count;
             } else if (g->count > 0) {
-                Real atk = rules_.originals ? stat(sim, e, Stat::Damage) / fxMax(stat(sim, o.target, Stat::Defense), Real::fromRatio(1, 10)) : kOne;
+                Real atk = rules_->originals ? stat(sim, e, Stat::Damage) / fxMax(stat(sim, o.target, Stat::Defense), Real::fromRatio(1, 10)) : kOne;
                 g->damageAcc += atk / fxMax(tt.garrisonDefense, Real::fromRatio(1, 10));
                 const int before = g->count;
                 while (g->damageAcc >= kOne && g->count > 0) { --g->count; g->damageAcc -= kOne; }
-                if (rules_.originals) assaultOriginals(sim, e, o.target);
+                if (rules_->originals) assaultOriginals(sim, e, o.target);
                 if (native_.has(kHookAssault)) native_.assault(*this, sim, o.target, me, to.player, 1, before - g->count);
                 sim.emit({kEvAssault, me, o.target, e, before - g->count, w.get<Transform>(o.target).pos});
             } else if (tt.capturable) {
@@ -740,7 +740,7 @@ bool GameCore::runOrder(Simulation& sim, Entity e, Order& o) {
                 g->count = 1; g->damageAcc = Real{}; g->growth = Real{}; g->pendingOut = 0;
                 if (auto* p = w.tryGet<Production>(o.target)) p->queue.clear();
                 sim.emit({kEvCaptured, me, o.target, e, old, w.get<Transform>(o.target).pos});
-                if (rules_.originals) captureOriginals(sim, o.target, old, me);
+                if (rules_->originals) captureOriginals(sim, o.target, old, me);
             }
         }
         Unit& uu = w.get<Unit>(e);
@@ -761,22 +761,22 @@ void GameCore::sysOrders(Simulation& sim) {
     // soft obstacles (standing ground units) and the melee slot claims of this tick
     MapGrid& g = state(sim).grid;
     g.clearSoft();
-    slotClaims_.clear();
+    coreScratch(sim.world()).slotClaims.clear();
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
-        if (m.moving || (u.flags & kUnitOffMap) || !(rules_.types[u.type].layer & kLayerGround)) return;
+        if (m.moving || (u.flags & kUnitOffMap) || !(rules_->types[u.type].layer & kLayerGround)) return;
         int x, y; g.cellXY(tr.pos, x, y);
         if (g.inside(x, y)) g.markSoft(x, y);
         (void)e;
     });
     w.each<Combat>([&](Entity e, Combat& c) {
-        if (c.slot >= 0 && w.alive(c.slotTarget) && sim.tick() < c.slotTick + 20) slotClaims_.push_back({c.slotTarget.packed(), c.slot, e.packed()});
+        if (c.slot >= 0 && w.alive(c.slotTarget) && sim.tick() < c.slotTick + 20) coreScratch(sim.world()).slotClaims.push_back({c.slotTarget.packed(), c.slot, e.packed()});
     });
     // Orders may spawn entities (construction), so they run outside the iteration.
     for (Entity e : ents) {
         if (!w.alive(e)) continue;
         auto* b = w.tryGet<Buffs>(e);
         if (b && b->stunUntil > sim.tick()) continue;
-        if (rules_.advancedEffects) {
+        if (rules_->advancedEffects) {
             if (isStunned(sim, e)) continue;
             if (auto* as = w.tryGet<AbilityState>(e); as && as->busyUntil > sim.tick()) continue; // backswing
         }
@@ -830,17 +830,17 @@ void GameCore::sysMovement(Simulation& sim) {
     if (gs.surface) { moveSphere(sim); return; }   // planets (Planets.cpp)
 
     // 1) desired movement along paths
-    if (rules_.movement.rvo) moveAgents(sim);
+    if (rules_->movement.rvo) moveAgents(sim);
     else w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
         if (!m.moving || m.pathWait || (u.flags & (kUnitOffMap | kUnitPossessed))) return;
         auto* b = w.tryGet<Buffs>(e);
         if (b && b->stunUntil > sim.tick()) return;
-        if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
-        const UnitType& t = rules_.types[u.type];
+        if (rules_->advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
+        const UnitType& t = rules_->types[u.type];
         if (m.goalRadius > Real{} && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); return; }
         Real step = stat(sim, e, Stat::Speed) * dt;
-        if (rules_.roadNetwork.enabled && g.cellOf(tr.pos) >= 0 && (g.flags[size_t(g.cellOf(tr.pos))] & kCellRoad))
-            step = step * rules_.roadNetwork.speed;
+        if (rules_->roadNetwork.enabled && g.cellOf(tr.pos) >= 0 && (g.flags[size_t(g.cellOf(tr.pos))] & kCellRoad))
+            step = step * rules_->roadNetwork.speed;
         const bool ignoreGrid = ((t.layer & kLayerAir) && !g.airSolid) || (gs.roadsOnly && t.entersGarrison); // road walkers pass through buildings
         if (g.hf && (t.layer & kLayerGround) && m.pathPos < m.path.size()) { // uphill slower, downhill faster
             Vec2 d = (m.path[m.pathPos] - tr.pos).xz();
@@ -870,13 +870,13 @@ void GameCore::sysMovement(Simulation& sim) {
         }
     });
 
-    if (rules_.dungeon) movePossessed(sim);
+    if (rules_->dungeon) movePossessed(sim);
     if (directControlRules(sim.world())) tickDirectControl(sim, *this);   // directly controlled heroes: stick movement, aim, auto-fire (DirectControl.cpp)
     if (trafficData(sim.world())) tickTraffic(sim, *this);   // traffic cars plan their pedals, pedestrians walk (Traffic.cpp)
     if (drivingData(sim.world())) tickDriving(sim, *this);   // vehicles: controller step, collisions, damage (Driving.cpp)
     tickArsenal(sim, *this);   // the hero's weapons: crates, free fire along the aim (Arsenal.cpp)
 
-    if (rules_.movement.separation) {
+    if (rules_->movement.separation) {
     // 2) separation between overlapping mobile units on the same layer. Bodies are move.radius; who yields
     //    depends on mass and activity: fighting / holding / working units are anchored (barely pushed),
     //    moving units push idle ones aside. A small dead zone and a per-tick cap prevent jitter.
@@ -893,8 +893,8 @@ void GameCore::sysMovement(Simulation& sim) {
                                  o.type == OrderType::ClaimCell || o.type == OrderType::Need)) anchor = true;
         }
         if (auto* c = w.tryGet<Combat>(e); c && !m.moving && w.alive(c->target)) anchor = true; // standing and fighting
-        if (rules_.lanes.enabled && w.has<LaneWalker>(e)) anchor = true;
-        const UnitType& t = rules_.types[u.type];
+        if (rules_->lanes.enabled && w.has<LaneWalker>(e)) anchor = true;
+        const UnitType& t = rules_->types[u.type];
         weight[e.index] = t.mass * (anchor ? 8 : m.moving ? 2 : 1);
         anchored[e.index] = anchor;
     });
@@ -902,8 +902,8 @@ void GameCore::sysMovement(Simulation& sim) {
     if (!genericSeparation) mechSeparation(sim, weight, anchored, deadZone, pushes.size(), [&](Entity e, Vec3 d) { pushes.push_back({e, d}); });   // agent-mech BA: same pushes as the loop below, faster in crowds
     else w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
         if (u.flags & kUnitOffMap) return;
-        if (rules_.lanes.enabled && w.has<LaneWalker>(e)) return; // lane walkers keep strictly to their lane
-        const UnitType& t = rules_.types[u.type];
+        if (rules_->lanes.enabled && w.has<LaneWalker>(e)) return; // lane walkers keep strictly to their lane
+        const UnitType& t = rules_->types[u.type];
         Vec3 acc{};
         bool any = false;
         (void)m;
@@ -911,7 +911,7 @@ void GameCore::sysMovement(Simulation& sim) {
             if (o == e) return;
             auto* ou = w.tryGet<Unit>(o);
             if (!ou || !w.has<Mobile>(o)) return;
-            const UnitType& ot = rules_.types[ou->type];
+            const UnitType& ot = rules_->types[ou->type];
             if (!(ot.layer & t.layer) && !((ot.layer | t.layer) == (kLayerGround | kLayerSandOnly))) return;
             Vec3 d = flat(tr.pos - w.get<Transform>(o).pos);
             Real len = d.length();
@@ -936,7 +936,7 @@ void GameCore::sysMovement(Simulation& sim) {
     });
     for (auto& p : pushes) {
         Transform& tr = w.get<Transform>(p.e);
-        const UnitType& t = rules_.types[w.get<Unit>(p.e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(p.e).type];
         Vec3 np = tr.pos + p.d;
         int cx0, cy0, cx, cy; g.cellXY(tr.pos, cx0, cy0); g.cellXY(np, cx, cy);
         bool ok = ((t.layer & kLayerAir) && !g.airSolid) || (gs.roadsOnly && t.entersGarrison) ||
@@ -947,8 +947,8 @@ void GameCore::sysMovement(Simulation& sim) {
     if (!gs.colliders.empty())
         w.each<Mobile, Unit, Transform>([&](Entity e, Mobile&, Unit& u, Transform& tr) {
             if (u.flags & kUnitOffMap) return;
-            if (rules_.lanes.enabled && w.has<LaneWalker>(e)) return;
-            const UnitType& t = rules_.types[u.type];
+            if (rules_->lanes.enabled && w.has<LaneWalker>(e)) return;
+            const UnitType& t = rules_->types[u.type];
             if ((t.layer & kLayerAir) && !g.airSolid) return;
             Vec2 d = gs.colliders.pushOut(tr.pos.xz(), t.radius, t.layer, deadZone);
             if (d.x == Real{} && d.y == Real{}) return;

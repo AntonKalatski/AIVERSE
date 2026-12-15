@@ -9,15 +9,15 @@ using namespace detail;
 // ================================================================= detection
 
 bool GameCore::detected(Simulation& sim, Entity e, uint8_t viewer) const {
-    if (!rules_.mech.detection || viewer == 0) return false;
+    if (!rules_->mech.detection || viewer == 0) return false;
     World& w = sim.world();
     GameState& gs = *w.resource<GameState>();
     const Vec3 p = w.get<Transform>(e).pos;
     bool found = false;
-    gs.hash.query(p, rules_.mech.maxDetect, [&](Entity d) {
+    gs.hash.query(p, rules_->mech.maxDetect, [&](Entity d) {
         if (found || !w.has<Unit>(d)) return;
         const Unit& du = w.get<Unit>(d);
-        const Real r = rules_.types[du.type].mech.detects;
+        const Real r = rules_->types[du.type].mech.detects;
         if (r <= Real{} || du.hp <= Real{} || (du.flags & (kUnitUnderConstruction | kUnitOffMap | kUnitDisabled))) return;
         const uint8_t o = w.get<Owner>(d).player;
         if (o != viewer && !(o != 0 && o != kHostileNeutral && sim.allied(o, viewer))) return;
@@ -32,7 +32,7 @@ bool GameCore::canSee(Simulation& sim, Entity e, uint8_t viewer) const {
     if (w.get<Unit>(e).flags & kUnitInCargo) return false;
     const uint8_t o = w.get<Owner>(e).player;
     if (o == viewer || (o != 0 && o != kHostileNeutral && sim.allied(o, viewer))) return true;
-    if (!rules_.advancedEffects) return true;
+    if (!rules_->advancedEffects) return true;
     const uint32_t fl = statusFlags(sim, e);
     return !(fl & kStInvisible) || (fl & kStRevealed) || detected(sim, e, viewer);
 }
@@ -41,7 +41,7 @@ bool GameCore::canSee(Simulation& sim, Entity e, uint8_t viewer) const {
 
 bool GameCore::mechToggle(Simulation& sim, Entity caster, int ability) {
     World& w = sim.world();
-    const MechType& mt = rules_.types[w.get<Unit>(caster).type].mech;
+    const MechType& mt = rules_->types[w.get<Unit>(caster).type].mech;
     for (auto& tg : mt.toggles) {
         if (tg.ability != ability) continue;
         auto* st = w.tryGet<Statuses>(caster);
@@ -61,28 +61,28 @@ bool GameCore::mechToggle(Simulation& sim, Entity caster, int ability) {
 
 void GameCore::mechOnHit(Simulation& sim, Entity target, Entity source, Real dmg) {
     if (auto* v = sim.world().tryGet<Veteran>(target)) v->lastHit = source;
-    if (rules_.mech.morale) mechMoraleHit(sim, target, source, dmg);
+    if (rules_->mech.morale) mechMoraleHit(sim, target, source, dmg);
 }
 
 void GameCore::mechVeteranKill(Simulation& sim, Entity victim) {
-    if (rules_.mech.infection || rules_.mech.ruinsAny) mechTacticsDeath(sim, victim);
-    if (!rules_.mech.veterancy) return;
+    if (rules_->mech.infection || rules_->mech.ruinsAny) mechTacticsDeath(sim, victim);
+    if (!rules_->mech.veterancy) return;
     World& w = sim.world();
     auto* vv = w.tryGet<Veteran>(victim);
     Entity killer = vv ? vv->lastHit : kNullEntity;
     if (!w.alive(killer) || !w.has<Veteran>(killer) || !w.has<Unit>(killer) || w.get<Unit>(killer).hp <= Real{}) return;
     if (w.get<Owner>(killer).player == w.get<Owner>(victim).player) return;
-    const UnitType& vt = rules_.types[w.get<Unit>(victim).type];
+    const UnitType& vt = rules_->types[w.get<Unit>(victim).type];
     const Real xp = vt.mech.killXp;
-    const UnitType& kt = rules_.types[w.get<Unit>(killer).type];
+    const UnitType& kt = rules_->types[w.get<Unit>(killer).type];
     const MechType& mt = kt.mech;
-    if (mt.veterancy == 0 || kt.structure || kt.hero || (mt.veterancy != 1 && !rules_.mech.vet.set)) return;   // can't rank up
+    if (mt.veterancy == 0 || kt.structure || kt.hero || (mt.veterancy != 1 && !rules_->mech.vet.set)) return;   // can't rank up
     Veteran& k = w.get<Veteran>(killer);
     k.xp += xp;
-    const VeterancyTable& tab = mt.veterancy == 1 ? mt.vetTable : rules_.mech.vet;
+    const VeterancyTable& tab = mt.veterancy == 1 ? mt.vetTable : rules_->mech.vet;
     while (size_t(k.level - 1) < tab.xp.size() && k.xp >= tab.xp[size_t(k.level - 1)]) {
         ++k.level;
-        if (rules_.mech.vetHeal) w.get<Unit>(killer).hp = stat(sim, killer, Stat::MaxHp);
+        if (rules_->mech.vetHeal) w.get<Unit>(killer).hp = stat(sim, killer, Stat::MaxHp);
         sim.emit({kEvLevelUp, w.get<Owner>(killer).player, killer, kNullEntity, k.level, w.get<Transform>(killer).pos});
     }
 }
@@ -104,14 +104,14 @@ bool GameCore::runFollow(Simulation& sim, Entity e, Order& o) {
                 Real bd{};
                 state(sim).hash.query(tp, Real::fromInt(6), [&](Entity x) {
                     if (!w.has<Unit>(x) || w.get<Unit>(x).hp <= Real{} || !hostile(sim, owner, w.get<Owner>(x).player)) return;
-                    if (rules_.types[w.get<Unit>(x).type].invulnerable || !canSee(sim, x, owner)) return;
+                    if (rules_->types[w.get<Unit>(x).type].invulnerable || !canSee(sim, x, owner)) return;
                     Real d = dist2D(w.get<Transform>(x).pos, tp);
                     if (!c->target.valid() || d < bd || (d == bd && x.index < c->target.index)) { c->target = x; bd = d; }
                 });
                 c->autoTarget = false;
             }
             if (w.alive(c->target)) {
-                const UnitType& t = rules_.types[w.get<Unit>(e).type];
+                const UnitType& t = rules_->types[w.get<Unit>(e).type];
                 Real range = maxWeaponRange(t) + stat(sim, e, Stat::Range);
                 if (contactDistance(sim, e, c->target) > range) {
                     Vec3 ep = w.get<Transform>(c->target).pos;
@@ -203,16 +203,16 @@ void GameCore::mechTick(Simulation& sim) {
     mechTickTactics(sim);
     mechTickSociety(sim);
     mechTickBattle(sim);
-    if (rules_.mech.conveyors) mechTickLogistics(sim);
-    if (rules_.mech.turns) mechTickTurns(sim);
-    if (rules_.mech.altitude) mechTickAltitude(sim);
+    if (rules_->mech.conveyors) mechTickLogistics(sim);
+    if (rules_->mech.turns) mechTickTurns(sim);
+    if (rules_->mech.altitude) mechTickAltitude(sim);
     World& w = sim.world();
     const Real dt = sim.dt();
     std::vector<Entity> addVet;
     w.each<Unit>([&](Entity e, Unit& u) {
         if (u.hp <= Real{}) return;
-        const UnitType& t = rules_.types[u.type];
-        if ((rules_.mech.veterancy || rules_.mech.infection) && !w.has<Veteran>(e)) addVet.push_back(e);   // every object records its last hitter
+        const UnitType& t = rules_->types[u.type];
+        if ((rules_->mech.veterancy || rules_->mech.infection) && !w.has<Veteran>(e)) addVet.push_back(e);   // every object records its last hitter
         if (!t.mech.toggles.empty()) {
             auto* st = w.tryGet<Statuses>(e);
             if (!st) return;

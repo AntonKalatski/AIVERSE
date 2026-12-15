@@ -255,12 +255,12 @@ inline PlanetForestPipelineConfig installPlanetForestPipeline(game::GameCore& co
     std::map<uint32_t,ForestEcologySpecies> policies;
     for(const auto& policy:cfg.species)policies.emplace(policy.speciesId,policy);
     const auto& authored=core.matchMap()["entities"];
-    if((!authored.isArray()&&!authored.isNull())||authored.size()!=core.mapPlaced().size())
+    if((!authored.isArray()&&!authored.isNull())||authored.size()!=aiverse::game::mapPlaced(sim.world()).size())
         throw std::invalid_argument("planetForest map identity");
     std::map<std::string,Entity> entities;
     for(size_t i=0;i<authored.size();++i){
         const auto id=authored[i].getStr("id");
-        if(!id.empty()&&!entities.emplace(id,core.mapPlaced()[i]).second)
+        if(!id.empty()&&!entities.emplace(id,aiverse::game::mapPlaced(sim.world())[i]).second)
             throw std::invalid_argument("planetForest duplicate entity id");
     }
     const auto point=[&](const Json& item){

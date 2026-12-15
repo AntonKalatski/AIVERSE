@@ -18,7 +18,7 @@ void GameCore::notePointProduced(Simulation& sim, Entity e, int n) {
 // applied. The units stay the owner's (or become the sender's with captureSent); the status ends with the send.
 // Returns true when the command was such a send.
 bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
-    if (!rules_.advancedEffects || cmd.type != kCmdSend) return false;
+    if (!rules_->advancedEffects || cmd.type != kCmdSend) return false;
     World& w = sim.world();
     bool handled = false;
     for (Entity e : cmd.units) {
@@ -27,12 +27,12 @@ bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
         if (!st) continue;
         StatusInst* hyp = nullptr;
         for (auto& in : st->list)
-            if ((rules_.statuses[in.def].flags & kStHypnotised) && in.owner == cmd.player && in.until > sim.tick()) { hyp = &in; break; }
+            if ((rules_->statuses[in.def].flags & kStHypnotised) && in.owner == cmd.player && in.until > sim.tick()) { hyp = &in; break; }
         if (!hyp) continue;
         handled = true;
-        const StatusDef& sd = rules_.statuses[hyp->def];
+        const StatusDef& sd = rules_->statuses[hyp->def];
         if (!w.alive(cmd.target) || cmd.target == e || !w.has<Garrison>(cmd.target)) continue;
-        const UnitType& t = rules_.types[w.get<Unit>(e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(e).type];
         if (t.spawnUnit == kNoType) continue;
         if (native_.has(kHookSend) && !native_.allowSend(*this, sim, e, cmd.target)) continue;
         if (!canSend(sim, e, cmd.target)) continue;
@@ -42,7 +42,7 @@ bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
         if (n <= 0) continue;
         const uint8_t owner = w.get<Owner>(e).player;
         hyp->until = sim.tick();   // one group per hypnosis
-        if (rules_.routes.groups) {
+        if (rules_->routes.groups) {
             sendAlongRoute(sim, e, cmd.target, owner, n);
             if (sd.captureSent)
                 for (auto& sg : state(sim).routes.groups)
@@ -60,7 +60,7 @@ bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
 // Player-wide stat of a type (no entity): GameCore::stat without the per-entity parts. moraleDelta adds that many
 // levels of the perUnit resources (morale), clamped to their storage.
 Real GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type, Stat s, int moraleDelta) const {
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     const Real kOne = Real::fromInt(1);
     Real base = s == Stat::Speed ? t.speed : s == Stat::GarrisonCap ? Real::fromInt(t.garrisonMax) : s == Stat::Range ? Real{} : kOne;
     Real add{}, mul = kOne;
@@ -68,22 +68,22 @@ Real GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type,
         const TypeMods& m = sideEconomy(sim.world(), owner).mods[type];
         add += m.add[size_t(s)]; mul *= m.mul[size_t(s)];
     }
-    if (rules_.advancedEffects && owner < sideEconomySlots(sim.world()))
+    if (rules_->advancedEffects && owner < sideEconomySlots(sim.world()))
         for (auto& in : sideEconomy(sim.world(), owner).statuses)
-            for (auto& m : rules_.statuses[in.def].mods)
+            for (auto& m : rules_->statuses[in.def].mods)
                 if (m.stat == s) { add += m.add * in.stacks; for (int k = 0; k < in.stacks; ++k) mul *= m.mul; }
-    if (rules_.originals) {
+    if (rules_->originals) {
         add += playerModsStat(sim, owner, type, s, mul);
         if (moraleDelta != 0 && owner != 0 && owner < sideEconomySlots(sim.world()))
-            for (uint16_t r : rules_.perUnitResources) {
+            for (uint16_t r : rules_->perUnitResources) {
                 const auto& eco = sideEconomy(sim.world(), owner);
                 const int n = int(fxMax(Real{}, eco.stock[r]).floorInt());
-                Real cap = eco.cap[r] > Real{} ? eco.cap[r] : rules_.resources[r].storage;
+                Real cap = eco.cap[r] > Real{} ? eco.cap[r] : rules_->resources[r].storage;
                 int to = std::max(0, n + moraleDelta);
                 if (cap > Real{}) to = std::min(to, int(cap.floorInt()));
                 const int extra = to - n;
                 if (extra <= 0) continue;
-                for (auto& [tags, mod] : rules_.resources[r].perUnitMods) {
+                for (auto& [tags, mod] : rules_->resources[r].perUnitMods) {
                     if (mod.stat != s || (tags && !(t.tags & tags))) continue;
                     add += mod.add * extra;
                     for (int k = 0; k < extra; ++k) mul *= mod.mul;

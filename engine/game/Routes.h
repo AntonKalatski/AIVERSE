@@ -1,7 +1,9 @@
 // Runtime state of authored routes, row groups and the multiscreen view (Routes.cpp; data in RoutesData.h).
 #pragma once
 #include <cstdint>
+#include <array>
 #include <map>
+#include <memory>
 #include <vector>
 #include "../core/ECS.h"
 #include "RoutesData.h"
@@ -51,5 +53,22 @@ struct RouteState {
     uint32_t signature = 0;                 // ends / blockers the lanes were built for
     Vec3 screenCenter{};                    // current screen center
 };
+
+// Authored routes and the multiscreen view of a match, read-only after setup (map "routes" / "screen"). The world
+// resource RoutesConfig holds it only when the map has routes or a screen; routesData(w) gives an empty one otherwise.
+struct RoutesData {
+    std::vector<RouteDef> defs;                                  // map "routes"
+    std::vector<std::vector<std::vector<Vec2>>> lines;          // per route: its sub-splines (buildRouteLines)
+    std::vector<Vec3> anchors;                                   // 2 per route: the end positions (first / last control point)
+    std::vector<std::vector<Entity>> blockers;                   // per route: entities that close it while alive
+    std::vector<std::vector<std::pair<Entity, std::array<Real, 21>>>> coverage;   // per route: tower -> covered length per range step
+    ScreenDef screen;                                            // map "screen"
+};
+struct RoutesConfig { std::shared_ptr<const RoutesData> data; };
+inline const RoutesData& routesData(const World& w) {
+    static const RoutesData kNone;
+    const RoutesConfig* c = w.resourceConst<RoutesConfig>();
+    return c && c->data ? *c->data : kNone;
+}
 
 } // namespace aiverse::game

@@ -2845,7 +2845,7 @@ void entityWorkflow() {
             auto page=inspector.entities(&live,"run-1",0,1,"");
             AIVERSE_TEST_CHECK(page["active"].boolean() && page["rows"].size()==1 && page["total"].integer()>=2);
             const auto ref=page["rows"][0].getStr("ref");
-            const auto& placed=static_cast<game::GameCore&>(live.module()).mapPlaced();
+            const auto& placed=game::mapPlaced(live.world());
             AIVERSE_TEST_CHECK(!placed.empty() && placed.front().valid());
             const auto mapRef=std::to_string(editor::worldRef(placed.front()));
             const auto placedPage=inspector.entities(&live,"run-1",0,1,"ref:"+mapRef);

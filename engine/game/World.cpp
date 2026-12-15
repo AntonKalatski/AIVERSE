@@ -16,11 +16,11 @@ void GameCore::sysCreep(Simulation& sim) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     bool any = false;
-    for (auto& t : rules_.types) if (t.creepRadius > 0) any = true;
+    for (auto& t : rules_->types) if (t.creepRadius > 0) any = true;
     if (!any) return;
     std::vector<uint8_t> next(g.creep.size(), 0);
     w.each<Unit, Transform>([&](Entity, Unit& u, Transform& tr) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (t.creepRadius <= 0) return;
         // under construction: creep grows with progress
         int r = t.creepRadius;
@@ -42,7 +42,7 @@ void GameCore::sysCapture(Simulation& sim) {
     struct Flip { Entity point; uint8_t newOwner; uint8_t oldOwner; };
     std::vector<Flip> flips;
     w.each<Capture, Unit, Owner, Transform>([&](Entity e, Capture& cp, Unit& u, Owner& o, Transform& tr) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         // who stands on the point?
         uint8_t presentTeam = 0, presentPlayer = 0;
         bool contested = false;
@@ -75,14 +75,14 @@ void GameCore::sysCapture(Simulation& sim) {
         w.get<Owner>(f.point).player = f.newOwner;
         const Vec3 pos = w.get<Transform>(f.point).pos;
         sim.emit({kEvCaptured, f.newOwner, f.point, kNullEntity, f.oldOwner, pos});
-        const UnitType& t = rules_.types[w.get<Unit>(f.point).type];
+        const UnitType& t = rules_->types[w.get<Unit>(f.point).type];
         if (!t.capturesRegion) continue;
         int ri = regionAt(sim, pos);
         if (ri < 0) continue;
         gs.regionOwner[size_t(ri)] = f.newOwner;
         // structures in the sector change sides with the flag (Z)
         w.each<Unit, Owner, Transform>([&](Entity s, Unit& su, Owner& so, Transform& st) {
-            if (s == f.point || !rules_.types[su.type].structure || !rules_.types[su.type].capturable) return;
+            if (s == f.point || !rules_->types[su.type].structure || !rules_->types[su.type].capturable) return;
             if (regionAt(sim, st.pos) != ri) return;
             so.player = f.newOwner;
             if (auto* p = w.tryGet<Production>(s)) p->queue.clear();
@@ -92,7 +92,7 @@ void GameCore::sysCapture(Simulation& sim) {
     if (gs.victory.mode == VictoryMode::Tickets && sim.tick() % sim.tickRate() == 0) {
         std::vector<int> held(gs.tickets.size(), 0);
         w.each<Capture, Unit, Owner>([&](Entity, Capture&, Unit& u, Owner& o) {
-            if (o.player == 0 || !rules_.types[u.type].victoryPoint) return;
+            if (o.player == 0 || !rules_->types[u.type].victoryPoint) return;
             uint8_t team = teamOf(sim, o.player);
             if (team < held.size()) held[team]++;
         });
@@ -112,7 +112,7 @@ void GameCore::sysNeutrals(Simulation& sim) {
     std::vector<std::pair<Entity, Vec3>> moves;
     const bool enc = encounterConfig(w) != nullptr;
     w.each<Guard, Unit, Transform>([&](Entity e, Guard& g, Unit& u, Transform& tr) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         auto* m = w.tryGet<Mobile>(e);
         if (!m) return;
         if (enc && encDrives(w, w.get<Owner>(e).player, u.type)) return;   // rules "encounters" walk it (Encounters.cpp)

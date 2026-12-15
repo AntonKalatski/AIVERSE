@@ -84,7 +84,7 @@ void GameCore::rebuildLanes(Simulation& sim) {
     gs.lanes.clear();
     std::vector<Entity> nodes;
     w.each<Garrison, Footprint>([&](Entity e, Garrison&, Footprint&) { nodes.push_back(e); });
-    const Real spacing = rules_.lanes.spacing;
+    const Real spacing = rules_->lanes.spacing;
     if (g.surf) { rebuildLanesSphere(sim, nodes); return; }
     for (size_t i = 0; i < nodes.size(); ++i)
         for (size_t j = i + 1; j < nodes.size(); ++j) {
@@ -105,7 +105,7 @@ void GameCore::rebuildLanes(Simulation& sim) {
                 for (int s = 0; s < n; ++s) main.push_back(catmullRom(p0, p1, p2, p3, Real::fromInt(s) / n));
             }
             main.push_back(flat(cb));
-            for (int off = -rules_.lanes.left; off <= rules_.lanes.right; ++off) {
+            for (int off = -rules_->lanes.left; off <= rules_->lanes.right; ++off) {
                 Lane lane{a, b, off, {}};
                 lane.points.reserve(main.size());
                 for (size_t k = 0; k < main.size(); ++k) {
@@ -138,7 +138,7 @@ void GameCore::rebuildLanesSphere(Simulation& sim, const std::vector<Entity>& no
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const Surface& S = *g.surf;
-    const Real spacing = rules_.lanes.spacing, quarter = Real::fromRatio(1, 4);
+    const Real spacing = rules_->lanes.spacing, quarter = Real::fromRatio(1, 4);
     for (size_t i = 0; i < nodes.size(); ++i)
         for (size_t j = i + 1; j < nodes.size(); ++j) {
             Entity a = nodes[i], b = nodes[j];
@@ -160,7 +160,7 @@ void GameCore::rebuildLanesSphere(Simulation& sim, const std::vector<Entity>& no
                 for (int s = 0; s < n; ++s) main.push_back(S.project(o + catmullRom3(p0, p1, p2, p3, Real::fromInt(s) / n)));
             }
             main.push_back(cb);
-            for (int off = -rules_.lanes.left; off <= rules_.lanes.right; ++off) {
+            for (int off = -rules_->lanes.left; off <= rules_->lanes.right; ++off) {
                 Lane lane{a, b, off, {}};
                 lane.points.reserve(main.size());
                 for (size_t k = 0; k < main.size(); ++k) {
@@ -187,7 +187,7 @@ void GameCore::rebuildLanesSphere(Simulation& sim, const std::vector<Entity>& no
 }
 
 void GameCore::sysLanes(Simulation& sim) {
-    if (!routeDefs_.empty()) { sysRoutes(sim); return; }   // authored routes (Routes.cpp)
+    if (!routesData(sim.world()).defs.empty()) { sysRoutes(sim); return; }   // authored routes (Routes.cpp)
     if (sim.tick() % 20 != 0) return;
     World& w = sim.world();
     GameState& gs = state(sim);
@@ -228,9 +228,9 @@ bool GameCore::runLaneWalk(Simulation& sim, Entity e, Order&) {
     auto wit = gs.routes.walks.find(e.packed());
     RouteWalk* rw = wit == gs.routes.walks.end() ? nullptr : &wit->second;
     if (rw) { tr.pos.x = rw->base.x; tr.pos.z = rw->base.z; }
-    const Offset offset{rw, tr, pts, rules_.routes.fade};
+    const Offset offset{rw, tr, pts, rules_->routes.fade};
     const bool flyRoute = size_t(lw->lane) < gs.routes.laneFlying.size() && gs.routes.laneFlying[size_t(lw->lane)];
-    if (rules_.advancedEffects) {
+    if (rules_->advancedEffects) {
         // flying units leave the lane and go straight for the end of it (not on a flying route: that is their lane)
         if (!flyRoute && (statusFlags(sim, e) & kStFlying)) {
             Vec3 goal = pts[lw->reverse ? 0 : pts.size() - 1];
@@ -247,10 +247,10 @@ bool GameCore::runLaneWalk(Simulation& sim, Entity e, Order&) {
         gs.hash.query(tr.pos, Real::fromInt(2), [&](Entity b) {
             if (blocked || !w.has<Unit>(b)) return;
             const Unit& bu = w.get<Unit>(b);
-            if (!rules_.types[bu.type].blocksLanes || bu.hp <= Real{} || !hostile(sim, me, w.get<Owner>(b).player)) return;
-            if (dist2D(w.get<Transform>(b).pos, tr.pos) <= rules_.types[bu.type].radius + rules_.types[u.type].radius + Real::fromRatio(1, 5)) {
+            if (!rules_->types[bu.type].blocksLanes || bu.hp <= Real{} || !hostile(sim, me, w.get<Owner>(b).player)) return;
+            if (dist2D(w.get<Transform>(b).pos, tr.pos) <= rules_->types[bu.type].radius + rules_->types[u.type].radius + Real::fromRatio(1, 5)) {
                 blocked = true;
-                dealDamage(sim, b, rules_.types[u.type].weapons.empty() ? kOne : rules_.types[u.type].weapons[0].damage, 0, e, me);
+                dealDamage(sim, b, rules_->types[u.type].weapons.empty() ? kOne : rules_->types[u.type].weapons[0].damage, 0, e, me);
                 u.hp = Real{}; u.flags |= kUnitSilent;
             }
         });

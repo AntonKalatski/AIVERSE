@@ -32,9 +32,9 @@ const Surface* GameCore::surface(Simulation& sim) const {
 
 uint32_t GameCore::minimumSaveVersion(const Simulation& sim) const {
     if(systems_)return systems_->minimumSaveVersion(sim);
-    if(rules_.movement.pipelinedAvoidance)return 17;   // Mobile::plan (pipelined ORCA velocity)
-    if(rules_.fog.memory)return 16;   // fog memory records / orders on remembered targets
-    if(rules_.movement.asyncPaths)return 14;   // waiting unit path requests (Mobile::pathWait, GameState::pathSeq)
+    if(rules_->movement.pipelinedAvoidance)return 17;   // Mobile::plan (pipelined ORCA velocity)
+    if(rules_->fog.memory)return 16;   // fog memory records / orders on remembered targets
+    if(rules_->movement.asyncPaths)return 14;   // waiting unit path requests (Mobile::pathWait, GameState::pathSeq)
     bool provenance=false;
     sim.world().eachExistingConst<Projectile>([&](Entity,const Projectile& p) {
         provenance |= p.program.origin != projectile::FlightOrigin::Unknown;
@@ -58,7 +58,7 @@ bool GameCore::stagePlanetTerrain(World& staged,const Surface& expected,
     if(!reconcilePlanetSeaVolumes(staged,expected,*next))return false;
     auto* gs=staged.resource<GameState>();
     bindPlanetSurface(*gs,std::move(next),expectedRevision+1);
-    gs->grid.enableSphereHeights(rules_.levelHeight);
+    gs->grid.enableSphereHeights(rules_->levelHeight);
     if(!refreshPlanetSeaGrid(staged,*gs->surface,gs->grid))return false;
     gs->grid.invalidateSphereTerrain();
     gs->visionToken=0;
@@ -75,9 +75,9 @@ bool GameCore::reconcilePlanetGroundUnits(World& staged,const Surface& previous,
     std::vector<Move> moves;
     staged.eachExistingConst<Unit>([&](Entity e,const Unit& u){
         if(std::binary_search(preservePose.begin(),preservePose.end(),e.packed())||
-           u.type>=rules_.types.size()||u.hp <= Real{}||
+           u.type>=rules_->types.size()||u.hp <= Real{}||
            (u.flags&(kUnitOffMap|kUnitInTransit|kUnitPossessed)))return;
-        const auto& type=rules_.types[u.type];
+        const auto& type=rules_->types[u.type];
         if(type.layer&(kLayerAir|kLayerOrbit))return;
         const auto* tr=staged.tryGetConst<Transform>(e);
         const auto* authored=staged.tryGetConst<AuthoredPose>(e);
@@ -284,17 +284,17 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
                 for (int x = 0; x < N; ++x) {
                     const size_t i = size_t(surf->gridCell(int(bi), f, x, y));
                     const char ch = x < int(row.size()) ? row[size_t(x)] : '.';
-                    const int dk = rules_.findDiggable(ch);
-                    if (dk >= 0) { g.flags[i] = 0; g.dig[i] = uint8_t(dk + 1); g.digHp[i] = rules_.diggables[size_t(dk)].hardness; }
+                    const int dk = rules_->findDiggable(ch);
+                    if (dk >= 0) { g.flags[i] = 0; g.dig[i] = uint8_t(dk + 1); g.digHp[i] = rules_->diggables[size_t(dk)].hardness; }
                     else g.flags[i] = cellFlagsFromChar(ch);
                     if (x < int(lv.size()) && lv[size_t(x)] >= '0' && lv[size_t(x)] <= '9') g.level[i] = int8_t(lv[size_t(x)] - '0');
                 }
             }
             // resource fields per face: "fields": {"metal": ["..19.."]} digits 1..9 of fieldCellMax
             for (auto& [rid, fr] : fj["fields"].members()) {
-                const int ri = rules_.findResource(rid);
+                const int ri = rules_->findResource(rid);
                 if (ri < 0) throw std::runtime_error("map world body '" + b.id + "' fields: unknown resource '" + rid + "'");
-                const ResourceDef& rd = rules_.resources[size_t(ri)];
+                const ResourceDef& rd = rules_->resources[size_t(ri)];
                 for (int y = 0; y < N && y < int(fr.size()); ++y) {
                     const std::string row = fr[size_t(y)].str();
                     for (int x = 0; x < N && x < int(row.size()); ++x) {
@@ -308,7 +308,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
             }
         }
     }
-    if (rules_.terrain.model == TerrainModel::Flat) std::fill(g.level.begin(), g.level.end(), int8_t(0));
+    if (rules_->terrain.model == TerrainModel::Flat) std::fill(g.level.begin(), g.level.end(), int8_t(0));
     // NEREID seas (opt-in per body, "nereid": true | {...}): one WaterSphereComponent entity per sea, so
     // probes on units (native modules, scripts) get radial depth, buoyancy and the current. Maps without the
     // key register nothing (saves and checksums unchanged).
@@ -365,7 +365,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
                     };
                     world.each<Mobile, Unit, Transform>([&](Entity, Mobile&, Unit& u, Transform& tr) {
                         if (u.hp <= Real{} || (u.flags & (kUnitOffMap | kUnitInTransit | kUnitPossessed |
-                            kUnitUnderConstruction)) || rules_.types[u.type].layer != kLayerNaval) return;
+                            kUnitUnderConstruction)) || rules_->types[u.type].layer != kLayerNaval) return;
                         advance(tr);
                     });
                     world.each<nw::WaterDrifterComponent, Transform>([&](Entity e, nw::WaterDrifterComponent& d, Transform& tr) {
@@ -378,7 +378,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
             // each edit/rollback. Non-heightfield and standalone hosts keep
             // the original shell policy.
             nw::SphereWaterSampler sampler;
-            if(rules_.terrain.heightfield())sampler=[](const World& read,Vec3 position,Real seconds){
+            if(rules_->terrain.heightfield())sampler=[](const World& read,Vec3 position,Real seconds){
                 const auto* state=read.resourceConst<GameState>();
                 return state&&state->surface?samplePlanetTerrainWater(read,*state->surface,position,seconds):
                     nw::SphereWaterSample{};
@@ -393,7 +393,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
         const auto seas=lib::nereid::spawnWaterSpheres(sim.world(),
             {lib::nereid::waterSphereFromJson(nj, Surface::anchor(int(bi)), b.radius + b.seaLevel, where)});
         if(nj.isObject()&&nj.getBool("conserveVolume")){
-            if(!rules_.terrain.heightfield())
+            if(!rules_->terrain.heightfield())
                 throw std::runtime_error(where+": conserveVolume requires heightfield terrain");
             if(!conservedSea){registerPlanetSeaVolumePersistence(sim);conservedSea=true;}
             if(!initializePlanetSeaVolume(sim.world(),*surf,seas.front()))
@@ -406,13 +406,13 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
     gs.planetTerrainRevision = 0;
     g.surf = cs;
     gs.hash.surf = cs;
-    if (rules_.terrain.heightfield()) {
-        const TerrainRules& tr = rules_.terrain;
+    if (rules_->terrain.heightfield()) {
+        const TerrainRules& tr = rules_->terrain;
         g.slopeLimit[0] = MapGrid::slopeUnits(tr.maxSlopeGround);
         g.sandLimit = MapGrid::slopeUnits(tr.maxSlopeSand < Real{} ? tr.maxSlopeGround : tr.maxSlopeSand);
         g.buildLimit = MapGrid::slopeUnits(tr.buildSlope);
         for (size_t k = 0; k < tr.slopeClasses.size() && k < 15; ++k) g.slopeLimit[k + 1] = MapGrid::slopeUnits(tr.slopeClasses[k]);
-        g.enableSphereHeights(rules_.levelHeight);
+        g.enableSphereHeights(rules_->levelHeight);
     }
     if(conservedSea){
         if(!refreshPlanetSeaGrid(sim.world(),*cs,g))throw std::runtime_error("invalid conserved sea grid");
@@ -442,8 +442,8 @@ void GameCore::moveSphere(Simulation& sim) {
         if (!m.moving || m.pathWait || (u.flags & (kUnitInHand | kUnitPossessed))) return;
         auto* b = w.tryGet<Buffs>(e);
         if (b && b->stunUntil > sim.tick()) return;
-        if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
-        const UnitType& t = rules_.types[u.type];
+        if (rules_->advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
+        const UnitType& t = rules_->types[u.type];
         if (m.goalRadius > Real{} && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); return; }
         Real step = stat(sim, e, Stat::Speed) * dt;
         const bool free = (t.layer & kLayerAir) != 0;
@@ -455,7 +455,7 @@ void GameCore::moveSphere(Simulation& sim) {
             if (dl > Real{} && g.hf && !free) {          // uphill slower, downhill faster
                 const Vec3 ahead = S.project(tr.pos + d * (kHalf / dl));
                 const Real climb = (S.heightAt(ahead) - S.heightAt(tr.pos)) * 2;
-                const Real f = climb > Real{} ? kOne - rules_.terrain.uphillSpeed * climb : kOne - rules_.terrain.downhillSpeed * climb;
+                const Real f = climb > Real{} ? kOne - rules_->terrain.uphillSpeed * climb : kOne - rules_->terrain.downhillSpeed * climb;
                 step = step * fxClamp(f, Real::fromRatio(1, 4), Real::fromInt(2));
             }
             Vec3 next = len <= step || dl == Real{} ? place(t, wp) : place(t, tr.pos + d * (step / dl));
@@ -499,19 +499,19 @@ void GameCore::moveSphere(Simulation& sim) {
         }
     });
     // 2) separation of overlapping units on the same layer (tangent plane)
-    if (rules_.movement.separation) {
+    if (rules_->movement.separation) {
     struct Push { Entity e; Vec3 d; };
     std::vector<Push> pushes;
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
         if (u.flags & kUnitInHand) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         Vec3 acc{};
         bool any = false;
         gs.hash.query(tr.pos, t.radius * 2 + kOne, [&](Entity o) {
             if (o == e) return;
             auto* ou = w.tryGet<Unit>(o);
             if (!ou || !w.has<Mobile>(o) || (ou->flags & kUnitInHand)) return;
-            const UnitType& ot = rules_.types[ou->type];
+            const UnitType& ot = rules_->types[ou->type];
             if (((ot.layer ^ t.layer) & kLayerOrbit) || !(ot.layer & t.layer)) return;
             Vec3 d = S.tangent(tr.pos, tr.pos - w.get<Transform>(o).pos);
             Real len = d.length();
@@ -535,7 +535,7 @@ void GameCore::moveSphere(Simulation& sim) {
     });
     for (auto& p : pushes) {
         Transform& tr = w.get<Transform>(p.e);
-        const UnitType& t = rules_.types[w.get<Unit>(p.e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(p.e).type];
         const Vec3 np = place(t, tr.pos + p.d);
         if (!(t.layer & kLayerAir)) {
             const int c0 = g.cellOf(tr.pos), c1 = g.cellOf(np);
@@ -556,7 +556,7 @@ bool GameCore::canTransit(Simulation& sim, Entity e, int body) const {
     if (!S || body < 0 || size_t(body) >= S->bodies.size() || !S->bodies[size_t(body)].hasSurface()) return false;
     auto* u = w.tryGet<Unit>(e);
     if (!u || u->hp <= Real{} || (u->flags & (kUnitInHand | kUnitUnderConstruction)) || !w.has<Mobile>(e)) return false;
-    if (!(rules_.types[u->type].layer & kLayerOrbit)) return false;
+    if (!(rules_->types[u->type].layer & kLayerOrbit)) return false;
     return S->bodyAt(w.get<Transform>(e).pos) != body;
 }
 
@@ -568,7 +568,7 @@ void GameCore::applyTransit(Simulation& sim, const Command& cmd) {
     for (Entity e : cmd.units) {
         if (!w.alive(e) || !w.has<Owner>(e) || w.get<Owner>(e).player != cmd.player || !canTransit(sim, e, to)) continue;
         Transform& tr = w.get<Transform>(e);
-        const UnitType& t = rules_.types[w.get<Unit>(e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(e).type];
         const int from = S->bodyAt(tr.pos);
         const uint32_t now = sim.tick();
         Transit tx;

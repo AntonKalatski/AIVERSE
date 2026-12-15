@@ -62,7 +62,7 @@ void GameCore::registerLiveEdits(Simulation& sim) {
     sim.registerLiveEditField({"Unit", "energy", "Energy", LiveEditValue::Fixed,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             auto* u = s.world().tryGet<Unit>(e);
-            if (!u || u->type >= rules_.types.size() || v[0] < 0 || v[0] > q16(rules_.types[u->type].maxEnergy))
+            if (!u || u->type >= rules_->types.size() || v[0] < 0 || v[0] > q16(rules_->types[u->type].maxEnergy))
                 return false;
             u->energy = fromQ16(v[0]);
             return true;
@@ -90,7 +90,7 @@ void GameCore::registerLiveEdits(Simulation& sim) {
     sim.registerLiveEditField({"Unit", "type", "Type (rules index)", LiveEditValue::Integer,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             const auto* u = s.world().tryGetConst<Unit>(e);
-            if (!u || v[0] < 0 || v[0] >= int64_t(rules_.types.size()) || u->hp <= Real{}) return false;
+            if (!u || v[0] < 0 || v[0] >= int64_t(rules_->types.size()) || u->hp <= Real{}) return false;
             if (v[0] == u->type) return true;
             return transformUnit(s, e, uint16_t(v[0]));
         },
@@ -117,8 +117,8 @@ void GameCore::registerLiveEdits(Simulation& sim) {
         }});
     // Spawn: the normal spawn owner (footprints, surface projection, starting stats) by rules type id.
     sim.registerLiveEditSpawn([this](Simulation& s, const std::string& type, uint8_t owner, Vec3 point) {
-        const int index = rules_.findType(type);
-        if (index < 0 || size_t(index) >= rules_.types.size()) return kNullEntity;
+        const int index = rules_->findType(type);
+        if (index < 0 || size_t(index) >= rules_->types.size()) return kNullEntity;
         return spawn(s, uint16_t(index), owner, point);
     });
     // Remove: a silent death (no death effects, rewards or kill credit) handled by the existing death owner at
@@ -383,13 +383,15 @@ void GameCore::registerLiveRules(Simulation& sim) {
     owner.save = [](const Simulation&) { return std::string("{}"); };   // base: no overlay
     owner.fold = [this](const Simulation&, const std::string& state, std::string_view payload, std::string& next,
                         std::string* why) {
-        return foldRulesTuning(*liveRulesBase_, rules_, state, payload, next, why);
+        return foldRulesTuning(*liveRulesBase_, *rules_, state, payload, next, why);
     };
     // Same for a live reload and a restore: only rules values change, no object state is migrated.
+    // In place: RulesConfig shares this object, and references into rules().types stay valid. A restore
+    // reinstalls the saved tuning state, so snapshots need no copy of the rules.
     owner.install = [this](Simulation&, const std::string& state, bool) {
         Rules parsed;
-        if (!rulesFromTuning(*liveRulesBase_, rules_, state, parsed, nullptr)) return false;
-        copyRulesTuning(parsed, rules_);
+        if (!rulesFromTuning(*liveRulesBase_, *rules_, state, parsed, nullptr)) return false;
+        copyRulesTuning(parsed, *rules_);
         return true;
     };
     sim.registerLiveData(std::move(owner));

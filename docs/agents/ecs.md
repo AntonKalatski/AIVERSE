@@ -445,3 +445,12 @@ resource present only when the game uses the block: `ProgressionConfig`, `Encoun
 off). Heavy read-only data is behind `shared_ptr` so snapshots share it. Logic is free functions named after the
 subsystem (`setupX`, `tickX`, `hashX`, `ioX`, `xQuery`). Save layout and hash unchanged.
 
+## ECS-only migration E3.6: GameCore keeps no world data (2026-12-15)
+Routes and the multiscreen view are `RoutesConfig` (`routesData(w)`), the map's placed entities are `MapPlacement`
+(`mapPlaced(w)`, replaces `GameCore::mapPlaced()`), the GameCore systems' working buffers are `CoreScratch`
+(`coreScratch(w)`, never hashed or saved), and the match rules are also the world resource `RulesConfig`
+(`gameRules(w)`; GameCore shares the same object, live tuning swaps in a copy). Save layout and hash unchanged.
+The strategic campaign (`Strategic.h`) is its own World: provinces, armies and factions are entities
+(`CampaignProvince` / `CampaignArmy` / `CampaignFaction`), campaign data is the `CampaignState` resource, and the
+former `StrategicGame` methods are free `campaign*` functions; campaign JSON and checksum unchanged.
+

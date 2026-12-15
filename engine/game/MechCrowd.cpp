@@ -19,7 +19,7 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Real>& weight, 
     std::vector<Body> bodies;
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile&, Unit& u, Transform& tr) {
         if (u.flags & kUnitOffMap) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const auto bucket = hs.planarCell(tr.prevPos.x.floorInt(), tr.prevPos.z.floorInt());
         bodies.push_back({e, tr.pos, t.radius, t.layer, bucket.x, bucket.y});
     });
@@ -35,7 +35,7 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Real>& weight, 
     });
     for (size_t i = 0; i < bodies.size(); ++i) {
         const Body& a = bodies[i];
-        if (rules_.lanes.enabled && w.has<LaneWalker>(a.e)) continue;   // lane walkers keep strictly to their lane
+        if (rules_->lanes.enabled && w.has<LaneWalker>(a.e)) continue;   // lane walkers keep strictly to their lane
         const Real reach = a.r + maxR;
         const auto window = cells.clampedRect((a.pos.x - reach).floorInt(), (a.pos.z - reach).floorInt(),
                                               (a.pos.x + reach).floorInt(), (a.pos.z + reach).floorInt());
@@ -63,7 +63,7 @@ void GameCore::mechSeparation(Simulation& sim, const std::vector<Real>& weight, 
             any = true;
         });
         if (any) {
-            const UnitType& t = rules_.types[w.get<Unit>(a.e).type];
+            const UnitType& t = rules_->types[w.get<Unit>(a.e).type];
             Real len = acc.length();
             Real maxPush = anchored[a.e.index] ? Real::fromRatio(1, 100) : t.speed * dt / 2 + Real::fromRatio(1, 50);
             if (len > maxPush) acc = acc * (maxPush / len);

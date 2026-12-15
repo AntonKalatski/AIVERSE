@@ -68,8 +68,8 @@ bool GameCore::addBuff(Simulation& sim, Entity e, Stat st, Real add, Real mul, R
 
 bool GameCore::transformUnit(Simulation& sim, Entity e, uint16_t type) {
     World& w = sim.world();
-    if (type >= rules_.types.size() || !w.alive(e) || !w.has<Unit>(e)) return false;
-    if (rules_.types[type].structure != rules_.types[w.get<Unit>(e).type].structure) return false;
+    if (type >= rules_->types.size() || !w.alive(e) || !w.has<Unit>(e)) return false;
+    if (rules_->types[type].structure != rules_->types[w.get<Unit>(e).type].structure) return false;
     detail::changeUnitType(*this, sim, e, type);
     return true;
 }

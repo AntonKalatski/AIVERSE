@@ -35,7 +35,7 @@ public:
            encounter->rules.maxWaveRestTicks<restTicks||!computer(sim,participant)||
            !computer(sim,ally)||!computer(sim,enemy))
             fail("directorLab","requires scripted computer seats, encounter pacing and alliance capability");
-        const auto& placed=game.mapPlaced();
+        const auto& placed=g::mapPlaced(sim.world());
         if(placed.size()!=4)fail("directorLab","expected observer, participant, ally and opponent anchors");
         const auto anchor=placed[1],partner=placed[2],opponent=placed[3];
         auto& world=sim.world();

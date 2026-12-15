@@ -91,9 +91,8 @@ static std::unique_ptr<Simulation> make(const Json& map,bool enable){
     return sim;
 }
 static Entity placed(const Simulation& sim,std::size_t i){
-    auto& game=static_cast<const g::GameCore&>(sim.module());
-    AIVERSE_TEST_CHECK(game.mapPlaced().size()>i);
-    return game.mapPlaced()[i];
+    AIVERSE_TEST_CHECK(g::mapPlaced(sim.world()).size()>i);
+    return g::mapPlaced(sim.world())[i];
 }
 static void checkPlanetCharacterGravityFrame(){
     game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;

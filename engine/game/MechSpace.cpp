@@ -14,7 +14,7 @@ void GameCore::mechAltitudeCommand(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
     for (Entity e : cmd.units) {
         if (!w.alive(e) || !w.has<Unit>(e) || w.get<Owner>(e).player != cmd.player) continue;
-        const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+        const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
         if (mt.altMax <= Real{}) continue;
         if (auto* al = w.tryGet<Altitude>(e)) al->target = std::clamp(cmd.point.y, mt.altMin, mt.altMax);
     }
@@ -25,7 +25,7 @@ void GameCore::mechTickAltitude(Simulation& sim) {
     const Real dt = sim.dt();
     std::vector<Entity> add;
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& tr) {
-        const MechType& mt = rules_.types[u.type].mech;
+        const MechType& mt = rules_->types[u.type].mech;
         if (mt.altMax <= Real{} || u.hp <= Real{}) return;
         auto* al = w.tryGet<Altitude>(e);
         if (!al) { add.push_back(e); return; }
@@ -40,7 +40,7 @@ void GameCore::mechTickAltitude(Simulation& sim) {
         }
     });
     for (Entity e : add) {
-        const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+        const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
         w.add<Altitude>(e, Altitude{mt.altStart, mt.altStart});
         w.get<Transform>(e).pos.y = mt.altStart;
         w.get<Transform>(e).prevPos.y = mt.altStart;
@@ -50,8 +50,8 @@ void GameCore::mechTickAltitude(Simulation& sim) {
 Real GameCore::mechContact3D(Simulation& sim, Entity a, Entity b) {
     World& w = sim.world();
     const Vec3 pa = w.get<Transform>(a).pos, pb = w.get<Transform>(b).pos;
-    const UnitType& A = rules_.types[w.get<Unit>(a).type];
-    const UnitType& B = rules_.types[w.get<Unit>(b).type];
+    const UnitType& A = rules_->types[w.get<Unit>(a).type];
+    const UnitType& B = rules_->types[w.get<Unit>(b).type];
     Real flatDist;
     if (B.structure && w.has<Footprint>(b)) {
         auto& f = w.get<Footprint>(b);

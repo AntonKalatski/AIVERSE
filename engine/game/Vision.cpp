@@ -211,11 +211,11 @@ void GameCore::visionFlatFast(Simulation& sim) {
     const size_t n = size_t(W) * size_t(H);
     const size_t np = game::sideCount<game::SideVision>(w);
     std::vector<std::vector<uint8_t>> sharers(np);
-    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_.fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
-    const bool cliffs = rules_.heights.blockVision;
+    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_->fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
+    const bool cliffs = rules_->heights.blockVision;
     const bool los = g.hf && cliffs;
     auto sumUnits = [](Real v) { return (q16(v) * 64) >> kQ16FracBits; };
-    const int64_t eyeUp = sumUnits(rules_.terrain.eyeHeight), targetUp = sumUnits(rules_.terrain.targetHeight);
+    const int64_t eyeUp = sumUnits(rules_->terrain.eyeHeight), targetUp = sumUnits(rules_->terrain.targetHeight);
     auto cellSum = [&](int x, int y) {
         return int64_t(g.corner[size_t(g.cornerIndex(x, y))]) + g.corner[size_t(g.cornerIndex(x + 1, y))] +
                g.corner[size_t(g.cornerIndex(x, y + 1))] + g.corner[size_t(g.cornerIndex(x + 1, y + 1))];
@@ -226,14 +226,14 @@ void GameCore::visionFlatFast(Simulation& sim) {
             if (v != 2) { v = 2; game::sideOf<game::SideVisibleCells>(w, q).cells.push_back(int32_t(i)); }
         }
     };
-    const bool losAll = los || rules_.fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
+    const bool losAll = los || rules_->fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
     if (!vcache_) vcache_ = std::make_shared<VisionCache>();
     VisionCache& vc = *vcache_;
-    const int e2 = rules_.fog.ellipse * rules_.fog.ellipse;
+    const int e2 = rules_->fog.ellipse * rules_->fog.ellipse;
     vc.e2 = e2;
     std::vector<int64_t>& base = gs.visionBase;
     std::vector<int64_t>& occ = gs.visionOcc;
-    const int64_t rock = sumUnits(rules_.fog.rockHeight);
+    const int64_t rock = sumUnits(rules_->fog.rockHeight);
     const bool useDig = losAll && rock > 0 && g.dig.size() == n;
     const bool fresh = gs.visionToken == 0 || gs.visionToken != vc.token || vc.sphere || vc.W != W || vc.H != H ||
                        vc.level.size() != g.level.size() || (losAll && (base.size() != n || occ.size() != n || vc.dig.size() != (useDig ? n : 0) ||
@@ -243,7 +243,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
     if (losAll) {
         auto raise = [&](int x, int y, int64_t h) { if (x >= 0 && y >= 0 && x < W && y < H) vc.raisesNew.push_back({y * W + x, h}); };
         w.each<Unit, Transform>([&](Entity, Unit& u, Transform& tr) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.visionBlock <= Real{} || u.hp <= Real{}) return;
             const int64_t h = sumUnits(t.visionBlock);
             if (t.structure) {
@@ -254,10 +254,10 @@ void GameCore::visionFlatFast(Simulation& sim) {
                 raise(int(tr.pos.x.floorInt()), int(tr.pos.z.floorInt()), h);
             }
         });
-        if (rules_.advancedEffects)
+        if (rules_->advancedEffects)
             w.each<Area, Transform>([&](Entity, Area& a, Transform& tr) {
                 if (a.effList < 0 || sim.tick() < a.fireAt) return;
-                const EffectDef& ef = rules_.payloads[size_t(a.effList)][size_t(a.effIndex)];
+                const EffectDef& ef = rules_->payloads[size_t(a.effList)][size_t(a.effIndex)];
                 if (ef.delivery.blocksVision <= Real{}) return;
                 const int64_t h = sumUnits(ef.delivery.blocksVision);
                 const int rr = int(a.radius.floorInt()), cx = int(tr.pos.x.floorInt()), cy = int(tr.pos.z.floorInt());
@@ -282,7 +282,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
             if (g.hf) vc.corner = g.corner;
             if (useDig) vc.dig = g.dig;
             base.assign(n, 0);
-            const int64_t lv = sumUnits(rules_.levelHeight);
+            const int64_t lv = sumUnits(rules_->levelHeight);
             for (int y = 0; y < H; ++y)
                 for (int x = 0; x < W; ++x)
                     base[size_t(y * W + x)] = g.hf ? cellSum(x, y) : int64_t(g.level[size_t(y * W + x)]) * lv;
@@ -295,7 +295,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
         vc.touch.clear();
         // cliff levels (the level branch reads them; LOS on cliff maps derives the ground from them)
         if (std::memcmp(vc.level.data(), g.level.data(), g.level.size()) != 0) {
-            const int64_t lv = sumUnits(rules_.levelHeight);
+            const int64_t lv = sumUnits(rules_->levelHeight);
             for (size_t i = 0; i < g.level.size(); ++i)
                 if (vc.level[i] != g.level[i]) {
                     vc.level[i] = g.level[i];
@@ -344,7 +344,7 @@ void GameCore::visionFlatFast(Simulation& sim) {
 
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || o.player >= np || (u.flags & kUnitOffMap)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const int r = int(stat(sim, e, Stat::Sight).toInt());
         int cx, cy; g.cellXY(tr.pos, cx, cy);
         VisionCache::Entry& en = vc.entry(e);
@@ -395,10 +395,10 @@ void GameCore::visionFlatFast(Simulation& sim) {
         }
         for (int32_t i : en.cells) see(o.player, size_t(i));
     });
-    if (rules_.advancedEffects)  // reveal areas (spy, scouting flares)
+    if (rules_->advancedEffects)  // reveal areas (spy, scouting flares)
         w.each<Area, Owner, Transform>([&](Entity, Area& a, Owner& o, Transform& tr) {
             if (o.player == 0 || o.player >= np || a.effList < 0) return;
-            const EffectDef& e = rules_.payloads[size_t(a.effList)][size_t(a.effIndex)];
+            const EffectDef& e = rules_->payloads[size_t(a.effList)][size_t(a.effIndex)];
             Real sight = e.delivery.sight > Real{} ? e.delivery.sight : e.kind == EffectKind::Reveal ? a.radius : Real{};
             if (sight <= Real{} || sim.tick() < a.fireAt) return;
             int r = int(sight.floorInt());
@@ -422,17 +422,17 @@ void GameCore::visionSphereFast(Simulation& sim) {
     const size_t np = game::sideCount<game::SideVision>(w);
     const size_t n = g.flags.size();
     std::vector<std::vector<uint8_t>> sharers(np);
-    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_.fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
+    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_->fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
     auto see = [&](uint8_t owner, size_t i) {
         for (uint8_t q : sharers[owner]) {
             uint8_t& v = game::sideOf<game::SideVision>(w, q).cells[i];
             if (v != 2) { v = 2; game::sideOf<game::SideVisibleCells>(w, q).cells.push_back(int32_t(i)); }
         }
     };
-    const bool los = (g.hf && rules_.heights.blockVision) || rules_.fog.lineOfSight;
+    const bool los = (g.hf && rules_->heights.blockVision) || rules_->fog.lineOfSight;
     if (!vcache_) vcache_ = std::make_shared<VisionCache>();
     VisionCache& vc = *vcache_;
-    const Real rock = rules_.fog.rockHeight;
+    const Real rock = rules_->fog.rockHeight;
     const bool useDig = los && rock > Real{};
     const bool fresh = gs.visionToken == 0 || gs.visionToken != vc.token || !vc.sphere || vc.W != g.w || vc.H != g.h ||
                        vc.center.size() != n || (los && (vc.blockers.size() != n || vc.dig.size() != (useDig ? g.dig.size() : 0)));
@@ -440,7 +440,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
     vc.sraisesNew.clear();
     if (los) {
         w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& tr) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.visionBlock <= Real{} || u.hp <= Real{}) return;
             if (auto* f = w.tryGet<Footprint>(e); f && f->x >= 0) {
                 for (int y = 0; y < f->h; ++y) for (int x = 0; x < f->w; ++x) vc.sraisesNew.push_back({(f->y + y) * g.w + f->x + x, t.visionBlock});
@@ -494,7 +494,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
     std::vector<int32_t> cells;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || o.player >= np || (u.flags & kUnitInHand)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const Real sight = stat(sim, e, Stat::Sight);
         const int body = S.bodyAt(tr.pos);
         if (!S.bodies[size_t(body)].hasSurface()) return;
@@ -514,7 +514,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
         const int k = int((sight / (cs * Real::fromRatio(8, 10))).floorInt()) + 1;
         const bool air = (t.layer & kLayerAir) != 0;
         const Vec3 o3 = Surface::anchor(body);
-        const Vec3 eye = air || t.seesOver ? tr.pos : S.project(tr.pos, rules_.terrain.eyeHeight + t.eyeHeight);
+        const Vec3 eye = air || t.seesOver ? tr.pos : S.project(tr.pos, rules_->terrain.eyeHeight + t.eyeHeight);
         const Real R = S.bodies[size_t(body)].radius;
         const spatial::CubeSphere& cube = S.cubeOf(body);
         cells.clear();
@@ -547,7 +547,7 @@ void GameCore::visionSphereFast(Simulation& sim) {
             if (march) {
                 // march the 3D sight line in radial terms: at each sample the line's distance from the centre must
                 // stay above the ground radius of the cell under it (hills and the horizon)
-                const Vec3 tgt = cc + S.cellDir(nc) * rules_.terrain.targetHeight;
+                const Vec3 tgt = cc + S.cellDir(nc) * rules_->terrain.targetHeight;
                 const int steps = int((fxSqrt(L) / cs).floorInt()) + 1;   // about one sample per cell
                 if (vc.stepFrac.size() <= size_t(steps)) vc.stepFrac.resize(size_t(steps) + 1);
                 std::vector<Real>& fr = vc.stepFrac[size_t(steps)];
@@ -586,19 +586,19 @@ void GameCore::visionSphereFast(Simulation& sim) {
 
 // Reference (brute force, the pre-cache algorithm): every unit recomputes its whole disk every pass.
 void GameCore::visionFlatRef(Simulation& sim) {
-    const int e2 = rules_.fog.ellipse * rules_.fog.ellipse;   // fogOfWar.ellipse (1: circles)
+    const int e2 = rules_->fog.ellipse * rules_->fog.ellipse;   // fogOfWar.ellipse (1: circles)
     World& w = sim.world();
     GameState& gs = state(sim);
     const MapGrid& g = gs.grid;
     const int W = g.w, H = g.h;
     const size_t np = game::sideCount<game::SideVision>(w);
     std::vector<std::vector<uint8_t>> sharers(np);
-    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_.fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
-    const bool cliffs = rules_.heights.blockVision;
+    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_->fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
+    const bool cliffs = rules_->heights.blockVision;
     const bool los = g.hf && cliffs;   // heightfield: real line of sight over the surface
     // heights in corner-sum units (4 corners of 1/16 = 1/64 units) so the ray test stays integer
     auto sumUnits = [](Real v) { return (q16(v) * 64) >> kQ16FracBits; };
-    const int64_t eyeUp = sumUnits(rules_.terrain.eyeHeight), targetUp = sumUnits(rules_.terrain.targetHeight);
+    const int64_t eyeUp = sumUnits(rules_->terrain.eyeHeight), targetUp = sumUnits(rules_->terrain.targetHeight);
     auto cellSum = [&](int x, int y) {
         return int64_t(g.corner[size_t(g.cornerIndex(x, y))]) + g.corner[size_t(g.cornerIndex(x + 1, y))] +
                g.corner[size_t(g.cornerIndex(x, y + 1))] + g.corner[size_t(g.cornerIndex(x + 1, y + 1))];
@@ -612,14 +612,14 @@ void GameCore::visionFlatRef(Simulation& sim) {
     // 3D line of sight: ground height per cell (heightfield corners or cliff levels) and an occlusion
     // height that adds dynamic blockers (types with vision.blocks, smoke areas, undug rock).
     // Integer units of 1/64 so the ray test is exact and deterministic.
-    const bool losAll = los || rules_.fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
+    const bool losAll = los || rules_->fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
     std::vector<int64_t>& base = gs.visionBase;
     std::vector<int64_t>& occ = gs.visionOcc;
     if (losAll) {
         const size_t n = size_t(W) * size_t(H);
         {   // terrain can change (digging, sculpt ops): rebuilt on every vision pass, W*H additions
             base.assign(n, 0);
-            const int64_t lv = sumUnits(rules_.levelHeight);
+            const int64_t lv = sumUnits(rules_->levelHeight);
             for (int y = 0; y < H; ++y)
                 for (int x = 0; x < W; ++x)
                     base[size_t(y * W + x)] = g.hf ? cellSum(x, y) : int64_t(g.level[size_t(y * W + x)]) * lv;
@@ -630,11 +630,11 @@ void GameCore::visionFlatRef(Simulation& sim) {
             int64_t& o = occ[size_t(y * W + x)];
             o = std::max(o, base[size_t(y * W + x)] + h);
         };
-        const int64_t rock = sumUnits(rules_.fog.rockHeight);
+        const int64_t rock = sumUnits(rules_->fog.rockHeight);
         if (rock > 0 && g.dig.size() == n)
             for (size_t i = 0; i < n; ++i) if (g.dig[i]) occ[i] = std::max(occ[i], base[i] + rock);
         w.each<Unit, Transform>([&](Entity, Unit& u, Transform& tr) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.visionBlock <= Real{} || u.hp <= Real{}) return;
             const int64_t h = sumUnits(t.visionBlock);
             if (t.structure) {
@@ -645,10 +645,10 @@ void GameCore::visionFlatRef(Simulation& sim) {
                 raise(int(tr.pos.x.floorInt()), int(tr.pos.z.floorInt()), h);
             }
         });
-        if (rules_.advancedEffects)
+        if (rules_->advancedEffects)
             w.each<Area, Transform>([&](Entity, Area& a, Transform& tr) {
                 if (a.effList < 0 || sim.tick() < a.fireAt) return;
-                const EffectDef& ef = rules_.payloads[size_t(a.effList)][size_t(a.effIndex)];
+                const EffectDef& ef = rules_->payloads[size_t(a.effList)][size_t(a.effIndex)];
                 if (ef.delivery.blocksVision <= Real{}) return;
                 const int64_t h = sumUnits(ef.delivery.blocksVision);
                 const int rr = int(a.radius.floorInt()), cx = int(tr.pos.x.floorInt()), cy = int(tr.pos.z.floorInt());
@@ -660,7 +660,7 @@ void GameCore::visionFlatRef(Simulation& sim) {
     }
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || o.player >= np || (u.flags & kUnitOffMap)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         int r = int(stat(sim, e, Stat::Sight).toInt());
         int cx, cy; state(sim).grid.cellXY(tr.pos, cx, cy);
         const bool air = (t.layer & kLayerAir) != 0;
@@ -687,10 +687,10 @@ void GameCore::visionFlatRef(Simulation& sim) {
                 see(o.player, i);
             }
     });
-    if (rules_.advancedEffects)  // reveal areas (spy, scouting flares)
+    if (rules_->advancedEffects)  // reveal areas (spy, scouting flares)
         w.each<Area, Owner, Transform>([&](Entity, Area& a, Owner& o, Transform& tr) {
             if (o.player == 0 || o.player >= np || a.effList < 0) return;
-            const EffectDef& e = rules_.payloads[size_t(a.effList)][size_t(a.effIndex)];
+            const EffectDef& e = rules_->payloads[size_t(a.effList)][size_t(a.effIndex)];
             Real sight = e.delivery.sight > Real{} ? e.delivery.sight : e.kind == EffectKind::Reveal ? a.radius : Real{};
             if (sight <= Real{} || sim.tick() < a.fireAt) return;
             int r = int(sight.floorInt());
@@ -712,24 +712,24 @@ void GameCore::visionSphereRef(Simulation& sim) {
     const Surface& S = *gs.surface;
     const size_t np = game::sideCount<game::SideVision>(w);
     std::vector<std::vector<uint8_t>> sharers(np);
-    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_.fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
+    for (size_t p = 1; p < np; ++p) for (size_t q = 1; q < np; ++q) if (q == p || (rules_->fog.shareAllies && sim.allied(uint8_t(p), uint8_t(q)))) sharers[p].push_back(uint8_t(q));
     auto see = [&](uint8_t owner, size_t i) {
         for (uint8_t q : sharers[owner]) {
             uint8_t& v = game::sideOf<game::SideVision>(w, q).cells[i];
             if (v != 2) { v = 2; game::sideOf<game::SideVisibleCells>(w, q).cells.push_back(int32_t(i)); }
         }
     };
-    const bool los = (g.hf && rules_.heights.blockVision) || rules_.fog.lineOfSight;
+    const bool los = (g.hf && rules_->heights.blockVision) || rules_->fog.lineOfSight;
     std::vector<int32_t> cells;
     // ground radius per cell (lazily filled; 0 = not yet): terrain + vision blockers (structures with
     // vision.blocks over their footprint, undug rock)
     std::vector<Real> ground(los ? g.flags.size() : 0);
     std::vector<Real> blockers(los ? g.flags.size() : 0);
     if (los) {
-        const Real rock = rules_.fog.rockHeight;
+        const Real rock = rules_->fog.rockHeight;
         if (rock > Real{}) for (size_t i = 0; i < g.dig.size(); ++i) if (g.dig[i]) blockers[i] = rock;
         w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& tr) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.visionBlock <= Real{} || u.hp <= Real{}) return;
             if (auto* f = w.tryGet<Footprint>(e); f && f->x >= 0) {
                 for (int y = 0; y < f->h; ++y) for (int x = 0; x < f->w; ++x) { Real& b = blockers[size_t((f->y + y) * g.w + f->x + x)]; b = fxMax(b, t.visionBlock); }
@@ -739,7 +739,7 @@ void GameCore::visionSphereRef(Simulation& sim) {
     auto occHeight = [&](int c) { return S.cellHeight(c) + blockers[size_t(c)]; };
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || o.player >= np || (u.flags & kUnitInHand)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const Real sight = stat(sim, e, Stat::Sight);
         const int body = S.bodyAt(tr.pos);
         if (!S.bodies[size_t(body)].hasSurface()) return;
@@ -749,7 +749,7 @@ void GameCore::visionSphereRef(Simulation& sim) {
         const int k = int((sight / (cs * Real::fromRatio(8, 10))).floorInt()) + 1;
         const bool air = (t.layer & kLayerAir) != 0;
         const Vec3 o3 = Surface::anchor(body);
-        const Vec3 eye = air || t.seesOver ? tr.pos : S.project(tr.pos, rules_.terrain.eyeHeight + t.eyeHeight);
+        const Vec3 eye = air || t.seesOver ? tr.pos : S.project(tr.pos, rules_->terrain.eyeHeight + t.eyeHeight);
         const Real R = S.bodies[size_t(body)].radius;
         cells.clear();
         const int M = S.cubeOf(body).faceSize();
@@ -771,7 +771,7 @@ void GameCore::visionSphereRef(Simulation& sim) {
                 // must stay above the ground radius of the cell under it (hills and the horizon). The cell
                 // under a sample is found with cellFromDir (table lookup, no trigonometry); ground radii are
                 // cached per cell for this pass.
-                const Vec3 tgt = cc + S.cellDir(n) * rules_.terrain.targetHeight;
+                const Vec3 tgt = cc + S.cellDir(n) * rules_->terrain.targetHeight;
                 const int steps = int((dist2D(cc, tr.pos) / cs).floorInt()) + 1;   // about one sample per cell
                 bool visible = true;
                 for (int st = 1; st < steps && visible; ++st) {

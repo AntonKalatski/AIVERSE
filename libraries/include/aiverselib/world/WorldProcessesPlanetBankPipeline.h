@@ -139,12 +139,12 @@ inline void installPlanetBankPipeline(game::GameCore& core,Simulation& sim,const
     cfg.transport.maxTransferCm3PerTick=uint64_t(planetBankInteger(json,"maxTransferCm3",1000000000,0,1000000000));
     auto& w=sim.world();
     const auto& authored=core.matchMap()["entities"];
-    if(!authored.isArray()||authored.size()!=core.mapPlaced().size())
+    if(!authored.isArray()||authored.size()!=aiverse::game::mapPlaced(sim.world()).size())
         throw std::invalid_argument("planetBanks map entity pairing");
     std::map<std::string,Entity> ids;
     for(size_t i=0;i<authored.size();++i){
         const auto id=authored[i].getStr("id");
-        if(!id.empty()&&!ids.emplace(id,core.mapPlaced()[i]).second)
+        if(!id.empty()&&!ids.emplace(id,aiverse::game::mapPlaced(sim.world())[i]).second)
             throw std::invalid_argument("planetBanks duplicate map ID");
     }
     const auto resolve=[&](const Json& j)->Entity{

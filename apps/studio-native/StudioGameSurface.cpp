@@ -1062,7 +1062,7 @@ Json StudioGameSurface::mapEntityStates() {
     if(!mod)throw std::runtime_error("No game with map entities is running");
     auto& w=sim->world();
     Json out=Json::array();
-    const auto& placed=mod->mapPlaced();
+    const auto& placed=game::mapPlaced(sim->world());
     for(size_t i=0;i<placed.size();++i){
         const Entity e=placed[i];
         if(!e.valid())continue;   // static collider: not a live entity
@@ -1189,9 +1189,9 @@ size_t StudioGameSurface::selectEntities(const Json& docs,const Json& refs,const
     std::vector<std::string> selection;
     for(const auto& value:docs.items()){
         const double index=value.toDouble(-1);
-        if(!value.isNumber() || !(index>=0 && index<mod->mapPlaced().size() && std::floor(index)==index))
+        if(!value.isNumber() || !(index>=0 && index<game::mapPlaced(sim->world()).size() && std::floor(index)==index))
             throw std::runtime_error("Unknown live map entity index");
-        selection.push_back(std::to_string(editor::worldRef(mod->mapPlaced()[size_t(index)])));
+        selection.push_back(std::to_string(editor::worldRef(game::mapPlaced(sim->world())[size_t(index)])));
     }
     for(const auto& value:refs.items()){
         if(value.isString())selection.push_back(value.str());
@@ -1220,7 +1220,7 @@ Json StudioGameSurface::queryWorld(const editor::Workspace& ws,const Json& param
     auto* module=sim?dynamic_cast<game::GameCore*>(&sim->module()):nullptr;
     if(!module)throw std::runtime_error("No inspectable game is running");
     std::vector<uint64_t> links;
-    for(auto e:module->mapPlaced())links.push_back(e.valid()?editor::worldRef(e):0);
+    for(auto e:game::mapPlaced(sim->world()))links.push_back(e.valid()?editor::worldRef(e):0);
     editor::WorldModel world;
     const auto config=studioHierarchyConfig(ws.project.manifest);
     editor::readWorld(*sim,*module,config,links,setupRefs_,&ws.map.data,world,{false});

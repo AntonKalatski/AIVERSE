@@ -37,28 +37,29 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     // map "rules": per-map overrides of tuning blocks, merged before anything parses them (MapRules.cpp)
     const Json mapRules = applyMapRules(baseRules, map);
     const Json& rulesJson = mapRules.isObject() ? mapRules : baseRules;
-    rules_ = loadRules(rulesJson);
+    rules_ = std::make_shared<Rules>(loadRules(rulesJson));
     liveRulesBase_ = std::make_shared<const Json>(rulesJson);   // LivePatch rules tuning folds over this (Stage 33)
     sim.world().setResource<GameState>();
+    sim.world().setResource<RulesConfig>(RulesConfig{rules_});   // the same object: systems read it with gameRules(w)
     // map generation (map "generate" / world body "generate"): deterministic, regenerated identically by every
     // client, the server arbiter and replays ("seed": "match" = the match seed). Maps without it are untouched.
     generated_ = Json();
     if (map["generate"].isObject() || map["world"]["bodies"].isArray()) {
         Json gm = map;
         std::string err;
-        if (!gen::applyGenerate(gm, rules_, rulesJson, sim.config().seed, int(sim.players().size()), &err)) throw std::runtime_error(err);
+        if (!gen::applyGenerate(gm, *rules_, rulesJson, sim.config().seed, int(sim.players().size()), &err)) throw std::runtime_error(err);
         if (!(gm == map)) generated_ = std::move(gm);
     }
     const Json& mapIn = generated_.isObject() ? generated_ : map;
-    aiKind_ = findAIController(rules_.aiController);   // null for builtin / scripted
-    aiConfig_ = aiKind_ && aiKind_->load ? aiKind_->load(rulesJson["ai"], mapIn, rules_) : nullptr;   // rules ai.<controller> + map "ai"
+    aiKind_ = findAIController(rules_->aiController);   // null for builtin / scripted
+    aiConfig_ = aiKind_ && aiKind_->load ? aiKind_->load(rulesJson["ai"], mapIn, *rules_) : nullptr;   // rules ai.<controller> + map "ai"
     matchMap_ = mapIn;
     setupMap(sim, mapIn);
     // The actual generated spherical Surface is already built by setupMap.
     // Planetary regions are opt-in native ECS state, not Studio preview data.
     terraweave::caverns::registerPlanetCaveMap(sim,
         mapIn[terraweave::caverns::kPlanetCaveMapKey],state(sim).surface);
-    loadTriggers(rules_, rulesJson, mapIn, triggers_);
+    loadTriggers(*rules_, rulesJson, mapIn, triggers_);
     mechSetup(sim, mapIn);   // agent-mech
     setupRaid(sim, *this, mapIn);   // extraction raids (rules "raid"); nothing without them
     modesSetup(sim, rulesJson, mapIn);   // match modes (Modes.cpp; before the scripts read the victory rules)
@@ -89,28 +90,28 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     sim.addSystem("fields", [this](Simulation& s) { sysFields(s); });
     sim.addSystem("production", [this](Simulation& s) { sysProduction(s); });
     sim.addSystem("construction", [this](Simulation& s) { sysConstruction(s); });
-    if (rules_.settlers) sim.addSystem("settlers", [this](Simulation& s) { sysSettlers(s); });
-    if (rules_.lanes.enabled) sim.addSystem("lanes", [this](Simulation& s) { sysLanes(s); });
+    if (rules_->settlers) sim.addSystem("settlers", [this](Simulation& s) { sysSettlers(s); });
+    if (rules_->lanes.enabled) sim.addSystem("lanes", [this](Simulation& s) { sysLanes(s); });
     sim.addSystem("garrison", [this](Simulation& s) { sysGarrison(s); });
     sim.addSystem("waves", [this](Simulation& s) { script_->callStd(s, StdFn::Waves); });   // lua/waves.lua
     sim.addSystem("neutrals", [this](Simulation& s) { sysNeutrals(s); });
-    if (rules_.dungeon) sim.addSystem("dungeon", [this](Simulation& s) { sysDungeon(s); }); // only for games that use it
+    if (rules_->dungeon) sim.addSystem("dungeon", [this](Simulation& s) { sysDungeon(s); }); // only for games that use it
     sim.addSystem("orders", [this](Simulation& s) { sysOrders(s); });
     sim.addSystem("mech", [this](Simulation& s) { if (mechOn(s)) sysMech(s); });   // agent-mech
     sim.addSystem("abilities", [this](Simulation& s) { sysAbilities(s); });
-    if (rules_.advancedEffects) sim.addSystem("effects", [this](Simulation& s) { sysEffects(s); });
-    if (rules_.originals) sim.addSystem("originals", [this](Simulation& s) { sysOriginals(s); }); // Originals.cpp
-    if (rules_.fidelity) sim.addSystem("fidelity", [this](Simulation& s) { sysFidelity(s); });    // Fidelity.cpp
+    if (rules_->advancedEffects) sim.addSystem("effects", [this](Simulation& s) { sysEffects(s); });
+    if (rules_->originals) sim.addSystem("originals", [this](Simulation& s) { sysOriginals(s); }); // Originals.cpp
+    if (rules_->fidelity) sim.addSystem("fidelity", [this](Simulation& s) { sysFidelity(s); });    // Fidelity.cpp
     sim.addSystem("targeting", [this](Simulation& s) { sysTargeting(s); });
     if (fieldOpsRules(sim.world())) sim.addSystem("fieldops", [this](Simulation& s) { tickFieldOps(s, *this); });   // FieldOps.cpp (games with field operations only)
     // Fractional cadence advances once before either movement/free-fire or
     // targeted weapons can consume it. Legacy slots retain their old update order.
     bool preciseWeapons = false;
-    for (const auto& type : rules_.types)
+    for (const auto& type : rules_->types)
         for (const auto& weapon : type.weapons) preciseWeapons |= weapon.preciseCooldown;
     if (preciseWeapons) sim.addSystem("weapon.cadence", [this](Simulation& s) {
         s.world().each<Combat, Unit>([&](Entity e, Combat& combat, Unit& unit) {
-            const auto& weapons = rules_.types[unit.type].weapons;
+            const auto& weapons = rules_->types[unit.type].weapons;
             const Real elapsed = s.dt() * fxMax(stat(s, e, Stat::AttackSpeed), Real::fromRatio(1, 10));
             for (size_t i = 0; i < weapons.size() && i < 4; ++i) {
                 if (!weapons[i].preciseCooldown) continue;
@@ -169,24 +170,24 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     // big maps: build the hierarchical pathing graph now (it is derived data, so this only moves the cost
     // from the first long path of the match to the loading screen)
     MapGrid& g = state(sim).grid;
-    g.airSolid = !rules_.movement.airOverRock;   // rock-bound fliers path like walkers (MapGrid passable / findPath)
+    g.airSolid = !rules_->movement.airOverRock;   // rock-bound fliers path like walkers (MapGrid passable / findPath)
     if (g.bigMap())
-        for (auto& t : rules_.types)
+        for (auto& t : rules_->types)
             if (t.speed > Real{} && (!(t.layer & kLayerAir) || g.airSolid)) g.prepareHpa(t.pathLayer);
     // planets: HPA* on bodies above the cell threshold (MapHpaSphere.cpp). AIVERSE_PLANET_HPA=1 / 0 forces it on / off
     // (testing and benchmarks only: every peer of a match must use the same setting)
-    g.sphereHpaMinCells = rules_.movement.planetHpaCells;
-    g.flowMaxFields = rules_.movement.flow.maxFields;
-    g.blockedGoalNearest = rules_.movement.blockedGoalNearest;
-    g.hybridMazeRatio = rules_.movement.hybridMazeRatio;
-    g.setPathMode(rules_.movement.pathMode);
+    g.sphereHpaMinCells = rules_->movement.planetHpaCells;
+    g.flowMaxFields = rules_->movement.flow.maxFields;
+    g.blockedGoalNearest = rules_->movement.blockedGoalNearest;
+    g.hybridMazeRatio = rules_->movement.hybridMazeRatio;
+    g.setPathMode(rules_->movement.pathMode);
     if (g.pathMode != game::MapGrid::kPathGrid && !g.surf)   // navigation meshes are derived data: build them on the loading screen
-        for (auto& t : rules_.types)
+        for (auto& t : rules_->types)
             if (t.speed > Real{} && (!(t.layer & kLayerAir) || g.airSolid)) g.prepareNavMesh(t.pathLayer);
-    g.flowBudgetBytes = size_t(rules_.movement.flow.budgetMB) << 20;
+    g.flowBudgetBytes = size_t(rules_->movement.flow.budgetMB) << 20;
     if (const char* f = std::getenv("AIVERSE_PLANET_HPA"); f && *f) g.sphereHpaMinCells = *f == '0' ? (1 << 30) : 0;
     if (g.surf)   // planets: bodies above the cell threshold (MapHpaSphere.cpp)
-        for (auto& t : rules_.types)
+        for (auto& t : rules_->types)
             if (t.speed > Real{} && !(t.layer & kLayerAir)) g.prepareHpaSphere(t.pathLayer);
     registerLiveEdits(sim);   // before native modules: built-in component fields win
     registerPlaytestIntent(sim, *this);   // agent playtest: who is trying to move where (read-only, docs/playtest.md)
@@ -288,8 +289,8 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             std::string row = rows[y].str();
             for (size_t x = 0; x < row.size() && int(x) < mw; ++x) {
                 size_t i = size_t(g.index(int(x), int(y)));
-                int dk = rules_.findDiggable(row[x]);
-                if (dk >= 0) { g.flags[i] = 0; g.dig[i] = uint8_t(dk + 1); g.digHp[i] = rules_.diggables[size_t(dk)].hardness; }
+                int dk = rules_->findDiggable(row[x]);
+                if (dk >= 0) { g.flags[i] = 0; g.dig[i] = uint8_t(dk + 1); g.digHp[i] = rules_->diggables[size_t(dk)].hardness; }
                 else g.flags[i] = cellFlagsFromChar(row[x]);
             }
         }
@@ -318,23 +319,23 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             std::string err;
             if (!decodeCorners(terrain, mw, mh, g.corner, &err)) throw std::runtime_error(err);
         }
-        if (rules_.terrain.model == TerrainModel::Flat) std::fill(g.level.begin(), g.level.end(), int8_t(0));
-        if (rules_.terrain.heightfield() && g.hasCorners()) {
-            const TerrainRules& tr = rules_.terrain;
+        if (rules_->terrain.model == TerrainModel::Flat) std::fill(g.level.begin(), g.level.end(), int8_t(0));
+        if (rules_->terrain.heightfield() && g.hasCorners()) {
+            const TerrainRules& tr = rules_->terrain;
             g.slopeLimit[0] = MapGrid::slopeUnits(tr.maxSlopeGround);
             g.sandLimit = MapGrid::slopeUnits(tr.maxSlopeSand < Real{} ? tr.maxSlopeGround : tr.maxSlopeSand);
             g.buildLimit = MapGrid::slopeUnits(tr.buildSlope);
             for (size_t k = 0; k < tr.slopeClasses.size() && k < 15; ++k) g.slopeLimit[k + 1] = MapGrid::slopeUnits(tr.slopeClasses[k]);
-            g.enableHeightfield(rules_.levelHeight);
+            g.enableHeightfield(rules_->levelHeight);
         }
     }
     const int mw = g.w, mh = g.h;
 
     // resource fields
     for (auto& f : map["fields"].items()) {
-        int ri = rules_.findResource(f.getStr("resource"));
+        int ri = rules_->findResource(f.getStr("resource"));
         if (ri < 0) throw std::runtime_error("map field: unknown resource '" + f.getStr("resource") + "'");
-        const ResourceDef& rd = rules_.resources[size_t(ri)];
+        const ResourceDef& rd = rules_->resources[size_t(ri)];
         auto setCell = [&](int x, int y, Real amt) {
             if (!g.inside(x, y) || amt <= Real{}) return;
             size_t i = size_t(g.index(x, y));
@@ -412,21 +413,21 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
     }
 
     // victory
-    gs.victory = map.has("victory") ? loadVictory(map["victory"], rules_.victory) : rules_.victory;
+    gs.victory = map.has("victory") ? loadVictory(map["victory"], rules_->victory) : rules_->victory;
     // a map may switch flow fields on / tune them for itself ("movement": {"flowField": {...}}): big horde maps
-    if (const Json& ff = map["movement"]["flowField"]; ff.isObject()) loadFlowFieldRules(ff, rules_.movement.flow, "map movement.flowField");
+    if (const Json& ff = map["movement"]["flowField"]; ff.isObject()) loadFlowFieldRules(ff, rules_->movement.flow, "map movement.flowField");
     if (map["movement"].has("blockedGoals")) {
         const std::string bg = map["movement"].getStr("blockedGoals");
         if (bg != "nearest" && bg != "search") throw std::runtime_error("map movement.blockedGoals: expected 'nearest' or 'search'");
-        rules_.movement.blockedGoalNearest = bg == "nearest";
+        rules_->movement.blockedGoalNearest = bg == "nearest";
     }
     if (map["movement"].has("pathfinding")) {
         const std::string pf = map["movement"].getStr("pathfinding");
         if (pf != "grid" && pf != "navmesh" && pf != "composite" && pf != "hybrid") throw std::runtime_error("map movement.pathfinding: expected 'grid', 'navmesh' or 'composite' ('hybrid' is its deprecated name)");
-        rules_.movement.pathMode = uint8_t(pf == "navmesh" ? 1 : (pf == "composite" || pf == "hybrid") ? 2 : 0);
+        rules_->movement.pathMode = uint8_t(pf == "navmesh" ? 1 : (pf == "composite" || pf == "hybrid") ? 2 : 0);
     }
     if (const Json& hy = map["movement"]["hybrid"]; hy.isObject()) {
-        rules_.movement.hybridMazeRatio = fxClamp(hy.getFx("mazeRatio", rules_.movement.hybridMazeRatio), Real::fromRatio(1, 100), Real::fromInt(1));
+        rules_->movement.hybridMazeRatio = fxClamp(hy.getFx("mazeRatio", rules_->movement.hybridMazeRatio), Real::fromRatio(1, 100), Real::fromInt(1));
     }
     if (map["movement"].has("flowField") && !map["movement"]["flowField"].isObject()) throw std::runtime_error("map movement.flowField: expected an object");
 
@@ -447,29 +448,29 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
     aiPlayers_.assign(np + 1, {});   // map players[i].ai (immutable; not simulation state)
     for (size_t p = 0; p <= np; ++p) {
         auto& e = sideEconomy(w, p);
-        const size_t nr = rules_.resources.size();
+        const size_t nr = rules_->resources.size();
         e.stock.assign(nr, Real{}); e.cap.assign(nr, Real{}); e.income.assign(nr, Real{});
         e.capProvided.assign(nr, Real{}); e.capUsed.assign(nr, Real{});
-        e.typeCount.assign(rules_.types.size(), 0);
-        e.typeCountAll.assign(rules_.types.size(), 0);
-        e.researched.assign(rules_.techs.size(), 0);
-        e.researching.assign(rules_.techs.size(), 0);
-        e.typeDisabled.assign(rules_.types.size(), 0);
-        for (size_t r = 0; r < nr; ++r) e.stock[r] = rules_.resources[r].start;
+        e.typeCount.assign(rules_->types.size(), 0);
+        e.typeCountAll.assign(rules_->types.size(), 0);
+        e.researched.assign(rules_->techs.size(), 0);
+        e.researching.assign(rules_->techs.size(), 0);
+        e.typeDisabled.assign(rules_->types.size(), 0);
+        for (size_t r = 0; r < nr; ++r) e.stock[r] = rules_->resources[r].start;
         if (p >= 1) {
             const Json& pj = map["players"][p - 1];
             for (auto& [rid, v] : pj["resources"].members()) {
-                int ri = rules_.findResource(rid);
+                int ri = rules_->findResource(rid);
                 if (ri >= 0) e.stock[size_t(ri)] = v.fx();
             }
-            e.faction = pj.getStr("faction", rules_.factions.empty() ? "" : rules_.factions[0].id);
+            e.faction = pj.getStr("faction", rules_->factions.empty() ? "" : rules_->factions[0].id);
             if (pj.getBool("waves", false)) gs.wavePlayers.push_back(uint8_t(p));
             if (pj.has("ai")) aiPlayers_[p] = parseAIPlayerRules(pj["ai"], "map players[" + std::to_string(p - 1) + "].ai");
         }
         recomputeMods(sim, uint8_t(p));
     }
     {   // fog of war: the map may override the mode of the rules ("fogOfWar": {"mode": "none"})
-        FogMode fm = rules_.fog.mode;
+        FogMode fm = rules_->fog.mode;
         std::string m = map["fogOfWar"].getStr("mode", "");
         if (m == "full") fm = FogMode::Full; else if (m == "explored") fm = FogMode::Explored; else if (m == "none" || m == "off") fm = FogMode::None;
         gs.fogMode = uint8_t(fm);
@@ -484,20 +485,20 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         gs.score.assign(size_t(maxTeam) + 1, Real{});
     }
     assignSides<SideAutoBuilt>(w, SideAutoBuilt{});
-    if (rules_.waveClock > Real{}) gs.nextWaveTick = uint32_t((rules_.waveClock * int64_t(sim.tickRate())).toInt());
+    if (rules_->waveClock > Real{}) gs.nextWaveTick = uint32_t((rules_->waveClock * int64_t(sim.tickRate())).toInt());
 
     // faction start units at player start locations
     for (size_t p = 1; p <= np; ++p) {
         const Json& pj = map["players"][p - 1];
         if (!pj.has("start")) continue;
         Vec3 start = mapPos(sim, pj["start"]);
-        int fi = rules_.findFaction(sideEconomy(sim.world(), p).faction);
+        int fi = rules_->findFaction(sideEconomy(sim.world(), p).faction);
         if (fi < 0) continue;
-        for (auto& st : rules_.factions[size_t(fi)].start) {
+        for (auto& st : rules_->factions[size_t(fi)].start) {
             for (int k = 0; k < st.count; ++k) {
                 Vec3 off{st.dx + Real::fromRatio(k % 4, 1) * Real::fromRatio(4, 5), Real{}, st.dz + Real::fromInt(k / 4) * Real::fromRatio(4, 5)};
                 Vec3 pos = planets ? gs.surface->project(start + gs.surface->fromPlane(start, off)) : start + off;
-                const UnitType& t = rules_.types[st.type];
+                const UnitType& t = rules_->types[st.type];
                 if (t.structure) pos = snapToFootprint(t, pos);
                 spawn(sim, st.type, uint8_t(p), pos);
             }
@@ -562,13 +563,13 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
     for (auto& ej : map["entities"].items()) anySplat = anySplat || ej["components"].has(render::splat::kSplatSceneDocumentKey);
     if (anySplat) sim.registerPersistentComponent<render::splat::SplatScene>(render::splat::kSplatSceneSchema, 1);
     for (auto& ej : map["entities"].items()) {
-        int t = rules_.findType(ej.getStr("type"));
+        int t = rules_->findType(ej.getStr("type"));
         if (t < 0) throw std::runtime_error("map entity: unknown type '" + ej.getStr("type") + "'");
         int owner = int(ej.getInt("owner", 0));
         if (owner == -1) owner = kHostileNeutral;
         if ((owner < 0 || owner > int(np)) && owner != kHostileNeutral) throw std::runtime_error("map entity: owner out of range");
-        if (rules_.types[size_t(t)].collider) {   // a static circle, not a unit (Colliders.h)
-            const UnitType& ct = rules_.types[size_t(t)];
+        if (rules_->types[size_t(t)].collider) {   // a static circle, not a unit (Colliders.h)
+            const UnitType& ct = rules_->types[size_t(t)];
             gs.colliders.add(mapPos(sim, ej.has("at") ? ej["at"] : ej["pos"]).xz(), ct.radius, ct.layer);
             placed.push_back(kNullEntity);
             continue;
@@ -613,7 +614,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         gs.roads.adj[size_t(ib)].push_back(uint16_t(ia));
     }
     gs.colliders.build(gs.grid.w, gs.grid.h);
-    mapPlaced_ = placed;
+    w.setResource<MapPlacement>(MapPlacement{placed});
     setupRoutes(sim, map, placed);   // map "routes" / "screen" (Routes.cpp)
 
     // starting regions: explicit list, else regions containing the player's structures/start
@@ -625,7 +626,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             if (pj.has("start")) { int ri = regionAt(sim, mapPos(sim, pj["start"])); if (ri >= 0 && !gs.regionOwner[size_t(ri)]) gs.regionOwner[size_t(ri)] = uint8_t(p); }
         }
         w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-            if (o.player == 0 || o.player > np || !rules_.types[u.type].structure) return;
+            if (o.player == 0 || o.player > np || !rules_->types[u.type].structure) return;
             int ri = regionAt(sim, t.pos);
             if (ri >= 0 && !gs.regionOwner[size_t(ri)]) gs.regionOwner[size_t(ri)] = o.player;
         });
@@ -637,7 +638,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         wd.tick = uint32_t((wj.getFx("time") * int64_t(sim.tickRate())).toInt());
         wd.player = uint8_t(wj.getInt("player", int64_t(np)));
         for (auto& s : wj["spawn"].items()) {
-            int t = rules_.findType(s.getStr("type"));
+            int t = rules_->findType(s.getStr("type"));
             if (t < 0) throw std::runtime_error("map wave: unknown type '" + s.getStr("type") + "'");
             wd.spawn.push_back({uint16_t(t), int(s.getInt("count", 1))});
         }
@@ -657,11 +658,11 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         if (std::find(gs.wavePlayers.begin(), gs.wavePlayers.end(), wd.player) == gs.wavePlayers.end()) gs.wavePlayers.push_back(wd.player);
     }
     setupDungeon(sim, map);
-    if (rules_.advancedEffects) setupSkills(sim, map);
-    if (rules_.buildingStorage) {
+    if (rules_->advancedEffects) setupSkills(sim, map);
+    if (rules_->buildingStorage) {
         // starting goods are put into the storehouses (map entities may also set "inventory": {res: n})
         for (size_t p = 1; p < sideEconomySlots(sim.world()); ++p)
-            for (size_t r = 0; r < rules_.resources.size(); ++r) {
+            for (size_t r = 0; r < rules_->resources.size(); ++r) {
                 if (!isGood(uint16_t(r))) continue;
                 Real amt = sideEconomy(sim.world(), p).stock[r];
                 sideEconomy(sim.world(), p).stock[r] = Real{};
@@ -676,7 +677,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             auto* inv = w.tryGet<Inventory>(e);
             if (!inv) throw std::runtime_error("map entity: 'inventory' on a type without one");
             for (auto& [rid, v] : ej["inventory"].members()) {
-                int ri = rules_.findResource(rid);
+                int ri = rules_->findResource(rid);
                 if (ri < 0) throw std::runtime_error("map entity inventory: unknown resource '" + rid + "'");
                 inv->have[size_t(ri)] += v.fx();
             }
@@ -730,7 +731,7 @@ Vec3 GameCore::snapToFootprint(const UnitType& t, Vec3 p, const Surface* S) {
 Entity GameCore::spawn(Simulation& sim, uint16_t type, uint8_t owner, Vec3 pos, bool underConstruction) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     Entity e = w.create();
     const Surface* S = gs.surface.get();
     if (t.structure) {
@@ -775,15 +776,15 @@ Entity GameCore::spawn(Simulation& sim, uint16_t type, uint8_t owner, Vec3 pos, 
     if (t.portalInterval > Real{}) w.add<PortalState>(e);
     if (t.autoTrainUnit != kNoType) w.add<AutoTrainState>(e);
     if (t.claimRate > Real{}) w.add<ClaimState>(e);
-    const size_t nres = rules_.resources.size();
+    const size_t nres = rules_->resources.size();
     const bool needsInventory = t.storeCapacity > Real{} || t.recipe.enabled ||
-                                (underConstruction && rules_.buildingStorage && upfrontCost(t.cost).size() != t.cost.size());
+                                (underConstruction && rules_->buildingStorage && upfrontCost(t.cost).size() != t.cost.size());
     if (needsInventory) w.add<Inventory>(e, Inventory{std::vector<Real>(nres), std::vector<Real>(nres), std::vector<Real>(nres)});
     if (t.recipe.enabled) w.add<Workshop>(e);
     if (t.carrierCapacity > Real{}) w.add<Carrier>(e);
     w.add<Buffs>(e);
     w.add<Statuses>(e);
-    if (rules_.advancedEffects) {
+    if (rules_->advancedEffects) {
         if (auto* as = w.tryGet<AbilityState>(e)) {
             for (size_t i = 0; i < t.abilities.size() && i < 8; ++i) {
                 as->readyAt[i] = sim.tick() + uint32_t((t.abilities[i].initialCooldown * int64_t(sim.tickRate())).toInt());
@@ -796,8 +797,8 @@ Entity GameCore::spawn(Simulation& sim, uint16_t type, uint8_t owner, Vec3 pos, 
     }
     if (owner < sideEconomySlots(w) && !sideEconomy(w, owner).typeCountAll.empty()) sideEconomy(w, owner).typeCountAll[type]++;
     if ((owner == kHostileNeutral || t.wanders) && t.speed > Real{}) w.add<Guard>(e, Guard{pos, t.leash, false, 0});
-    if (t.hero && rules_.originals) onHeroSpawn(sim, e, owner);
-    if (rules_.fidelity && t.structure) spawnFidelity(sim, e, underConstruction);   // slabs, weathering, traps
+    if (t.hero && rules_->originals) onHeroSpawn(sim, e, owner);
+    if (rules_->fidelity && t.structure) spawnFidelity(sim, e, underConstruction);   // slabs, weathering, traps
     sim.emit({kEvSpawned, owner, e, kNullEntity, type, pos});
     return e;
 }
@@ -826,18 +827,18 @@ bool GameCore::requirementsMet(Simulation& sim, uint8_t player, const std::vecto
 
 bool GameCore::canTrain(Simulation& sim, uint8_t player, uint16_t type) const {
     auto* gs = sim.world().resource<GameState>();
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     if (!requirementsMet(sim, player, t.requires_)) return false;
     if (player < sideEconomySlots(sim.world()) && !sideEconomy(sim.world(), player).typeDisabled.empty() && sideEconomy(sim.world(), player).typeDisabled[type]) return false;
     if (t.unique && player < sideEconomySlots(sim.world()) && sideEconomy(sim.world(), player).typeCountAll[type] > 0) return false;
-    if (t.hero && rules_.originals && !heroAllowed(sim, player, type)) return false;
+    if (t.hero && rules_->originals && !heroAllowed(sim, player, type)) return false;
     if (t.requiresRegions > 0 && player != 0 && player < sideEconomySlots(sim.world())) {   // Z: factory level from territories held
         int owned = 0;
         for (auto o : gs->regionOwner) if (o == player) ++owned;
         if (owned < t.requiresRegions) return false;
     }
     if (t.factionMask && player != 0 && player < sideEconomySlots(sim.world())) {   // faction-only units
-        int fi = rules_.findFaction(sideEconomy(sim.world(), player).faction);
+        int fi = rules_->findFaction(sideEconomy(sim.world(), player).faction);
         if (fi < 0 || !(t.factionMask & (1u << fi))) return false;
     }
     return true;
@@ -847,16 +848,16 @@ bool GameCore::canAfford(Simulation& sim, uint8_t player, const std::vector<Amou
     if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
     const auto& eco = sideEconomy(sim.world(), player);
     for (auto& c : cost)
-        if (rules_.resources[c.res].kind != ResourceKind::Capacity && eco.stock[c.res] < c.value) { if (missing) *missing = c.res; return false; }
+        if (rules_->resources[c.res].kind != ResourceKind::Capacity && eco.stock[c.res] < c.value) { if (missing) *missing = c.res; return false; }
     if (supply > Real{} && eco.supplyUsed + supply > eco.supplyCap) { if (missing) *missing = 255; return false; }
     return true;
 }
 
 bool GameCore::canAffordBuildStart(Simulation& sim, uint8_t player, uint16_t type, int* missing) const {
     if (missing) *missing = -1;
-    if (type >= rules_.types.size()) return false;
-    return rules_.costModel != CostModel::Upfront ||
-           canAfford(sim, player, upfrontCost(rules_.types[type].cost), {}, missing);
+    if (type >= rules_->types.size()) return false;
+    return rules_->costModel != CostModel::Upfront ||
+           canAfford(sim, player, upfrontCost(rules_->types[type].cost), {}, missing);
 }
 
 bool GameCore::pay(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply, bool emitFail) {
@@ -868,7 +869,7 @@ bool GameCore::pay(Simulation& sim, uint8_t player, const std::vector<Amount>& c
     if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
     auto& eco = sideEconomy(sim.world(), player);
     for (auto& c : cost) {
-        if (rules_.resources[c.res].kind == ResourceKind::Capacity) continue;
+        if (rules_->resources[c.res].kind == ResourceKind::Capacity) continue;
         eco.stock[c.res] -= c.value;
         if (isGood(c.res)) withdrawGoods(sim, player, c.res, c.value); // goods leave the storehouses
     }
@@ -878,29 +879,29 @@ bool GameCore::pay(Simulation& sim, uint8_t player, const std::vector<Amount>& c
 
 void GameCore::refund(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real fraction) {
     if (player == 0 || player >= sideEconomySlots(sim.world())) return;
-    for (auto& c : cost) if (rules_.resources[c.res].kind != ResourceKind::Capacity) addResource(sim, player, c.res, c.value * fraction);
+    for (auto& c : cost) if (rules_->resources[c.res].kind != ResourceKind::Capacity) addResource(sim, player, c.res, c.value * fraction);
 }
 
 void GameCore::addResource(Simulation& sim, uint8_t player, uint16_t res, Real amount) {
     if (player == 0 || player >= sideEconomySlots(sim.world())) return;
-    if (rules_.resources[res].convertTo >= 0) { addResource(sim, player, uint16_t(rules_.resources[res].convertTo), amount * rules_.resources[res].convertRate); return; }
+    if (rules_->resources[res].convertTo >= 0) { addResource(sim, player, uint16_t(rules_->resources[res].convertTo), amount * rules_->resources[res].convertRate); return; }
     auto& eco = sideEconomy(sim.world(), player);
     if (isGood(res)) {
         // goods go into storehouses; the stock is their sum
         Real before = Real{};
         sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-            if (o.player == player && rules_.types[u.type].storeCapacity > Real{}) before += inv.have[res];
+            if (o.player == player && rules_->types[u.type].storeCapacity > Real{}) before += inv.have[res];
         });
         depositGoods(sim, player, res, amount);
         Real after = Real{};
         sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-            if (o.player == player && rules_.types[u.type].storeCapacity > Real{}) after += inv.have[res];
+            if (o.player == player && rules_->types[u.type].storeCapacity > Real{}) after += inv.have[res];
         });
         eco.stock[res] += after - before;
         return;
     }
     eco.stock[res] += amount;
-    const ResourceDef& rd = rules_.resources[res];
+    const ResourceDef& rd = rules_->resources[res];
     bool capped = rd.kind == ResourceKind::Flow || (rd.kind == ResourceKind::Stock && rd.capped);
     if (capped && eco.cap[res] > Real{}) eco.stock[res] = fxMin(eco.stock[res], eco.cap[res]);
     if (capped && eco.cap[res] == Real{} && rd.capped) eco.stock[res] = fxMin(eco.stock[res], rd.storage);
@@ -909,13 +910,13 @@ void GameCore::addResource(Simulation& sim, uint8_t player, uint16_t res, Real a
 void GameCore::recomputeMods(Simulation& sim, uint8_t player) {
     if (player >= sideEconomySlots(sim.world())) return;
     auto& eco = sideEconomy(sim.world(), player);
-    eco.mods.assign(rules_.types.size(), {});
+    eco.mods.assign(rules_->types.size(), {});
     for (auto& m : eco.mods) for (size_t s = 0; s < size_t(Stat::Count); ++s) { m.add[s] = Real{}; m.mul[s] = kOne; }
-    for (size_t k = 0; k < rules_.techs.size(); ++k) {
+    for (size_t k = 0; k < rules_->techs.size(); ++k) {
         for (int lv = 0; lv < int(eco.researched[k]); ++lv) // repeatable techs apply once per level
-            for (auto& [target, mod] : rules_.techs[k].effects)
-                for (size_t ti = 0; ti < rules_.types.size(); ++ti)
-                    if (rules_.matches(target, uint16_t(ti))) {
+            for (auto& [target, mod] : rules_->techs[k].effects)
+                for (size_t ti = 0; ti < rules_->types.size(); ++ti)
+                    if (rules_->matches(target, uint16_t(ti))) {
                         eco.mods[ti].add[size_t(mod.stat)] += mod.add;
                         eco.mods[ti].mul[size_t(mod.stat)] *= mod.mul;
                     }
@@ -938,10 +939,10 @@ Real GameCore::stat(Simulation& sim, Entity e, Stat s) const {
         if (!sideEconomy(w, owner).mods.empty()) src.mods = &sideEconomy(w, owner).mods[u.type];
         src.playerStatuses = &sideEconomy(w, owner).statuses;
     }
-    return effectiveStat(sim, rules_, e, s, src,
+    return effectiveStat(sim, *rules_, e, s, src,
         [&](Real& add, Real& mul) {
             if (mechOn(sim)) mechStatMod(sim, e, s, add, mul);   // agent-mech states (retreat speed, cargo arrows, veterancy)
-            if (rules_.originals) add += playerModsStat(sim, owner, u.type, s, mul);   // forges, morale
+            if (rules_->originals) add += playerModsStat(sim, owner, u.type, s, mul);   // forges, morale
             if (s == Stat::Speed) if (const GridFieldsData* gfd = gridFieldsData(w); gfd && gfd->hasSpeed) if (auto* tr = w.tryGet<Transform>(e)) mul *= gridFieldSpeedMul(sim, *this, tr->pos, owner);   // grid fields
             const EncounterConfig* ec = encounterConfig(sim.world());
             if (s == Stat::Speed && ec && ec->rules.speedMods) mul *= encSpeedMul(sim, e);   // boss phase / enrage speed
@@ -954,7 +955,7 @@ Real GameCore::stat(Simulation& sim, Entity e, Stat s) const {
 
 int GameCore::membersAlive(Simulation& sim, Entity e) const {
     const Unit& u = sim.world().get<Unit>(e);
-    const UnitType& t = rules_.types[u.type];
+    const UnitType& t = rules_->types[u.type];
     if (t.members <= 1) return u.hp > Real{} ? 1 : 0;
     Real per = stat(sim, e, Stat::MaxHp) / t.members;
     if (per <= Real{}) return 0;
@@ -976,9 +977,9 @@ Real GameCore::groundHeight(Simulation& sim, Vec3 p) const {
 
 Real GameCore::heightAdvantage(Simulation& sim, Vec3 a, Vec3 b) const {
     const MapGrid& g = sim.world().resource<GameState>()->grid;
-    if (!g.hf || rules_.levelHeight <= Real{}) return Real::fromInt(levelAt(sim, a) - levelAt(sim, b));
-    if (g.surf) return (g.surf->heightAt(a) - g.surf->heightAt(b)) / rules_.levelHeight;
-    return (g.surfaceHeight(a.x, a.z) - g.surfaceHeight(b.x, b.z)) / rules_.levelHeight;
+    if (!g.hf || rules_->levelHeight <= Real{}) return Real::fromInt(levelAt(sim, a) - levelAt(sim, b));
+    if (g.surf) return (g.surf->heightAt(a) - g.surf->heightAt(b)) / rules_->levelHeight;
+    return (g.surfaceHeight(a.x, a.z) - g.surfaceHeight(b.x, b.z)) / rules_->levelHeight;
 }
 
 Real GameCore::slopeSpeed(Simulation& sim, Vec3 p, Vec2 dir) const {
@@ -986,7 +987,7 @@ Real GameCore::slopeSpeed(Simulation& sim, Vec3 p, Vec2 dir) const {
     if (!g.hf || g.surf) return kOne;   // planets: slope factor applied in moveSphere
     Vec3 gr = g.gradient(p.x, p.z);
     Real climb = gr.x * dir.x + gr.z * dir.y;   // rise per cell along the move
-    Real f = climb > Real{} ? kOne - rules_.terrain.uphillSpeed * climb : kOne - rules_.terrain.downhillSpeed * climb;
+    Real f = climb > Real{} ? kOne - rules_->terrain.uphillSpeed * climb : kOne - rules_->terrain.downhillSpeed * climb;
     return fxClamp(f, Real::fromRatio(1, 4), Real::fromInt(2));
 }
 
@@ -998,26 +999,26 @@ int GameCore::regionAt(Simulation& sim, Vec3 p) const {
 
 bool GameCore::canClaim(Simulation& sim, uint8_t player, int region, std::vector<Amount>* costOut) const {
     auto* gs = sim.world().resource<GameState>();
-    if (!rules_.regions.enabled || region < 0 || region >= gs->regionCount || gs->regionOwner[size_t(region)] != 0) return false;
+    if (!rules_->regions.enabled || region < 0 || region >= gs->regionCount || gs->regionOwner[size_t(region)] != 0) return false;
     bool adjacent = false;
     for (uint16_t n : gs->regionAdj[size_t(region)]) if (gs->regionOwner[n] == player) adjacent = true;
     if (!adjacent) return false;
-    if (rules_.regions.requireExplored && player < game::sideCount<game::SideVision>(sim.world()) && !game::sideOf<game::SideVision>(sim.world(), player).cells.empty()) {
+    if (rules_->regions.requireExplored && player < game::sideCount<game::SideVision>(sim.world()) && !game::sideOf<game::SideVision>(sim.world(), player).cells.empty()) {
         Vec3 c = gs->regionCenter[size_t(region)];
         int x = gs->grid.cellX(c.x), y = gs->grid.cellY(c.z);
         if (gs->grid.inside(x, y) && game::sideOf<game::SideVision>(sim.world(), player).cells[size_t(gs->grid.index(x, y))] == 0) return false;   // never scouted
     }
-    if (rules_.regions.clearFirst) {
+    if (rules_->regions.clearFirst) {
         bool guarded = false;
         sim.world().each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-            if (!guarded && o.player == kHostileNeutral && u.hp > Real{} && !rules_.types[u.type].structure && regionAt(sim, t.pos) == region) guarded = true;
+            if (!guarded && o.player == kHostileNeutral && u.hp > Real{} && !rules_->types[u.type].structure && regionAt(sim, t.pos) == region) guarded = true;
         });
         if (guarded) return false;
     }
-    std::vector<Amount> cost = rules_.regions.claimCost;
+    std::vector<Amount> cost = rules_->regions.claimCost;
     int owned = 0;
     for (auto o : gs->regionOwner) if (o == player) ++owned;
-    for (auto& c : cost) c.value = c.value + c.value * rules_.regions.claimCostGrowth * (owned - 1);
+    for (auto& c : cost) c.value = c.value + c.value * rules_->regions.claimCostGrowth * (owned - 1);
     if (costOut) *costOut = cost;
     return canAfford(sim, player, cost);
 }
@@ -1031,10 +1032,10 @@ bool GameCore::isVisible(Simulation& sim, uint8_t player, Vec3 p) const {
 }
 
 bool GameCore::canPlace(Simulation& sim, uint8_t player, uint16_t type, Vec3 centre, Entity ignore, std::string* why) {
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     auto fail = [&](const char* m) { if (why) *why = m; return false; };
     if (!t.structure) return fail("not a structure");
-    if (rules_.mech.power && t.mech.needsPower && !mechPowered(sim, player, centre)) return fail("needs a power field");   // agent-mech
+    if (rules_->mech.power && t.mech.needsPower && !mechPowered(sim, player, centre)) return fail("needs a power field");   // agent-mech
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
@@ -1060,30 +1061,30 @@ bool GameCore::canPlace(Simulation& sim, uint8_t player, uint16_t type, Vec3 cen
             if (t.terrainReq == TerrainReq::Creep && !g.creep[i]) return fail("needs creep");
         }
     if (player != 0 && player < sideEconomySlots(w)) {
-        if (rules_.buildRadius > 0) {
+        if (rules_->buildRadius > 0) {
             bool hasBase = false, near = false;
             w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
                 if (o.player != player) return;
-                const UnitType& ut = rules_.types[u.type];
+                const UnitType& ut = rules_->types[u.type];
                 if (!ut.structure || !ut.extendsBase) return;
                 hasBase = true;
-                if (dist2D(tr.pos, centre) <= Real::fromInt(rules_.buildRadius) + ut.radius + t.radius) near = true;
+                if (dist2D(tr.pos, centre) <= Real::fromInt(rules_->buildRadius) + ut.radius + t.radius) near = true;
             });
             if (hasBase && !near) return fail("too far from base");
         }
         if (t.needsField >= 0 && !inField(sim, player, t.needsField, centre, t)) return fail("needs power field");
-        if (rules_.regions.enabled && rules_.regions.buildOnlyOwned && gs.regionCount > 0) {
+        if (rules_->regions.enabled && rules_->regions.buildOnlyOwned && gs.regionCount > 0) {
             int ri = regionAt(sim, centre);
             if (ri < 0 || gs.regionOwner[size_t(ri)] != player) return fail("region not owned");
         }
-        if (rules_.territory.enabled && rules_.territory.buildOnlyOwned)
+        if (rules_->territory.enabled && rules_->territory.buildOnlyOwned)
             for (int y = y0; y < y0 + t.footprintH; ++y)
                 for (int x = x0; x < x0 + t.footprintW; ++x)
                     if (g.territory[size_t(g.index(x, y))] != player) return fail("territory not owned");
     }
     bool clear = true;
     w.each<Unit, Transform, Mobile>([&](Entity e, Unit& u, Transform& tr, Mobile&) {
-        if (e == ignore || (u.flags & kUnitOffMap) || !(rules_.types[u.type].layer & (kLayerGround | kLayerSandOnly))) return;
+        if (e == ignore || (u.flags & kUnitOffMap) || !(rules_->types[u.type].layer & (kLayerGround | kLayerSandOnly))) return;
         int cx, cy; g.cellXY(tr.pos, cx, cy);
         if (cx >= x0 && cx < x0 + t.footprintW && cy >= y0 && cy < y0 + t.footprintH) {
             // own units step aside (they will be pushed); enemies block
@@ -1119,9 +1120,9 @@ Real GameCore::contactDistance(Simulation& sim, Entity a, Entity b) {
     auto* ta = w.tryGet<Transform>(a);
     auto* tb = w.tryGet<Transform>(b);
     if (!ta || !tb) return Real::fromInt(1 << 20);
-    const UnitType& A = rules_.types[w.get<Unit>(a).type];
-    const UnitType& B = rules_.types[w.get<Unit>(b).type];
-    if (rules_.mech.altitude && (A.mech.altMax > Real{} || B.mech.altMax > Real{})) return mechContact3D(sim, a, b);   // agent-mech SP: 3D flight
+    const UnitType& A = rules_->types[w.get<Unit>(a).type];
+    const UnitType& B = rules_->types[w.get<Unit>(b).type];
+    if (rules_->mech.altitude && (A.mech.altMax > Real{} || B.mech.altMax > Real{})) return mechContact3D(sim, a, b);   // agent-mech SP: 3D flight
     if (B.structure && Surface::onSphere(tb->pos)) // planets: footprint as a disc of its half extent
         return fxMax(dist2D(ta->pos, tb->pos) - A.radius - Real::fromInt(std::min(B.footprintW, B.footprintH)) / 2, Real{});
     if (B.structure) {
@@ -1185,7 +1186,7 @@ Vec3 GameCore::freeSpotNear(Simulation& sim, Entity s, uint8_t layer, const Vec3
 
 Entity GameCore::placeStructure(Simulation& sim, uint8_t player, uint16_t type, Vec3 centre, Entity builder, bool complete) {
     World& w = sim.world();
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     centre = snapToFootprint(t, centre, surface(sim));
     // take over a resource node (refinery on a geyser): remember it, remove the node
     Real inherited{};
@@ -1209,9 +1210,9 @@ Entity GameCore::placeStructure(Simulation& sim, uint8_t player, uint16_t type, 
     if (!complete) {
         auto& c = w.get<Construction>(s);
         c.builder = builder;
-        c.paid = rules_.costModel == CostModel::Upfront ? kOne : Real{};
+        c.paid = rules_->costModel == CostModel::Upfront ? kOne : Real{};
         if (builder.valid() && w.alive(builder)) {
-            BuildMode bm = rules_.types[w.get<Unit>(builder).type].buildMode;
+            BuildMode bm = rules_->types[w.get<Unit>(builder).type].buildMode;
             c.selfBuild = bm != BuildMode::Walk;
         } else c.selfBuild = true;
     }
@@ -1322,7 +1323,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
 
     if (cmd.type == kCmdSend && hypnotisedSend(sim, cmd)) return;   // send out of a hypnotised garrison
     std::vector<Entity> sel;
-    if (cmd.type == kCmdSend && rules_.advancedEffects && hypnoticSend(sim, cmd)) return;   // a hypnotised garrison (SkillObjects.cpp)
+    if (cmd.type == kCmdSend && rules_->advancedEffects && hypnoticSend(sim, cmd)) return;   // a hypnotised garrison (SkillObjects.cpp)
     for (Entity e : cmd.units) {
         auto* o = w.tryGet<Owner>(e);
         auto* u = w.tryGet<Unit>(e);
@@ -1341,32 +1342,32 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     // Fog memory (FogMemory.cpp): an attack / smart order on an object the player only remembers goes to its record,
     // never to the live position (which the player does not know).
     const FogMemoryRecord* remembered = nullptr;
-    if (rules_.fog.memory && cmd.target.valid() && (cmd.type == kCmdAttack || cmd.type == kCmdSmart) &&
+    if (rules_->fog.memory && cmd.target.valid() && (cmd.type == kCmdAttack || cmd.type == kCmdSmart) &&
         !targetInSight(sim, cmd.player, cmd.target))
         if ((remembered = rememberedObject(sim, cmd.player, cmd.target))) target = remembered->pos;
     // attack-move of a group: spread into an arc facing the goal, flanks ahead (they wrap around the enemy)
     std::vector<std::pair<Entity, Vec3>> arc;
     // big groups to one point share a flow field (rules movement.flowField.minGroup); no arc for them
     // (agent-mech BA "flowFields": an attack-move of more than 24 forms a block of rows instead, each to its own point)
-    const bool armyBlock = rules_.mech.armyBlock && cmd.type == kCmdAttack && !w.alive(cmd.target) && movers > 24;
-    const bool flowGroup = rules_.movement.flow.minGroup > 0 && movers >= rules_.movement.flow.minGroup && !armyBlock &&
+    const bool armyBlock = rules_->mech.armyBlock && cmd.type == kCmdAttack && !w.alive(cmd.target) && movers > 24;
+    const bool flowGroup = rules_->movement.flow.minGroup > 0 && movers >= rules_->movement.flow.minGroup && !armyBlock &&
                            (cmd.type == kCmdMove || cmd.type == kCmdAttack || cmd.type == kCmdPatrol || cmd.type == kCmdSmart);
     // magic box (rules movement.magicBox): a compact group ordered to a point outside itself keeps its
     // shape - every unit goes to the goal plus its offset from the group centre. A spread group, or a goal inside the
     // group, converges as before. Ground and air are boxed separately; flow-field groups keep the shared field.
     std::vector<std::pair<Entity, Vec3>> boxed;
-    if (rules_.movement.magicBox > Real{} && movers >= 2 && !flowGroup && !armyBlock && !w.alive(cmd.target) &&
+    if (rules_->movement.magicBox > Real{} && movers >= 2 && !flowGroup && !armyBlock && !w.alive(cmd.target) &&
         (cmd.type == kCmdMove || cmd.type == kCmdAttack)) {
         for (int air = 0; air < 2; ++air) {
             std::vector<Entity> ms;
             Vec3 c{};
             for (Entity e : sel)
-                if (w.has<Mobile>(e) && ((rules_.types[w.get<Unit>(e).type].layer & kLayerAir) != 0) == (air != 0)) { ms.push_back(e); c += w.get<Transform>(e).pos; }
+                if (w.has<Mobile>(e) && ((rules_->types[w.get<Unit>(e).type].layer & kLayerAir) != 0) == (air != 0)) { ms.push_back(e); c += w.get<Transform>(e).pos; }
             if (ms.size() < 2) continue;
             c = flat(c / Real::fromInt(int64_t(ms.size())));
             Real spread{};
             for (Entity e : ms) spread = fxMax(spread, dist2D(w.get<Transform>(e).pos, c));
-            if (spread > rules_.movement.magicBox || dist2D(target, c) <= spread) continue;
+            if (spread > rules_->movement.magicBox || dist2D(target, c) <= spread) continue;
             for (Entity e : ms) boxed.push_back({e, flat(target + (w.get<Transform>(e).pos - c))});
         }
     }
@@ -1374,7 +1375,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
         Vec3 c{};
         Real maxR{};
         std::vector<Entity> ms;
-        for (Entity e : sel) if (w.has<Mobile>(e)) { ms.push_back(e); c += w.get<Transform>(e).pos; maxR = fxMax(maxR, rules_.types[w.get<Unit>(e).type].radius); }
+        for (Entity e : sel) if (w.has<Mobile>(e)) { ms.push_back(e); c += w.get<Transform>(e).pos; maxR = fxMax(maxR, rules_->types[w.get<Unit>(e).type].radius); }
         c = c / Real::fromInt(int64_t(ms.size()));
         Vec3 dir = flat(target - c);
         Real dl = dir.length();
@@ -1400,17 +1401,17 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
 
     for (Entity e : sel) {
         if (!w.alive(e)) continue;
-        const UnitType& t = rules_.types[w.get<Unit>(e).type];
+        const UnitType& t = rules_->types[w.get<Unit>(e).type];
         Order o;
         o.point = flat(target);
         o.target = w.alive(cmd.target) ? cmd.target : kNullEntity;
         // fog memory: a target the player only remembers (out of sight, maybe gone) is aimed at its record
         if (remembered) { o.target = cmd.target; o.remembered = true; o.point = remembered->pos; }
         o.flow = flowGroup && !(t.layer & kLayerAir);
-        if (o.flow && rules_.movement.flow.minCells > 0) {   // short trips keep A*
+        if (o.flow && rules_->movement.flow.minCells > 0) {   // short trips keep A*
             const MapGrid& g = state(sim).grid;
             const Vec3 p = w.get<Transform>(e).pos;
-            o.flow = std::max(std::abs(g.cellX(p.x) - g.cellX(target.x)), std::abs(g.cellY(p.z) - g.cellY(target.z))) >= rules_.movement.flow.minCells;
+            o.flow = std::max(std::abs(g.cellX(p.x) - g.cellX(target.x)), std::abs(g.cellY(p.z) - g.cellY(target.z))) >= rules_->movement.flow.minCells;
         }
         switch (cmd.type) {
         case kCmdMove:
@@ -1446,7 +1447,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             else { o.type = OrderType::Gather; o.target = kNullEntity; o.param = -1; issue(sim, e, o, queue); } // field at point
             break;
         case kCmdBuild: {
-            if (cmd.param < 0 || size_t(cmd.param) >= rules_.types.size()) break;
+            if (cmd.param < 0 || size_t(cmd.param) >= rules_->types.size()) break;
             uint16_t bt = uint16_t(cmd.param);
             if (std::find(t.builds.begin(), t.builds.end(), bt) == t.builds.end()) break;
             if (!canTrain(sim, cmd.player, bt)) break;
@@ -1457,38 +1458,38 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
         }
         case kCmdTrain: {
             auto* prod = w.tryGet<Production>(e);
-            if (!prod || cmd.param < 0 || size_t(cmd.param) >= rules_.types.size()) break;
+            if (!prod || cmd.param < 0 || size_t(cmd.param) >= rules_->types.size()) break;
             uint16_t ut = uint16_t(cmd.param);
             if (std::find(t.produces.begin(), t.produces.end(), ut) == t.produces.end()) break;
-            if (!canTrain(sim, cmd.player, ut) || int(prod->queue.size()) >= rules_.maxQueue) break;
+            if (!canTrain(sim, cmd.player, ut) || int(prod->queue.size()) >= rules_->maxQueue) break;
             if (script_ && (script_->hooks() & ScriptEngine::kHookTrain) && !script_->allowTrain(sim, cmd.player, ut, e)) break;   // can_train
-            if (prod->ready != kNoType && rules_.types[ut].structure) break; // place the finished one first
+            if (prod->ready != kNoType && rules_->types[ut].structure) break; // place the finished one first
             if (t.chargesMax > 0 && prod->charges <= 0) break;
-            const bool warp = (cmd.flags & kCmdAtPoint) && t.warpField >= 0 && !rules_.types[ut].structure && rules_.types[ut].trainFrom == kNoType;
-            if (warp && (rules_.costModel != CostModel::Upfront || !inField(sim, cmd.player, t.warpField, flat(cmd.point), rules_.types[ut]) ||
-                         !state(sim).grid.passableAt(cmd.point, rules_.types[ut].layer) || !isVisible(sim, cmd.player, cmd.point))) break;
+            const bool warp = (cmd.flags & kCmdAtPoint) && t.warpField >= 0 && !rules_->types[ut].structure && rules_->types[ut].trainFrom == kNoType;
+            if (warp && (rules_->costModel != CostModel::Upfront || !inField(sim, cmd.player, t.warpField, flat(cmd.point), rules_->types[ut]) ||
+                         !state(sim).grid.passableAt(cmd.point, rules_->types[ut].layer) || !isVisible(sim, cmd.player, cmd.point))) break;
             Entity recruit;
-            if (rules_.types[ut].trainFrom != kNoType) {
+            if (rules_->types[ut].trainFrom != kNoType) {
                 // made from an idle own unit standing near the producer (recruit + goods)
                 Vec3 at = w.get<Transform>(e).pos;
                 w.each<Unit, Owner, Transform>([&](Entity r, Unit& ru, Owner& ro, Transform& rt) {
-                    if (recruit.valid() || ro.player != cmd.player || ru.type != rules_.types[ut].trainFrom || ru.hp <= Real{} || (ru.flags & (kUnitInHand | kUnitPossessed))) return;
+                    if (recruit.valid() || ro.player != cmd.player || ru.type != rules_->types[ut].trainFrom || ru.hp <= Real{} || (ru.flags & (kUnitInHand | kUnitPossessed))) return;
                     if (auto* ord = w.tryGet<Orders>(r); ord && !ord->queue.empty()) return;
                     if (dist2D(rt.pos, at) <= Real::fromInt(15)) recruit = r;
                 });
                 if (!recruit.valid()) break;
             }
             Real timeMult = kOne;
-            const std::vector<Amount> tcost = rules_.originals ? trainCost(sim, cmd.player, ut, &timeMult) : rules_.types[ut].cost;
-            if (rules_.costModel == CostModel::Upfront && !pay(sim, cmd.player, tcost, rules_.types[ut].supplyUsed)) break;
+            const std::vector<Amount> tcost = rules_->originals ? trainCost(sim, cmd.player, ut, &timeMult) : rules_->types[ut].cost;
+            if (rules_->costModel == CostModel::Upfront && !pay(sim, cmd.player, tcost, rules_->types[ut].supplyUsed)) break;
             if (recruit.valid()) { Unit& ru = w.get<Unit>(recruit); ru.hp = Real{}; ru.flags |= kUnitSilent; }
-            if (rules_.costModel == CostModel::Progressive && !canAfford(sim, cmd.player, {}, rules_.types[ut].supplyUsed)) {
+            if (rules_->costModel == CostModel::Progressive && !canAfford(sim, cmd.player, {}, rules_->types[ut].supplyUsed)) {
                 sim.emit({kEvNotEnough, cmd.player, kNullEntity, kNullEntity, 255, {}});
                 break;
             }
             if (t.chargesMax > 0) --prod->charges;
             if (warp) {   // warp-in (type warpIn): the unit appears at the point and finishes there in warpIn.time
-                const UnitType& nt = rules_.types[ut];
+                const UnitType& nt = rules_->types[ut];
                 Entity s = spawn(sim, ut, cmd.player, flat(cmd.point), true);
                 auto& c = w.get<Construction>(s);
                 c.selfBuild = true;
@@ -1506,18 +1507,18 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
         }
         case kCmdResearch: {
             auto* prod = w.tryGet<Production>(e);
-            if (!prod || cmd.param < 0 || size_t(cmd.param) >= rules_.techs.size()) break;
+            if (!prod || cmd.param < 0 || size_t(cmd.param) >= rules_->techs.size()) break;
             uint16_t k = uint16_t(cmd.param);
             if (std::find(t.researches.begin(), t.researches.end(), k) == t.researches.end()) break;
             auto& eco = sideEconomy(sim.world(), cmd.player);
-            if (int(eco.researched[k]) >= rules_.techs[k].levels || eco.researching[k] || !requirementsMet(sim, cmd.player, rules_.techs[k].requires_)) break;
-            if (rules_.techs[k].requiresAnyCount > 0) {   // ages: N different buildings of the previous age
+            if (int(eco.researched[k]) >= rules_->techs[k].levels || eco.researching[k] || !requirementsMet(sim, cmd.player, rules_->techs[k].requires_)) break;
+            if (rules_->techs[k].requiresAnyCount > 0) {   // ages: N different buildings of the previous age
                 int have = 0;
-                for (uint16_t ty : rules_.techs[k].requiresAny) if (eco.typeCount[ty] > 0) ++have;
-                if (have < rules_.techs[k].requiresAnyCount) break;
+                for (uint16_t ty : rules_->techs[k].requiresAny) if (eco.typeCount[ty] > 0) ++have;
+                if (have < rules_->techs[k].requiresAnyCount) break;
             }
-            if (int(prod->queue.size()) >= rules_.maxQueue) break;
-            if (rules_.costModel == CostModel::Upfront && !pay(sim, cmd.player, techCost(sim, cmd.player, k), {})) break;
+            if (int(prod->queue.size()) >= rules_->maxQueue) break;
+            if (rules_->costModel == CostModel::Upfront && !pay(sim, cmd.player, techCost(sim, cmd.player, k), {})) break;
             eco.researching[k] = 1;
             prod->queue.push_back({~int32_t(k), Real{}, Real{}});
             break;
@@ -1535,9 +1536,9 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             if (!prod || prod->queue.empty()) break;
             size_t slot = cmd.param < 0 || size_t(cmd.param) >= prod->queue.size() ? prod->queue.size() - 1 : size_t(cmd.param);
             ProdItem it = prod->queue[slot];
-            const std::vector<Amount> cost = it.item >= 0 ? (rules_.originals && !it.upgrade ? trainCost(sim, cmd.player, uint16_t(it.item)) : rules_.types[size_t(it.item)].cost)
+            const std::vector<Amount> cost = it.item >= 0 ? (rules_->originals && !it.upgrade ? trainCost(sim, cmd.player, uint16_t(it.item)) : rules_->types[size_t(it.item)].cost)
                                                           : techCost(sim, cmd.player, uint16_t(~it.item));
-            refund(sim, cmd.player, cost, rules_.costModel == CostModel::Upfront ? kOne : it.paid);
+            refund(sim, cmd.player, cost, rules_->costModel == CostModel::Upfront ? kOne : it.paid);
             if (it.item >= 0) sideEconomy(sim.world(), cmd.player).typeCountAll[size_t(it.item)]--;
             else sideEconomy(sim.world(), cmd.player).researching[size_t(~it.item)] = 0;
             if (t.chargesMax > 0) prod->charges = std::min(t.chargesMax, prod->charges + 1);
@@ -1545,27 +1546,27 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             break;
         }
         case kCmdUpgrade: {
-            if (cmd.param < 0 || size_t(cmd.param) >= rules_.types.size()) break;
+            if (cmd.param < 0 || size_t(cmd.param) >= rules_->types.size()) break;
             uint16_t ut = uint16_t(cmd.param);
             if (std::find(t.upgrades.begin(), t.upgrades.end(), ut) == t.upgrades.end()) break;
-            if (!requirementsMet(sim, cmd.player, rules_.types[ut].requires_)) break;
+            if (!requirementsMet(sim, cmd.player, rules_->types[ut].requires_)) break;
             if (!w.has<Production>(e)) w.add<Production>(e);
             auto& prod = w.get<Production>(e);
             bool busy = false;
             for (auto& it : prod.queue) if (it.upgrade) busy = true;
-            if (busy || int(prod.queue.size()) >= rules_.maxQueue) break;
+            if (busy || int(prod.queue.size()) >= rules_->maxQueue) break;
             Real nativeCost = kOne, nativeTime = kOne;   // NativeModule::upgradeOrder: another type, cost / time factors
             if ((native_.hooks() & kNativeHookUpgrade) &&
-                (!native_.upgradeOrder(*this, sim, e, cmd.player, ut, nativeCost, nativeTime) || ut >= rules_.types.size() ||
-                 rules_.types[ut].structure != t.structure || nativeCost < Real{} || nativeTime < Real{})) break;
-            std::vector<Amount> ucost = rules_.types[ut].cost;
-            if (rules_.advancedEffects) { Real mult = stat(sim, e, Stat::UpgradeCost); for (auto& c : ucost) c.value = c.value * mult; }
+                (!native_.upgradeOrder(*this, sim, e, cmd.player, ut, nativeCost, nativeTime) || ut >= rules_->types.size() ||
+                 rules_->types[ut].structure != t.structure || nativeCost < Real{} || nativeTime < Real{})) break;
+            std::vector<Amount> ucost = rules_->types[ut].cost;
+            if (rules_->advancedEffects) { Real mult = stat(sim, e, Stat::UpgradeCost); for (auto& c : ucost) c.value = c.value * mult; }
             for (auto& c : ucost) c.value = c.value * nativeCost;
             // garrisons: upgrades and conversions are paid with units of the garrison
-            const int ug = nativeCost == kOne ? rules_.types[ut].upgradeGarrison : int((nativeCost * int64_t(rules_.types[ut].upgradeGarrison) + Real::fromRatio(1, 2)).floorInt());
+            const int ug = nativeCost == kOne ? rules_->types[ut].upgradeGarrison : int((nativeCost * int64_t(rules_->types[ut].upgradeGarrison) + Real::fromRatio(1, 2)).floorInt());
             auto* ugar = ug > 0 ? w.tryGet<Garrison>(e) : nullptr;
             if (ug > 0 && (!ugar || ugar->count < ug)) break;
-            if (rules_.costModel == CostModel::Upfront && !pay(sim, cmd.player, ucost, {})) break;
+            if (rules_->costModel == CostModel::Upfront && !pay(sim, cmd.player, ucost, {})) break;
             if (ugar) ugar->count -= ug;
             prod.queue.push_back({int32_t(ut), Real{}, Real{}, true, nativeTime});
             break;
@@ -1613,7 +1614,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             bool near = false;
             Vec3 p = w.get<Transform>(e).pos;
             w.each<Unit, Owner, Transform>([&](Entity, Unit& su, Owner& so, Transform& st) {
-                if (so.player != cmd.player || !rules_.types[su.type].structure) return;
+                if (so.player != cmd.player || !rules_->types[su.type].structure) return;
                 if (dist2D(st.pos, p) < Real::fromInt(14)) near = true;
             });
             if (!near || !pay(sim, cmd.player, t.reinforceCost, {})) break;
@@ -1634,10 +1635,10 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             Entity tg = o.target;
             if (tg.valid()) {
                 uint8_t towner = w.get<Owner>(tg).player;
-                const UnitType& tt = rules_.types[w.get<Unit>(tg).type];
+                const UnitType& tt = rules_->types[w.get<Unit>(tg).type];
                 auto* cargo = w.tryGet<Cargo>(e);
                 if (t.entersGarrison && w.has<Garrison>(tg)) { o.type = OrderType::Enter; issue(sim, e, o, queue); break; }
-                if (rules_.originals && canCrew(sim, e, tg)) { o.type = OrderType::Enter; issue(sim, e, o, queue); break; }  // man an empty vehicle (Z)
+                if (rules_->originals && canCrew(sim, e, tg)) { o.type = OrderType::Enter; issue(sim, e, o, queue); break; }  // man an empty vehicle (Z)
                 if (hostile(sim, cmd.player, towner) && !t.weapons.empty()) { o.type = OrderType::Attack; issue(sim, e, o, queue); break; }
                 if (auto* rs = w.tryGet<ResourceStock>(tg)) {
                     bool can = false;
@@ -1666,33 +1667,33 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             break;
         }
         case kCmdLearn:
-            if (rules_.heroes.skills) applyLearn(sim, e, int(cmd.param));
+            if (rules_->heroes.skills) applyLearn(sim, e, int(cmd.param));
             break;
         case kCmdSend: {
             auto* g = w.tryGet<Garrison>(e);
             if (!g || !w.alive(cmd.target) || cmd.target == e || !w.has<Garrison>(cmd.target) || t.spawnUnit == kNoType) break;
-            if (rules_.advancedEffects && (statusFlags(sim, e) & kStLock)) break;   // locked: can't send
+            if (rules_->advancedEffects && (statusFlags(sim, e) & kStLock)) break;   // locked: can't send
             if (native_.has(kHookSend) && !native_.allowSend(*this, sim, e, cmd.target)) break;   // native modules (kHookSend)
             if (!canSend(sim, e, cmd.target)) break;   // authored routes: no route, no send
-            if (rules_.advancedEffects && skillSend(sim, e, cmd.target, cmd.player)) break;   // teleport (SkillObjects.cpp)
+            if (rules_->advancedEffects && skillSend(sim, e, cmd.target, cmd.player)) break;   // teleport (SkillObjects.cpp)
             const int sendable = std::max(0, g->count - t.garrisonKeep);   // garrisonKeep soldiers stay home
             // param < 0: exactly -param units (exact unit counts of a controller); else a percent
             int n = cmd.param < 0 ? int(std::min<int64_t>(sendable, -cmd.param))
                                   : int(int64_t(sendable) * std::clamp<int64_t>(cmd.param, 1, 100) / 100);
             if (n <= 0 && sendable > 0) n = 1;
             if (n <= 0 && t.garrisonKeep > 0) break;
-            if (rules_.routes.groups) {   // row groups: units leave row by row and are paid when they leave (Routes.cpp)
+            if (rules_->routes.groups) {   // row groups: units leave row by row and are paid when they leave (Routes.cpp)
                 if (n <= 0) break;
                 sendAlongRoute(sim, e, cmd.target, cmd.player, n);
                 uint8_t to = w.get<Owner>(cmd.target).player;
-                if (rules_.advancedEffects && to < sideEconomySlots(sim.world()) && to != cmd.player && (sideEconomy(sim.world(), to).statusFlags & kStAlert))
+                if (rules_->advancedEffects && to < sideEconomySlots(sim.world()) && to != cmd.player && (sideEconomy(sim.world(), to).statusFlags & kStAlert))
                     sim.emit({kEvAlert, to, e, cmd.target, n, w.get<Transform>(cmd.target).pos});
                 break;
             }
             g->count -= n;
             g->pendingOut += n;
             g->pendingTarget = cmd.target;
-            if (rules_.advancedEffects) {
+            if (rules_->advancedEffects) {
                 g->pendingGroup = gs.nextGroupId++;
                 uint8_t to = w.get<Owner>(cmd.target).player;
                 if (to < sideEconomySlots(sim.world()) && to != cmd.player && (sideEconomy(sim.world(), to).statusFlags & kStAlert))
@@ -1708,9 +1709,9 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
 // ================================================================= lane battler helpers
 
 std::vector<Amount> GameCore::autoBuildCost(Simulation& sim, uint8_t player, uint16_t type) const {
-    std::vector<Amount> cost = rules_.autoBuildCost.empty() ? rules_.types[type].cost : rules_.autoBuildCost;
+    std::vector<Amount> cost = rules_->autoBuildCost.empty() ? rules_->types[type].cost : rules_->autoBuildCost;
     int built = player < game::sideCount<game::SideAutoBuilt>(sim.world()) ? game::sideOf<game::SideAutoBuilt>(sim.world(), player).count : 0;
-    for (auto& c : cost) c.value = c.value + c.value * rules_.autoBuildGrowth * built;
+    for (auto& c : cost) c.value = c.value + c.value * rules_->autoBuildGrowth * built;
     return cost;
 }
 
@@ -1720,25 +1721,25 @@ bool GameCore::findAutoSpot(Simulation& sim, uint8_t player, uint16_t type, Vec3
     Entity anchor;
     bool anchorKey = false;
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        if (o.player != player || !rules_.types[u.type].structure) return;
-        bool k = rules_.types[u.type].key;
+        if (o.player != player || !rules_->types[u.type].structure) return;
+        bool k = rules_->types[u.type].key;
         if (!anchor.valid() || (k && !anchorKey) || (k == anchorKey && e.index < anchor.index)) { anchor = e; anchorKey = k; }
     });
     if (!anchor.valid()) return false;
     Vec3 c = w.get<Transform>(anchor).pos;
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     // prefer the side of the base facing away from the nearest enemy key/structure (keep the lane clear)
     Vec3 enemy = c;
     Real best = Real::fromInt(1 << 20);
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-        if (!hostile(sim, player, o.player) || o.player == kHostileNeutral || !rules_.types[u.type].structure) return;
+        if (!hostile(sim, player, o.player) || o.player == kHostileNeutral || !rules_->types[u.type].structure) return;
         Real d = dist2D(tr.pos, c);
         if (d < best) { best = d; enemy = tr.pos; }
     });
     Vec2 away = state(sim).surface ? (bodyOf(sim, enemy) == bodyOf(sim, c) ? state(sim).surface->toPlane(c, c - enemy).xz() : Vec2{}) : (c - enemy).xz();
     Real al = away.length();
     if (al > Real{}) away = away / al;
-    const int R = std::max(6, rules_.buildRadius > 0 ? rules_.buildRadius : 12);
+    const int R = std::max(6, rules_->buildRadius > 0 ? rules_->buildRadius : 12);
     Real bestScore = Real::fromInt(1 << 20);
     bool found = false;
     int cx, cy; state(sim).grid.cellXY(c, cx, cy);
@@ -1760,7 +1761,7 @@ bool GameCore::findAutoSpot(Simulation& sim, uint8_t player, uint16_t type, Vec3
             if (!canPlace(sim, player, type, p)) continue;
             Vec2 d = S ? S->toPlane(c, p - c).xz() : (p - c).xz();
             Real score = d.length() - d.dot(away) / 2;     // close to the core, behind it
-            if (rules_.fidelity) { Real fs = spotScoreFidelity(sim, player, type, x0, y0, d, away); if (fs >= Real::fromInt(1 << 19)) continue; score += fs; }
+            if (rules_->fidelity) { Real fs = spotScoreFidelity(sim, player, type, x0, y0, d, away); if (fs >= Real::fromInt(1 << 19)) continue; score += fs; }
             if (score < bestScore) { bestScore = score; out = p; found = true; }
         }
     return found;
@@ -1768,14 +1769,14 @@ bool GameCore::findAutoSpot(Simulation& sim, uint8_t player, uint16_t type, Vec3
 
 uint32_t GameCore::ticksUntilWave(Simulation& sim) const {
     auto* gs = sim.world().resource<GameState>();
-    if (rules_.waveClock <= Real{}) return 0;
+    if (rules_->waveClock <= Real{}) return 0;
     return gs->nextWaveTick > sim.tick() ? gs->nextWaveTick - sim.tick() : 0;
 }
 
 // ================================================================= hashing / result
 
 bool GameCore::castPlayerAbilityFree(Simulation& sim, uint8_t player, int index, Vec3 point, Entity target) {
-    if (player == 0 || player >= sideEconomySlots(sim.world()) || index < 0 || size_t(index) >= rules_.playerAbilities.size()) return false;
+    if (player == 0 || player >= sideEconomySlots(sim.world()) || index < 0 || size_t(index) >= rules_->playerAbilities.size()) return false;
     const PlayerAbilityDef& a = playerAbilityFor(sim, player, index);
     EffectCtx ctx;
     ctx.owner = player; ctx.point = flat(point); ctx.origin = ctx.point; ctx.target = target;
@@ -1818,7 +1819,7 @@ void GameCore::freezeOutcome(Simulation& sim) {
         uint32_t units = 0, structures = 0;
         w.each<Unit, Owner>([&](Entity, Unit& u, Owner& ow) {
             if (ow.player != p.slot || u.hp <= Real{}) return;
-            (rules_.types[u.type].structure ? structures : units) += 1;
+            (rules_->types[u.type].structure ? structures : units) += 1;
         });
         b.push_back(p.slot); b.push_back(p.team); b.push_back(p.alive ? 1 : 0);
         u16(std::min<uint32_t>(units, 0xFFFF)); u16(std::min<uint32_t>(structures, 0xFFFF));
@@ -1862,7 +1863,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     for (auto t : gs.score) h.fx(t);
     h.section("game.variables");
     for (auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
-    if (rules_.fog.memory) {   // fog memory (FogMemory.cpp); absent from the hash of matches without it
+    if (rules_->fog.memory) {   // fog memory (FogMemory.cpp); absent from the hash of matches without it
         h.section("game.fogMemory");
         for (size_t p = 0; p < sideCount<SideFogMemory>(w); ++p) {
             const auto& mem = sideOf<SideFogMemory>(w, p).records;
@@ -1871,21 +1872,21 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         }
     }
     h.section("game.dungeon");
-    if (rules_.dungeon) hashDungeon(sim, h);
+    if (rules_->dungeon) hashDungeon(sim, h);
     h.section("game.routes");
     hashRoutes(sim, h);   // authored routes / row groups / screen (only on maps / rules that use them)
     h.section("game.settlers");
-    if (rules_.settlers) hashSettlers(sim, h);
+    if (rules_->settlers) hashSettlers(sim, h);
     h.section("game.effects");
-    if (rules_.advancedEffects) hashEffects(sim, h);
+    if (rules_->advancedEffects) hashEffects(sim, h);
     h.section("game.originals");
-    if (rules_.originals) hashOriginals(sim, h);
+    if (rules_->originals) hashOriginals(sim, h);
     h.section("game.fidelity");
-    if (rules_.fidelity) hashFidelity(sim, h);
+    if (rules_->fidelity) hashFidelity(sim, h);
     h.section("game.modes");
     if (modes_.any) hashModes(sim, h);   // match modes only (Modes.cpp)
     h.section("game.lanes");
-    if (rules_.lanes.enabled) {
+    if (rules_->lanes.enabled) {
         h.u32(gs.laneSignature); h.u32(uint32_t(gs.lanes.size()));
         for (auto& l : gs.lanes) { h.u32(uint32_t(l.points.size())); if (!l.points.empty()) h.v3(l.points[l.points.size() / 2]); }
         w.each<LaneWalker>([&](Entity e, LaneWalker& lw) { h.u64(e.packed()); h.i32(lw.lane); h.u32(lw.pos); h.u32(lw.reverse); });
@@ -1895,7 +1896,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     for (auto e : gs.trig.enabled) h.u32(e);
     h.u32(gs.nextWaveTick);
     h.section("game.paths");
-    if (rules_.movement.asyncPaths) {   // async unit paths only: every other game keeps its exact checksums
+    if (rules_->movement.asyncPaths) {   // async unit paths only: every other game keeps its exact checksums
         h.u32(gs.pathSeq);
         w.each<Mobile>([&](Entity e, Mobile& m) { if (m.pathWait) { h.u64(e.packed()); h.u32(m.pathWait); h.u32(m.pathWaitTick); } });
     }
@@ -1908,7 +1909,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     if (w.count<ScriptStats>()) w.each<ScriptStats>([&](Entity e, ScriptStats& d) { h.u64(e.packed()); for (auto& x : d.list) { h.u32(x.stat); h.fx(x.base); } });   // game.data
     h.section("game.terrain");
     if (gs.grid.hf) { // only heightfield games: every other game keeps its exact checksums
-        h.u32(uint32_t(rules_.terrain.model)); h.u32(uint32_t(gs.grid.corner.size()));
+        h.u32(uint32_t(rules_->terrain.model)); h.u32(uint32_t(gs.grid.corner.size()));
         for (size_t i = 0; i < gs.grid.corner.size(); i += 13) h.i32(gs.grid.corner[i]);
     }
     h.section("game.surface");
@@ -1925,7 +1926,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         if (auto* c = w.tryGet<Combat>(e)) {
             h.label("Combat");
             h.u64(c->target.packed()); h.i32(c->slot); h.u64(c->slotTarget.packed());
-            const auto& weapons = rules_.types[u.type].weapons;
+            const auto& weapons = rules_->types[u.type].weapons;
             for (size_t i = 0; i < weapons.size() && i < 4; ++i)
                 if (layout != 0 && (weapons[i].preciseCooldown || weapons[i].hasAttackTiming())) {
                     h.u32(uint32_t(i)); h.fx(c->cooldown[i]);
@@ -1945,7 +1946,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         if (mechOn(sim)) { h.label("Mechanics"); hashMech(sim, h, e); }
     });
     h.section("game.modifiers");
-    if (!rules_.modifierGroups.empty()) {
+    if (!rules_->modifierGroups.empty()) {
         h.u32(0x47525031u);
         w.each<Buffs>([&](Entity e, Buffs& buffs) {
             h.u64(e.packed()); h.u32(uint32_t(buffs.list.size())); h.u32(buffs.stunUntil);
@@ -1973,7 +1974,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
             }
         }
         if(p.effList>=0) {
-            const auto& d=rules_.payloads[size_t(p.effList)][size_t(p.effIndex)].delivery;
+            const auto& d=rules_->payloads[size_t(p.effList)][size_t(p.effIndex)].delivery;
             if(d.arc){h.u32(d.arc);h.fx(d.arcHeight);}
         }
         h.u64(e.packed()); h.u64(p.source.packed()); h.u64(p.target.packed()); h.v3(p.aim);

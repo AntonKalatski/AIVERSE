@@ -33,18 +33,18 @@ void GameCore::sysEconomy(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     const Real dt = sim.dt();
-    const size_t nr = rules_.resources.size();
+    const size_t nr = rules_->resources.size();
     for (auto& p : sideEconomies(sim.world())) {
         std::fill(p.income.begin(), p.income.end(), Real{});
         std::fill(p.capProvided.begin(), p.capProvided.end(), Real{});
         std::fill(p.capUsed.begin(), p.capUsed.end(), Real{});
         std::fill(p.typeCount.begin(), p.typeCount.end(), 0);
-        for (size_t r = 0; r < nr; ++r) p.cap[r] = rules_.resources[r].storage;
+        for (size_t r = 0; r < nr; ++r) p.cap[r] = rules_->resources[r].storage;
         p.supplyUsed = Real{};
         p.supplyCap = Real{};
     }
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const bool building = u.flags & kUnitUnderConstruction;
         if (!building && u.hp > Real{}) {
             if (t.regen > Real{} && u.hp < t.maxHp)
@@ -53,13 +53,13 @@ void GameCore::sysEconomy(Simulation& sim) {
             if (t.maxEnergy > Real{})
                 u.energy = lib::mechanics::stepFixedResourceRegeneration(
                     u.energy, t.maxEnergy,
-                    t.energyRegen * (rules_.advancedEffects ? stat(sim, e, Stat::EnergyRegen) : kOne), dt);
+                    t.energyRegen * (rules_->advancedEffects ? stat(sim, e, Stat::EnergyRegen) : kOne), dt);
         }
         if (o.player == 0 || o.player >= sideEconomySlots(w)) return;
         auto& p = sideEconomy(w, o.player);
         p.supplyUsed += t.supplyUsed;
         if (auto* prod = w.tryGet<Production>(e))
-            for (auto& it : prod->queue) if (it.item >= 0 && !it.upgrade) p.supplyUsed += rules_.types[size_t(it.item)].supplyUsed;
+            for (auto& it : prod->queue) if (it.item >= 0 && !it.upgrade) p.supplyUsed += rules_->types[size_t(it.item)].supplyUsed;
         if (building) return;
         p.typeCount[u.type]++;
         // power deficits switch off tagged objects (defences, radar, factories)
@@ -71,31 +71,31 @@ void GameCore::sysEconomy(Simulation& sim) {
         for (auto& a : t.consumes) p.capUsed[a.res] += a.value;
         if (!off) for (auto& a : t.income) p.income[a.res] += mechOn(sim) ? a.value * mechIncomeMult(sim, e) : a.value;
     });
-    if (rules_.dungeon) roomEconomy(sim); // painted rooms add supply, storage, capacity and income per cell
+    if (rules_->dungeon) roomEconomy(sim); // painted rooms add supply, storage, capacity and income per cell
     if (fieldOpsRules(sim.world())) fieldOpsEconomy(sim);   // ambient income: wind, tide (FieldOps.cpp)
-    if (rules_.originals) economyOriginals(sim); // power fields, upkeep per resource / on income, territory income
+    if (rules_->originals) economyOriginals(sim); // power fields, upkeep per resource / on income, territory income
     for (size_t pi = 1; pi < sideEconomySlots(w); ++pi) {
         auto& p = sideEconomy(w, pi);
-        p.supplyCap = fxMin(p.supplyCap, rules_.supplyCap);
+        p.supplyCap = fxMin(p.supplyCap, rules_->supplyCap);
         // upkeep: gathering yields less with a large army
         p.gatherMult = kOne;
-        for (auto& tier : rules_.upkeep) if (p.supplyUsed >= tier.supply) p.gatherMult = tier.gatherMult;
+        for (auto& tier : rules_->upkeep) if (p.supplyUsed >= tier.supply) p.gatherMult = tier.gatherMult;
         // capacity (power): shortage slows production and disables tagged objects
         Real mult = kOne;
         uint64_t disabled = 0;
         for (size_t r = 0; r < nr; ++r) {
-            const ResourceDef& rd = rules_.resources[r];
+            const ResourceDef& rd = rules_->resources[r];
             if (rd.kind == ResourceKind::Capacity) {
                 p.stock[r] = p.capProvided[r] - p.capUsed[r];
                 if (p.capUsed[r] > p.capProvided[r]) { mult = fxMin(mult, rd.deficitProductionMult); disabled |= rd.deficitDisableTags; }
                 continue;
             }
             if (isGood(uint16_t(r))) continue; // goods: income goes through the storehouses (syncStorehouses)
-            if (rules_.advancedEffects) {
+            if (rules_->advancedEffects) {
                 // player regen (mana, morale) and income multipliers from player statuses (freeze regen, blessings)
                 Real regen = (p.statusFlags & kStFreezeRegen) ? Real{} : rd.regen;
                 Real mult = kOne;
-                for (auto& in : p.statuses) for (auto& a : rules_.statuses[in.def].incomeMult) if (a.res == r) mult = mult * a.value;
+                for (auto& in : p.statuses) for (auto& a : rules_->statuses[in.def].incomeMult) if (a.res == r) mult = mult * a.value;
                 p.income[r] = (p.income[r] + regen) * mult;
             }
             p.stock[r] = fxMax(Real{}, p.stock[r] + p.income[r] * dt);
@@ -107,17 +107,17 @@ void GameCore::sysEconomy(Simulation& sim) {
             bool capped = rd.kind == ResourceKind::Flow || rd.capped;
             if (capped && p.cap[r] > Real{}) p.stock[r] = fxMin(p.stock[r], p.cap[r]);
         }
-        if (rules_.regions.productionPerRegion > Real{} && gs.regionCount > 0) {
+        if (rules_->regions.productionPerRegion > Real{} && gs.regionCount > 0) {
             p.regions = 0;
             for (auto o : gs.regionOwner) if (o == pi) ++p.regions;
-            mult = mult * (kOne + rules_.regions.productionPerRegion * std::max(0, p.regions - 1));
+            mult = mult * (kOne + rules_->regions.productionPerRegion * std::max(0, p.regions - 1));
         }
         if ((mult < kOne) != (p.productionMult < kOne) && mult < kOne)
             sim.emit({kEvLowPower, uint8_t(pi), kNullEntity, kNullEntity, 0, {}});
         p.productionMult = mult;
         p.disabledTags = disabled;
     }
-    if (rules_.buildingStorage) syncStorehouses(sim);
+    if (rules_->buildingStorage) syncStorehouses(sim);
 }
 
 // ================================================================= resource fields
@@ -131,12 +131,12 @@ void GameCore::sysFields(Simulation& sim) {
     const Real dt = sim.dt() * int64_t(kEvery);
     // regrowth of existing fields (ore, spice blooms)
     bool anyRegrow = false;
-    for (auto& rd : rules_.resources) if (rd.field && rd.fieldRegrow > Real{}) anyRegrow = true;
+    for (auto& rd : rules_->resources) if (rd.field && rd.fieldRegrow > Real{}) anyRegrow = true;
     if (anyRegrow) {
         for (size_t i = 0; i < g.fieldRes.size(); ++i) {
             int16_t r = g.fieldRes[i];
             if (r < 0) continue;
-            const ResourceDef& rd = rules_.resources[size_t(r)];
+            const ResourceDef& rd = rules_->resources[size_t(r)];
             if (rd.fieldRegrow <= Real{} || g.fieldAmt[i] >= rd.fieldCellMax || g.blocked[i]) continue;
             g.fieldAmt[i] = fxMin(rd.fieldCellMax, g.fieldAmt[i] + rd.fieldRegrow * dt);
             gs.fieldsDirty = true;
@@ -144,9 +144,9 @@ void GameCore::sysFields(Simulation& sim) {
     }
     // spawners grow new field cells around them (ore mines)
     w.each<Unit, Transform>([&](Entity, Unit& u, Transform& tr) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (t.fieldSpawnRes < 0 || (u.flags & kUnitUnderConstruction)) return;
-        const ResourceDef& rd = rules_.resources[size_t(t.fieldSpawnRes)];
+        const ResourceDef& rd = rules_->resources[size_t(t.fieldSpawnRes)];
         int r = t.fieldSpawnRadius;
         int cx, cy; g.cellXY(tr.pos, cx, cy);
         int x = cx + sim.rng().range(-r, r), y = cy + sim.rng().range(-r, r);
@@ -178,7 +178,7 @@ void GameCore::sysProduction(Simulation& sim) {
     struct Done { Entity producer; int32_t item; uint8_t owner; bool upgrade; };
     std::vector<Done> done;
     w.each<Production, Unit, Owner>([&](Entity e, Production& p, Unit& u, Owner& o) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (u.flags & kUnitUnderConstruction) return;
         // larva: charges regenerate up to the maximum
         if (t.chargesMax > 0 && p.charges + int(p.queue.size()) < t.chargesMax) {
@@ -192,16 +192,16 @@ void GameCore::sysProduction(Simulation& sim) {
         for (size_t k = 0; k < n; ++k) {
             ProdItem& it = p.queue[k];
             const bool isTech = it.item < 0;
-            if (!isTech && !it.upgrade && rules_.types[size_t(it.item)].structure && p.ready != kNoType) continue; // place first
-            Real time = isTech ? rules_.techs[size_t(~it.item)].time : rules_.types[size_t(it.item)].buildTime;
-            if (it.upgrade && rules_.advancedEffects) time = time * stat(sim, e, Stat::UpgradeCost);
+            if (!isTech && !it.upgrade && rules_->types[size_t(it.item)].structure && p.ready != kNoType) continue; // place first
+            Real time = isTech ? rules_->techs[size_t(~it.item)].time : rules_->types[size_t(it.item)].buildTime;
+            if (it.upgrade && rules_->advancedEffects) time = time * stat(sim, e, Stat::UpgradeCost);
             time = time * it.timeMult;   // hero revive
-            const std::vector<Amount> cost = isTech ? techCost(sim, o.player, uint16_t(~it.item)) : rules_.types[size_t(it.item)].cost;
+            const std::vector<Amount> cost = isTech ? techCost(sim, o.player, uint16_t(~it.item)) : rules_->types[size_t(it.item)].cost;
             Real step = dt * eco.productionMult * stat(sim, e, Stat::ProductionSpeed) / fxMax(time, Real::fromRatio(1, 10));
             if (fieldOpsRules(sim.world())) step = step * fieldOpsAssistMult(sim, *this, e);   // builders assisting the factory
-            if (rules_.costModel == CostModel::Progressive) {
+            if (rules_->costModel == CostModel::Progressive) {
                 step = fxMin(step, kOne - it.paid);
-                step = payProgressive(rules_, eco, cost, step);
+                step = payProgressive(*rules_, eco, cost, step);
                 it.paid += step;
             }
             it.progress += step;
@@ -224,10 +224,10 @@ void GameCore::sysProduction(Simulation& sim) {
             continue;
         }
         const uint16_t type = uint16_t(d.item);
-        const UnitType& nt = rules_.types[type];
+        const UnitType& nt = rules_->types[type];
         if (d.upgrade) {
             Unit& u = w.get<Unit>(d.producer);
-            const UnitType& ot = rules_.types[u.type];
+            const UnitType& ot = rules_->types[u.type];
             Real frac = u.hp / fxMax(ot.maxHp, kOne);
             eco.typeCountAll[u.type]--;
             eco.typeCountAll[type]++;
@@ -242,7 +242,7 @@ void GameCore::sysProduction(Simulation& sim) {
             u.hp = nt.maxHp * frac;
             ensureTypeComponents(w, d.producer, nt);
             sim.emit({kEvUpgraded, d.owner, d.producer, kNullEntity, type, w.get<Transform>(d.producer).pos});
-            if (rules_.originals) gainOn(sim, d.owner, &ResourceDef::gainUpgrade, kOne);
+            if (rules_->originals) gainOn(sim, d.owner, &ResourceDef::gainUpgrade, kOne);
             continue;
         }
         if (nt.structure) {
@@ -272,7 +272,7 @@ void GameCore::sysProduction(Simulation& sim) {
         if (!sq.reinforcing) return;
         sq.reinforceTimer -= dt;
         if (sq.reinforceTimer > Real{}) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         Real per = stat(sim, e, Stat::MaxHp) / t.members;
         int alive = membersAlive(sim, e);
         u.hp = fxMin(stat(sim, e, Stat::MaxHp), per * (alive + 1));
@@ -292,29 +292,29 @@ void GameCore::sysConstruction(Simulation& sim) {
         const Order& o = ord.queue.front();
         if (o.type != OrderType::Build || o.state != 2 || !w.alive(o.target)) return;
         if (contactDistance(sim, b, o.target) > Real::fromRatio(8, 10)) return;
-        Real pw = rules_.types[bu.type].buildPower;
+        Real pw = rules_->types[bu.type].buildPower;
         for (auto& pr : power) if (pr.first == o.target.packed()) { pr.second += pw; return; }
         power.push_back({o.target.packed(), pw});
     });
     std::vector<Entity> finished;
     w.each<Construction, Unit, Owner>([&](Entity e, Construction& c, Unit& u, Owner& o) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         Real pw = c.selfBuild ? kOne : Real{};
         for (auto& pr : power) if (pr.first == e.packed()) pw += pr.second;
         if (pw <= Real{}) return;
         Real mult = o.player < sideEconomySlots(w) ? sideEconomy(w, o.player).productionMult : kOne;
         Real step = dt * pw * mult / fxMax(t.buildTime, Real::fromRatio(1, 10));
         step = fxMin(step, kOne - c.progress);
-        if (auto* inv = w.tryGet<Inventory>(e); inv && rules_.buildingStorage) {
+        if (auto* inv = w.tryGet<Inventory>(e); inv && rules_->buildingStorage) {
             // settlers: progress can't outrun the delivered materials
             Real frac = kOne;
             for (auto& a : t.cost) if (isGood(a.res) && a.value > Real{}) frac = fxMin(frac, inv->have[a.res] / a.value);
             step = fxMin(step, frac - c.progress);
             if (step <= Real{}) return;
         }
-        if (rules_.costModel == CostModel::Progressive && o.player != 0 && o.player < sideEconomySlots(w)) {
+        if (rules_->costModel == CostModel::Progressive && o.player != 0 && o.player < sideEconomySlots(w)) {
             Real want = fxMin(step, kOne - c.paid);
-            Real got = payProgressive(rules_, sideEconomy(w, o.player), t.cost, want);
+            Real got = payProgressive(*rules_, sideEconomy(w, o.player), t.cost, want);
             c.paid += got;
             step = fxMin(step, c.paid - c.progress);
             if (step <= Real{}) return;
@@ -328,12 +328,12 @@ void GameCore::sysConstruction(Simulation& sim) {
         u.flags &= kKeepFlags(~kUnitUnderConstruction);
         w.remove<Construction>(e);
         if (auto* inv = w.tryGet<Inventory>(e)) { // materials are used up
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.storeCapacity > Real{} || t.recipe.enabled) for (auto& x : inv->have) x = Real{};
             else w.remove<Inventory>(e);
         }
         sim.emit({kEvBuildDone, w.get<Owner>(e).player, e, kNullEntity, u.type, w.get<Transform>(e).pos});
-        if (rules_.fidelity) builtFidelity(sim, e);   // slabs pave, the foundation caps hp (Fidelity.cpp)
+        if (rules_->fidelity) builtFidelity(sim, e);   // slabs pave, the foundation caps hp (Fidelity.cpp)
     }
 }
 
@@ -344,14 +344,14 @@ void GameCore::sysGarrison(Simulation& sim) {
     const Real dt = sim.dt();
     struct Release { Entity from, target; uint16_t unit; uint8_t owner; Real radius; uint32_t group = 0; };
     std::vector<Release> releases;
-    const bool adv = rules_.advancedEffects;
+    const bool adv = rules_->advancedEffects;
     // `collect` statuses: one receiver per player, the newest; the others hand their pool over
     std::vector<std::pair<Entity, StatusInst*>> collector(256, {kNullEntity, nullptr});
-    if (adv && rules_.anyCollect) {
+    if (adv && rules_->anyCollect) {
         std::vector<std::pair<Entity, StatusInst*>> all;
         w.each<Statuses, Garrison, Owner>([&](Entity e, Statuses& st, Garrison&, Owner& o) {
             for (auto& in : st.list)
-                if (rules_.statuses[in.def].collect && in.owner == o.player && in.owner < collector.size()) all.push_back({e, &in});
+                if (rules_->statuses[in.def].collect && in.owner == o.player && in.owner < collector.size()) all.push_back({e, &in});
         });
         for (auto& c : all) {   // entity order is deterministic; the newest (latest `until`, then highest id) wins
             auto& best = collector[c.second->owner];
@@ -362,10 +362,10 @@ void GameCore::sysGarrison(Simulation& sim) {
     }
     const bool nativeGrowth = (native_.hooks() & kNativeHookGarrison) != 0;   // NativeModule::garrisonGrowth: rate / cap per garrison
     w.each<Garrison, Unit, Owner>([&](Entity e, Garrison& g, Unit& u, Owner& o) {
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (u.flags & kUnitUnderConstruction) return;
         // multiscreen: points off the screen do not grow
-        const bool grows = !screen_.enabled || onScreen(sim, w.get<Transform>(e).pos);
+        const bool grows = !routesData(w).screen.enabled || onScreen(sim, w.get<Transform>(e).pos);
         if (!grows) {}
         else if (o.player == 0 && nativeGrowth && t.spawnInterval > Real{}) {
             // neutral garrisons do not grow by themselves: a native module may give them a rate and a maximum
@@ -393,7 +393,7 @@ void GameCore::sysGarrison(Simulation& sim) {
                 const Real delta = g.count < cap ? dt * rate : Real{};   // HouseModule: 0 when it cannot grow
                 pool.acc += delta;
                 if (delta > Real{}) {
-                    g.growth += dt * rules_.statuses[pool.def].collectAdd;
+                    g.growth += dt * rules_->statuses[pool.def].collectAdd;
                     while (g.growth >= kOne) { ++g.count; g.growth -= kOne; }
                 } else if (g.count > cap) {
                     g.growth -= dt * t.garrisonDecay;
@@ -409,7 +409,7 @@ void GameCore::sysGarrison(Simulation& sim) {
             Garrison* into = &g;
             if (auto* st = w.tryGet<Statuses>(e))
                 for (auto& in : st->list)
-                    if (in.def == uint16_t(rules_.stRedirect) && w.alive(in.link) && w.has<Garrison>(in.link)) into = &w.get<Garrison>(in.link);
+                    if (in.def == uint16_t(rules_->stRedirect) && w.alive(in.link) && w.has<Garrison>(in.link)) into = &w.get<Garrison>(in.link);
             if (into->count < cap || into != &g) {
                 g.growth += nativeGrowth ? dt * stat(sim, e, Stat::ProductionSpeed) / t.spawnInterval * nativeRate : dt * stat(sim, e, Stat::ProductionSpeed) / t.spawnInterval;
                 int made = 0;
@@ -446,23 +446,23 @@ void GameCore::sysGarrison(Simulation& sim) {
         }
     });
     for (auto& r : releases) releaseUnit(sim, r.from, r.target, r.unit, r.owner, r.group);
-    if (rules_.routes.groups) sysSendGroups(sim);   // row groups (Routes.cpp)
+    if (rules_->routes.groups) sysSendGroups(sim);   // row groups (Routes.cpp)
 }
 
 Entity GameCore::releaseUnit(Simulation& sim, Entity from, Entity target, uint16_t unit, uint8_t owner, uint32_t group) {
     World& w = sim.world();
     GameState& gs = state(sim);
     struct Release { Entity from, target; uint16_t unit; uint8_t owner; Real radius; uint32_t group = 0; };
-    const Release r{from, target, unit, owner, rules_.types[w.get<Unit>(from).type].radius, group};
+    const Release r{from, target, unit, owner, rules_->types[w.get<Unit>(from).type].radius, group};
     auto tagGroup = [&](Entity n, const Release& r) { tagReleased(sim, n, r.group, r.from, r.target); };
     {
         Vec3 from = w.get<Transform>(r.from).pos, to = w.get<Transform>(r.target).pos;
-        if (rules_.lanes.enabled) {
+        if (rules_->lanes.enabled) {
             // lanes: spread over the generated lanes round-robin, follow the lane strictly
             // authored routes: the open route's lines, or a flying route from a flying garrison (Routes.cpp)
-            const bool authored = routesAuthored();
+            const bool authored = !routesData(sim.world()).defs.empty();
             std::vector<int> lanes = !authored ? lanesBetween(sim, r.from, r.target)
-                                   : (rules_.advancedEffects && (statusFlags(sim, r.from) & kStFlying)) ? flyingLanes(sim, r.from, r.target) : routeLanes(sim, r.from, r.target, false);
+                                   : (rules_->advancedEffects && (statusFlags(sim, r.from) & kStFlying)) ? flyingLanes(sim, r.from, r.target) : routeLanes(sim, r.from, r.target, false);
             if (!lanes.empty()) {
                 if (gs.laneRoundRobin.size() <= r.from.index) gs.laneRoundRobin.resize(r.from.index + 1, 0);
                 uint32_t& rr = gs.laneRoundRobin[r.from.index];
@@ -511,12 +511,12 @@ Entity GameCore::releaseUnit(Simulation& sim, Entity from, Entity target, uint16
 
 // Group tag of a unit sent from a garrison; contagious statuses (plague) travel with it.
 void GameCore::tagReleased(Simulation& sim, Entity n, uint32_t group, Entity from, Entity to) {
-    if (!rules_.advancedEffects) return;
+    if (!rules_->advancedEffects) return;
     World& w = sim.world();
     w.add<GroupTag>(n, GroupTag{group, from, to});
     if (auto* st = w.tryGet<Statuses>(from)) {
         std::vector<StatusInst> carry;
-        for (auto& in : st->list) if (rules_.statuses[in.def].flags & kStSpreads) carry.push_back(in);
+        for (auto& in : st->list) if (rules_->statuses[in.def].flags & kStSpreads) carry.push_back(in);
         for (auto& in : carry) {
             EffectCtx ctx; ctx.owner = in.owner; ctx.caster = in.source; ctx.sourceType = in.sourceType;
             Real left = in.until == UINT32_MAX ? Real{} : Real::fromInt(int64_t(in.until - sim.tick())) / int64_t(sim.tickRate());

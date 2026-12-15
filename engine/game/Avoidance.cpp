@@ -132,10 +132,10 @@ void GameCore::moveAgents(Simulation& sim) {
     MapGrid& g = gs.grid;
     const Real dt = sim.dt();
     const uint32_t tick = sim.tick();
-    const Real invTH = kOne / fxMax(rules_.movement.timeHorizon, Real::fromRatio(1, 10));
+    const Real invTH = kOne / fxMax(rules_->movement.timeHorizon, Real::fromRatio(1, 10));
     const Real invDt = kOne / dt;
-    const int K = rules_.movement.neighbors;
-    const bool pipelined = rules_.movement.pipelinedAvoidance;
+    const int K = rules_->movement.neighbors;
+    const bool pipelined = rules_->movement.pipelinedAvoidance;
     if (pipelined) collectAvoidance(sim);   // last tick's batch: velocities for this tick (Mobile::plan)
     // ORCA solve path ("nav.orca"): the policy picks CPU or the GPU twin; both give bit-identical velocities. On the
     // GPU each moving agent records its neighbour list (agents, then static colliders appended as zero-velocity
@@ -158,19 +158,19 @@ void GameCore::moveAgents(Simulation& sim) {
             if (!directControlRules(sim.world()) || !directControlHeroVelocity(sim, e, hv)) return;
             if (byIndex.size() <= e.index) byIndex.resize(e.index + 1, -1);
             byIndex[e.index] = int32_t(agents.size());
-            agents.push_back(Agent{e, tr.pos.xz(), hv.xz(), {}, {}, rules_.types[u.type].radius, Real{}, rules_.types[u.type].layer, w.get<Owner>(e).player, false, false});
+            agents.push_back(Agent{e, tr.pos.xz(), hv.xz(), {}, {}, rules_->types[u.type].radius, Real{}, rules_->types[u.type].layer, w.get<Owner>(e).player, false, false});
             return;
         }
-        if (rules_.lanes.enabled && w.has<LaneWalker>(e)) return;
-        const UnitType& t = rules_.types[u.type];
+        if (rules_->lanes.enabled && w.has<LaneWalker>(e)) return;
+        const UnitType& t = rules_->types[u.type];
         Agent a{e, tr.pos.xz(), m.vel.xz(), {}, {}, t.radius, Real{}, t.layer, w.get<Owner>(e).player, false, false};
         auto* b = w.tryGet<Buffs>(e);
-        const bool stunned = (b && b->stunUntil > tick) || (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot)));
+        const bool stunned = (b && b->stunUntil > tick) || (rules_->advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot)));
         if (m.moving && !stunned && !m.pathWait) {
             if (m.goalRadius > Real{} && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); }
             Real speed = stat(sim, e, Stat::Speed);
             int cx, cy; g.cellXY(tr.pos, cx, cy);
-            if (rules_.roadNetwork.enabled && g.inside(cx, cy) && (g.flags[size_t(g.index(cx, cy))] & kCellRoad)) speed = speed * rules_.roadNetwork.speed;
+            if (rules_->roadNetwork.enabled && g.inside(cx, cy) && (g.flags[size_t(g.index(cx, cy))] & kCellRoad)) speed = speed * rules_->roadNetwork.speed;
             a.speed = speed;
             while (m.moving && m.pathPos < m.path.size()) {
                 Vec2 d = (m.path[m.pathPos] - tr.pos).xz();
@@ -234,7 +234,7 @@ void GameCore::moveAgents(Simulation& sim) {
         a.nv = a.pref;
         if (!a.moving) continue;
         const bool air = a.layer & kLayerAir;
-        Real reach = a.speed * rules_.movement.timeHorizon + a.r + Real::fromRatio(3, 2);
+        Real reach = a.speed * rules_->movement.timeHorizon + a.r + Real::fromRatio(3, 2);
         nb.clear();
         size_t sorted = 0;
         if (cellGrid) {
@@ -301,7 +301,7 @@ void GameCore::moveAgents(Simulation& sim) {
         // whole avoidance. The sweep (the "ray" along the wish over the time horizon, widened by both radii) skips
         // the circles beside or behind the path; with none on it there is nothing to add.
         if (!gs.colliders.empty() && !air) {
-            const Vec2 ray = a.pref * rules_.movement.timeHorizon;
+            const Vec2 ray = a.pref * rules_->movement.timeHorizon;
             const Real rayLenSq = ray.lengthSq();
             int added = 0;
             Real nearestAhead = Real::fromInt(-1);
@@ -440,7 +440,7 @@ void GameCore::moveAgents(Simulation& sim) {
         Mobile& m = w.get<Mobile>(a.e);
         Transform& tr = w.get<Transform>(a.e);
         Unit& u = w.get<Unit>(a.e);
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const bool ignoreGrid = ((t.layer & kLayerAir) && !g.airSolid) || (gs.roadsOnly && t.entersGarrison);
         Vec3 step{a.nv.x * dt, Real{}, a.nv.y * dt};
         auto ok = [&](Vec3 np) {
@@ -503,7 +503,7 @@ void GameCore::moveAgents(Simulation& sim) {
         if (m.flowArrived >= 0) continue;   // settled flow-field crowd: a soft obstacle (pushed by separation), never yields
         Vec3 p = w.get<Transform>(y.who).pos;
         int cx, cy; g.cellXY(p, cx, cy);
-        const UnitType& t = rules_.types[w.get<Unit>(y.who).type];
+        const UnitType& t = rules_->types[w.get<Unit>(y.who).type];
         int best = -1;
         Real bestScore{};
         for (int dy = -2; dy <= 2; ++dy)

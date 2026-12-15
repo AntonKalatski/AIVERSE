@@ -78,9 +78,9 @@ public:
         }
         auto& world=sim.world();const World& read=world;
         const auto placed=[&](std::uint32_t index){
-            if(index>=game.mapPlaced().size()||!read.alive(game.mapPlaced()[index]))
+            if(index>=g::mapPlaced(read).size()||!read.alive(g::mapPlaced(read)[index]))
                 fail("gatherLab","invalid placed entity");
-            return game.mapPlaced()[index];
+            return g::mapPlaced(read)[index];
         };
         const auto base=placed(field(config,"gatherLab","base",0,65535));
         const auto resource=game.rules().findResource("ore");

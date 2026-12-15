@@ -47,7 +47,7 @@ bool GameCore::applyMechLogisticsCommand(Simulation& sim, const Command& cmd) {
     if (cmd.type == kCmdLock) {   // doors with a lock: a locked gate is a wall for everyone
         MapGrid& g = state(sim).grid;
         for (Entity e : cmd.units) {
-            if (!w.alive(e) || w.get<Owner>(e).player != cmd.player || !rules_.types[w.get<Unit>(e).type].mech.gate) continue;
+            if (!w.alive(e) || w.get<Owner>(e).player != cmd.player || !rules_->types[w.get<Unit>(e).type].mech.gate) continue;
             auto* bl = w.tryGet<BridgeLaid>(e);
             auto* f = w.tryGet<Footprint>(e);
             if (!bl || !f) continue;   // still being built
@@ -86,7 +86,7 @@ void GameCore::mechTickLogistics(Simulation& sim) {
     speedAt.assign(n, Real{});
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (u.hp <= Real{} || (u.flags & kUnitUnderConstruction)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         const MechType& mt = t.mech;
         if (mt.beltSpeed > Real{}) {
             auto* b = w.tryGet<Belt>(e);
@@ -112,10 +112,10 @@ void GameCore::mechTickLogistics(Simulation& sim) {
         w.add<Belt>(e, Belt{d});
     }
     for (Entity e : addCrafter) {
-        const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+        const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
         Crafter c;
-        c.in.assign(rules_.resources.size(), Real{});
-        c.out.assign(rules_.resources.size(), Real{});
+        c.in.assign(rules_->resources.size(), Real{});
+        c.out.assign(rules_->resources.size(), Real{});
         (void)mt;
         w.add<Crafter>(e, c);
     }
