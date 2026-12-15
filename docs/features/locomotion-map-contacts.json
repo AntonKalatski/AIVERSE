@@ -20,12 +20,13 @@
     "engine/actor/ActorMotor.cpp",
     "engine/net/authority/Session.cpp",
     "engine/net/authority/Session.h",
-    "engine/world/LocomotionMap.h",
+    "engine/mechanics/LocomotionMap.h",
+    "engine/world/LocomotionMap.cpp",
     "engine/world/NereidContactManifest.h",
     "engine/world/NereidWaterManifest.h",
     "skills/gameplay/aiverse-character-locomotion/SKILL.md",
-    "tests/fps/locomotion.inc",
-    "tests/fps/locomotion_mcp.py",
+    "tests/actor/locomotion.inc",
+    "tests/actor/locomotion_mcp.py",
     "tests/fps/tests.cpp",
     "tools/mcp/audit_registry.py"
   ],
@@ -48,7 +49,7 @@
       "status": "pass",
       "note": "Immutable map contacts use the fixed ECS water sampler and static collision world. The existing character mode machine owns all transitions.",
       "evidence": [
-        "engine/world/LocomotionMap.h",
+        "engine/mechanics/LocomotionMap.h",
         "engine/world/NereidContactManifest.h"
       ]
     },
@@ -56,7 +57,7 @@
       "status": "pass",
       "note": "LocomotionMap::read and sample used by opt-in actor movement.",
       "evidence": [
-        "engine/world/LocomotionMap.h"
+        "engine/mechanics/LocomotionMap.h"
       ]
     },
     "skill": {
@@ -70,7 +71,7 @@
       "status": "pass",
       "note": "Registry and real actor_get/actor_set validation, undo, redo and reopen passed.",
       "evidence": [
-        "tests/fps/locomotion_mcp.py",
+        "tests/actor/locomotion_mcp.py",
         "docs/evidence/roadmap-metal-combined-20261204.json"
       ]
     },
@@ -94,7 +95,7 @@
       "status": "pass",
       "note": "COW rollback and serialized mid-grab and swimming states matched on replay. No new replicated fields.",
       "evidence": [
-        "tests/fps/locomotion.inc",
+        "tests/actor/locomotion.inc",
         "docs/evidence/roadmap-metal-combined-20261204.json"
       ]
     },
@@ -107,7 +108,7 @@
       "status": "pass",
       "note": "Queries are opt-in and reuse map compilation, at most four additional casts per airborne tick and up to 64 authored surfaces. No claim about frame rate.",
       "evidence": [
-        "engine/world/LocomotionMap.h",
+        "engine/mechanics/LocomotionMap.h",
         "docs/evidence/roadmap-metal-combined-20261204.json"
       ]
     },
@@ -115,7 +116,7 @@
       "status": "pass",
       "note": "Portable shared C++ with no platform-specific dependency. Checked on macOS with ASan/UBSan. Other operating systems not exercised.",
       "evidence": [
-        "engine/world/LocomotionMap.h",
+        "engine/mechanics/LocomotionMap.h",
         "docs/agent-handoffs/locomotion-map-contacts-2026-12-04.md"
       ]
     },
@@ -123,7 +124,7 @@
       "status": "pass",
       "note": "Reuses SpatialWorld, the existing movement policy and NEREID. Both catalogs and external native consumer passed.",
       "evidence": [
-        "engine/world/LocomotionMap.h",
+        "engine/mechanics/LocomotionMap.h",
         "docs/agent-handoffs/locomotion-map-contacts-2026-12-04.md"
       ]
     },
@@ -131,7 +132,7 @@
       "status": "pass",
       "note": "Headless loopback prediction, authoritative save and restore and authored contact checks passed.",
       "evidence": [
-        "tests/fps/locomotion.inc",
+        "tests/actor/locomotion.inc",
         "docs/evidence/roadmap-metal-combined-20261204.json"
       ]
     },

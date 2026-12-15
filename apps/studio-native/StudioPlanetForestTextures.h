@@ -3,7 +3,7 @@
 #pragma once
 #include "engine/render/TerraWeaveBotanicalForest.h"
 #include "engine/world/TerraWeaveForestSpeciesManifest.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>

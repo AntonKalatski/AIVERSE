@@ -1,5 +1,6 @@
 // VOCE: the Lua `sound` table speech calls (sound.say / sound.speaking / sound.caption) over AudioScriptSound.
 #include "engine/audio/AudioScriptSound.h"
+#include "engine/view/game/ScriptSound.h"
 #include "engine/data/Json.h"
 extern "C" {
 #include "lua.h"

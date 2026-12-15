@@ -1,7 +1,7 @@
 // Opt-in authoritative region ownership for world-space actor ECS.
 // Runs after gameplay movement; never reads render-camera observers.
 #include "ActorModule.h"
-#include "engine/world/RegionOwnershipDiagnostics.h"
+#include "engine/mechanics/world/RegionOwnershipDiagnostics.h"
 #include <algorithm>
 #include <set>
 #include <map>

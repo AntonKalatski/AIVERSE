@@ -3,11 +3,11 @@
   "id": "world-region-residency",
   "owner": "World region lifecycle",
   "changed_paths": [
-    "engine/world/RegionResidencyConfig.h",
-    "engine/world/RegionEcsBridge.h",
-    "engine/world/RegionColdStore.h",
-    "engine/world/RegionLifecycleRuntime.h",
-    "engine/world/CollisionStream.h",
+    "engine/mechanics/world/RegionResidencyConfig.h",
+    "engine/mechanics/world/RegionEcsBridge.h",
+    "engine/mechanics/world/RegionColdStore.h",
+    "engine/mechanics/world/RegionLifecycleRuntime.h",
+    "engine/mechanics/world/CollisionStream.h",
     "engine/world/CollisionStream.cpp",
     "engine/actor/ActorRegionResidency.cpp",
     "engine/actor/ActorModule.h",
@@ -43,7 +43,7 @@
       "evidence": [
         "engine/actor/ActorRegionResidency.cpp",
         "engine/actor/ActorStreaming.cpp",
-        "engine/world/RegionColdStore.h",
+        "engine/mechanics/world/RegionColdStore.h",
         "docs/evidence/world-region-residency-ed6438eb0.json"
       ]
     },
@@ -60,7 +60,7 @@
       "note": "rules.regionOwnership.residency; ActorHost::residencyRadius/residencyDiagnostics/residencyParkable; RegionDormancyController::enableDormantAnchors; CollisionStream::prepareRegions(required,prefetch); RegionResidencyConfig.h.",
       "evidence": [
         "engine/actor/ActorModule.h",
-        "engine/world/RegionResidencyConfig.h"
+        "engine/mechanics/world/RegionResidencyConfig.h"
       ]
     },
     "skill": {

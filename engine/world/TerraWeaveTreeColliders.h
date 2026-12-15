@@ -21,7 +21,7 @@
 // not make trees authoritative; a deterministic simulation that depends on
 // trunks must pin the tiles it queries and republish after harvest/regrowth.
 #pragma once
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/world/TerraWeave.h"
 #include "engine/world/TerraWeaveArbor.h"
 #include "engine/world/TerraWeaveForestScene.h"

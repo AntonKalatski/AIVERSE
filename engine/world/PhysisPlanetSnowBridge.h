@@ -4,7 +4,7 @@
 // generator, renderer dependency, mutable terrain copy or global XZ lookup.
 #include "../physis/PhysisEnvironment.h"
 #include "../physis/PhysisAreaSnowpack.h"
-#include "../game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include <algorithm>
 #include <array>
 #include <map>

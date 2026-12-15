@@ -4,7 +4,12 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// Keep the Win16 distance macros out of client and renderer headers.
+#pragma push_macro("near")
+#pragma push_macro("far")
 #include <windows.h>
+#pragma pop_macro("far")
+#pragma pop_macro("near")
 #elif !defined(__EMSCRIPTEN__)
 #include <time.h>
 #endif

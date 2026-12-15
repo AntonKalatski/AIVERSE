@@ -5,7 +5,7 @@
 // the *existing* nav::Mesh dirty. The host must call this on the world owner
 // phase, then refresh navmesh via its normal Source before making queries.
 #include "engine/buildings/BuildingNavMeshBridge.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>

@@ -3,7 +3,7 @@
 // share the exact same selection implementation and WorkBudget primitive.
 #pragma once
 #include "engine/sim/Simulation.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include "aiverselib/runtime/WorkBudget.h"
 #include <algorithm>
 #include <cstddef>

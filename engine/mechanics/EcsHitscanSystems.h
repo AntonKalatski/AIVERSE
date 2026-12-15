@@ -4,7 +4,7 @@
 // they remain responsible for environment/vehicle occlusion and damage rules.
 #pragma once
 #include "engine/mechanics/Namespace.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <iterator>
 #include <type_traits>
 

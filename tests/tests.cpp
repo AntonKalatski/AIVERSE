@@ -10,7 +10,7 @@
 #include "engine/view/VisibilityField.h"
 #include "engine/render/NativeMeshBatch.h"
 #include "engine/render/FramePublicationEpoch.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/render/CameraPostFxPool.h"
 #include "engine/render/CameraFrameRecorder.h"
 #include "engine/render/OwnerPrepareCommit.h"

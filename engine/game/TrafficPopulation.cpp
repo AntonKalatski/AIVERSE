@@ -11,7 +11,7 @@
 #include "Traffic.h"
 #include "TrafficInternal.h"
 #include "engine/sim/RecurringWork.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include "Systems.h"
 #include <algorithm>
 #include <stdexcept>

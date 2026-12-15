@@ -1,4 +1,4 @@
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/nav/BestFirstSearch.h"
 #include "engine/nav/GridLineOfSight.h"
 #include "engine/gameplay/ConstructionGrid.h"

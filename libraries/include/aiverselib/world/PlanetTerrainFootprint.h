@@ -1,7 +1,7 @@
 // Read-only seam-aware mutation footprint for the canonical terrain owner.
 // Never writes Surface, never estimates physical volume, no new terrain state.
 #pragma once
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include <algorithm>
 #include <array>
 #include <optional>

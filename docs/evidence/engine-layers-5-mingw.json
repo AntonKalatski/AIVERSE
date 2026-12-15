@@ -1,0 +1,11 @@
+{
+  "sha": "7ea252d151150d1c1c3c124db7689d1917e4bbc3",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nfor f in apps/client/ClientLoading.cpp tests/pulse/client.cpp; do\n x86_64-w64-mingw32-g++ -DAIVERSE_CLIENT_ACTOR=1 -DAIVERSE_CLIENT_VOXEL=1 -DAIVERSE_NEURAL_VOICES=1 -DAIVERSE_WITH_MOCK_PLUGINS=1 -DAIVERSE_WITH_VULKAN=1 -DRMLUI_STATIC_LIB -Ithird_party/box3d/include -I. -Ithird_party/vulkan/include -Ithird_party/meshoptimizer/src -Ithird_party/imgui -Ithird_party/lua -Ilibraries/include -Ithird_party/rmlui/Include -Iengine -DNDEBUG -std=c++20 -Wall -Wextra -fno-fast-math -Wpedantic -Wno-cast-function-type -Wno-misleading-indentation -Wno-dangling-reference -Werror -fsyntax-only \"$f\" >\"$D/win-check.log\" 2>&1 || { grep -m7 \"error:\" \"$D/win-check.log\" | cut -c1-195; exit 1; }\n echo \"MinGW passed $f\"\ndone\npython3 tools/view/check_view_dependencies.py .\npython3 tools/layers/check_layers.py\npython3 tools/flags/runtime_flags.py\npython3 tools/compute/check_twin_catalog.py\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-mingw.log.txt",
+  "sha256": "0bc95f8be08ba5b25113f5e9058eed4cd367f65dccddcf4c5a2836f576f7a6b7"
+}

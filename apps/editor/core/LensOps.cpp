@@ -227,7 +227,7 @@ void registerLensOps(Workspace& ws) {
             result.set("clientEnabled", Json::fromBool(ws.project.manifest["lens"].getBool("enabled")));
             return result;
         });
-    add("lens_camera_presets", "List the named camera presets (engine/render/CameraPresets.h): name, body (overhead = game.json camera, follow = topDown.camera / a map camera / a cameras.json camera \"follow\" block, chase / firstPerson = rules or map camera.chase / camera.firstPerson) and their keys. Pass a name to get one. Use a preset in any of those blocks as {\"preset\": name, ...overrides}. Read only.",
+    add("lens_camera_presets", "List the named camera presets (engine/data/CameraPresets.h): name, body (overhead = game.json camera, follow = topDown.camera / a map camera / a cameras.json camera \"follow\" block, chase / firstPerson = rules or map camera.chase / camera.firstPerson) and their keys. Pass a name to get one. Use a preset in any of those blocks as {\"preset\": name, ...overrides}. Read only.",
         R"({"type":"object","properties":{"name":{"type":"string"}}})", [](const Json& p) {
             Json list = Json::array();
             const std::string only = p.getStr("name");

@@ -2,7 +2,7 @@
 #include "engine/mechanics/Namespace.h"
 #include "engine/core/FixedMath.h"
 #include "engine/core/Random.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <optional>
 namespace aiverse::lib::mechanics {
 struct RecoilConfig {Real yawImpulse=Real::fromRatio(1,1000),pitchImpulse=Real::fromRatio(1,100),recovery=Real::fromRatio(1,1000),maximum=Real::fromRatio(1,8);};

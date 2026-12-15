@@ -179,12 +179,12 @@ mandatory reading before working in this area). Newest entries are at the end.
   FieldRuntimeState + installEditableFromMap + GameModule::applyCommand
   dispatching applyFieldEditCommand. Do NOT install the parallel
   RuntimeFieldRegistry/FieldCommandHost simultaneously.
-- engine/physis/PhysisRemoteJournal.h stores the admin request/receipt
+- engine/net/physis/PhysisRemoteJournal.h stores the admin request/receipt
   cache as bounded checksummed write-ahead snapshots. Persist INTENT
   before command enqueue and status after tick, fail closed if disk
   writes fail. On startup restore Simulation checkpoint first,
   validate/load journal second, open privileged listener third.
-- engine/physis/PhysisAdminAuth.h provides challenge/proof with keyed
+- engine/net/physis/PhysisAdminAuth.h provides challenge/proof with keyed
   BLAKE2b and secure OS random. PhysisAdminEndpoint.h binds a
   WsListener to loopback only, requires game-owned reserved command
   type, authenticated principal and ACL. Never trust client IDs

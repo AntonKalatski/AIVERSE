@@ -60,7 +60,7 @@ Test: `camera_behavior` (shoulder heading follow, orbit and return).
 
 ## Presets
 
-`engine/render/CameraPresets.h` holds the named presets as JSON. A block names one and overrides any key:
+`engine/data/CameraPresets.h` holds the named presets as JSON. A block names one and overrides any key:
 
 ```json
 "camera": {"preset": "overhead-pixel"}

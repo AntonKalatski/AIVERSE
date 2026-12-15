@@ -84,7 +84,7 @@ navmesh links and implement actual elevator platform motion separately.
 
 ## Circulation runtime, Stage 14
 
-Native game client may include engine/buildings/BuildingRuntime.h.
+Native game client may include engine/net/buildings/BuildingRuntime.h.
 After generateRecipe(), call BuildingCirculationHost::initialize().
 For each lift, create runtimeLiftPlatformModel() ONCE and publish its
 unique dynamic collider through BuildingLiftColliderOwner. Build/refresh
@@ -221,7 +221,7 @@ accept only trusted server state frames through BuildingLiftReplica.
 
 The packaged game integration API is
 `engine/buildings/BuildingDualLeafGameSession.h` (exported by
-`engine/buildings/BuildingRuntime.h`). This is an owner-phase
+`engine/net/buildings/BuildingRuntime.h`). This is an owner-phase
 adapter: its methods MUST be called by the actual game's authoritative
 fixed-tick scheduler and renderer owner. It does not install a scheduler,
 network socket, GPU backend, or standalone game executable.
@@ -410,7 +410,7 @@ Bind the complete PBR style material and image GUIDs on CPU first
 until GPU owner retirement.
 
 ~~~cpp
-#include "engine/buildings/BuildingRuntime.h"
+#include "engine/net/buildings/BuildingRuntime.h"
 
 // Existing host owns deviceLifetime, device, renderer, WorldScene,
 // ECS scene and buildingSession. No duplicate GPU device/texture registry.

@@ -1,7 +1,7 @@
 // WorldScene opt-in configuration for TerraWeave Horizon HLOD.
 // Keeps JSON parsing out of the reusable terrain/silhouette generator.
 #pragma once
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/render/TerraWeaveHorizonScene.h"
 #include "engine/world/TerraWeaveForestScene.h"
 #include <memory>

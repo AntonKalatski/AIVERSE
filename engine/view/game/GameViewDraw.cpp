@@ -2,7 +2,7 @@
 // baked or posed skinning, dissolve, selection outline, attachments on sockets, effect anchors;
 // projectiles leaving muzzles; building ghosts and previews for portraits / editor.
 #include "GameViewParts.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/view/VisibilityField.h"
 #include "GamePreviewRenderProvider.h"
 #include "GamePreviewResourceProvider.h"

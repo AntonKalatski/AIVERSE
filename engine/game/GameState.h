@@ -12,7 +12,7 @@
 #include "Colliders.h"
 #include "Components.h"
 #include "GameData.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "Mech.h"
 #include "ModesData.h"
 #include "Routes.h"

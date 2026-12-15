@@ -2,7 +2,7 @@
 // not used as the history format (it quantizes positions and omits layers).
 #include "MapDoc.h"
 #include "ProjectDocumentJournal.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <climits>
 #include <cmath>
 #include <bit>

@@ -18,7 +18,7 @@ engine, collision cache or triangle decoder.
 
 ## Core API
 
-`engine/world/CollisionStream.h` now accepts an optional last argument:
+`engine/mechanics/world/CollisionStream.h` now accepts an optional last argument:
 
 ```cpp
 world::CollisionStream stream(manifest, reader, spatialWorld);

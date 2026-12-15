@@ -3,7 +3,7 @@
 //
 // A debris body is an island of chunks that lost support. In the deterministic numeric mode SHATTER moves gameplay
 // debris itself with this integrator (Box3D is float only); in the float mode a physics bridge can own the motion
-// instead (engine/physics/DestructionDebris.h). Every step is pure 32-bit integer arithmetic, so the GPU result is
+// instead (engine/destruction/DestructionDebris.h). Every step is pure 32-bit integer arithmetic, so the GPU result is
 // bit-identical to this reference in either numeric mode (catalog check BitExact).
 //
 // Units. Position: Q8 (1/256 m) in pos plus a sub-step fraction 0..255 in 1/65536 m in sub; velocity: 1/65536 m

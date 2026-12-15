@@ -1,6 +1,6 @@
 // SpatialWorld long-cast DDA candidates must give exactly the brute-force
 // swept-box hit (boxes and large triangles, random long rays and extents).
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <cstdlib>
 #include <iostream>
 #include <chrono>

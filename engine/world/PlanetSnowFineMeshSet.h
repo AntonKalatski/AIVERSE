@@ -3,7 +3,7 @@
 // native collision consumer need not include the PHYSIS capture adapter.
 #include "PlanetSnowRegionMesh.h"
 #include "TerraWeavePlanetSnowTrackLattice.h"
-#include "../game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include <memory>
 
 namespace aiverse::terraweave {

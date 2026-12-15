@@ -81,7 +81,7 @@
     "engine/destruction/Preview.h",
     "engine/destruction/Shards.h",
     "engine/destruction/Split.h",
-    "engine/physics/DestructionDebris.h",
+    "engine/destruction/DestructionDebris.h",
     "engine/render/HeadlessModelFrame.cpp",
     "engine/render/HeadlessModelFrame.h",
     "examples/destruction/building_demo.cpp",
@@ -123,7 +123,7 @@
         "engine/destruction/GpuDestructionSplit.h",
         "engine/destruction/Load.h",
         "engine/destruction/Split.h",
-        "engine/physics/DestructionDebris.h"
+        "engine/destruction/DestructionDebris.h"
       ]
     },
     "architecture": {

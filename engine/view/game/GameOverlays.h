@@ -23,7 +23,7 @@
 #include "../../render/NativePresentationRetirement.h"
 #include "../../render/TextureCache.h"
 #include "../../sim/Simulation.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "GameOverlayData.h"
 #include "ViewCanvas.h"
 

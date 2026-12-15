@@ -48,7 +48,7 @@
 #include "../../render/SunShadowActorSource.h"
 #include "../../sim/Simulation.h"
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/render/graph/GraphTelemetry.h"
 #include "GamePlanetFlora.h"
 #include "GameModelResourceProvider.h"

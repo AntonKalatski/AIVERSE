@@ -6361,7 +6361,7 @@
       "dependencies": [],
       "backendDependencies": [],
       "requiresOwner": null,
-      "source": "engine/world/RegionEntityLedger.h",
+      "source": "engine/mechanics/world/RegionEntityLedger.h",
       "keywords": [
         "region",
         "world",
@@ -7019,7 +7019,7 @@
       "dependencies": [],
       "backendDependencies": [],
       "requiresOwner": null,
-      "source": "engine/net/SnapshotDelta.h",
+      "source": "engine/core/SnapshotDelta.h",
       "keywords": [
         "snapshot",
         "delta",

@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "features": {
+    "engine-layers-5": {"requires": [], "roadmap": {"system": "build", "id": "engine-layers-clean"}, "api_paths": ["engine/i18n/SourceStrings.h", "engine/audio/ScriptSound.h"]},
     "pulse": {"requires": [], "roadmap": {"system": "agents", "id": "pulse"}, "api_paths": ["engine/pulse/Recorder.h"]},
     "shatter-gcc-werror": {"requires": [], "roadmap": {"system": "physics", "id": "shatter-gcc-werror"}, "api_paths": []},
     "texture-graph-catalog-exit-lifetime": {"requires": [], "roadmap": {"system": "render", "id": "texture-graph-catalog-exit-lifetime"}, "api_paths": []},
@@ -852,7 +853,7 @@
         "id": "world-authoritative-simulation-lod"
       },
       "api_paths": [
-        "engine/world/SimulationLod.h"
+        "engine/mechanics/world/SimulationLod.h"
       ]
     },
     "world-cold-component-advancement": {
@@ -862,7 +863,7 @@
         "id": "world-cold-component-advancement"
       },
       "api_paths": [
-        "engine/world/RegionColdStore.h"
+        "engine/mechanics/world/RegionColdStore.h"
       ]
     },
     "locomotion-map-contacts": {
@@ -872,7 +873,7 @@
         "id": "locomotion-map-contacts"
       },
       "api_paths": [
-        "engine/world/LocomotionMap.h"
+        "engine/mechanics/LocomotionMap.h"
       ]
     },
     "construction-shared-preview": {
@@ -1681,7 +1682,7 @@
       },
       "api_paths": [
         "engine/fx/SpectraGpuShaders.h",
-        "engine/game/MapGrid.h",
+        "engine/nav/MapGrid.h",
         "engine/mechanics/MobBehaviour.h",
         "apps/editor/core/ProjectDocumentJournal.h"
       ]
@@ -1848,8 +1849,8 @@
         "id": "open-world-mixed-residency"
       },
       "api_paths": [
-        "engine/world/RegionLifecycleRuntime.h",
-        "engine/world/VehicleRegionTransfer.h"
+        "engine/mechanics/world/RegionLifecycleRuntime.h",
+        "engine/mechanics/world/VehicleRegionTransfer.h"
       ]
     },
     "client-command-controls": {
@@ -2460,7 +2461,7 @@
         "engine/physics/StaticBoxSimulation.h",
         "engine/buildings/BuildingLiftAuthoredPose.h",
         "tools/importers/bim/lift_motion_layout.py",
-        "engine/world/SpatialWorld.h",
+        "engine/mechanics/world/SpatialWorld.h",
         "engine/buildings/BuildingLiftAuthoredCollision.h",
         "engine/buildings/BuildingCirculationEcsScene.h"
       ]

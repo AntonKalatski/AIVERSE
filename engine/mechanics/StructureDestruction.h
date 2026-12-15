@@ -8,7 +8,7 @@
 // Each step reports the removed collision boxes, the added fracture boxes and one dirty region (union of changed
 // boxes) for the owner to update collision, navmesh and visibility. Fixed math; ids ascending; record kind 202.
 #include "engine/mechanics/PolicyCommon.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 namespace aiverse::lib::mechanics {
 struct StructurePiece {int64_t id=0;world::Bounds box{};int64_t health=100,armor=0;bool anchored=false;
     int32_t fractureX=1,fractureY=1,fractureZ=1;int64_t fractureThreshold=0;};   // fracture grid used once when one hit >= threshold (0 = never)

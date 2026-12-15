@@ -175,7 +175,7 @@ Work from command dispatch, queues and phase ordering toward small neutral syste
 | `bot-matches` | `examples/libraries/bots/main.cpp` | KEEP | Extract state+systems; preserve and reuse existing policy |
 | `big-numbers` | `libraries/include/aiverselib/strategy/BigNumber.h` | ECS | Extract state+systems; preserve and reuse existing policy |
 | `session-admission` | `libraries/include/aiverselib/net/Admission.h` | ADAPTER | Extract state+systems; preserve and reuse existing policy |
-| `snapshot-delta` | `engine/net/SnapshotDelta.h` | ADAPTER | Extract state+systems; preserve and reuse existing policy |
+| `snapshot-delta` | `engine/core/SnapshotDelta.h` | ADAPTER | Extract state+systems; preserve and reuse existing policy |
 | `physics` | `engine/physics/World.h` | ADAPTER | Inspect existing implementation; do not duplicate |
 | `weather-timeline` | `libraries/include/aiverselib/systems/WeatherTimeline.h` | ADAPTER | Extract state+systems; preserve and reuse existing policy |
 | `vehicle-fx` | `libraries/include/aiverselib/mechanics/vehicle-fx/VehicleLights.h` | ADAPTER | Extract state+systems; preserve and reuse existing policy |

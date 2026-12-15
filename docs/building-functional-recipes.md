@@ -255,7 +255,7 @@ scene and requires owner reconciliation; it cannot be hidden as success.
 
 ### Gameplay integration sketch (native client/server)
 
-    #include "engine/buildings/BuildingRuntime.h"
+    #include "engine/net/buildings/BuildingRuntime.h"
     // 1. generated = runtimeGenerator.generateRecipe(...).
     // 2. Spawn static model/colliders via existing owning ECS/renderer.
     // 3. scene.attach(generated, spatialWorld, &navMesh, gameColliderIds,
@@ -283,7 +283,7 @@ demonstration and compiler/CI validation.
 
 Native client/server game code may use
 engine/buildings/BuildingLiftGameSession.h (also included by
-engine/buildings/BuildingRuntime.h). This is a template for an EXISTING
+engine/net/buildings/BuildingRuntime.h). This is a template for an EXISTING
 Body component with a writable Vec3 pos; it does not create a second ECS
 or network stack. The game passes its World, SpatialWorld, nav::Mesh,
 unique platform/door collider IDs, scene ID, and an actor authorization

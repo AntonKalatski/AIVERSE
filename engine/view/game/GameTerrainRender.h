@@ -31,7 +31,7 @@
 #include "../../render/SunShadowTerrainSource.h"
 #include <cstddef>
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "GameTerrainDetail.h"
 #include "GameWaterNereid.h"
 #include "FieldSceneLayer.h"

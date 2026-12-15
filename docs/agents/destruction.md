@@ -43,7 +43,7 @@ cosmetic debris never enters the hash.
 | Adapters: PHYSIS outbox delivery, StructureDestruction/BuildingDestruction import, breakables (`Adapters.h`, `aiverselib/mechanics/BreakablesShatter.h`) | D7 | exempt: I/O and control glue, once per event / import | — |
 | Headless asset preview (`Preview.h`), MCP `destruction_inspect` / `destruction_preview` | D8 | exempt: tool glue around the twinned tick | — |
 | Network: damage commands, server view/diff (`Net.h`) | D8b | exempt: I/O packing | — |
-| Box3D debris bridge, float mode (`engine/physics/DestructionDebris.h`) | D4 | exempt: I/O glue between owners; motion is Box3D's | — |
+| Box3D debris bridge, float mode (`engine/destruction/DestructionDebris.h`) | D4 | exempt: I/O glue between owners; motion is Box3D's | — |
 | Runtime Voronoi split (`Split.h` `splitReference`: sample labelling + cell stats) | D5 | `GpuDestructionSplit.h`, catalog `destruction.runtime_split` | bit for bit in both modes (int32 distances, integer atomics) |
 | Split pieces from cells, inherited bonds (`Destruction.h` `runtimeSplit`) | D5 | exempt: bookkeeping, part of `destruction.core`, once per break | — |
 | Split on detach / on impact, piece bodies placed by the parent's pose, bond clean-up (`debrisStage` 1, 1b) | D9 | exempt: bookkeeping per break event; the split cells come from the twinned D5 kernel | — |
@@ -68,7 +68,7 @@ cosmetic debris never enters the hash.
   moved box). Stage `destruction.debris` after publish. Deterministic mode: integer integrator `Debris.h` (gravity,
   ground plane `DebrisSettings::groundY`, bounce, friction, rest, lifetime, budget `maxBodies`; bodies do not collide
   with each other). Float mode: `DebrisSettings::external` hands bodies to Box3D through
-  `engine/physics/DestructionDebris.h` (ignored in the deterministic build). Cosmetic destructibles get no bodies.
+  `engine/destruction/DestructionDebris.h` (ignored in the deterministic build). Cosmetic destructibles get no bodies.
   Dirty region grows on rest and expiry, not while bodies fly.
 - **D5 (2026-12-14)**: runtime Voronoi split. `RuntimeFracture` on a destructible: a breaking chunk without authored
   children (level < `maxLevel`, largest extent >= `minSize`) splits into cells around sites seeded by its break event
@@ -80,7 +80,7 @@ cosmetic debris never enters the hash.
 - **PR #565 "Schism" review (2026-12-14)**: take its `engine/geometry/fracture` (float mesh slicer, caps, Voronoi cells,
   glass sites, shard properties) as the SHATTER mesh layer for D6 and float-mode visual shards; deterministic chunks stay
   integer (D5). Its demo-side destructible props, shard pool and collider sync are not taken: they would duplicate
-  SHATTER and `engine/physics/DestructionDebris.h`.
+  SHATTER and `engine/destruction/DestructionDebris.h`.
 - **D7 (2026-12-14)**: adapters. `deliverPhysisFractures` turns pending PHYSIS fracture events on SHATTER chunks (or
   the top chunks of a destructible) into break damage and acknowledges them; other entities' events stay pending.
   `importStructure` converts a `StructureState` (also what BuildingDestruction builds) into a destructible: touching

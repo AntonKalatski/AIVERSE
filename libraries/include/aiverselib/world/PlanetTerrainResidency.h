@@ -1,7 +1,7 @@
 // Bounded graph-based residency on the canonical spatial::CubeSphere. No planar
 // rectangles or duplicate spatial index; neighbors cross face seams.
 #pragma once
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include <algorithm>
 #include <map>
 #include <optional>

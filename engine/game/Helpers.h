@@ -3,7 +3,7 @@
 #include "../../engine/core/ECS.h"
 #include "../../engine/core/Fixed.h"
 #include "GameData.h"
-#include "Surface.h"
+#include "engine/spatial/Surface.h"
 
 namespace aiverse::game::detail {
 

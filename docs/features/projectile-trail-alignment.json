@@ -22,13 +22,13 @@
     "docs/ecs-mechanic-composition.md",
     "docs/particles.md",
     "docs/view.md",
-    "engine/actor/ActorDurableComponents.h",
+    "engine/world/ActorDurableComponents.h",
     "engine/actor/ActorDurableProjectile.h",
     "engine/actor/ActorModule.cpp",
     "engine/actor/ActorModule.h",
     "engine/actor/ActorProjectiles.cpp",
     "engine/fx/FxInternal.h",
-    "engine/fx/GameFx.cpp",
+    "engine/view/game/GameFx.cpp",
     "engine/fx/ParticleSystem.cpp",
     "engine/fx/ParticleSystem.h",
     "engine/game/Combat.cpp",
@@ -135,7 +135,7 @@
         "tests/tests_projectiles.inc",
         "tests/tests.cpp",
         "engine/actor/ActorDurableProjectile.h",
-        "engine/actor/ActorDurableComponents.h"
+        "engine/world/ActorDurableComponents.h"
       ]
     },
     "graphs": {
@@ -143,7 +143,7 @@
       "note": "Shared segment sampling and terminal delivery consume authoritative flight events independently of authored effect graphs. This correction adds no graph property/node; existing FX graphs continue receiving the same owner-sampled position through GameFx.",
       "evidence": [
         "engine/view/ProjectilePresentation.h",
-        "engine/fx/GameFx.cpp",
+        "engine/view/game/GameFx.cpp",
         "apps/client/ClientFx.cpp"
       ]
     },

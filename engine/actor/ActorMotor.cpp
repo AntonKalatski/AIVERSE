@@ -1,5 +1,5 @@
 #include "ActorModule.h"
-#include "engine/world/LocomotionMap.h"
+#include "engine/mechanics/LocomotionMap.h"
 #include "engine/core/FixedMath.h"
 
 namespace aiverse::actor {

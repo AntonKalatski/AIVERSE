@@ -2,7 +2,7 @@
 // Planar minimap raster shared by the game client HUD (apps/client/Minimap.cpp) and the Studio overlay
 // preview (apps/studio-native/StudioOverlayPlan.h). One owner for authored bounds, terrain colours,
 // background blending, fog, unit dots, overlay marks and the camera frame, so both hosts draw the same image.
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/game/RoutesData.h"
 #include "engine/view/MapProjection.h"
 #include "GameOverlays.h"

@@ -1,4 +1,4 @@
-#include "engine/world/RegionEcsBridge.h"
+#include "engine/mechanics/world/RegionEcsBridge.h"
 #include "engine/sim/Simulation.h"
 #include "tests/AlwaysCheck.h"
 #include <array>

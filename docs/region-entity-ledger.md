@@ -1,13 +1,13 @@
 # Persistent region entity ownership (W1, initial policy slice)
 
-The `engine/world/RegionEntityLedger.h` API records **authoritative** stable identities and region ownership of dynamic entities. It is deliberately independent of `ChunkStreamer` and `AsyncChunkStream`: the latter select **presentation resources** (models, collision resources, geometry) according to observers and budgets, and are not deterministic simulation state.
+The `engine/mechanics/world/RegionEntityLedger.h` API records **authoritative** stable identities and region ownership of dynamic entities. It is deliberately independent of `ChunkStreamer` and `AsyncChunkStream`: the latter select **presentation resources** (models, collision resources, geometry) according to observers and budgets, and are not deterministic simulation state.
 
 **Status:** first isolated policy and ECS v10 persistence test added. **Not yet complete seamless ECS region streaming.** No generic host currently populates this ledger automatically, parks ECS entity component pools on eviction, reifies offscreen simulation, or refreshes collision/navmesh from a transferred entity. Treat W1 as partial.
 
 ## API
 
 ```cpp
-#include "engine/world/RegionEntityLedger.h"
+#include "engine/mechanics/world/RegionEntityLedger.h"
 
 using namespace aiverse::world;
 
@@ -66,7 +66,7 @@ Stage note: `docs/agent-handoffs/open-world-stage01-ledger-2026-11-23.md`.
 
 ## Live ECS bridge — stage 02
 
-Include `engine/world/RegionEcsBridge.h` in a gameplay system that owns
+Include `engine/mechanics/world/RegionEcsBridge.h` in a gameplay system that owns
 actual live `Transform` components. Register two schemas **during setup**:
 
 ```cpp
@@ -138,14 +138,14 @@ open-world feature.
 
 ## Stage 03 — persisted hot/cold ECS component parking
 
-`engine/world/RegionColdStore.h` now supplies a **manually invoked, opt-in**
+`engine/mechanics/world/RegionColdStore.h` now supplies a **manually invoked, opt-in**
 simulation-tick parking mechanism. This is not async loading of arbitrary
 component graphs and does not intercept ordinary ECS systems.
 
 ### Setup (GameModule::setup)
 
 ```cpp
-#include "engine/world/RegionColdStore.h"
+#include "engine/mechanics/world/RegionColdStore.h"
 
 using namespace aiverse::world;
 registerRegionEntityLedger(sim);
@@ -250,7 +250,7 @@ Keep `W1` partial and the PR draft.
 
 ## Stage 04 — authoritative Simulation lifecycle in real GameCore
 
-`engine/world/RegionLifecycleRuntime.h` exposes a shared, opt-in
+`engine/mechanics/world/RegionLifecycleRuntime.h` exposes a shared, opt-in
 **gameplay-facing** activation controller. Unlike `ChunkStreamer`, it is
 installed during `Simulation::setup` and consumes explicit validated
 gameplay requests on simulation ticks. The user-facing game enables it
@@ -328,7 +328,7 @@ performed yet. The PR remains Draft and W1 remains partial.
 
 ## Stage 06 — vehicle/occupant region grouping (shared ECS)
 
-`engine/world/VehicleRegionTransfer.h` reads the existing shared
+`engine/mechanics/world/VehicleRegionTransfer.h` reads the existing shared
 `vehicles::VehicleDrive` and `vehicles::VehicleOccupant` components.
 It is a pure validation/transfer adapter, **not** another car physics
 or seating implementation.
@@ -573,7 +573,7 @@ large-world memory and performance measurements remain W1 work.
 
 ## Stage 09 — pre-tick destination admission for actor/car teleports
 
-`engine/world/RegionMoveRequests.h` provides an **opt-in persisted ECS
+`engine/mechanics/world/RegionMoveRequests.h` provides an **opt-in persisted ECS
 resource** `RegionMoveRequests` (schema v1; maximum 64 pending objects).
 The queue contains a map keyed by `Entity::packed()+1` to the requested
 destination in fixed-point world coordinates, plus an applied counter.
@@ -1014,7 +1014,7 @@ valid movement or entity destruction. W1.15 therefore introduces the
 **opt-in structural/movement dirty reporting contract** without
 disabling the existing correctness scan:
 
-- `engine/world/RegionDirtyQueue.h`: a versioned, native ECS persisted
+- `engine/mechanics/world/RegionDirtyQueue.h`: a versioned, native ECS persisted
   resource `RegionDirtyQueue` (schema 1, bounded to 65,536 entity
   handles) with stable `Entity::packed()+1` keys and coalesced bit flags
   `Spawn=1`, `Move=2`, `Retire=4`. A repeated change to the same

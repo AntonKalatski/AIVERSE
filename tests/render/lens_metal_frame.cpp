@@ -1,6 +1,6 @@
 // Native Metal acceptance: one prepared LENS frame, two independent camera views.
 #include "engine/platform/Platform.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/render/RenderTargetPool.h"
 #include "engine/view/game/GameView.h"
 #include <array>

@@ -19,7 +19,7 @@
 #include "GameState.h"
 #include "GameHost.h"
 #include "AIControllers.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "Colliders.h"
 #include "Triggers.h"
 #include "Script.h"

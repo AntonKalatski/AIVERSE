@@ -2,7 +2,7 @@
 #include "engine/actor/ActorModule.h"
 #include "engine/game/GameCore.h"
 #include "engine/pack/Sha256.h"
-#include "engine/world/CollisionStream.h"
+#include "engine/mechanics/world/CollisionStream.h"
 #include "tests/AlwaysCheck.h"
 #include <atomic>
 #include <chrono>

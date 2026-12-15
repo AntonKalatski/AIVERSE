@@ -95,7 +95,7 @@ Face order and basis (cubemap convention). A face point is `n + u * s' + v * t'`
 
 ## 3. Simulation model (agent-planet-sim) — implemented
 
-- **Grid layout.** `Surface` (`engine/game/Surface.h`) stacks the 6 faces of every surface body as rows of the one
+- **Grid layout.** `Surface` (`engine/spatial/Surface.h`) stacks the 6 faces of every surface body as rows of the one
   `MapGrid`: width = max faceSize, body b occupies rows `[rowBase, rowBase + 6N)`, grid cell = `(rowBase + f*N + y) * W + x`.
   Every per-cell layer (flags, levels, fields, vision, blocked, clearance, ...) works unchanged; cells `x >= N` of a smaller
   body are void. `Surface::gridCell(body, face, x, y)` / `cellFace(c, ...)` convert.

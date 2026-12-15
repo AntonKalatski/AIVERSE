@@ -3,7 +3,7 @@
 #pragma once
 #include "engine/render/NereidSurfaceResident.h"
 #include "engine/render/NereidFlowTexture.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/NereidRipples.h"
 #include "engine/world/NereidWindField.h"
 #include <algorithm>

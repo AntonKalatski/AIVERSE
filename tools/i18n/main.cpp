@@ -22,7 +22,7 @@
 #include "engine/i18n/Localization.h"
 #include "engine/i18n/ProjectLocalization.h"
 #include "engine/i18n/TextDirection.h"
-#include "engine/game/Localize.h"
+#include "engine/i18n/SourceStrings.h"
 
 #include <cctype>
 #include <cstdio>

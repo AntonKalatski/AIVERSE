@@ -3,7 +3,7 @@
 // KinematicProjectileSystem and instantaneous HitscanResolutionSystem.
 #pragma once
 #include "engine/mechanics/Namespace.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <iterator>
 #include <type_traits>
 #include <utility>

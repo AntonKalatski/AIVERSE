@@ -3,7 +3,7 @@
 // after (safe to share between threads). Former engine/bake/Bvh (light baker); the baker and VIVID
 // garment visibility use it. Hits count only for t in (tmin, tmax).
 #pragma once
-#include "engine/render/Math3D.h"
+#include "FloatVector.h"
 #include "SpatialPredicates.h"
 #include <algorithm>
 #include <cmath>

@@ -1,0 +1,15 @@
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 2.162s
+
+OK
+runtime flags: 383 listed, 0 problems
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+Validated 339 skills, 26 intents and isolated library mappings
+290 entries, 0 errors

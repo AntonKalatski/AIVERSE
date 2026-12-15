@@ -14,7 +14,7 @@
 // floats, no ECS writes, no GPU calls. Result order never depends on the
 // order observers are supplied in or on std::map iteration of foreign data.
 #pragma once
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/world/TerraWeave.h"
 #include "engine/spatial/IntegerCellRange.h"
 #include <algorithm>

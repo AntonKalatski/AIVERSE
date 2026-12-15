@@ -507,6 +507,9 @@ function(aiverse_keep_test_asserts target)
 endfunction()
 if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     enable_testing()
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME engine_layers COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/layers_subsystems_test.py)
+    endif()
     add_executable(aiverse_physical_units_test tests/physical_units_test.cpp)
     target_include_directories(aiverse_physical_units_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     add_test(NAME physical_units COMMAND aiverse_physical_units_test)
@@ -799,26 +802,28 @@ endif()
 target_sources(aiverse_game PRIVATE engine/game/Hypnosis.cpp engine/game/AIControllers.cpp)
 
 # Localization: string tables, plurals, language choice (presentation only, no sim dependency).
-# RtsLocalize maps RTS data (types, resources, maps...) to string keys.
+# Project tools read JSON directly. Only the game adapter needs typed rules.
 # aiverse_text: right-to-left shaping/reorder and font coverage/metrics (no dependencies; the UI
 # font engine and the tools share it). Translation.cpp: the agent translation round trip.
 add_library(aiverse_text STATIC engine/i18n/TextDirection.cpp engine/i18n/FontSet.cpp)
 target_include_directories(aiverse_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE third_party/stb)
-add_library(aiverse_i18n STATIC
+add_library(aiverse_i18n_tables STATIC
+    engine/i18n/SourceStrings.cpp
     engine/i18n/Localization.cpp
     engine/i18n/GameLanguage.cpp
     engine/i18n/SystemLanguage.cpp
     engine/i18n/Translation.cpp
-    engine/i18n/ProjectLocalization.cpp
-    engine/game/Localize.cpp)
-target_link_libraries(aiverse_i18n PUBLIC aiverse_game aiverse_text)
+    engine/i18n/ProjectLocalization.cpp)
+target_link_libraries(aiverse_i18n_tables PUBLIC aiverse_engine aiverse_text)
+add_library(aiverse_i18n STATIC engine/game/Localize.cpp)
+target_link_libraries(aiverse_i18n PUBLIC aiverse_game aiverse_i18n_tables)
 if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_i18n_text_tests tests/i18n/i18n_text_tests.cpp)
-    target_link_libraries(aiverse_i18n_text_tests PRIVATE aiverse_i18n)
+    target_link_libraries(aiverse_i18n_text_tests PRIVATE aiverse_i18n_tables)
     add_test(NAME i18n_text COMMAND aiverse_i18n_text_tests ${CMAKE_CURRENT_SOURCE_DIR}/engine/assets/fonts/ui.ttf)
 endif()
 if(APPLE)
-    target_link_libraries(aiverse_i18n PUBLIC "-framework CoreFoundation")
+    target_link_libraries(aiverse_i18n_tables PUBLIC "-framework CoreFoundation")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -1418,7 +1423,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_test(NAME speech_neural COMMAND aiverse_speech_neural_tests)
 endif()
 
-add_library(aiverse_game_audio STATIC engine/audio/GameAudio.cpp engine/audio/AudioScriptSound.cpp)
+add_library(aiverse_game_audio STATIC engine/view/game/GameAudio.cpp engine/audio/AudioScriptSound.cpp)
 target_link_libraries(aiverse_game_audio PUBLIC aiverse_game aiverse_audio)
 
 # REEL video (docs/video.md): MP4/MOV container, codec registry with the built-in Motion-JPEG/PCM backend, CPU
@@ -1445,7 +1450,7 @@ if(AIVERSE_VIDEO_PLATFORM_CODECS)
     elseif(ANDROID)
         target_sources(aiverse_video PRIVATE engine/video/android/VideoCodecAndroid.cpp engine/video/android/VideoEncoderAndroid.cpp engine/video/android/CameraAndroid.cpp)
         target_compile_definitions(aiverse_video PUBLIC AIVERSE_VIDEO_ANDROID=1)
-        target_link_libraries(aiverse_video PUBLIC mediandk camera2ndk)
+        target_link_libraries(aiverse_video PUBLIC mediandk camera2ndk ${CMAKE_DL_LIBS})
     elseif(EMSCRIPTEN)
         target_sources(aiverse_video PRIVATE engine/video/web/VideoCodecWeb.cpp engine/video/web/VideoEncoderWeb.cpp)
         target_compile_definitions(aiverse_video PUBLIC AIVERSE_VIDEO_WEB=1)
@@ -1481,7 +1486,7 @@ target_sources(aiverse_fx PRIVATE engine/fx/SpectraGpuCueBridge.cpp)
 target_link_libraries(aiverse_fx PUBLIC aiverse_engine aiverse_shader_graph)
 # SpectraFX is the official public name; retain aiverse_fx for existing clients.
 add_library(AIVERSE::spectrafx ALIAS aiverse_fx)
-add_library(aiverse_game_fx STATIC engine/fx/GameFx.cpp)
+add_library(aiverse_game_fx STATIC engine/view/game/GameFx.cpp)
 target_link_libraries(aiverse_game_fx PUBLIC aiverse_game aiverse_fx)
 
 # ---------------------------------------------------------------------------
@@ -3284,7 +3289,7 @@ endif()
 
 # build/project-migrate-5 (docs/api-versioning.md): project migration to the current API major, shared by
 # aiversebuild --migrate and the MCP / Studio operation project_migrate.
-# A game-only source export omits the migration tool.
+# Game-only source exports omit host tools, including tools/migrate.
 if(AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_TESTS OR TARGET aiverse_editor_core)
     add_library(aiverse_project_migrate STATIC tools/migrate/ProjectMigrate.cpp)
     target_link_libraries(aiverse_project_migrate PUBLIC aiverse_engine)
@@ -3492,7 +3497,7 @@ endif()
 if(AIVERSE_BUILD_TOOLS)
     add_executable(aiverse_i18n_tool tools/i18n/main.cpp)
     set_target_properties(aiverse_i18n_tool PROPERTIES OUTPUT_NAME aiverse_i18n)
-    target_link_libraries(aiverse_i18n_tool PRIVATE aiverse_i18n)
+    target_link_libraries(aiverse_i18n_tool PRIVATE aiverse_i18n_tables)
     target_compile_definitions(aiverse_i18n_tool PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 

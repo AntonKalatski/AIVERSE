@@ -1,5 +1,5 @@
 #pragma once
-#include "ChunkStreamer.h"
+#include "engine/mechanics/world/ChunkStreamer.h"
 #include "engine/data/Json.h"
 #include <string>
 

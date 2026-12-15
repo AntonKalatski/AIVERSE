@@ -8,7 +8,7 @@
 #include "MapGen.h"
 #include <algorithm>
 #include <array>
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::gen {

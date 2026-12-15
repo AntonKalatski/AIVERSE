@@ -30,7 +30,7 @@
 // Actor wire layout (network snapshots).
 #include "engine/core/ECS.h"
 #include "engine/core/Archive.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "ActorSystems.h"
 #include "engine/mechanics/Melee.h"
 #include "engine/mechanics/LocomotionModes.h"

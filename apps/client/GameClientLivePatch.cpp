@@ -21,7 +21,7 @@
 #include "engine/data/JsonCompose.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/Prisma.h"
-#include "engine/render/graph/TextureGraphGpuOwner.h"
+#include "engine/view/TextureGraphGpuOwner.h"
 #include "engine/view/game/GameView.h"
 #include "engine/view/game/GameTerrainDetail.h"
 #include "engine/platform/ContentReader.h"

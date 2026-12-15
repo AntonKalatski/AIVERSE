@@ -28,9 +28,9 @@
 #include <vector>
 #include "ParticleSystem.h"
 #include "../sim/Simulation.h"
-#include "../game/GameData.h"
 
 namespace aiverse::game {
+struct Rules;
 
 struct SceneObject;
 struct ViewEffect;

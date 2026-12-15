@@ -4,7 +4,7 @@
 #include "engine/world/TerraWeaveCavernsPlanetQueries.h"
 #include "engine/world/TerraWeaveCavernsPlanetRegionSet.h"
 #include "engine/mechanics/Locomotion.h"
-#include "engine/nav/CaveEcsSteering.h"
+#include "CaveEcsSteering.h"
 
 namespace aiverse::terraweave::caverns {
 struct CavePlanetMotionBasis {

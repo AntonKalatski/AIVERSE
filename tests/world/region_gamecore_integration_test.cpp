@@ -4,8 +4,8 @@
 #include "engine/game/Native.h"
 #include "engine/game/Components.h"
 #include "engine/data/JsonCompose.h"
-#include "engine/world/RegionLifecycleRuntime.h"
-#include "engine/world/VehicleRegionTransfer.h"
+#include "engine/mechanics/world/RegionLifecycleRuntime.h"
+#include "engine/mechanics/world/VehicleRegionTransfer.h"
 #include "engine/actor/ActorComponents.h"
 #include <aiverselib/mechanics/InteractionPersistence.h>
 #include "tests/AlwaysCheck.h"

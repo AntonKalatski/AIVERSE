@@ -4,7 +4,7 @@
 // canonical GameCore Surface edit determines the committed sediment volume.
 #pragma once
 #include "engine/game/GameCore.h"
-#include "engine/game/PlanetTerrainWater.h"
+#include "engine/world/PlanetTerrainWater.h"
 #include "engine/world/nereid/NereidShorelineSystems.h"
 #include "GranularPlanetSoilGeometry.h"
 #include "FracturePlanetFoundation.h"

@@ -1,5 +1,5 @@
-#include "engine/physis/PhysisRemoteClient.h"
-#include "engine/physis/PhysisRemoteServer.h"
+#include "engine/net/physis/PhysisRemoteClient.h"
+#include "engine/net/physis/PhysisRemoteServer.h"
 // Compile regression: the real Editor declares a separate editor::net namespace.
 // The PHYSIS EditorLink must resolve its connection and crypto types against
 // the engine transport namespace, independent of this shadow declaration.

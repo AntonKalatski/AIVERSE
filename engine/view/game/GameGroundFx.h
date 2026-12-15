@@ -27,7 +27,7 @@
 #include "../../render/RenderDeviceLifetime.h"
 #include "../../render/SunShadowGroundSource.h"
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::render { class NativeMeshBatch; }
 

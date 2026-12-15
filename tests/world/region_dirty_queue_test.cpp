@@ -1,4 +1,4 @@
-#include "engine/world/RegionDirtyQueue.h"
+#include "engine/mechanics/world/RegionDirtyQueue.h"
 #include "tests/AlwaysCheck.h"
 #include <cstdint>
 #include <iostream>

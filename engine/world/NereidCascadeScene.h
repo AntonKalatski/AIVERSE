@@ -3,7 +3,7 @@
 // coupling, no independent fluid simulation and no new RHI backend.
 #pragma once
 #include "engine/render/NereidWaterRenderer.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/NereidWaterScene.h"
 #include "engine/world/nereid/NereidCascades.h"
 #include <algorithm>

@@ -1,5 +1,5 @@
 #pragma once
-#include "WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/LumaSceneCasters.h"
 #include "engine/render/GpuOwnedMemory.h"

@@ -2,7 +2,7 @@
 #pragma once
 #include "Audio.h"
 #include "SpeechPlayer.h"
-#include "../view/game/ScriptSound.h"
+#include "ScriptSound.h"
 
 namespace aiverse::game {
 

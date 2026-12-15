@@ -19,7 +19,7 @@
 #include "../../data/Json.h"
 #include "../../render/Math3D.h"
 #include "../../render/Renderer3D.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::game {
 

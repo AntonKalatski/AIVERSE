@@ -24,7 +24,7 @@ breakables, `engine/destruction/Adapters.h` imports them into SHATTER.
   nothing changes.
 - Shards for rendering: `engine/destruction/Shards.h` (exact convex pieces, interior faces, UVs).
 - Network: `engine/destruction/Net.h` (lockstep damage commands, server view/diff). Float mode: Box3D bodies via
-  `engine/physics/DestructionDebris.h` (`DebrisSettings::external`).
+  `engine/destruction/DestructionDebris.h` (`DebrisSettings::external`).
 - GPU twins (bit-exact): `GpuDestructionLoad.h` (area damage, load paths incl. shared load and bending),
   `GpuDestructionDebris.h` (debris tick), runtime split kernel.
 

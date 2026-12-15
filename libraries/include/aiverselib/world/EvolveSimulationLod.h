@@ -2,7 +2,7 @@
 // TerraWeave forest lifecycle still run according to their owning schedules.
 #pragma once
 #include "EvolveArea.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include <algorithm>
 #include <cstdint>
 #include <limits>

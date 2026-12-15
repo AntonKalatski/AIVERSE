@@ -7305,7 +7305,8 @@
         },
         {
           "id": "engine-layers-clean",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "5.0.0",
           "title": "Слои движка без обратных зависимостей",
           "titleEn": "Engine layers without reverse dependencies",

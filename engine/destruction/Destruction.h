@@ -20,7 +20,7 @@
 #include "engine/destruction/Load.h"
 #include "engine/destruction/Split.h"
 #include "engine/world/FractureEcs.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -818,7 +818,7 @@ inline void publishStage(World& world, std::uint32_t tick) {
 // Gameplay destructible becomes one DebrisBody entity (DebrisSettings::brittle: one body per chunk). Cosmetic destructibles get no bodies: presentation spawns
 // its own shards from the Detached events. In the deterministic numeric mode the body moves with the integer
 // integrator of Debris.h (GPU twin GpuDestructionDebris.h); in the float mode a physics bridge may own the motion
-// (DebrisSettings::external, see engine/physics/DestructionDebris.h). Chunk boxes stay as authored; the current
+// (DebrisSettings::external, see engine/destruction/DestructionDebris.h). Chunk boxes stay as authored; the current
 // box of a chunk is its box moved by the body's offset (chunkBox).
 inline bool externalDebrisAllowed() {
 #if AIVERSE_NUMERIC_FLOAT

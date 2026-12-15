@@ -1,12 +1,12 @@
 #include "ActorModule.h"
-#include "engine/world/RegionResidencyConfig.h"
-#include "engine/world/LocomotionMap.h"
+#include "engine/mechanics/world/RegionResidencyConfig.h"
+#include "engine/mechanics/LocomotionMap.h"
 #include "engine/mechanics/EcsWeaponLaunchSystems.h"
 #include <algorithm>
 #include <set>
 #include "engine/core/FixedMath.h"
 #include "engine/mechanics/EcsTimedMechanics.h"
-#include "engine/world/OrientedBox.h"
+#include "engine/mechanics/world/OrientedBox.h"
 #include <stdexcept>
 
 namespace aiverse::actor {

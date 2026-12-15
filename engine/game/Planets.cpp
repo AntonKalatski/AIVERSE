@@ -3,7 +3,7 @@
 // here: every entry point is guarded by GameState::surface.
 #include "Internal.h"
 #include "PlanetSurfaceState.h"
-#include "PlanetTerrainWater.h"
+#include "engine/world/PlanetTerrainWater.h"
 #include "PlanetSeaVolume.h"
 #include "PlanetSeaGrid.h"
 #include "engine/world/nereid/NereidSphereDrift.h"

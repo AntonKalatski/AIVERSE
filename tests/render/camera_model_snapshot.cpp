@@ -1,5 +1,5 @@
 // LENS final-ModelDraw snapshot: borrowed transient data must be owned.
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "tests/AlwaysCheck.h"
 using namespace aiverse::render;
 int main(){

@@ -3,7 +3,7 @@
 // grid (MapFlowModel), keeps the field cache and steers. Flat maps and planets alike: neighbours, step legality and
 // clusters come from the same sources as A* / HPA* (stepOk / canMoveDir, HpaGraph / SphereHpaGraph), so a field
 // descends exactly along legal A* moves, across face seams and cube corners included.
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <algorithm>
 #include <queue>
 

@@ -1,5 +1,5 @@
 #include "Session.h"
-#include "engine/actor/ActorPersistentSession.h"
+#include "engine/world/ActorPersistentSession.h"
 #include "engine/game/GameCore.h"
 #include "engine/mechanics/VehiclePersistence.h"
 #include <algorithm>

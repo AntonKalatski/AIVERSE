@@ -3,7 +3,7 @@
 #pragma once
 #include "apps/studio-native/StudioPlanetPreview.h"
 #include "apps/editor/PhysisAuthoring.h"
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include "libraries/include/aiverselib/world/EvolveSurfaceRegions.h"
 
 namespace aiverse::studio {

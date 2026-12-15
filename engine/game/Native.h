@@ -1,7 +1,7 @@
 // Statically linked game extensions. Mutable state lives in World for rollback.
 #pragma once
 #include "../sim/Simulation.h"
-#include <map>
+#include "engine/sim/NativeState.h"
 #include <memory>
 #include <optional>
 #include <span>
@@ -11,14 +11,6 @@ struct lua_State;
 namespace aiverse::game {
 class GameCore;
 struct ScriptCommandDef;
-
-// Each module owns one namespace. Use Fixed::raw / fromRaw for fixed-point values,
-// Entity::packed / fromPacked for entity references. No raw pointers in state.
-struct NativeState {
-    std::map<std::string, int64_t> values;
-    std::map<std::string, std::vector<int64_t>> arrays;
-};
-struct NativeStore { std::vector<NativeState> modules; };
 
 class NativeModule {
 public:

@@ -4,7 +4,7 @@
 // Parking and waking use the shared RegionDormancyController and the
 // persisted RegionLifecycleRuntime queue: no second region solver.
 #include "ActorModule.h"
-#include "engine/world/RegionResidencyConfig.h"
+#include "engine/mechanics/world/RegionResidencyConfig.h"
 #include <algorithm>
 #include <map>
 #include <set>

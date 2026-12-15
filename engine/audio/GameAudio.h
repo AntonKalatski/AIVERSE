@@ -22,9 +22,9 @@
 #include <vector>
 #include "Audio.h"
 #include "../sim/Simulation.h"
-#include "../game/GameData.h"
 
 namespace aiverse::game {
+struct Rules;
 
 enum class Cue : uint8_t {
     Attack, Hit, Miss, Died, Spawned, TrainStarted, Ready, BuildPlaced, BuildDone, Gathered,

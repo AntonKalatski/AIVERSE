@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/sim/PersistentEcs.h"
 #include "RegionWalFrame.h"
-#include "RegionEntityLedger.h"
+#include "engine/mechanics/world/RegionEntityLedger.h"
 
 namespace aiverse::world {
 // Opt-in durable resource snapshots. Native codecs encode presence as well as

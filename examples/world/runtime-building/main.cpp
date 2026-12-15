@@ -3,10 +3,10 @@
 // Client over loopback. No ActorHost, FPS or RTS dependencies.
 // A deterministic scripted actor stands in for the game's actual motor;
 // GPU/device acceptance is a separate native graphics test.
-#include "engine/buildings/BuildingReplicaBridge.h"
+#include "engine/net/buildings/BuildingRuntime.h"
 #include "engine/buildings/BuildingAgentNavigation.h"
 #include "engine/core/FixedMath.h"
-#include "engine/buildings/BuildingReplicaRenderScene.h"
+#include "engine/net/buildings/BuildingReplicaRenderScene.h"
 #include "engine/net/Rollback.h"
 #if defined(AIVERSE_BUILDING_PHYSIS_EXAMPLE)
 #include "engine/buildings/BuildingPhysisSceneBinding.h"

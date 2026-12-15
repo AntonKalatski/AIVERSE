@@ -1,6 +1,6 @@
 #include "ScenarioTimeline.h"
 #include "TimelinePrefix.h"
-#include "../net/SnapshotDelta.h"
+#include "engine/core/SnapshotDelta.h"
 #include <algorithm>
 #include <stdexcept>
 

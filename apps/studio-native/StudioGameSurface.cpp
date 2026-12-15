@@ -29,7 +29,7 @@
 #include "engine/game/Script.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/world/WorldPersistenceDiagnostics.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include "apps/studio-native/StudioRuntimeEdit.h"
 #if !defined(NDEBUG)
 #include "apps/studio-native/StudioMarkupObjectDraft.h"

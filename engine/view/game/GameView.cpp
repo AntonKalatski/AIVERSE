@@ -14,7 +14,7 @@
 #include "../../roads/RoadView.h"
 #include "GameShoreView.h"
 #include "engine/render/OwnerPrepareCommit.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "../../data/JsonCompose.h"
 #include "../../game/GameCore.h"
 #include "../../game/Arsenal.h"

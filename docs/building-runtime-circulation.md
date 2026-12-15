@@ -23,7 +23,7 @@ NO second pathfinding engine or standalone scene physics simulator.
 - engine/buildings/BuildingLiftPlatformModel.h: creates one movable
   platform Model at zero local height, built only ONCE. Its owner updates
   the instance transform on subsequent lift position changes.
-- engine/buildings/BuildingRuntime.h: umbrella include for native
+- engine/net/buildings/BuildingRuntime.h: umbrella include for native
   client games. Dedicated servers may include the portable generator
   and circulation headers without linking Renderer3D.
 

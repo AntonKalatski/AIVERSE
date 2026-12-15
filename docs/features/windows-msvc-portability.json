@@ -6,7 +6,7 @@
     "apps/editor/core/ProjectDocumentJournal.h",
     "docs/agents/feature-policy.json",
     "engine/fx/SpectraGpuShaders.h",
-    "engine/game/MapGrid.h",
+    "engine/nav/MapGrid.h",
     "engine/mechanics/MobBehaviour.h"
   ],
   "traits": {
@@ -35,7 +35,7 @@
       "status": "pass",
       "note": "MapGrid and MobBehaviour retain their signatures and semantics; only local identifiers change.",
       "evidence": [
-        "engine/game/MapGrid.h",
+        "engine/nav/MapGrid.h",
         "engine/mechanics/MobBehaviour.h"
       ]
     },

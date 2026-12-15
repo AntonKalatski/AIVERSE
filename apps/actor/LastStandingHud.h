@@ -5,7 +5,7 @@
 #include "engine/i18n/Localization.h"
 #include "engine/net/authority/Session.h"
 #include "engine/render/Renderer3D.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "third_party/imgui/imgui.h"
 #include <cmath>
 #include <string>

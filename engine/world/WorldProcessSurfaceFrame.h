@@ -2,7 +2,7 @@
 // separate planet topology. Body-local simulation positions only, never
 // render/orbit world positions. Flat hosts need not link Surface unless used.
 #pragma once
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include <optional>
 
 namespace aiverse::lib::worldprocess {

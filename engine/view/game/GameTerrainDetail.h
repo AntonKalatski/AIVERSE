@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 #include "../../data/Json.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::game::terrain {
 

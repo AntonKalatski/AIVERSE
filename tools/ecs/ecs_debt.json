@@ -26,9 +26,6 @@
  "engine/animation/director/MotionProvider.h": {
   "virtual_sim": 3
  },
- "engine/audio/GameAudio.cpp": {
-  "undeclared_system": 1
- },
  "engine/audio/GameAudio.h": {
   "entity_map": 2
  },
@@ -51,9 +48,6 @@
   "undeclared_system": 1
  },
  "engine/fluid/LiquaNereid.h": {
-  "undeclared_system": 1
- },
- "engine/fx/GameFx.cpp": {
   "undeclared_system": 1
  },
  "engine/fx/GameFx.h": {
@@ -110,9 +104,6 @@
  "engine/game/GameHost.h": {
   "virtual_sim": 25
  },
- "engine/game/HostSystems.h": {
-  "virtual_sim": 8
- },
  "engine/game/Native.cpp": {
   "undeclared_system": 1
  },
@@ -152,11 +143,11 @@
  "engine/mechanics/EcsWeaponLaunchSystems.h": {
   "undeclared_system": 2
  },
- "engine/nav/CaveEcsSteering.h": {
-  "undeclared_system": 3
+ "engine/mechanics/world/AsyncChunkStream.h": {
+  "virtual_sim": 1
  },
- "engine/nav/CaveSimulationNavigation.h": {
-  "undeclared_system": 4
+ "engine/mechanics/world/RegionLifecycleRuntime.h": {
+  "undeclared_system": 2
  },
  "engine/nav/CompositePlanner.h": {
   "virtual_sim": 3
@@ -184,6 +175,9 @@
  },
  "engine/physis/PhysisProjectConfig.h": {
   "undeclared_system": 1
+ },
+ "engine/sim/HostSystems.h": {
+  "virtual_sim": 8
  },
  "engine/sim/SceneHierarchySystem.h": {
   "undeclared_system": 1
@@ -221,6 +215,12 @@
  "engine/view/game/GameAnimate.cpp": {
   "entity_map": 1
  },
+ "engine/view/game/GameAudio.cpp": {
+  "undeclared_system": 1
+ },
+ "engine/view/game/GameFx.cpp": {
+  "undeclared_system": 1
+ },
  "engine/view/game/GameLights.cpp": {
   "entity_map": 1
  },
@@ -239,8 +239,11 @@
  "engine/view/game/GameViewScript.cpp": {
   "undeclared_system": 1
  },
- "engine/world/AsyncChunkStream.h": {
-  "virtual_sim": 1
+ "engine/world/CaveEcsSteering.h": {
+  "undeclared_system": 3
+ },
+ "engine/world/CaveSimulationNavigation.h": {
+  "undeclared_system": 4
  },
  "engine/world/FractureEcs.h": {
   "undeclared_system": 1
@@ -253,9 +256,6 @@
  },
  "engine/world/PhysisPlanetSnowIntegration.h": {
   "undeclared_system": 1
- },
- "engine/world/RegionLifecycleRuntime.h": {
-  "undeclared_system": 2
  },
  "engine/world/TerraWeaveCavernsPlanetEnvironmentEpoch.h": {
   "undeclared_system": 1

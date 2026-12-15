@@ -13,7 +13,7 @@
 #include "EditorRuntimeEntityProvider.h"
 #include "core/SimTools.h"
 #include "engine/world/WorldPersistenceDiagnostics.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 
 namespace fs = std::filesystem;
 

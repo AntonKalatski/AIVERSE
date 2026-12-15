@@ -6,7 +6,7 @@
 // keys plus conservative maximum chunk counts BEFORE gameplay begins.
 // Never assign namespaces in completion order or recycle an ID range mid-game.
 #pragma once
-#include "engine/world/CollisionStream.h"
+#include "engine/mechanics/world/CollisionStream.h"
 #include "engine/core/Hash.h"
 #include "engine/scene/SceneAsset.h"
 #include <cstddef>

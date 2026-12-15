@@ -27,7 +27,7 @@
 #include "engine/view/game/GameTerrainRender.h"
 #include "apps/editor/core/Projects.h"
 #include "StudioGameWizard.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "apps/editor/EditorWorldEdit.h"
 #include "apps/studio-native/StudioContentDirectory.h"
 #include "apps/studio-native/StudioProjectDirectory.h"
@@ -65,7 +65,7 @@
 #include "apps/editor/core/DocumentWorldPreview.h"
 #include <charconv>
 #include "engine/world/WorldPersistenceDiagnostics.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include "libraries/include/aiverselib/mechanics/SpectraSourceDocument.h"
 #include <cctype>
 #include <cmath>

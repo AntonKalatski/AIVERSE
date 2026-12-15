@@ -370,7 +370,7 @@ benchmarks, CTest and graphics validation remain **NOT RUN**.
 
 ## Shared oriented triangle normal / winding
 
-`engine/view/TriangleFacing.h` provides
+`engine/render/TriangleFacing.h` provides
 `view::orientTriangleTo(a,b,c,outwardHint)`, returning
 a normalized face normal, flip-winding flag and degenerate
 triangle status. Road meshes use it to orient local
@@ -2735,7 +2735,7 @@ or performance benchmarks. This source-only stage is not release validated.
 ## Stage 122 — explicit visual rig retargeting and prepared-packet frame lifecycle
 
 The canonical `aiverse::View` accepts optional `ModelLod::retarget`
-maps from `engine/view/ModelPoseRetarget.h`. An explicit, target-indexed
+maps from `engine/animation/ModelPoseRetarget.h`. An explicit, target-indexed
 mapping identifies which source animation node drives each visible
 LOD node; -1 preserves that visual node's bind TRS. Visual skeleton
 differences are supported through target bind + mapped source-local

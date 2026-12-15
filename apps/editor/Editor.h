@@ -51,7 +51,7 @@
 #include "engine/render/RetirementDiagnosticRing.h"
 #include "engine/sim/Simulation.h"
 #include "engine/game/ComputerPlayer.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/game/GameCore.h"
 #include "engine/fx/GameFx.h"
 #include "engine/view/game/GameView.h"

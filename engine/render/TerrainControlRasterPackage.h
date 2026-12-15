@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/render/TerrainControlMacroAssetImport.h"
 #include "engine/render/Model.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include <cassert>
 #include <set>
 

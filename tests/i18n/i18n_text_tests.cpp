@@ -2,6 +2,7 @@
 // translation round trip (pending batch -> checked apply). Argument: path to engine/assets/fonts/ui.ttf.
 #include "engine/data/Json.h"
 #include "engine/i18n/FontSet.h"
+#include "engine/i18n/SourceStrings.h"
 #include "engine/i18n/TextDirection.h"
 #include "engine/i18n/Translation.h"
 #include "tests/TestCheck.h"
@@ -17,6 +18,22 @@ using namespace aiverse::i18n;
 namespace {
 
 std::string u8(std::u32string_view s) { return encodeUtf8(s); }
+
+void testSourceStrings() {
+    const auto manifest = Json::parse(R"({"name":"Example","maps":[{"file":"maps/a.b.json","title":"Valley"}]})");
+    const auto rules = Json::parse(R"({"resources":{"wood":{}},"types":{
+        "builder":{"name":"@unit.builder","abilities":[{"id":"work","name":"Work"},{"id":"work","name":"Duplicate"}]}
+    }})");
+    const auto map = Json::parse(R"({"name":"Home","players":[{"name":"@team.red"},{"name":"Blue"}]})");
+    const auto strings = game::collectSourceStrings(manifest, rules, {{"maps/a.b.json", map}});
+    CHECK(strings.size() == 6);
+    CHECK(strings[0].key == "game.name" && strings[0].text == "Example");
+    CHECK(strings[1].key == "map.a.b.title" && strings[1].where == "game.json");
+    CHECK(strings[2].key == "map.a.b.name" && strings[2].where == "maps/a.b.json");
+    CHECK(strings[3].key == "map.a.b.player.2" && strings[3].text == "Blue");
+    CHECK(strings[4].key == "resource.wood" && strings[4].text == "wood");
+    CHECK(strings[5].key == "ability.work" && strings[5].text == "Work");
+}
 
 void testUtf8() {
     const std::string s = "Aé日😀";
@@ -153,6 +170,7 @@ void testTranslationRoundTrip() {
 
 int main(int argc, char** argv) {
     if (argc < 2) { std::fprintf(stderr, "usage: aiverse_i18n_text_tests <ui.ttf>\n"); return 2; }
+    testSourceStrings();
     testUtf8();
     testDirection();
     testHebrewReorder();

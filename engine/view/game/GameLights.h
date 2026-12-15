@@ -55,7 +55,7 @@
 #include "../../data/Json.h"
 #include "../../render/Renderer3D.h"
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::game {
 

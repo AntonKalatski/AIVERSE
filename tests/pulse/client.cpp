@@ -1,4 +1,7 @@
 #include "apps/client/ClientPulse.h"
+#if defined(_WIN32) && (defined(near) || defined(far))
+#error "ClientPulse must not leak the Windows near and far macros"
+#endif
 #include "tests/AlwaysCheck.h"
 #include <algorithm>
 #include <fstream>

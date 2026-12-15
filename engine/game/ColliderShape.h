@@ -17,7 +17,7 @@
 #include "../core/Fixed.h"
 #include "../sim/CommonComponents.h"
 #include "../sim/Simulation.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>

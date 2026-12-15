@@ -1,5 +1,5 @@
 // snapshot-delta: record diffs, XOR runs, sender/receiver over a lossy latest-only channel, malformed input.
-#include "engine/net/SnapshotDelta.h"
+#include "engine/core/SnapshotDelta.h"
 #include <cstdio>
 #include <stdexcept>
 #include <string>

@@ -7,7 +7,7 @@
 #include "engine/view/Frustum.h"
 #include "engine/view/Horizon.h"
 #include "engine/view/GridGeometry.h"
-#include "engine/view/TriangleFacing.h"
+#include "engine/render/TriangleFacing.h"
 #include "engine/core/FixedMath.h"
 #include "engine/spatial/QuadtreeLod.h"
 #include <algorithm>
@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include "../../platform/Platform.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 #include "GamePlanetShaders.h"
 #include "engine/render/BakedLighting.h"

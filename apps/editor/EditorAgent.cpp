@@ -1,5 +1,5 @@
 #include "engine/render/StaticGeometryReport.h"
-#include "engine/world/RegionOwnershipDiagnostics.h"
+#include "engine/mechanics/world/RegionOwnershipDiagnostics.h"
 // Agent link: the editor serves MCP tool calls forwarded by aiversemcp over localhost, implements the
 // editor-only tools (screenshots, camera, play-test, device simulator, windows), and launches the
 // game client on a simulated device.

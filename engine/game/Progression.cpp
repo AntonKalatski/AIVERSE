@@ -41,7 +41,6 @@ const ProgressionConfig& rulesOf(const World& w) { const ProgressionConfig* r = 
 static lg::BattleDeck deckFor(const ProgressionConfig& PC, const Json& map, uint8_t player);
 static void registerUnit(Simulation& sim, GameHost& m, ProgressionStore& st, Entity e, uint8_t player, int slot, uint8_t bearer);
 static void adoptHeroes(Simulation& sim, GameHost& m, ProgressionStore& st);
-static int64_t slotOfUnit(const lg::PlayerProgress& p, int64_t unit);
 static lg::PerkHooks hooks(Simulation& sim, GameHost& m);
 static void dispatch(Simulation& sim, GameHost& m, uint8_t player, const std::vector<lg::PerkEvent>& ev);
 static void maxHpBefore(Simulation& sim, GameHost& m, uint8_t player, std::vector<std::pair<Entity, Real>>& out);
@@ -187,11 +186,6 @@ static void adoptHeroes(Simulation& sim, GameHost& m, ProgressionStore& st) {
         }
         if (hero.valid()) registerUnit(sim, m, st, hero, slot, 0, uint8_t(kProgBearerHero));
     }
-}
-
-static int64_t slotOfUnit(const lg::PlayerProgress& p, int64_t unit) {
-    for (auto& s : p.deck.slots) if (s.unit == unit) return s.slot;
-    return -1;
 }
 
 Entity progressionSpawnSlot(Simulation& sim, GameHost& m, uint8_t player, int slot, Vec3 at, bool nearHero) {

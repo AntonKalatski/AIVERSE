@@ -1,0 +1,11 @@
+{
+  "sha": "afb8e5bc3f95774477d816a6ce79dd2808f8de5a",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\ngit diff --exit-code 146d1db53109706b1522ad9aae256bd65334c162 HEAD -- . \":(exclude)docs/**\" >/dev/null\necho \"All non-documentation inputs identical to the full Mac quick on 146d1db531\"\npython3 tools/layers/check_layers.py\npython3 tests/layers_subsystems_test.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/skills/catalog.py check\npython3 tools/genre/check_registry.py\npython3 tools/ecs/check_ecs.py\npython3 tools/flags/runtime_flags.py\npython3 tools/site/build.py check >\"$D/verify-feed.log\" 2>&1\necho \"Site check passed\"\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(engine_layers|view_genre_boundary|i18n_text|speech_lua|world_streaming|ecs_native_persistence_test|library_snapshot_delta|library_voxel|pulse_client)$\" >\"$D/final-filter.log\" 2>&1\ngrep -E \"^ *[0-9]+/[0-9]+ Test|^100% tests passed|^PASS ctest\" \"$D/final-filter.log\"\ngrep -q \"100% tests passed, 0 tests failed out of\" \"$D/final-filter.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-landing.log.txt",
+  "sha256": "221d880e796b1ae03dfa2d8d537b8afb79a9bb6882e876b86568e0c71dc541ea"
+}

@@ -14,7 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <utility>
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::game::terrain {
 

@@ -8,7 +8,7 @@
 #include <map>
 #include <stdexcept>
 #include "PlanetOps.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 #include "engine/view/game/GamePlanet.h"
 

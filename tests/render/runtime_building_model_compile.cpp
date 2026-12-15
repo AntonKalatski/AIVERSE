@@ -50,7 +50,7 @@ static_assert(std::is_same_v<decltype(aiverse::building::BuildingWorldRuntime::i
     std::declval<aiverse::building::BuildingWorldRuntime::OwnsActor>())),
     std::shared_ptr<aiverse::building::BuildingWorldRuntime>>);
 
-#include "engine/buildings/BuildingReplicaRenderScene.h"
+#include "engine/net/buildings/BuildingReplicaRenderScene.h"
 static_assert(!std::is_copy_constructible_v<aiverse::building::BuildingReplicaRenderScene>);
 
 #include "engine/buildings/BuildingAgentLocomotion.h"

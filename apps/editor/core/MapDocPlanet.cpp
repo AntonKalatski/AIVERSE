@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include "engine/core/Fixed.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::editor {

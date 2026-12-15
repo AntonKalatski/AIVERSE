@@ -11,7 +11,7 @@
 #include <utility>
 #include <tuple>
 #include <numeric>
-#include "engine/nav/BestFirstSearch.h"
+#include "SearchFrontier.h"
 
 namespace aiverse::lib {
 using Graph = std::vector<std::vector<std::size_t>>;

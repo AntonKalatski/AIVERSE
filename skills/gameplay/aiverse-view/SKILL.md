@@ -99,7 +99,7 @@ owns all vertex heights/materials, normal mapping, any
 LOD skirts and optional winding flip.
 
 When orienting triangular surfaces relative to a host
-normal, reuse `engine/view/TriangleFacing.h` and
+normal, reuse `engine/render/TriangleFacing.h` and
 `view::orientTriangleTo` instead of duplicating
 degenerate checks, winding reversal and normalization.
 

@@ -14,7 +14,7 @@
 #include "engine/core/CurveKernels.h"
 #include <algorithm>
 #include <cmath>
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::game {

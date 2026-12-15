@@ -1,4 +1,4 @@
-#include "ChunkStreamer.h"
+#include "engine/mechanics/world/ChunkStreamer.h"
 #include "../spatial/IntegerCellRange.h"
 #include <algorithm>
 #include <limits>

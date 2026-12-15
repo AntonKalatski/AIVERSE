@@ -1,0 +1,11 @@
+{
+  "sha": "d17d26b236ff2b9484d1572c7635ef2bcef33120",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\npython3 tools/layers/check_layers.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/skills/catalog.py check\npython3 tools/genre/check_registry.py\npython3 tools/ecs/check_ecs.py\npython3 tools/site/build.py check\nfor t in aiverse_i18n_tool aiverse_i18n_text_tests; do\n  link=\"$B/CMakeFiles/$t.dir/link.txt\"\n  grep -q libaiverse_i18n_tables.a \"$link\"\n  if grep -q libaiverse_game.a \"$link\"; then exit 1; fi\n  echo \"$t link inputs:\"\n  grep -oE \"libaiverse_[a-z0-9_]+[.]a\" \"$link\"\ndone\n\"$B/aiverse_i18n\" check --engine engine/assets | tail -1\n\"$B/aiverse_i18n_text_tests\" engine/assets/fonts/ui.ttf\n\"$B/aiverse_speech_lua_tests\"\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(engine_layers|i18n_text|speech_lua|world_streaming|ecs_native_persistence_test|library_snapshot_delta|library_voxel)$\" > \"$D/runner.log\" 2>&1\ngrep -E \"^ *[1-7]/7 Test|^100% tests passed|^PASS ctest\" \"$D/runner.log\"\nfor t in aiverse_ecs_native_persistence_test aiverse_library_delta_tests; do\n echo \"$t process measurement\"\n /usr/bin/time -l \"$B/$t\" 2>&1 | grep -E \"real.*user|maximum resident set size\"\ndone\ngrep -q \"100% tests passed, 0 tests failed out of 7\" \"$D/runner.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-zero-mac.log.txt",
+  "sha256": "887e9d1e7a4e017da2f1701816e0081fd71814c82ecf1342664f96ac78a13159"
+}

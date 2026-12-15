@@ -1,0 +1,11 @@
+{
+  "sha": "2f0af3da23fadeece88fb5d50433d9100e7a524f",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nfor api in 24 26 28 35; do\n  obj=\"$D/tmp/encoder-$api.o\"\n  \"$N/clang++\" --target=aarch64-linux-android$api -std=c++20 -I. -DAIVERSE_VIDEO_ANDROID=1 -Werror -Wall -Wextra -fPIC -c engine/video/android/VideoEncoderAndroid.cpp -o \"$obj\" > \"$D/encoder-$api.log\" 2>&1 || { grep -m5 \"error:\" \"$D/encoder-$api.log\"; exit 1; }\n  \"$N/llvm-nm\" -u \"$obj\" > \"$D/encoder-symbols-$api\"\n  if test \"$api\" -lt 28; then\n    ! grep -q \"AMediaCodec_getInputFormat\" \"$D/encoder-symbols-$api\" || exit 1\n    grep -q \"dlsym\" \"$D/encoder-symbols-$api\"\n  else\n    grep -q \"AMediaCodec_getInputFormat\" \"$D/encoder-symbols-$api\"\n  fi\n  echo \"Android arm64 API $api compiler and symbol checks passed\"\ndone\npython3 tools/layers/check_layers.py\npython3 tools/flags/runtime_flags.py\npython3 tools/compute/check_twin_catalog.py\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-ndk.log.txt",
+  "sha256": "4acbe29c6602c5401e5791c04f062ebf242a8e13ebea645a19971b120a05e9b1"
+}

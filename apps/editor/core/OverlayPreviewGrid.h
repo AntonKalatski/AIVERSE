@@ -1,6 +1,6 @@
 #pragma once
 #include "MapDoc.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <cmath>
 
 namespace aiverse::editor {

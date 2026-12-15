@@ -1,6 +1,6 @@
 #include "Tiles.h"
 #include "gen/MapGen.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <algorithm>
 #include <array>
 #include <stdexcept>

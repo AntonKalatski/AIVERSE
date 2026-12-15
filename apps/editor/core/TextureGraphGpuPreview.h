@@ -1,6 +1,6 @@
 // Editor-only asset publication adapter; the single GPU owner lives in engine/.
 #pragma once
-#include "engine/render/graph/TextureGraphGpuOwner.h"
+#include "engine/view/TextureGraphGpuOwner.h"
 #include "MaterialOps.h"
 
 namespace aiverse::editor {
