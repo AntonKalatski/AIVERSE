@@ -22,3 +22,7 @@ Builds/
 # editor / agent backup copies (never committed)
 *.bak
 *.studio-v*.bak
+
+# stray output that once landed in the repo root: server ratings, Studio projects made by tests
+/ratings.txt
+/*.aiverse

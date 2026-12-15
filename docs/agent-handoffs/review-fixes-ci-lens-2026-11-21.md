@@ -55,8 +55,8 @@ base `origin/main` 973b32970. Not pushed, not merged.
 3. **FIXED** (LOW). `run-tests.sh`: `${suite_args[@]+"${suite_args[@]}"} </dev/null`.
 4. **FIXED** (LOW). 18 `*.studio-v12.bak` removed (no reference: `git grep studio-v12` empty;
    CMake globs are `*.cpp` / `*.lua`). `.gitignore`: `*.bak`, `*.studio-v*.bak`.
-   Left untouched (owner's decision): `ratings.txt`, `reusable-genre-aiverse.patch`,
-   `reusable-libraries-foundation.patch` in the repo root.
+   Root `ratings.txt`, `reusable-genre-aiverse.patch`,
+   `reusable-libraries-foundation.patch` were removed later (owner, 2026-12-15).
 5. **FIXED** (MED). `lens_scene_get` returns `revision` (FNV-1a 64 hex of the file bytes,
    `"missing"` without a file). `lens_scene_set` / `lens_camera_set` / `lens_camera_delete` accept
    `expectedRevision` (preferred) or `expectedScene`; `expectedScene` is compared by
