@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "shatter-gcc-werror",
+  "owner": "destruction",
+  "changed_paths": [
+    "examples/destruction/building_demo.cpp",
+    "tests/render/compute_gpu_destruction_fixture.h",
+    "engine/fluid/LiquaZone.h",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "examples/destruction/building_demo.cpp: buildFrameBuilding() no longer declares the unused 'top' (gcc -Wunused-variable). tests/render/compute_gpu_destruction_fixture.h: the seed loop binds by const reference (gcc -Wrange-loop-construct). Both broke the Linux gcc -Werror build on main. engine/fluid/LiquaZone.h: liquaZoneWater() no longer declares an unused LiquaZoneWater (clang -Wunused-variable, LIQUA F12).",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Two one-line build fixes; no behaviour change.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux CI gcc and clang with GPU tests: pending; Windows, macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "The test is the build: aiverse_shatter_building_demo, aiverse_compute_gpu_vulkan and aiverse_compute_gpu_gles failed to compile with gcc -Werror on main. Linux CI with the fix: pending.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, build evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/shatter-gcc-werror-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

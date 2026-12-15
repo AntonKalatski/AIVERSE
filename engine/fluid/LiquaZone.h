@@ -54,7 +54,6 @@ inline BasicLiquaZoneWater<S> liquaZoneWaterAt(const BasicLiquaZone<S>& z, bool 
 // The zone's water at a world point: the given body, else the highest-priority enabled body covering it, else the
 // zone's own level (the floor then is the zone's depth below it).
 inline LiquaZoneWater liquaZoneWater(const World* world, const LiquaZone& z, const Vec3& at) {
-    LiquaZoneWater w;
     if (world) {
         const lib::nereid::WaterBodyComponent* best = nullptr;
         auto consider = [&](const lib::nereid::WaterBodyComponent& b) {

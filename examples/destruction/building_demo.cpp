@@ -339,7 +339,7 @@ Built buildFrameBuilding() {
     Built b;
     auto& R = b.regions;
     const double hw = kWidth / 2, hd = kDepth / 2, x0 = kCentreX - hw, x1 = kCentreX + hw, z0 = kCentreZ - hd, z1 = kCentreZ + hd;
-    const double top = floorBase(kFloors), m = .4;  // margin outside the walls
+    const double m = .4;  // margin outside the walls
     const bool openGround = kFrame["openGround"].boolean();
     auto add = [&](std::string id, V lo, V hi, std::int64_t health, double density, int kind, int floor) {
         Region r{std::move(id), lo, hi, false, health, density, {}};

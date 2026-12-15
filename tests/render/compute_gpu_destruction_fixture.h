@@ -285,7 +285,7 @@ inline void runDestruction(gfx::Device& d) {
     runDestructionLoad(d, k, destructionGraph(64, 2, 1, 3), false, true);  // shared load: every support takes its share
     runDestructionLoad(d, k, destructionGraph(1000, 3, 4, 5), true, true);
     runDestructionLoad(d, k, destructionGraph(4096, 3, 16, 9), true, true);
-    for (const auto [n, seed] : {std::pair{64u, 21u}, std::pair{1000u, 23u}, std::pair{4096u, 29u}}) {
+    for (const auto& [n, seed] : {std::pair{64u, 21u}, std::pair{1000u, 23u}, std::pair{4096u, 29u}}) {
         auto g = destructionGraph(n, 3, 4, seed);
         std::uint32_t s = seed;
         for (std::uint32_t i = 0; i < n; ++i) {

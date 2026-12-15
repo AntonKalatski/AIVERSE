@@ -3147,6 +3147,16 @@
           "text": "Из Liqua::heatPass убрана неиспользуемая переменная, из-за которой сборка под Linux с -Werror падала.",
           "textEn": "Liqua::heatPass kept an unused copy of the particle position, so every Linux gcc and clang build with -Werror failed on targets that include Liqua.h. The line is removed; behaviour is unchanged.",
           "displaySystem": "liqua"
+        },
+        {
+          "id": "shatter-gcc-werror",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "4.2.0",
+          "title": "SHATTER: демо каркасного здания и GPU-тесты разрушения снова собираются в gcc с -Werror",
+          "titleEn": "SHATTER: the frame building demo and the destruction GPU tests build with gcc -Werror again",
+          "text": "Неиспользуемая переменная top в демо каркасного здания и копия при структурной привязке в цикле GPU-теста разрушения останавливали сборку gcc с -Werror. Обе строки исправлены, поведение не меняется.",
+          "textEn": "An unused variable top in the frame building demo and a structured-binding copy in the destruction GPU test loop stopped the gcc -Werror build. Both lines are fixed; behaviour is unchanged."
         }
       ],
       "name": "Физика и ткань",
