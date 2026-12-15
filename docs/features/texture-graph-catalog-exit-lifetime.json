@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "texture-graph-catalog-exit-lifetime",
+  "owner": "render",
+  "changed_paths": [
+    "engine/render/graph/TextureGraph.h",
+    "tests/livepatch/material_patch.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "texture_graph::catalog() keeps its op table in a never-destroyed heap vector instead of a function-local static vector. A cancelled livepatch CpuTextureJob worker is detached and may still compile a graph when the process exits; it read the static after exit destroyed it.",
+      "evidence": [
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One storage change in the existing catalog; the detached-worker design of CpuTextureJob stays as documented there.",
+      "evidence": [
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "catalog() keeps its signature and contents.",
+      "evidence": [
+        "engine/render/graph/TextureGraph.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No change; one small vector is not freed at exit.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux CI clang: livepatch_material passes with the fix under AddressSanitizer and ThreadSanitizer; Windows, macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No behaviour change while running.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Existing tests/livepatch/material_patch.cpp starts a CPU bake and cancels it right before main returns; under ThreadSanitizer it reports heap-use-after-free in texture_graph::op / compileResolved on main. The race is timing dependent, so the test gains a deterministic check: a static object built before the first catalog() call reads op(\"add\") in its destructor. Linux CI with AddressSanitizer: heap-use-after-free without the fix, passes with it.",
+      "evidence": [
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, build evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The reason is commented at the catalog and recorded in the handoff.",
+      "evidence": [
+        "engine/render/graph/TextureGraph.h",
+        "docs/agent-handoffs/texture-graph-catalog-exit-lifetime-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes an exit-time lifetime bug without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}
