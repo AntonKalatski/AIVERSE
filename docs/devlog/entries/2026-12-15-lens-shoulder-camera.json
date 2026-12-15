@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-15-lens-shoulder-camera",
+  "date": "2026-12-15",
+  "system": "lens",
+  "title": "Камера от третьего лица как сущность ECS и стрела, которая не смотрит сквозь стволы",
+  "summary": "Игра включает экранную камеру LENS из cameras.json: сущность с CameraRigComponent в режиме Shoulder и новым CameraShoulderComponent идёт за героем по курсу и вращается вокруг него через InputFlow. Стрела укорачивается у стволов, камней и брёвен с ColliderShape.",
+  "body": [
+    "game.json \"lens\": {\"screen\": true} подключает камеру из cameras.json, режим topDown для вида от третьего лица больше не нужен. Компонент CameraShoulderComponent задаёт отклик на курс, чувствительность вращения, возврат за спину и наклон. Клиент держит камеру в отдельном мире представления и привязывает её к герою.",
+    "Новый компонент game::ColliderShape (круг или капсула с высотой и слоем) задаёт форму препятствия у сущностей, которые модуль создаёт на ходу, например у сгенерированного леса. Функция sweepColliders ведёт сферу по стреле камеры через хэш юнитов. Ствол, на который герой залез, не мешает.",
+    "Заодно: регулятор качества начинает снижать настройки за несколько кадров, когда кадр рисуется секундами (программный GL, слабый GPU), а смоук веб-сборки принимает размер окна AIVERSE_SMOKE_VIEWPORT."
+  ],
+  "status": "done",
+  "verified": "Тесты collider_shape (20 проверок), lighting_quality_governor (128 проверок), aiverse_camera_behavior_tests на Linux. Кадры: веб-сборка игры chromealex/AIVERSE-Demo-Bear в headless Chromium (SwiftShader), проезд с клавиатуры и вращение мышью. CI игры зелёный при 640×380.",
+  "limits": "Быстрая проверка на Mac не запускалась. Стрела пока не поднимается над гребнями рельефа: клиент не передаёт ей высоту земли.",
+  "branch": "claude/taiga-engine-hooks",
+  "commit": "7162e9fe",
+  "author": "agents",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-lens-shoulder-camera/follow.jpg",
+      "caption": "Камера за медведем в лесу из сущностей",
+      "captionEn": "The camera behind the bear in a forest of entities"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-lens-shoulder-camera/log.jpg",
+      "caption": "Поворот у упавшего ствола: стрела короче, ствол не заслоняет героя",
+      "captionEn": "Turning at a fallen trunk: the boom shortens, the trunk does not hide the hero"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-lens-shoulder-camera/orbit.jpg",
+      "caption": "Вращение мышью через InputFlow",
+      "captionEn": "Mouse orbit through InputFlow"
+    }
+  ],
+  "links": [
+    {
+      "title": "docs/native-modules.md",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/native-modules.md"
+    },
+    {
+      "title": "PR #585",
+      "href": "https://github.com/chromealex/AIVERSE/pull/585"
+    }
+  ],
+  "titleEn": "Third-person camera as an ECS entity, and a boom that does not look through trunks",
+  "summaryEn": "A game enables the LENS screen camera from cameras.json: an entity with CameraRigComponent in Shoulder mode and the new CameraShoulderComponent follows the hero's heading and orbits around it through InputFlow. The boom pulls in at trunks, rocks and logs that carry a ColliderShape.",
+  "bodyEn": [
+    "game.json \"lens\": {\"screen\": true} brings in the camera from cameras.json, and the third-person view no longer needs the topDown mode. CameraShoulderComponent sets the heading response, orbit sensitivity, the return behind the hero and the pitch. The client keeps the camera in a separate presentation world and binds it to the hero.",
+    "The new game::ColliderShape component (a circle or capsule with a height and a layer) gives an obstacle shape to entities that a module creates at run time, such as a generated forest. sweepColliders moves a sphere along the camera boom through the unit hash. A trunk the hero is climbing does not get in the way.",
+    "Also: the quality governor starts stepping down within a few frames when frames take seconds (software GL, a weak GPU), and the web smoke accepts a page size through AIVERSE_SMOKE_VIEWPORT."
+  ],
+  "verifiedEn": "collider_shape (20 checks), lighting_quality_governor (128 checks) and aiverse_camera_behavior_tests on Linux. Frames: the web build of chromealex/AIVERSE-Demo-Bear in headless Chromium (SwiftShader), driving with the keyboard and orbiting with the mouse. The game's CI is green at 640x380.",
+  "limitsEn": "The Mac quick gate was not run. The boom does not yet rise over terrain crests: the client gives it no ground height."
+}
