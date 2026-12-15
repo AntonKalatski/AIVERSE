@@ -122,7 +122,6 @@ void Raid::tick(Simulation& sim) {
 // ---------------------------------------------------------------- deaths (before the "death" system)
 void Raid::tickDeaths(Simulation& sim) {
     World& w = sim.world();
-    RaidStore& st = *store(sim);
     std::vector<Entity> dying;
     w.each<Unit>([&](Entity e, Unit& u) { if (u.hp <= Real{} && !(u.flags & kUnitSilent)) dying.push_back(e); });
     for (Entity e : dying) {
@@ -358,7 +357,6 @@ bool Raid::resolve(Simulation& sim, uint8_t player, RaidStatus s) {
 void Raid::tickInteract(Simulation& sim) {
     if (!R_.anyInteract) return;
     World& w = sim.world();
-    RaidStore& st = *store(sim);
     const uint32_t now = sim.tick();
     const Rules& rules = m_->rules();
     struct Done { Entity e; uint8_t user; uint16_t type; Vec3 pos; Entity by; };
@@ -531,7 +529,6 @@ void Raid::progress(Simulation& sim, uint8_t player, int k, int amount) {
 }
 
 void Raid::tickObjectives(Simulation& sim) {
-    RaidStore& st = *store(sim);
     World& w = sim.world();
     for (size_t k = 0; k < R_.objectives.size(); ++k) {
         const RaidObjectiveDef& o = R_.objectives[k];
@@ -562,7 +559,6 @@ int Raid::defenders(Simulation& sim, uint8_t player, uint16_t type) const {
 }
 
 void Raid::tickDefend(Simulation& sim, size_t k) {
-    RaidStore& st = *store(sim);
     const RaidObjectiveDef& o = R_.objectives[k];
     for (auto& p : sidesWith<RaidPlayer>(sim.world())) {
         if (p.status != uint8_t(RaidStatus::InRaid) || p.objDone[k]) continue;

@@ -79,7 +79,6 @@ void GameCore::setUnitOwner(Simulation& sim, Entity e, uint8_t p) {
     Owner& o = w.get<Owner>(e);
     const uint8_t old = o.player;
     if (old == p) return;
-    GameState& gs = state(sim);
     const uint16_t ty = w.get<Unit>(e).type;
     if (old < sideEconomySlots(w) && !sideEconomy(w, old).typeCountAll.empty() && sideEconomy(w, old).typeCountAll[ty] > 0) sideEconomy(w, old).typeCountAll[ty]--;
     if (p < sideEconomySlots(w) && !sideEconomy(w, p).typeCountAll.empty()) sideEconomy(w, p).typeCountAll[ty]++;

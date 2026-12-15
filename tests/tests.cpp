@@ -323,7 +323,6 @@ TEST(map_path_requests) {
 TEST(aiverse_train_and_gather) {
     auto sim = makeSim(kSkirmish, "maps/valley.json", 1);
     World& w = sim->world();
-    auto& gs = mod(*sim).state(*sim);
     int gold = mod(*sim).rules().findResource("gold");
     Real before = sideEconomy(w, 1).stock[size_t(gold)];
     Entity hall = findType(*sim, "townhall", 1), worker = findType(*sim, "peasant", 1), mine;
@@ -1990,7 +1989,6 @@ TEST(mech_dungeon_rooms_portal_recruit) {
 TEST(mech_dungeon_needs_work_and_leaving) {
     auto sim = makeSimJson(kDungeonRules, dungeonMap(R"(,{"type":"portal","owner":1,"pos":[8,9]},{"type":"goblin","owner":1,"pos":[6,4]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 1, 3, 2, 2, m.rules().findRoom("lair")));
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 1, 7, 2, 2, m.rules().findRoom("hatchery")));
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 5, 3, 2, 2, m.rules().findRoom("library")));
@@ -2017,7 +2015,6 @@ TEST(mech_dungeon_needs_work_and_leaving) {
 TEST(mech_dungeon_hand_slap_possess) {
     auto sim = makeSimJson(kDungeonRules, dungeonMap(R"(,{"type":"goblin","owner":1,"pos":[6,4]},{"type":"goblin","owner":2,"pos":[18,4]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     World& w = sim->world();
     Entity gob = findType(*sim, "goblin", 1), enemy = findType(*sim, "goblin", 2);
     run(*sim, 0.5);
@@ -2218,7 +2215,6 @@ TEST(mech_player_abilities_and_tech_levels) {
         R"({"type":"town","owner":1,"pos":[3,4]},{"type":"town","owner":2,"pos":[21,4]},{"type":"soldier","owner":2,"pos":[12,4]},{"type":"soldier","owner":2,"pos":[12.5,5]},{"type":"barracks","owner":1,"pos":[6,4]})",
         "AAAAAAAAAAAABBBBBBBBBBBB"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     sideEconomy(sim->world(), 1).stock[0] = Real::fromInt(300);
     Command a; a.player = 1; a.type = game::kCmdPlayerAbility; a.param = 0; a.point = {Real::fromInt(12), Real{}, Real::fromRatio(9, 2)};
     CHECK(m.canUsePlayerAbility(*sim, 1, 0));

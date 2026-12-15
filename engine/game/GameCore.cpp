@@ -811,7 +811,6 @@ bool GameCore::hostile(Simulation& sim, uint8_t a, uint8_t b) const {
 }
 
 bool GameCore::requirementsMet(Simulation& sim, uint8_t player, const std::vector<Requirement>& req) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
     for (auto& r : req) {
         if (r.tech ? !sideEconomy(sim.world(), player).researched[r.index] : sideEconomy(sim.world(), player).typeCount[r.index] <= 0) return false;
@@ -839,7 +838,6 @@ bool GameCore::canTrain(Simulation& sim, uint8_t player, uint16_t type) const {
 }
 
 bool GameCore::canAfford(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply, int* missing) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
     const auto& eco = sideEconomy(sim.world(), player);
     for (auto& c : cost)
@@ -861,7 +859,6 @@ bool GameCore::pay(Simulation& sim, uint8_t player, const std::vector<Amount>& c
         if (emitFail) sim.emit({kEvNotEnough, player, kNullEntity, kNullEntity, missing, {}});
         return false;
     }
-    auto& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
     auto& eco = sideEconomy(sim.world(), player);
     for (auto& c : cost) {
@@ -874,13 +871,11 @@ bool GameCore::pay(Simulation& sim, uint8_t player, const std::vector<Amount>& c
 }
 
 void GameCore::refund(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real fraction) {
-    auto& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world())) return;
     for (auto& c : cost) if (rules_.resources[c.res].kind != ResourceKind::Capacity) addResource(sim, player, c.res, c.value * fraction);
 }
 
 void GameCore::addResource(Simulation& sim, uint8_t player, uint16_t res, Real amount) {
-    auto& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world())) return;
     if (rules_.resources[res].convertTo >= 0) { addResource(sim, player, uint16_t(rules_.resources[res].convertTo), amount * rules_.resources[res].convertRate); return; }
     auto& eco = sideEconomy(sim.world(), player);
@@ -906,7 +901,6 @@ void GameCore::addResource(Simulation& sim, uint8_t player, uint16_t res, Real a
 }
 
 void GameCore::recomputeMods(Simulation& sim, uint8_t player) {
-    auto& gs = state(sim);
     if (player >= sideEconomySlots(sim.world())) return;
     auto& eco = sideEconomy(sim.world(), player);
     eco.mods.assign(rules_.types.size(), {});
@@ -923,7 +917,6 @@ void GameCore::recomputeMods(Simulation& sim, uint8_t player) {
 }
 
 Real GameCore::typeStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real base) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player >= sideEconomySlots(sim.world()) || sideEconomy(sim.world(), player).mods.empty()) return base;
     const TypeMods& m = sideEconomy(sim.world(), player).mods[type];
     return (base + m.add[size_t(s)]) * m.mul[size_t(s)];
@@ -935,7 +928,7 @@ Real GameCore::stat(Simulation& sim, Entity e, Stat s) const {
     const uint8_t owner = w.get<Owner>(e).player;
     StatSources src;
     src.scriptBase = script_ && script_->hasUserScripts();   // game.set_stat_base overrides
-    if (auto* gs = w.resource<GameState>(); owner < sideEconomySlots(w)) {
+    if (owner < sideEconomySlots(w)) {
         if (!sideEconomy(w, owner).mods.empty()) src.mods = &sideEconomy(w, owner).mods[u.type];
         src.playerStatuses = &sideEconomy(w, owner).statuses;
     }
@@ -1709,7 +1702,6 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
 
 std::vector<Amount> GameCore::autoBuildCost(Simulation& sim, uint8_t player, uint16_t type) const {
     std::vector<Amount> cost = rules_.autoBuildCost.empty() ? rules_.types[type].cost : rules_.autoBuildCost;
-    auto* gs = sim.world().resource<GameState>();
     int built = player < game::sideCount<game::SideAutoBuilt>(sim.world()) ? game::sideOf<game::SideAutoBuilt>(sim.world(), player).count : 0;
     for (auto& c : cost) c.value = c.value + c.value * rules_.autoBuildGrowth * built;
     return cost;
@@ -1776,7 +1768,6 @@ uint32_t GameCore::ticksUntilWave(Simulation& sim) const {
 // ================================================================= hashing / result
 
 bool GameCore::castPlayerAbilityFree(Simulation& sim, uint8_t player, int index, Vec3 point, Entity target) {
-    GameState& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world()) || index < 0 || size_t(index) >= rules_.playerAbilities.size()) return false;
     const PlayerAbilityDef& a = playerAbilityFor(sim, player, index);
     EffectCtx ctx;

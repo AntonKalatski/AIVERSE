@@ -231,7 +231,6 @@ int gPlayer(lua_State* L, Vm& vm) {
     lua_createtable(L, 0, 6);
     setS(L, "controller", controllerName(pi->controller));
     setI(L, "slot", pi->slot); setI(L, "team", pi->team); setB(L, "alive", pi->alive); setS(L, "name", pi->name);
-    GameState& gs = m.state(sim);
     if (pi->slot < sideEconomySlots(sim.world())) {
         setS(L, "faction", sideEconomy(sim.world(), pi->slot).faction);
         setF(L, "supply", sideEconomy(sim.world(), pi->slot).supplyUsed); setF(L, "supply_cap", sideEconomy(sim.world(), pi->slot).supplyCap);
@@ -256,14 +255,12 @@ int gResource(lua_State* L, Vm& vm) {
     CTX;
     uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
     int r = resArg(L, vm, 2); if (r < 0) return -1;
-    GameState& gs = m.state(sim);
     pushFx(L, p < sideEconomySlots(sim.world()) ? sideEconomy(sim.world(), p).stock[size_t(r)] : Real{});
     return 1;
 }
 int gResources(lua_State* L, Vm& vm) {
     CTX;
     uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
-    GameState& gs = m.state(sim);
     lua_newtable(L);
     for (size_t r = 0; r < R.resources.size(); ++r) setF(L, R.resources[r].id.c_str(), p < sideEconomySlots(sim.world()) ? sideEconomy(sim.world(), p).stock[r] : Real{});
     return 1;
@@ -498,7 +495,6 @@ int gTake(lua_State* L, Vm& vm) {
     uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
     int r = resArg(L, vm, 2); if (r < 0) return -1;
     Real a; if (!argFx(L, vm, 3, a, "amount")) return -1;
-    GameState& gs = m.state(sim);
     Real& s = sideEconomy(sim.world(), p).stock[size_t(r)];
     Real taken = fxMax(Real{}, fxMin(s, a));
     s -= taken;
@@ -1134,7 +1130,6 @@ int gModes(lua_State* L, Vm& vm) {
 int gPlayerAbilities(lua_State* L, Vm& vm) {
     CTX;
     uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
-    const GameState& gs = m.state(sim);
     lua_createtable(L, int(R.playerAbilities.size()), 0);
     if (p >= game::sideCount<game::SideAbilities>(sim.world())) return 1;
     const auto& st = game::sideOf<game::SideAbilities>(sim.world(), p).list;
@@ -1167,7 +1162,6 @@ int gSetAbilityCooldown(lua_State* L, Vm& vm) {
     if (!nameArg(L, vm, 2, id, "ability")) return -1;
     Real sec;
     if (!argFx(L, vm, 3, sec, "seconds")) return -1;
-    GameState& gs = m.state(sim);
     const int i = R.findPlayerAbility(id);
     if (i < 0 || p >= game::sideCount<game::SideAbilities>(sim.world()) || size_t(i) >= game::sideOf<game::SideAbilities>(sim.world(), p).list.size()) { lua_pushboolean(L, 0); return 1; }
     const Real ticks = std::max(Real{}, sec) * Real::fromInt(int64_t(sim.tickRate()));

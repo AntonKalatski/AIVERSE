@@ -208,7 +208,7 @@ void DirectControl::adopt(Simulation& sim, DirectControlPilot& p, Entity e) {
     if (auto* c = w.tryGet<Combat>(e)) { c->target = kNullEntity; c->autoTarget = false; }
 }
 
-void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& st) {
+void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& /*st*/) {
     World& w = sim.world();
     const uint32_t tick = sim.tick();
     for (size_t pl = 1; pl < sideCount<DirectControlPilot>(sim.world()); ++pl) {
@@ -568,7 +568,7 @@ Vec3 DirectControl::squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle,
     return stop;
 }
 
-void DirectControl::adoptSquad(Simulation& sim, DirectControlStore& st) {
+void DirectControl::adoptSquad(Simulation& sim, DirectControlStore& /*st*/) {
     World& w = sim.world();
     for (size_t pl = 1; pl < sideCount<DirectControlPilot>(sim.world()); ++pl) {
         DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), pl);

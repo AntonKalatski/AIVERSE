@@ -147,7 +147,6 @@ Real GameCore::spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type,
 // ================================================================= effects
 
 void GameCore::takePoint2(Simulation& sim, uint8_t player, int64_t param) {
-    GameState& gs = state(sim);
     if (player >= sideEconomySlots(sim.world()) || !((param >> 48) & 1)) return;
     const int64_t x = (param >> 16) & 0xFFFF, y = (param >> 32) & 0xFFFF;
     sideEconomy(sim.world(), player).point2 = {Real::fromRatio(x, 16), Real{}, Real::fromRatio(y, 16)};

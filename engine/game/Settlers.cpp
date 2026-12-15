@@ -56,7 +56,6 @@ void GameCore::withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Real
 }
 
 void GameCore::syncStorehouses(Simulation& sim) {
-    GameState& gs = state(sim);
     const Real dt = sim.dt();
     for (size_t p = 1; p < sideEconomySlots(sim.world()); ++p)
         for (size_t r = 0; r < rules_.resources.size(); ++r) {

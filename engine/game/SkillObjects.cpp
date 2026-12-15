@@ -373,7 +373,6 @@ void GameCore::staggerCastAt(Simulation& sim, int list, int index, const EffectC
 }
 
 bool GameCore::silencedFor(Simulation& sim, uint8_t player, int index) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player >= sideEconomySlots(sim.world())) return false;
     const int slot = player < game::sideCount<game::SideAbilities>(sim.world()) && size_t(index) < game::sideOf<game::SideAbilities>(sim.world(), player).list.size() ? game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)].slot : -1;
     for (auto& in : sideEconomy(sim.world(), player).statuses) {

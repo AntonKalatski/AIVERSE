@@ -142,7 +142,6 @@ static void dumpTypes(Simulation& sim) {
 static void status(Simulation& sim) {
     auto* m = dynamic_cast<game::GameCore*>(&sim.module());
     if (m->systems()) return;   // host systems (voxel) run without the grid state
-    auto& gs = m->state(sim);
     std::printf("  t=%4us", sim.tick() / sim.tickRate());
     for (auto& p : sim.players()) {
         int units = 0, structs = 0;
@@ -155,7 +154,7 @@ static void status(Simulation& sim) {
         std::printf(" | %-5s u=%3d s=%2d", p.name.c_str(), units, structs);
         if (garrison) std::printf(" g=%3d", garrison);
         for (size_t r = 0; r < m->rules().resources.size(); ++r)
-            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), sideEconomy(sim.world(), p.slot).stock[r].toInt());
+            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), (long long)sideEconomy(sim.world(), p.slot).stock[r].toInt());
         if (!p.alive) std::printf(" (out)");
     }
     std::printf("\n");

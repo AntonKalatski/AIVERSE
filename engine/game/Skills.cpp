@@ -243,7 +243,6 @@ void GameCore::effectGroup(Simulation& sim, const EffectDef& e, EffectCtx& ctx, 
 // ================================================================= players
 
 void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx) {
-    GameState& gs = state(sim);
     const uint32_t tick = sim.tick();
     auto players = effectPlayers(sim, e, ctx);
     switch (e.kind) {
@@ -316,7 +315,6 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
 // ================================================================= player skills
 
 const PlayerAbilityDef& GameCore::playerAbilityFor(Simulation& sim, uint8_t player, int index) const {
-    auto* gs = sim.world().resource<GameState>();
     const PlayerAbilityDef& base = rules_.playerAbilities[size_t(index)];
     int level = player < game::sideCount<game::SideAbilities>(sim.world()) ? game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)].level : 1;
     if (level >= 2 && !base.levels.empty()) return base.levels[size_t(std::min<int>(level - 2, int(base.levels.size()) - 1))];
@@ -324,7 +322,6 @@ const PlayerAbilityDef& GameCore::playerAbilityFor(Simulation& sim, uint8_t play
 }
 
 void GameCore::setupSkills(Simulation& sim, const Json& map) {
-    GameState& gs = state(sim);
     if (rules_.playerAbilities.empty()) return;
     for (size_t p = 1; p < sideEconomySlots(sim.world()) && p < game::sideCount<game::SideAbilities>(sim.world()); ++p) {
         const Json& lo = map["players"][p - 1]["loadout"];
@@ -357,7 +354,6 @@ void GameCore::setupSkills(Simulation& sim, const Json& map) {
 
 bool GameCore::castPlayerAbility(Simulation& sim, uint8_t player, int idx, Vec3 point, Entity target) {
     World& w = sim.world();
-    GameState& gs = state(sim);
     if (!canUsePlayerAbility(sim, player, idx)) return false;
     if (rules_.mech.deck && !mechDeckAllows(sim, player, idx, point)) return false;   // agent-mech: card in hand, deploy zone
     const PlayerAbilityDef& a = playerAbilityFor(sim, player, idx);
@@ -399,7 +395,6 @@ bool GameCore::castPlayerAbility(Simulation& sim, uint8_t player, int idx, Vec3 
 
 void GameCore::tickPlayerSkills(Simulation& sim) {
     World& w = sim.world();
-    GameState& gs = state(sim);
     const uint32_t tick = sim.tick();
     for (size_t p = 1; p < game::sideCount<game::SideAbilities>(w) && p < sideEconomySlots(w); ++p) {
         auto* pi = sim.player(uint8_t(p));

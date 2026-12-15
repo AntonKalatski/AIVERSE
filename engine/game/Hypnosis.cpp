@@ -63,7 +63,6 @@ Real GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type,
     const UnitType& t = rules_.types[type];
     const Real kOne = Real::fromInt(1);
     Real base = s == Stat::Speed ? t.speed : s == Stat::GarrisonCap ? Real::fromInt(t.garrisonMax) : s == Stat::Range ? Real{} : kOne;
-    auto* gs = sim.world().resource<GameState>();
     Real add{}, mul = kOne;
     if (owner < sideEconomySlots(sim.world()) && !sideEconomy(sim.world(), owner).mods.empty()) {
         const TypeMods& m = sideEconomy(sim.world(), owner).mods[type];

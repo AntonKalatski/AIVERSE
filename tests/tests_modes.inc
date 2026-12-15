@@ -149,7 +149,6 @@ TEST(modes_timed_rules_and_levels) {
     auto sim = makeSimJson(r, map({1, 2}, ent("village", 1, 5, 5) + "," + ent("village", 2, 30, 15) +
                                           R"(,{"type":"shroom","owner":1,"pos":[6,9]},{"type":"shroom","owner":2,"pos":[30,9]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     const int rush = m.rules().findStatus("rush");
     auto has = [&](uint8_t p) { for (auto& in : sideEconomy(sim->world(), p).statuses) if (in.def == rush && in.until > sim->tick()) return true; return false; };
     Entity s1 = at(*sim, 6, 9);

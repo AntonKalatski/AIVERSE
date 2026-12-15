@@ -123,11 +123,10 @@ Vec2 widenTurn(Vec2 e, Vec2 c, Vec2 x, Real need) {
 // traffic records are components on their own entity (ECS-only E2.5)
 template <class T> void insertSorted(World& w, T x) { const Entity e = x.e; w.add<T>(e, std::move(x)); }
 // A type change for light props: no kEvUpgraded (the view swaps the look; nothing was upgraded)
-void showType(GameHost& m, Simulation& sim, Entity e, uint16_t type) {
+void showType(Simulation& sim, Entity e, uint16_t type) {
     World& w = sim.world();
     Unit& u = w.get<Unit>(e);
     if (u.type == type) return;
-    GameState& gs = m.state(sim);
     const uint8_t owner = w.get<Owner>(e).player;
     if (owner < sideEconomySlots(w) && !sideEconomy(w, owner).typeCountAll.empty()) {
         if (sideEconomy(w, owner).typeCountAll[u.type] > 0) sideEconomy(w, owner).typeCountAll[u.type]--;
@@ -939,7 +938,7 @@ void Traffic::updateLights(Simulation& sim, TrafficStore& st) {
         const uint8_t s = uint8_t(light(sim, l.junction, tl::TrafficAxis(l.axis)));
         if (s == l.shown) continue;
         l.shown = s;
-        if (rules_.light[s] != UINT16_MAX) showType(*m_, sim, l.e, rules_.light[s]);
+        if (rules_.light[s] != UINT16_MAX) showType(sim, l.e, rules_.light[s]);
     }
 }
 

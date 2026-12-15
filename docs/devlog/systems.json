@@ -3371,6 +3371,16 @@
           "titleEn": "ECS: SystemAccess::stageName has a default initializer, so the ECS tests build with clang again",
           "text": "Поле stageName добавлено в конец SystemAccess без инициализатора по умолчанию. Тесты ECS, которые инициализируют SystemAccess агрегатно без этого поля, не собирались в clang с -Werror (missing-field-initializers). Теперь у поля есть инициализатор по умолчанию, и все прежние агрегатные инициализации допустимы без правок тестов.",
           "textEn": "The stageName field was added at the end of SystemAccess without a default initializer. ECS tests that aggregate-initialize SystemAccess without that field failed to build with clang and -Werror (missing-field-initializers). The field now has a default initializer, so every existing aggregate initialization stays valid without test edits."
+        },
+        {
+          "id": "game-unused-gamestate-refs",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "Игровой код: удалены неиспользуемые ссылки на GameState после переноса данных сторон в компоненты, сборка clang с -Werror снова проходит",
+          "titleEn": "Game code: GameState references left unused by the side-component migration are removed, so the clang -Werror build passes again",
+          "text": "После переноса экономики и данных сторон в компоненты (E1.2, E1.3) в 67 местах осталась локальная ссылка gs на GameState, которую больше никто не читает. Clang считает это ошибкой при -Werror (unused-variable), и engine/game, ядро редактора, клиент, headless, bunker-wars и тесты игры не собирались. Ссылки удалены; эти системы больше не обращаются к ресурсу GameState.",
+          "textEn": "After side economies and per-side match data moved to components (E1.2, E1.3), 67 places kept a local GameState reference gs that nothing reads. Clang treats it as an error under -Werror (unused-variable), so engine/game, the editor core, the client, headless, bunker-wars and the game tests failed to build. The references are removed; those systems no longer touch the GameState resource."
         }
       ],
       "group": "simulation"

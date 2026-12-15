@@ -46,7 +46,6 @@ uint32_t GameCore::statusFlags(Simulation& sim, Entity e) const {
 bool GameCore::isStunned(Simulation& sim, Entity e) const { return (statusFlags(sim, e) & kStStun) != 0; }
 
 Real GameCore::playerStat(Simulation& sim, uint8_t player, Stat s, Real base) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player >= sideEconomySlots(sim.world())) return base;
     Real add{}, mul = kOne;
     for (auto& in : sideEconomy(sim.world(), player).statuses)
@@ -237,7 +236,6 @@ void GameCore::addStatus(Simulation& sim, Entity target, int def, Real duration,
 }
 
 void GameCore::addPlayerStatus(Simulation& sim, uint8_t player, int def, Real duration, const EffectCtx& ctx) {
-    GameState& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world()) || def < 0) return;
     auto& list = sideEconomy(sim.world(), player).statuses;
     const StatusDef& d = rules_.statuses[size_t(def)];
@@ -287,7 +285,6 @@ void changeUnitType(GameCore& m, Simulation& sim, Entity e, uint16_t type) {
 
 void GameCore::tickStatuses(Simulation& sim) {
     World& w = sim.world();
-    GameState& gs = state(sim);
     const uint32_t tick = sim.tick();
     struct Ev { Entity holder; StatusInst in; bool expired; };
     std::vector<Ev> evs;

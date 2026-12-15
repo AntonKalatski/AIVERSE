@@ -615,7 +615,7 @@ void Encounters::tick(Simulation& sim) {
     for (Entity e : entitiesByPacked<EncAdd>(w)) if (!liveUnit(w, e)) w.remove<EncAdd>(e);
 }
 
-void Encounters::discover(Simulation& sim, EncounterStore& st) {
+void Encounters::discover(Simulation& sim, EncounterStore& /*st*/) {
     if (R_.bosses.empty() && R_.mobs.empty()) return;
     World& w = sim.world();
     std::vector<Entity> found;

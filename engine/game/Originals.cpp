@@ -114,7 +114,6 @@ void GameCore::afterHit(Simulation& sim, Entity target, Entity source, const Wea
     if (!killed && wd && wd->killsCrew > Real{} && t.crewed) {
         Owner& o = w.get<Owner>(target);
         if (o.player != 0 && sim.rng().unit() < wd->killsCrew) {
-            GameState& gs = state(sim);
             if (o.player < sideEconomySlots(w) && sideEconomy(w, o.player).typeCountAll[u.type] > 0) sideEconomy(w, o.player).typeCountAll[u.type]--;
             o.player = 0;   // empty: anyone may man it
             if (auto* ord = w.tryGet<Orders>(target)) ord->queue.clear();
@@ -202,7 +201,6 @@ void GameCore::flushDeathSpawns(Simulation& sim) {
 
 void GameCore::onHeroSpawn(Simulation& sim, Entity e, uint8_t owner) {
     World& w = sim.world();
-    GameState& gs = state(sim);
     auto* h = w.tryGet<Hero>(e);
     if (!h || owner == 0 || owner >= sideEconomySlots(w)) return;
     auto& eco = sideEconomy(w, owner);
@@ -225,7 +223,6 @@ void GameCore::onHeroSpawn(Simulation& sim, Entity e, uint8_t owner) {
 }
 
 bool GameCore::heroAllowed(Simulation& sim, uint8_t player, uint16_t type) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player == 0 || player >= sideEconomySlots(sim.world()) || !rules_.types[type].hero) return true;
     const auto& eco = sideEconomy(sim.world(), player);
     int have = heroCount(rules_, eco);
@@ -243,7 +240,6 @@ std::vector<Amount> GameCore::trainCost(Simulation& sim, uint8_t player, uint16_
     const UnitType& t = rules_.types[type];
     std::vector<Amount> cost = t.cost;
     if (timeMult) *timeMult = kOne;
-    auto* gs = sim.world().resource<GameState>();
     if (player == 0 || player >= sideEconomySlots(sim.world())) return cost;
     const auto& eco = sideEconomy(sim.world(), player);
     if (t.costGrowth != Real{}) {
@@ -298,7 +294,6 @@ void GameCore::applyLearn(Simulation& sim, Entity e, int index) {
 
 // Gather multiplier (upkeep) of a player for a resource: per resource when tiers name resources (economyOriginals).
 Real GameCore::gatherMultFor(Simulation& sim, uint8_t player, int res) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player >= sideEconomySlots(sim.world())) return kOne;
     const auto& p = sideEconomy(sim.world(), player);
     if (rules_.originals && res >= 0 && size_t(res) < p.gatherMultRes.size()) return p.gatherMultRes[size_t(res)];
@@ -393,7 +388,6 @@ void GameCore::economyOriginals(Simulation& sim) {
 }
 
 void GameCore::gainOn(Simulation& sim, uint8_t player, Real ResourceDef::*field, Real count) {
-    auto& gs = state(sim);
     if (player == 0 || player >= sideEconomySlots(sim.world())) return;
     for (size_t r = 0; r < rules_.resources.size(); ++r) {
         Real v = rules_.resources[r].*field;
@@ -404,7 +398,6 @@ void GameCore::gainOn(Simulation& sim, uint8_t player, Real ResourceDef::*field,
 }
 
 Real GameCore::playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const {
-    auto* gs = sim.world().resource<GameState>();
     Real add{};
     if (player == 0 || player >= sideEconomySlots(sim.world())) return add;
     const auto& eco = sideEconomy(sim.world(), player);
@@ -451,7 +444,6 @@ void GameCore::captureOriginals(Simulation& sim, Entity s, uint8_t from, uint8_t
     const uint16_t into = rules_.types[u.type].captureAs;
     if (into == kNoType || into == u.type) return;
     // loses a level: same footprint expected; keep the hp share
-    GameState& gs = state(sim);
     const UnitType& nt = rules_.types[into];
     Real frac = u.hp / fxMax(rules_.types[u.type].maxHp, kOne);
     if (to < sideEconomySlots(w)) { if (sideEconomy(w, to).typeCountAll[u.type] > 0) sideEconomy(w, to).typeCountAll[u.type]--; sideEconomy(w, to).typeCountAll[into]++; }
@@ -476,7 +468,6 @@ bool GameCore::canCrew(Simulation& sim, Entity unit, Entity vehicle) const {
 bool GameCore::crewEnter(Simulation& sim, Entity unit, Entity vehicle) {
     if (!canCrew(sim, unit, vehicle)) return false;
     World& w = sim.world();
-    GameState& gs = state(sim);
     const uint8_t me = w.get<Owner>(unit).player;
     Unit& vu = w.get<Unit>(vehicle);
     w.get<Owner>(vehicle).player = me;

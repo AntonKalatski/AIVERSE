@@ -31,7 +31,7 @@ if(sv.answers==kIncidentCrime && inc && (c.task==kTaskCrewOut||c.task==kTaskWork
   auto move=[&](Entity e,Vec3 q){if(auto*o=w.tryGet<Orders>(e))o->queue.clear();if(sim.tick()%10==0||!w.get<Mobile>(e).moving)m_->moveTo(sim,e,q,Real::fromRatio(12,100));};
   for(auto e:c.crew){auto&u=w.get<Unit>(e);auto&held=custody().crewHeld;bool known=false;for(auto&h:held)known=known||h.first==e;
    if(!known)held.push_back({e,uint8_t((u.flags&kUnitDisabled)?2:1)});u.flags|=kUnitDisabled;if(auto*a=w.tryGet<Combat>(e)){a->target=kNullEntity;a->chargeTarget=kNullEntity;}if(auto*o=w.tryGet<Orders>(e))o->queue.clear();}
-  uint8_t player=0;if(auto*td=m_->directControl())if(auto*store=td->store(sim))for(size_t p=1;p<sideCount<DirectControlPilot>(sim.world());++p)if(sideOf<DirectControlPilot>(sim.world(), p).hero==prisoner)player=uint8_t(p);
+  uint8_t player=0;if(auto*td=m_->directControl())if(td->store(sim))for(size_t p=1;p<sideCount<DirectControlPilot>(sim.world());++p)if(sideOf<DirectControlPilot>(sim.world(), p).hero==prisoner)player=uint8_t(p);
   auto playerPhase=[&](uint8_t p){if(player)if(auto*pl=custodyOf(w,sim.playerEntity(player))){pl->phase=p;pl->car=c.e;}};
   if(!state){
    c.task=kTaskCrewOut;

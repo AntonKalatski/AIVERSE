@@ -77,7 +77,6 @@ bool GameClient::cellAt(float sx, float sy, int& x, int& y) const {
 
 void GameClient::buildTools(UiState& s) {
     if (spectator_ || !sim_) return;
-    auto& gs = mod().state(*sim_);
     const uint32_t tick = sim_->tick(), rate = std::max<uint32_t>(1, sim_->tickRate());
 
     if (human_ < game::sideCount<game::SideAbilities>(sim_->world())) {

@@ -2138,7 +2138,6 @@ void Workspace::registerCoreOps() {
                     Json snap = Json::object();
                     snap.set("t", Json::number(int64_t(sim.tick() / sim.tickRate())));
                     Json ps_ = Json::array();
-                    auto& gs = mod.state(sim);
                     for (auto& pl : sim.players()) {
                         Json pj = Json::object();
                         int units = 0, structs = 0;

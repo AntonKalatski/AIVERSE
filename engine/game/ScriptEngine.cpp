@@ -977,7 +977,6 @@ void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
     ScriptStore& st = sim.world().resource<ScriptStore>() ? *sim.world().resource<ScriptStore>() : sim.world().setResource<ScriptStore>();
     const size_t slot = size_t(c.player) * commands_.size() + size_t(c.param);
     if (slot < st.cmdReady.size() && st.cmdReady[slot] > sim.tick()) return;
-    GameState& gs = im.m.state(sim);
     if (c.player >= sideEconomySlots(sim.world())) return;
     auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) if (r >= stock.size() || stock[r] < a) return;

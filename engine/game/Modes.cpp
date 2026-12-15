@@ -407,7 +407,7 @@ void GameCore::sysModes(Simulation& sim) {
                 }
             }
             const int now = modeLevel(sim, uint8_t(p), int16_t(l));
-            if (!sideCount<SideMatch>(w) == 0 && now != sideOf<SideMatch>(w, p).level[l]) {
+            if (sideCount<SideMatch>(w) != 0 && now != sideOf<SideMatch>(w, p).level[l]) {
                 sideOf<SideMatch>(w, p).stats[now > sideOf<SideMatch>(w, p).level[l] ? kMsLevelUps : kMsLevelDowns] += std::abs(now - sideOf<SideMatch>(w, p).level[l]);
                 sideOf<SideMatch>(w, p).stats[kMsMaxLevel] = std::max<int64_t>(sideOf<SideMatch>(w, p).stats[kMsMaxLevel], now);
             }

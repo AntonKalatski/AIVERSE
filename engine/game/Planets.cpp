@@ -150,7 +150,6 @@ Vec3 GameCore::worldPosition(Simulation& sim, Entity e, uint32_t tick) const {
 }
 
 uint8_t GameCore::cellVision(Simulation& sim, uint8_t player, int body, int face, int x, int y) const {
-    auto* gs = sim.world().resource<GameState>();
     const Surface* s = surface(sim);
     if (!s || body < 0 || size_t(body) >= s->bodies.size() || player >= game::sideCount<game::SideVision>(sim.world())) return 0;
     const BodyDef& b = s->bodies[size_t(body)];

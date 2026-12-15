@@ -549,7 +549,6 @@ const char* bwSkillName(BwSkill k) { return size_t(k) < size_t(BwSkill::Count) ?
 void BwImpl::initCasters(Ctx& c) {
     BwAI& ai = c.ai;
     ai.casters_.clear();
-    GameState& gs = c.m.state(c.sim);
     if (c.me() >= game::sideCount<game::SideAbilities>(c.sim.world())) return;
     int slot = 0;
     for (size_t k = 0; k < c.R.playerAbilities.size() && k < game::sideOf<game::SideAbilities>(c.sim.world(), c.me()).list.size(); ++k) {

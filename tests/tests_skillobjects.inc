@@ -309,7 +309,6 @@ TEST(skillobj2_levels_silence_slots_spawn_payloads) {
     auto sim = skillObj2Sim(R"(["a0","a1","stars","coop","haunt","tele"])");
     World& w = sim->world();
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     const int morale = m.rules().findResource("morale");
     cast(*sim, 1, "stars", {});
     run(*sim, 0.3);

@@ -213,7 +213,6 @@ TEST(bw_player_skills_loadout_levels_auto) {
                                               R"(["bomb","landing","freeze","possession"])"));
     World& w = sim->world();
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     Entity a1 = hutAt(*sim, 4, 8), b1 = hutAt(*sim, 36, 8);
     // loadout: B can't cast what it doesn't have
     CHECK(!m.canUsePlayerAbility(*sim, 2, paIndex(*sim, "silence")));

@@ -2556,7 +2556,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         if (arsenal) if (auto* hand = arsenal->hand(sim, o.player))
             if (hand->hero == e && hand->current >= 0 && size_t(hand->current) < arsenal->rules().weapons.size()) {
                 so.heldWeapon = arsenal->rules().weapons[hand->current].weapon;
-                if (directControl) if (auto* pilots = directControl->store(sim))
+                if (directControl) if (directControl->store(sim))
                     if (o.player < game::sideCount<game::DirectControlPilot>(sim.world()))
                         so.weaponAim = game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.aim || game::sideOf<game::DirectControlPilot>(sim.world(), o.player).input.fire;
             }

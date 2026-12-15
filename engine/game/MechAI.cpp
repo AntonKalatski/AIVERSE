@@ -108,7 +108,6 @@ void ComputerPlayer::mechEconomy(Simulation& sim, GameCore& m) {
     World& w = sim.world();
     const Rules& R = m.rules();
     const MechRules& M = R.mech;
-    GameState& gs = m.state(sim);
     auto& stock = sideEconomy(w, player_).stock;
     auto ownOf = [&](auto pred) {
         std::vector<Entity> v;

@@ -145,7 +145,6 @@ Real FieldOps::wind(Simulation& sim) const { auto* st = store(sim); return st ? 
 
 // Progressive payment: pays `cost * step`, less when short (the ratio of the scarcest resource). Returns the step paid.
 Real FieldOps::payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real step) {
-    GameState& gs = m_->state(sim);
     if (step <= Real{} || player >= sideEconomySlots(sim.world())) return Real{};
     PlayerEconomy& eco = sideEconomy(sim.world(), player);
     const Rules& R = m_->rules();
@@ -306,7 +305,6 @@ uint32_t FieldOps::selfDestructAt(Simulation& sim, Entity e) const {
 void FieldOps::economy(Simulation& sim) {
     if (!enabled_) return;
     World& w = sim.world();
-    GameState& gs = m_->state(sim);
     const Real wnd = wind(sim);
     w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
         if (u.type >= types_.size() || types_[u.type].ambient.empty() || o.player == 0 || o.player >= sideEconomySlots(w)) return;

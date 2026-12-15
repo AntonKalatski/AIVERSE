@@ -93,19 +93,16 @@ void GameCore::setTerritory(Simulation& sim, int cell, uint8_t owner) {
 }
 
 int GameCore::territoryOf(Simulation& sim, uint8_t player) const {
-    auto* gs = sim.world().resource<GameState>();
     return player < game::sideCount<game::SideTerritory>(sim.world()) ? game::sideOf<game::SideTerritory>(sim.world(), player).cells : 0;
 }
 
 int GameCore::roomCellsOf(Simulation& sim, uint8_t player, int room) const {
-    auto* gs = sim.world().resource<GameState>();
     if (player >= game::sideCount<game::SideRoomCells>(sim.world()) || room < 0 || size_t(room) >= game::sideOf<game::SideRoomCells>(sim.world(), player).perRoom.size()) return 0;
     return game::sideOf<game::SideRoomCells>(sim.world(), player).perRoom[size_t(room)];
 }
 
 std::vector<Amount> GameCore::techCost(Simulation& sim, uint8_t player, uint16_t tech) const {
     std::vector<Amount> cost = rules_.techs[tech].cost;
-    auto* gs = sim.world().resource<GameState>();
     int level = player < sideEconomySlots(sim.world()) && tech < sideEconomy(sim.world(), player).researched.size() ? sideEconomy(sim.world(), player).researched[tech] : 0;
     if (rules_.techs[tech].costGrowth != Real{} && level > 0)
         for (auto& c : cost) c.value = c.value + c.value * rules_.techs[tech].costGrowth * level;
@@ -113,7 +110,6 @@ std::vector<Amount> GameCore::techCost(Simulation& sim, uint8_t player, uint16_t
 }
 
 bool GameCore::canUsePlayerAbility(Simulation& sim, uint8_t player, int index) const {
-    auto* gs = sim.world().resource<GameState>();
     if (index < 0 || size_t(index) >= rules_.playerAbilities.size() || player == 0 || player >= game::sideCount<game::SideAbilities>(sim.world())) return false;
     if (rules_.mech.deck && !mechInHand(sim, player, index)) return false;   // agent-mech: card deck
     const PlayerAbilityState& st = game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)];

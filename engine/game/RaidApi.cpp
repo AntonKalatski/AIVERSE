@@ -18,7 +18,7 @@ bool needRaid(Vm& vm, Raid*& r) {
     if (!r) { vm.err = "the game has no raid (rules \"raid\")"; return false; }
     return true;
 }
-bool playerArg(lua_State* L, Vm& vm, int idx, Raid* r, RaidPlayer*& p) {
+bool playerArg(lua_State* L, Vm& vm, int idx, Raid* /*r*/, RaidPlayer*& p) {
     int64_t s;
     if (!argInt(L, vm, idx, s, "player")) return false;
     p = s > 0 && s < 256 ? sideIf<RaidPlayer>(vm.sim->world(), uint8_t(s)) : nullptr;

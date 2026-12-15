@@ -171,7 +171,6 @@ int Commerce::findPremise(Simulation& sim, const std::string& id) const {
 uint32_t Commerce::day(const Simulation& sim) const { return rules_.dayTicks ? sim.tick() / rules_.dayTicks : 0; }
 
 Real Commerce::cash(Simulation& sim, uint8_t player) const {
-    auto& gs = m_->state(sim);
     return active() && player < sideEconomySlots(sim.world()) ? sideEconomy(sim.world(), player).stock[size_t(rules_.currency)] : Real{};
 }
 

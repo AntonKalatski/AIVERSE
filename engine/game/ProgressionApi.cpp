@@ -66,7 +66,6 @@ int pPlayer(lua_State* L, Vm& vm) {
     Progression* pg; uint8_t slot; const lg::PlayerProgress* p;
     if (!needProg(vm, pg) || !playerArg(L, vm, 1, pg, slot, p)) return -1;
     const ProgressionRules& R = pg->rules();
-    const ProgressionStore& st = *pg->store(*vm.sim);
     lua_createtable(L, 0, 10);
     lua_pushinteger(L, p->level); lua_setfield(L, -2, "level");
     lua_pushinteger(L, p->xp); lua_setfield(L, -2, "xp");

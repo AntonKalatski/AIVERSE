@@ -284,7 +284,6 @@ void GameCore::sysProduction(Simulation& sim) {
 
 void GameCore::sysConstruction(Simulation& sim) {
     World& w = sim.world();
-    GameState& gs = state(sim);
     const Real dt = sim.dt();
     // builder power per construction site (Walk mode; several builders add up)
     std::vector<std::pair<uint64_t, Real>> power;
