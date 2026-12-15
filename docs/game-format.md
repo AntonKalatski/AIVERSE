@@ -1762,7 +1762,7 @@ Type keys (all optional; `engine/game/Sensors.h`). Radii are in cells.
 - A contact is an enemy inside the radar (sonar, for underwater units) circle of the viewer or an ally, not inside a
   jammer circle of its own side and not stealthy. Unpowered (`kUnitDisabled`), unfinished or carried sources are off.
 - The view draws contacts outside sight as red dots (no model: the viewer does not know the type). Native code:
-  `GameCore::sensors()->onRadar(sim, e, viewer)`, `blips(sim, viewer)`.
+  `game::onRadar(sim, module, e, viewer)`, `game::radarBlips(sim, module, viewer)` (rules: resource `SensorRules`, `game::sensorRules(world)`).
 - `radar.targeting`: artillery and long-range towers fire at what radar or allies see. Without it nothing changes.
 - Bots build one structure with `radar` once their base runs (`ComputerPlayer`); contacts feed their long-range guns.
 - No state: contacts are recomputed from the units, so saves and replays carry nothing extra; games without these

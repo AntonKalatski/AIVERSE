@@ -666,7 +666,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     }
     const bool buildOk = canBuildNow && !holdForArmy;
     // 1d) games with radar (Sensors.h): one radar structure once the base runs - contacts for long-range guns
-    if (const Sensors* sn = m.sensors(); sn && buildOk && sim.tick() > 150 * sim.tickRate()) {
+    if (const SensorRules* sn = sensorRules(sim.world()); sn && buildOk && sim.tick() > 150 * sim.tickRate()) {
         int have = 0, pick = -1;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const SensorTypeDef* d = sn->def(uint16_t(ti));

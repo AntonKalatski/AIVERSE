@@ -22,19 +22,18 @@ TEST(sensors_radar_sonar_jammer_stealth) {
         {"type":"jam","owner":2,"pos":[26,20]}])");
     auto sim = makeSimJson(foRules("", types), map);
     run(*sim, 0.5);
-    game::Sensors* sn = mod(*sim).sensors();
-    CHECK(sn != nullptr);
+    CHECK(game::sensorRules(sim->world()) != nullptr);   // SensorRules resource (ECS-only E3.1)
     Entity scout = unitNear(*sim, 20, 6), ghost = unitNear(*sim, 20, 12), jammed = unitNear(*sim, 24, 20);
-    CHECK(sn->onRadar(*sim, scout, 1));           // far outside sight, inside the radar circle
-    CHECK(!sn->onRadar(*sim, ghost, 1));          // stealth
-    CHECK(!sn->onRadar(*sim, jammed, 1));         // under its own side's jammer
-    CHECK(!sn->onRadar(*sim, scout, 2));          // own units are never contacts
-    auto blips = sn->blips(*sim, 1);
+    CHECK(game::onRadar(*sim, mod(*sim), scout, 1));           // far outside sight, inside the radar circle
+    CHECK(!game::onRadar(*sim, mod(*sim), ghost, 1));          // stealth
+    CHECK(!game::onRadar(*sim, mod(*sim), jammed, 1));         // under its own side's jammer
+    CHECK(!game::onRadar(*sim, mod(*sim), scout, 2));          // own units are never contacts
+    auto blips = game::radarBlips(*sim, mod(*sim), 1);
     CHECK(blips.size() == 1 && blips[0] == scout);
     // the radar dies: nothing tracked
     sim->world().get<game::Unit>(findType(*sim, "radar", 1)).hp = Real{};
     run(*sim, 0.2);
-    CHECK(!sn->onRadar(*sim, scout, 1));
+    CHECK(!game::onRadar(*sim, mod(*sim), scout, 1));
 }
 
 TEST(sensors_radar_targeting_and_underwater_weapons) {
@@ -247,7 +246,7 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
     SimConfig cfg; cfg.seed = 2;
     Simulation sim(cfg, std::make_unique<game::GameCore>());
     sim.setup(rulesJson, map);
-    CHECK(mod(sim).sensors() && mod(sim).fieldOps());
+    CHECK(game::sensorRules(sim.world()) && mod(sim).fieldOps());
     std::vector<game::ComputerPlayer> bots;
     for (auto& p : sim.players()) bots.emplace_back(p.slot, 2);
     std::set<std::string> built;
@@ -258,7 +257,7 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
         for (auto& ev : sim.events())
             if (ev.type == game::kEvBuildDone || ev.type == game::kEvTrainDone) built.insert(mod(sim).rules().types[size_t(ev.value)].id);
         // Sampled every second: contacts last a few seconds, a sparser sample can miss every one of them.
-        if (t % 20 == 0 && !mod(sim).sensors()->blips(sim, 1).empty()) ++blipTicks;
+        if (t % 20 == 0 && !game::radarBlips(sim, mod(sim), 1).empty()) ++blipTicks;
     }
     std::string list;
     for (auto& b : built) list += b + " ";

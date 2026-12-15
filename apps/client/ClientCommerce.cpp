@@ -115,8 +115,8 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
 
 // E opens / closes the list at a door; with the list open 1..9 make the deal. true: the key is used up.
 bool GameClient::commerceKey(Key key) {
-    if (game::Prompts* pr = sim_ ? mod().prompts() : nullptr; pr && pr->active() && !spectator_) {   // a talk / an offer from a script
-        const game::Prompt* open = pr->of(*sim_, human_);
+    if (sim_ && game::promptStore(*sim_) && !spectator_) {   // a talk / an offer from a script
+        const game::Prompt* open = game::promptOf(*sim_, human_);
         if (open) {
             if (int(key) < int(Key::Num1) || int(key) > int(Key::Num9)) return key == Key::E;
             const int pick = int(key) - int(Key::Num1);
@@ -162,8 +162,8 @@ void GameClient::commerceTop(std::vector<UiItem>& top) {
         for (size_t k = 0; k < cr->rules().careers.size(); ++k)
             if (const int r = cr->rank(*sim_, human_, int(k)); r >= 0)
                 top.push_back({cr->rules().careers[k].name + ": " + cr->rules().careers[k].ranks[size_t(r)].name, "", "", false});
-    if (game::Prompts* pr = mod().prompts(); pr && pr->active())
-        if (const game::Prompt* open = pr->of(*sim_, human_)) {   // a talk / an offer: it replaces the door menu while open
+    if (game::promptStore(*sim_))
+        if (const game::Prompt* open = game::promptOf(*sim_, human_)) {   // a talk / an offer: it replaces the door menu while open
             if (!open->title.empty()) top.push_back({open->title, "", "", false});
             for (auto& l : open->lines) top.push_back({l, "", "", false});
             for (size_t i = 0; i < open->options.size(); ++i) top.push_back({fmt("%d %s", int(i + 1), open->options[i].c_str()), "", "", false});

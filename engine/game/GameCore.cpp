@@ -80,10 +80,8 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     commerce_->setup(sim, *this, rulesJson, mapIn);
     career_ = std::make_unique<Career>();   // career ladders (rules "careers"); nothing without the block
     career_->setup(sim, *this, rulesJson);
-    prompts_ = std::make_unique<Prompts>();   // script choice menus (rules "prompts"); nothing without the key
-    prompts_->setup(sim, *this, rulesJson);
-    sensors_ = std::make_unique<Sensors>();     // radar, sonar, jammers, stealth, underwater (type keys); nothing without them
-    sensors_->setup(sim, *this, rulesJson);
+    setupPrompts(sim, rulesJson);   // script choice menus (rules "prompts": PromptStore resource); nothing without the key
+    setupSensors(sim, *this, rulesJson);   // radar, sonar, jammers, stealth, underwater (SensorRules resource); nothing without them
     fieldOps_ = std::make_unique<FieldOps>();   // repair / reclaim / stockpiles / ambient income ... ; nothing without the blocks
     fieldOps_->setup(sim, *this, rulesJson, mapIn);
     driving_->loadMap(sim, mapIn, rulesJson["roadTypes"]);   // bridges and tunnels as second levels (map "decks", spline roads)
@@ -1288,7 +1286,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     if (cmd.type >= 32768) { native_.command(*this, sim, cmd); return; }   // native modules (never the two hero ids)
     if (cmd.type == kCmdRaid) { if (raid_ && raid_->active()) raid_->command(sim, cmd); return; }   // Raid.cpp
     if (progression_ && progression_->command(sim, cmd)) return;   // kCmdProgression (Progression.cpp)
-    if (prompts_ && prompts_->command(sim, cmd)) return;     // kCmdPrompt (Prompts.cpp)
+    if (promptCommand(sim, *this, cmd)) return;     // kCmdPrompt (Prompts.cpp)
     if (fieldOps_ && fieldOps_->command(sim, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
     if (career_ && career_->command(sim, cmd)) return;       // kCmdCareer (Career.cpp)
     if (commerce_ && commerce_->command(sim, cmd)) return;   // kCmdCommerce (Commerce.cpp)
@@ -2006,7 +2004,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.career");
     if (career_ && career_->active()) career_->hash(sim, h);         // games with rules "careers" only
     h.section("game.prompts");
-    if (prompts_ && prompts_->active()) prompts_->hash(sim, h);      // games with rules "prompts" only
+    hashPrompts(sim, h);      // games with rules "prompts" only
     h.section("game.fieldOps");
     if (fieldOps_ && fieldOps_->active()) fieldOps_->hash(sim, h);   // games with field operations only
     h.section("game.arsenal");

@@ -109,35 +109,34 @@ TEST(prompts_show_pick_and_interact) {
     SimConfig cfg;
     auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     sim->setup(rules, Json::parse(flatMap(32, 16, kCareerMap)));
-    auto& pr = *mod(*sim).prompts();
     auto send = [&](uint8_t player, int64_t param) {
         Command c; c.player = player; c.type = game::kCmdPrompt; c.param = param; sim->submit(c);
         for (int i = 0; i < 4; ++i) sim->step();
     };
     for (int i = 0; i < 3; ++i) sim->step();
-    CHECK(pr.active() && !pr.of(*sim, 1));
+    CHECK(game::promptStore(*sim) && !game::promptOf(*sim, 1));
     send(1, 0);                                   // nothing open: ignored
-    CHECK(!pr.of(*sim, 1));
+    CHECK(!game::promptOf(*sim, 1));
     send(1, game::kPromptInteract);
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "hello" && pr.of(*sim, 1)->options.size() == 2 && !pr.of(*sim, 2));
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "hello" && game::promptOf(*sim, 1)->options.size() == 2 && !game::promptOf(*sim, 2));
     // native modules see the key and the answers of the tick they came in
-    CHECK(pr.store(*sim)->picks.size() == 1 && pr.store(*sim)->picks[0].player == 1 && pr.store(*sim)->picks[0].option == 0 && pr.picks(*sim).empty());
+    CHECK(game::promptStore(*sim)->picks.size() == 1 && game::promptStore(*sim)->picks[0].player == 1 && game::promptStore(*sim)->picks[0].option == 0 && game::promptPicks(*sim).empty());
     send(1, 5);                                   // no such option: stays open
     send(2, 0);                                   // somebody else's prompt: ignored
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "hello");
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "hello");
     std::string save = sim->serialize(), err;
     auto copy = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     copy->setup(rules, Json::parse(flatMap(32, 16, kCareerMap)));
-    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && mod(*copy).prompts()->of(*copy, 1));
+    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && game::promptOf(*copy, 1));
     send(1, 0);                                   // "Ask about work": the script opens the next one
-    CHECK(pr.store(*sim)->picks.size() == 1 && pr.store(*sim)->picks[0].id == "hello" && pr.store(*sim)->picks[0].option == 1);
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "work" && pr.of(*sim, 1)->lines[0] == "They hire at the docks.");
+    CHECK(game::promptStore(*sim)->picks.size() == 1 && game::promptStore(*sim)->picks[0].id == "hello" && game::promptStore(*sim)->picks[0].option == 1);
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "work" && game::promptOf(*sim, 1)->lines[0] == "They hire at the docks.");
     send(1, 0);
-    CHECK(!pr.of(*sim, 1));
+    CHECK(!game::promptOf(*sim, 1));
     for (auto& e : mod(*sim).scripts()->log()) if (e.error) std::printf("  log: %s\n", e.text.c_str());
     CHECK(mod(*sim).scripts()->errorCount() == 0);
     auto plain = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
-    CHECK(!mod(*plain).prompts()->active() && !mod(*plain).prompts()->store(*plain));
+    CHECK(!game::promptStore(*plain));
 }
 
 TEST(career_saved_with_the_account) {

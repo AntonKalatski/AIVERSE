@@ -28,36 +28,29 @@ struct SensorTypeDef {
     uint8_t underwaterWeapons = 0;         // bit per weapon (0..7): hits underwater units
 };
 
-class Sensors {
-public:
-    bool active() const { return enabled_; }
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    const SensorTypeDef* def(uint16_t type) const { return type < types_.size() ? &types_[type] : nullptr; }
-
-    // Radar / sonar contact: an enemy of `viewer` inside the viewer team's radar (sonar for underwater units),
-    // not covered by a jammer of its own side and not stealthy. Says nothing about sight.
-    bool onRadar(Simulation& sim, Entity e, uint8_t viewer);
-    // Contacts the viewer does not see (for the view and scripts): enemies on radar outside the viewer's sight.
-    std::vector<Entity> blips(Simulation& sim, uint8_t viewer);
-
-    // targeting hooks (Combat.cpp)
-    bool radarTargeting() const { return targeting_; }
-    void beginTargeting(Simulation& sim);                          // refreshes the source lists for this pass
-    bool tracked(Simulation& sim, Entity e, uint8_t viewer);       // seen by the viewer's side or a contact
-    bool underwater(uint16_t type) const { return type < types_.size() && types_[type].underwater; }
-    bool weaponHits(uint16_t firer, size_t weapon, uint16_t target) const;   // false: underwater target, weapon can't
-    bool anyWeaponHits(uint16_t firer, uint16_t target) const;
-
-private:
-    struct Source { Vec3 pos; Real radius; uint8_t owner; };
-    void collect(Simulation& sim);
-    bool covered(Simulation& sim, const std::vector<Source>& list, Vec3 p, uint8_t side) const;
-    bool contact(Simulation& sim, Entity e, uint8_t viewer) const;   // with the current source lists
-
-    GameHost* m_ = nullptr;
-    bool enabled_ = false, targeting_ = false;
-    std::vector<SensorTypeDef> types_;
-    std::vector<Source> radars_, sonars_, jammers_;
+// Sensors as data and systems (ECS-only E3.1; formerly the Sensors host object). SensorRules is set once at setup
+// (immutable); SensorContacts holds the source lists derived from the units for the current query or targeting
+// pass. Both are World resources; neither is saved: rules come from setup, contacts are recomputed.
+struct SensorRules {
+    bool enabled = false, targeting = false;   // any sensor key / rules radar.targeting
+    std::vector<SensorTypeDef> types;          // by unit type
+    const SensorTypeDef* def(uint16_t type) const { return type < types.size() ? &types[type] : nullptr; }
 };
+struct SensorSource { Vec3 pos; Real radius; uint8_t owner; };
+struct SensorContacts { std::vector<SensorSource> radars, sonars, jammers; };
+
+void setupSensors(Simulation& sim, GameHost& m, const Json& rulesJson);   // throws on bad keys
+const SensorRules* sensorRules(const World& w);    // null: the game has no sensors (checksums unchanged)
+// Radar / sonar contact: an enemy of `viewer` inside the viewer team's radar (sonar for underwater units),
+// not covered by a jammer of its own side and not stealthy. Says nothing about sight.
+bool onRadar(Simulation& sim, GameHost& m, Entity e, uint8_t viewer);
+// Contacts the viewer does not see (for the view and scripts): enemies on radar outside the viewer's sight.
+std::vector<Entity> radarBlips(Simulation& sim, GameHost& m, uint8_t viewer);
+// targeting (Combat.cpp): refresh the contacts once per pass, then ask per candidate
+bool radarTargeting(const World& w);
+void beginRadarTargeting(Simulation& sim);
+bool radarTracked(Simulation& sim, GameHost& m, Entity e, uint8_t viewer);   // seen by the viewer's side or a contact
+bool weaponHitsTarget(const World& w, uint16_t firer, size_t weapon, uint16_t target);   // false: underwater target, weapon can't
+bool anyWeaponHitsTarget(const World& w, uint16_t firer, uint16_t target);
 
 } // namespace aiverse::game

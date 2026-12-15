@@ -396,3 +396,13 @@ keeps a copy in `TrafficStore::gone` until that tick. `kModuleComponentCount` = 
 on capture, gone with the point. Save `ioByIndex`, hash per entity index. `kModuleComponentCount` = 14.
 Left for E3 (derived caches inside the GameCore host, rebuilt from the world): `GameCore::gatherCount_` and the
 incremental Vision cache entries. Commerce accounts are records by account id, not per entity: no move needed.
+
+## ECS-only migration E3.1: sensors and prompts leave GameCore (2026-12-15)
+First GameCore split step. The `Sensors` and `Prompts` subsystem objects (owned by GameCore, reached through
+`GameHost::sensors()/prompts()` virtuals) are gone. Sensor rules are the resource `SensorRules` (set only when the
+rules enable sensors, erased otherwise); radar, sonar and jammer sources are gathered per query as `SensorContacts`.
+Use free functions from `engine/game/Sensors.h`: `setupSensors`, `sensorRules(world)`, `onRadar`, `radarBlips`,
+`radarTargeting`, `radarTracked`, `weaponHitsTarget`, `anyWeaponHitsTarget`. Prompts are free functions in
+`engine/game/Prompts.h` over the existing prompt store resource: `setupPrompts`, `promptStore`, `promptCommand`,
+`hashPrompts`, `ioPrompts`, `promptOf`, `promptPicks`, `showPrompt`, `closePrompt`. Save layout and hash are unchanged.
+GameHost virtual count 39 → 37.

@@ -127,8 +127,6 @@ public:
     ScriptEngine* scripts() const override { return script_.get(); }   // the Lua VM (standard library + game scripts)
     GridFields* gridFields() const override { return fields_.get(); }  // grid fields (GridFields.h); null before setup
     Raid* raid() const override { return raid_.get(); }                // extraction raids (Raid.h); inactive without rules "raid"
-    Prompts* prompts() const override { return prompts_.get(); }        // script choice menus (Prompts.h); null before setup
-    Sensors* sensors() const override { return sensors_ && sensors_->active() ? sensors_.get() : nullptr; }      // radar / sonar / jammers (Sensors.h)
     FieldOps* fieldOps() const override { return fieldOps_ && fieldOps_->active() ? fieldOps_.get() : nullptr; }  // repair, reclaim, stockpiles... (FieldOps.h)
     Career* career() const override { return career_.get(); }           // career ladders and perks (Career.h); null before setup
     Commerce* commerce() const override { return commerce_.get(); }     // premises, businesses, the bank (Commerce.h); null before setup
@@ -619,8 +617,6 @@ private:
     std::unique_ptr<GridFields> fields_;   // grid fields config + kernels (state: GridFieldStore resource)
     std::unique_ptr<Raid> raid_;           // extraction raids (state: RaidStore resource)
     friend class DirectControl;                  // free fire launches weapon projectiles (initProjectileProgram)
-    std::unique_ptr<Prompts> prompts_;     // rules "prompts" (state: PromptStore resource)
-    std::unique_ptr<Sensors> sensors_;     // type "radar" / "sonar" / "jammer" ... (no state)
     std::unique_ptr<FieldOps> fieldOps_;   // rules / type field operations (state: FieldOpsStore resource)
     std::unique_ptr<Career> career_;       // rules "careers" (state: CareerStore resource)
     std::unique_ptr<Commerce> commerce_;   // rules "commerce" (state: CommerceStore resource)

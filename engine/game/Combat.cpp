@@ -36,9 +36,9 @@ void GameCore::sysTargeting(Simulation& sim) {
         return it->second >= left;
     };
     // radar targeting (rules radar.targeting, Sensors.cpp): acquire up to weapon range what the side sees or tracks
-    Sensors* sensors = this->sensors();
-    const bool radarAcq = sensors && sensors->radarTargeting();
-    if (radarAcq) sensors->beginTargeting(sim);
+    const bool sensorsOn = sensorRules(w) != nullptr;
+    const bool radarAcq = radarTargeting(w);
+    if (radarAcq) beginRadarTargeting(sim);
     w.each<Combat, Unit, Owner, Transform>([&](Entity e, Combat& c, Unit& u, Owner& o, Transform& tr) {
         if (o.player == 0 || (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitInHand | kUnitPossessed))) return;
         if (mechOn(sim) && !mechCanAcquire(sim, e)) { if (c.autoTarget && w.alive(c.target)) { c.target = kNullEntity; if (!w.has<Orders>(e) || w.get<Orders>(e).queue.empty()) stopMoving(sim, e); } return; }   // agent-mech
@@ -77,18 +77,18 @@ void GameCore::sysTargeting(Simulation& sim) {
             if (!cu || cu->hp <= Real{}) return;
             const UnitType& ct = rules_.types[cu->type];
             if (ct.invulnerable || std::none_of(t.weapons.begin(), t.weapons.end(), [&](const WeaponDef& wd) { return weaponTargetMatches(wd, ct.layer, ct.tags); })) return;
-            if (sensors && !sensors->anyWeaponHits(u.type, cu->type)) return;   // underwater: torpedoes only
+            if (sensorsOn && !anyWeaponHitsTarget(w, u.type, cu->type)) return;   // underwater: torpedoes only
             if (!hostile(sim, o.player, w.get<Owner>(cand).player)) return;
             if (rules_.advancedEffects) { uint32_t fl = statusFlags(sim, cand); if (fl & kStUntargetable) return; if ((fl & kStInvisible) && !(fl & kStRevealed) && !(rules_.mech.detection && detected(sim, cand, o.player))) return; }
             Vec3 cp = w.get<Transform>(cand).pos;
             Real d = dist2D(cp, tr.pos);
             if (d > sight) return;
-            if (radarAcq && d > ownSight && !sensors->tracked(sim, cand, o.player)) return;
+            if (radarAcq && d > ownSight && !radarTracked(sim, *this, cand, o.player)) return;
             if (aspect != kOne && !inRangeEllipse(tr.pos, cp, sight, aspect)) return;
             // high ground hides units from those below unless revealed (any ally vision of that cell)
             // (heightfield: vision already follows line of sight, so the target must simply be in sight)
             if (rules_.heights.blockVision && !(ct.layer & kLayerAir) && (hf || levelAt(sim, cp) > myLevel) && !isVisible(sim, o.player, cp) &&
-                !(radarAcq && sensors->tracked(sim, cand, o.player))) return;
+                !(radarAcq && radarTracked(sim, *this, cand, o.player))) return;
             if (doomed(cand)) return;   // targeting.overkill: shots in flight already kill it
             if (rules_.acquisitionOrder == AcquisitionOrder::RowMajor) {
                 // Compare map cells, independent of spatial-hash bucket size and traversal.
@@ -239,7 +239,7 @@ void GameCore::sysWeapons(Simulation& sim) {
         for (size_t i = 0; i < t.weapons.size() && i < 4; ++i) {
             const WeaponDef& wd = t.weapons[i];
             if (!weaponTargetMatches(wd, tt.layer, tt.tags) || c.cooldown[i] > Real{} || dist > wd.range + rangeBonus || dist < wd.minRange) continue;
-            if (sensors_ && sensors_->active() && !sensors_->weaponHits(u.type, i, tu.type)) continue;   // underwater: torpedoes only
+            if (!weaponHitsTarget(w, u.type, i, tu.type)) continue;   // underwater: torpedoes only
             if (wd.rangeAspect != kOne && !inRangeEllipse(tr.pos, tp, wd.range + rangeBonus, wd.rangeAspect)) continue;
             if (m && m->moving && ord && !ord->queue.empty() && ord->queue.front().type == OrderType::Move) continue;
             auto& phase = c.attackTiming[i];
@@ -308,7 +308,7 @@ void GameCore::sysWeapons(Simulation& sim) {
                     if (targetType.invulnerable || !weaponTargetMatches(wd, targetType.layer, targetType.tags) ||
                         !targetTagsMatch(targetType.tags, wd.extraTargetTags, wd.extraIgnoreTags)) return;
                     if (gs.surface && gs.surface->bodyAt(tr.pos) != gs.surface->bodyAt(ct->pos)) return;
-                    if (sensors_ && sensors_->active() && !sensors_->weaponHits(u.type, i, cu->type)) return;
+                    if (!weaponHitsTarget(w, u.type, i, cu->type)) return;
                     if (rules_.advancedEffects) {
                         const uint32_t flags = statusFlags(sim, candidate);
                         if (flags & kStUntargetable) return;
