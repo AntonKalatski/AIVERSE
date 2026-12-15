@@ -48,6 +48,7 @@ NEREID's; liquid that reaches a NEREID body joins it.
 | `render.walls` | `true`: draw the container as glass (four walls and a floor) with a dark frame |
 | `bounds` | `box` (default): the box is a closed container. `open`: no walls; the box only places fills and the origin, liquid flows over the ground and bodies wherever they let it. Neighbours are found in SPATIUM's hashed grid, so space is not limited by a grid size |
 | `limit` | only with `open`: `lo`/`hi` in metres, must contain the box; particles past it are removed (`lost`). Without it the game uses the map size, y from box −16 m to box +64 m. The terrain distance field then spans the limit |
+| `zone` | only with `open`, no `fills`/`emitters`: particles only in a vertical cylinder (`radius`, `depth` of water below the surface, `margin` for splashes) around `center` [x, z] (`follow: fixed`, in the simulation) or the camera's ground point (`follow: camera`, view-only: the game view runs it, the simulation never does). Filled from the NEREID water covering the centre (the map's `nereidWater` surfaces with `terrainWaterSource: nereidWater`) or from `level`; the zone's side and floor act as water at rest outside, particles that leave it are given back |
 
 Up to 32 volumes per map and 64 fills, emitters and drains per volume. Invalid data is rejected with a message
 that names the field.
@@ -62,6 +63,8 @@ otherwise water). Between ticks particles move along their velocity, so liquid d
 Example project: `demos/liqua-pools`: map 1 water fountain, mud dam and lava flow in glass containers, map 2
 water and mud running down a heightfield slope (`terrain: true`), map 3 the same slope with `bounds: open`:
 water and mud run out of their box down the whole slope.
+Map 4 is a lake: the water is the NEREID surface, and only around the camera it becomes particles
+(`zone.follow: camera`), so a lake of any size costs a few thousand particles.
 
 ## Studio and agents (MCP)
 
@@ -109,6 +112,9 @@ Bodies: add `LiquaBodyLink` (sphere or box) to an entity with a `WorldTransform`
 ## Limits
 
 - One container box per volume (or `bounds: open` with a removal limit); liquid does not pass between volumes.
+- Camera zones run on the CPU in the float mode in the game view (about 2500 particles at h 0.5 and radius 3 is
+  fine on the web). The zone shows still water: the NEREID body's flow is not carried into the particles yet, and
+  the particle surface sits slightly below the mesh level (PBF rest compression).
 - Open volumes keep `box.lo` as their origin: positions must stay within about ±250 000 kernel lengths of it
   (h = 0.35 m: about 87 km), the limit is checked against that. The terrain distance field over a large limit is
   coarsened to about one million samples.

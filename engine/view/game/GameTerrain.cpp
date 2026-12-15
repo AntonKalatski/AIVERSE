@@ -58,6 +58,11 @@ void GameView::setTerrainDetail(const Json& map) {
     ++terrainGeneration_; // includes surface policy/texture changes before rebuilding geometry
     setRoadMap(map);
     terrain_->setMapWater(map);
+    // LIQUA camera zones: only maps whose liqua section has one keep a copy (built in draw, GameView.cpp)
+    liquidZoneMap_.reset();
+    for (const auto& v : map["liqua"]["volumes"].items())
+        if (v["zone"]["follow"].str() == "camera") { liquidZoneMap_ = std::make_shared<const Json>(map); break; }
+    liquidZonesDirty_ = true;
     terrain::DetailSurface d;
     std::vector<uint8_t> splat;
     std::string err;

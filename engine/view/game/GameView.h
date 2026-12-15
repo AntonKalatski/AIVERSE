@@ -178,6 +178,7 @@ inline render::mat4 authoredPoseFrame(const SceneObject& o, float facingYaw, ren
 
 struct LiquidSceneFrame;
 class GameLiquidsView;
+class GameLiquidCameraZones;
 
 struct GameScene {
     std::shared_ptr<render::PaintLayers> paintLayers;
@@ -1378,6 +1379,14 @@ private:
     std::unique_ptr<roads::RoadView> roads_;   // spline roads: map roadNetwork (engine/roads/RoadView.cpp)
     std::unique_ptr<GameShoreView> shores_; // water shores: map waterNetwork (GameShoreView.cpp, docs/water.md)
     std::unique_ptr<GameLiquidsView> liquids_; // LIQUA particle liquids (GameLiquids.cpp, docs/liqua.md)
+    // LIQUA "zone": {"follow": "camera"} volumes, view-only around the camera (GameLiquids.h); built lazily once the
+    // map's water and ground are known (liquidZoneMap_ from setTerrainDetail, rebuilt when the water changes)
+    std::unique_ptr<GameLiquidCameraZones> liquidZones_;
+    std::shared_ptr<const Json> liquidZoneMap_;
+    std::shared_ptr<const Json> liquidZoneWater_;
+    bool liquidZonesDirty_ = false;
+    double liquidZoneTime_ = -1;
+    std::unique_ptr<LiquidSceneFrame> liquidZoneFrame_;
     // Staged GPU kits may still own RHI handles after a refused full-idle
     // rollback. Do not drop their owner until a later host recovery/shutdown.
     std::unique_ptr<roads::RoadView> pendingRoadRecovery_;

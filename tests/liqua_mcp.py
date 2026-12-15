@@ -105,5 +105,18 @@ with tempfile.TemporaryDirectory() as tmp:
     op = payload(r3[5])
     assert op["lost"] > 0, op
     print(f"liqua mcp: open volume, {op['lost']} particles removed at the limit")
+    # particle zone: still pond from its level, summary shows the zone, a zone with fills is refused
+    ZONE = {"id": "pond", "bounds": "open", "box": {"lo": [-1, 0, -1], "hi": [1, 1.2, 1]}, "h": 0.2,
+            "limit": {"lo": [-5, -2, -5], "hi": [5, 4, 5]},
+            "materials": [{"preset": "water"}], "zone": {"radius": 0.8, "depth": 0.6, "level": 1.0}}
+    r4 = run(project, [call("map_open", file=mapfile), call("liqua_set", volume=ZONE),
+                       call("liqua_set", volume=dict(ZONE, id="bad3", fills=[{"lo": [0, 0, 0], "hi": [0.2, 0.2, 0.2]}])),
+                       call("liqua_preview", id="pond", seconds=0.5)])
+    zs = payload(r4[1])
+    assert zs["ok"] and zs["volume"]["zone"]["radius"] == 0.8, zs
+    assert "zone" in error(r4[2]), r4[2]
+    zp = payload(r4[3])
+    assert zp["zoneSpawned"] > 500 and zp["particles"] * 10 >= zp["zoneSpawned"] * 9, zp
+    print(f"liqua mcp: zone pond, {zp['zoneSpawned']} spawned from its level, {zp['particles']} after 0.5 s")
     print(f"liqua mcp: preset table, set/list/get, validation, preview hash {a['hash']} "
           f"({a['particles']} particles, emitted {a['emitted']}), undo/redo, save/reload, delete passed")

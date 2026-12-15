@@ -18,6 +18,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 #include <vector>
 
 namespace aiverse::fluid {
@@ -88,7 +89,45 @@ struct BasicLiquaParams {
     bool open = false;
     BasicVec3<S> limitLo{S::fromInt(-100000), S::fromInt(-100000), S::fromInt(-100000)};
     BasicVec3<S> limitHi{S::fromInt(100000), S::fromInt(100000), S::fromInt(100000)};
+    // Particle zone (open volumes only; LiquaZone.h moves it every tick): a vertical cylinder around (zoneX, zoneZ)
+    // of zoneRadius metres, from zoneBottom up to zoneTop (world y, the water surface). Its side below zoneTop and
+    // its floor act as liquid at rest outside the zone (the same boundary density as a wall), so the particles
+    // inside behave like part of a larger body of water, and above zoneTop splashes may leave it.
+    bool zone = false;
+    S zoneX{}, zoneZ{}, zoneRadius = S::fromInt(4), zoneTop{}, zoneBottom = S::fromInt(-1);
 };
+
+// Parameters / SDF in another scalar (e.g. a view-only float copy of a deterministic volume). Exact when S == T.
+template <class T, class S>
+inline T liquaScalarCast(S v) {
+    if constexpr (std::is_same_v<T, S>) return v;
+    else return T::fromDouble(v.toDouble());
+}
+template <class T, class S>
+inline BasicVec3<T> liquaVecCast(const BasicVec3<S>& v) {
+    return {liquaScalarCast<T>(v.x), liquaScalarCast<T>(v.y), liquaScalarCast<T>(v.z)};
+}
+template <class T, class S>
+inline BasicLiquaParams<T> liquaParamsCast(const BasicLiquaParams<S>& p) {
+    auto c = [](S v) { return liquaScalarCast<T>(v); };
+    BasicLiquaParams<T> o;
+    o.h = c(p.h); o.spacing = c(p.spacing); o.dt = c(p.dt); o.gravity = liquaVecCast<T>(p.gravity);
+    o.boxLo = liquaVecCast<T>(p.boxLo); o.boxHi = liquaVecCast<T>(p.boxHi); o.iterations = p.iterations;
+    o.relaxation = c(p.relaxation); o.tensileK = c(p.tensileK); o.tensileDq = c(p.tensileDq);
+    o.particleRadius = c(p.particleRadius); o.maxNeighbors = p.maxNeighbors; o.density = c(p.density);
+    o.ambientTemp = c(p.ambientTemp);
+    for (size_t i = 0; i < p.materials.size(); ++i) {
+        const auto& m = p.materials[i];
+        auto& n = o.materials[i];
+        n.viscosity = c(m.viscosity); n.viscosityCold = c(m.viscosityCold); n.hotTemp = c(m.hotTemp);
+        n.coldTemp = c(m.coldTemp); n.cohesion = c(m.cohesion); n.coolRate = c(m.coolRate); n.diffusion = c(m.diffusion);
+        n.solidTemp = c(m.solidTemp); n.yieldSpeed = c(m.yieldSpeed); n.solidifies = m.solidifies;
+    }
+    o.open = p.open; o.limitLo = liquaVecCast<T>(p.limitLo); o.limitHi = liquaVecCast<T>(p.limitHi);
+    o.zone = p.zone; o.zoneX = c(p.zoneX); o.zoneZ = c(p.zoneZ); o.zoneRadius = c(p.zoneRadius);
+    o.zoneTop = c(p.zoneTop); o.zoneBottom = c(p.zoneBottom);
+    return o;
+}
 
 // Open volumes: kernel-unit coordinates must keep the neighbour grid points within +-2^30 (kLiquaGridScale per unit).
 inline constexpr int32_t kLiquaOpenReach = (1 << 30) / 4096 - 2;
@@ -112,6 +151,7 @@ inline bool validLiquaParams(const BasicLiquaParams<S>& p) {
         for (S a : {lo.x, lo.y, lo.z}) if (a < S::fromInt(2) - reach || zero < a) return false;
         for (S a : {hi.x, hi.y, hi.z}) if (reach - S::fromInt(2) < a) return false;
         if (p.limitHi.x < p.boxHi.x || p.limitHi.y < p.boxHi.y || p.limitHi.z < p.boxHi.z) return false;
+        if (p.zone && (!(p.h * S::fromInt(2) < p.zoneRadius) || !(p.zoneBottom < p.zoneTop))) return false;
         return true;
     }
     // Integer grid must stay inside the neighbour grid's coordinate and cell limits.
@@ -236,7 +276,20 @@ struct BasicLiquaConstants {
     BasicVec3<S> size;      // container size in kernel units (walls at 0 and size)
     std::array<S, kLiquaBoundarySamples + 1> boundary{}; // wall density by distance, see liquaBoundaryTable
     std::array<uint32_t, 3> gridDims{}; // neighbour grid cells per axis
+    S zoneX{}, zoneZ{}, zoneR{}, zoneTop{}, zoneBottom{}; // particle zone in kernel units; zoneR 0 = no zone
 };
+
+// Zone constants (kernel units relative to boxLo); also refreshed alone when the zone moves (setZone).
+template <class S>
+inline void liquaZoneConstants(const BasicLiquaParams<S>& p, BasicLiquaConstants<S>& c) {
+    if (!p.open || !p.zone) { c.zoneX = c.zoneZ = c.zoneR = c.zoneTop = c.zoneBottom = S{}; return; }
+    const S invH = S::fromInt(1) / p.h;
+    c.zoneX = (p.zoneX - p.boxLo.x) * invH;
+    c.zoneZ = (p.zoneZ - p.boxLo.z) * invH;
+    c.zoneR = p.zoneRadius * invH;
+    c.zoneTop = (p.zoneTop - p.boxLo.y) * invH;
+    c.zoneBottom = (p.zoneBottom - p.boxLo.y) * invH;
+}
 
 template <class S>
 inline BasicLiquaConstants<S> liquaConstants(const BasicLiquaParams<S>& p) {
@@ -258,6 +311,7 @@ inline BasicLiquaConstants<S> liquaConstants(const BasicLiquaParams<S>& p) {
         c.lo = lo - one; c.hi = hi + one;
     }
     c.boundary = liquaBoundaryTable(p.spacing);
+    liquaZoneConstants(p, c);
     const S axis[3] = {size.x, size.y, size.z};
     for (int a = 0; a < 3; ++a)
         c.gridDims[a] = p.open ? 1u : uint32_t((axis[a] * S::fromInt(kLiquaGridScale)).floorInt() / kLiquaGridRadius) + 1u;
@@ -284,6 +338,17 @@ public:
     bool configured() const { return configured_; }
     const BasicLiquaParams<S>& params() const { return params_; }
     const BasicLiquaConstants<S>& constants() const { return c_; }
+    // Moves the particle zone of an open volume (world metres); false when the volume is not open or the zone is
+    // invalid. Only the zone constants change, so a move costs nothing.
+    bool setZone(bool on, S x, S z, S radius, S top, S bottom) {
+        if (!configured_ || !params_.open) return false;
+        BasicLiquaParams<S> p = params_;
+        p.zone = on; p.zoneX = x; p.zoneZ = z; p.zoneRadius = radius; p.zoneTop = top; p.zoneBottom = bottom;
+        if (!validLiquaParams(p)) return false;
+        params_ = p;
+        liquaZoneConstants(params_, c_);
+        return true;
+    }
 
     // Adds a particle at a world position (metres) with a world velocity (m/s). Positions outside the container
     // are clamped into it. Returns false when the solver is not configured or the grid limit is reached.
@@ -361,7 +426,7 @@ public:
             x.size() > spatial::kMaxGpuQueryEntries) return false;
         for (uint32_t m : mat) if (m >= kLiquaMaxMaterials) return false;
         x_ = x; v_ = v; mat_ = mat; temp_ = temp;
-        for (auto& k : x_) k = clampBox(k);
+        for (auto& k : x_) k = clampToBox(k);   // not the zone: saved particles may sit just past a moved zone
         return true;
     }
     // Takes one substep computed elsewhere (the GPU twin, GpuLiquaSolver::step on this state and bodies): new
@@ -609,8 +674,26 @@ public:
     const std::vector<S>& lambdas() const { return lambda_; }
 
 private:
-    V3 clampBox(V3 k) const {
+    V3 clampToBox(V3 k) const {
         return {liquaClamp(k.x, c_.lo.x, c_.hi.x), liquaClamp(k.y, c_.lo.y, c_.hi.y), liquaClamp(k.z, c_.lo.z, c_.hi.z)};
+    }
+    V3 clampBox(V3 k) const {
+        k = clampToBox(k);
+        if (S{} < c_.zoneR) {   // particle zone: hard floor, and the side below the rim (GPU twin: kZoneClamp)
+            const S zb = c_.zoneBottom + params_.particleRadius;
+            if (k.y < zb) k.y = zb;
+            if (k.y < c_.zoneTop) {
+                const S dx = k.x - c_.zoneX, dz = k.z - c_.zoneZ;
+                const S r2 = dx * dx + dz * dz;
+                const S lim = c_.zoneR - params_.particleRadius;
+                if (lim * lim < r2) {
+                    const S f = lim / fxSqrt(r2);
+                    k.x = c_.zoneX + dx * f;
+                    k.z = c_.zoneZ + dz * f;
+                }
+            }
+        }
+        return k;
     }
     // Wall density phi and its gradient (sum of phi'(delta) * inward normal) from one boundary at distance delta.
     void addBoundary(S delta, const V3& n, S& phi, V3& grad) const {
@@ -626,7 +709,7 @@ private:
         phi += t0 + dt * f;
         grad += n * (dt * S::fromInt(kLiquaBoundarySamples));
     }
-    // All boundaries in a fixed order: walls x-, x+, y-, y+, z-, z+, then the SDF.
+    // All boundaries in a fixed order: walls x-, x+, y-, y+, z-, z+ (or the zone's floor and side), then the SDF.
     void boundaries(const V3& k, S& phi, V3& grad) const {
         const S one = S::fromInt(1), zero{};
         if (!params_.open) {
@@ -636,6 +719,16 @@ private:
             addBoundary(c_.size.y - k.y, {zero, -one, zero}, phi, grad);
             addBoundary(k.z, {zero, zero, one}, phi, grad);
             addBoundary(c_.size.z - k.z, {zero, zero, -one}, phi, grad);
+        } else if (zero < c_.zoneR) {
+            addBoundary(k.y - c_.zoneBottom, {zero, one, zero}, phi, grad);
+            if (k.y < c_.zoneTop) {
+                const S dx = k.x - c_.zoneX, dz = k.z - c_.zoneZ;
+                const S r2 = dx * dx + dz * dz;
+                if (zero < r2) {
+                    const S r = fxSqrt(r2);
+                    if (zero < r) addBoundary(c_.zoneR - r, {-(dx / r), zero, -(dz / r)}, phi, grad);
+                }
+            }
         }
         S d;
         V3 n;

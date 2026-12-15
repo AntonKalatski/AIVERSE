@@ -39,6 +39,7 @@ struct Host final : GameModule {
         install(s);
         lib::nereid::registerNereidWaterPersistence(s);
         installNereidHandover(s);
+        installZones(s);
         std::vector<LiquaVolumeDesc> vols;
         std::string err;
         if (!liquaParseSection(map["liqua"], vols, err)) throw std::runtime_error(err);
@@ -194,6 +195,84 @@ int main() {
             CHECK(b->world().get<LiquaVolume>(vb).solver.params().open, "open survives save/load");
             for (int t = 0; t < 10; ++t) { a->step(); b->step(); }
             CHECK(a->checksum() == b->checksum(), "open: checksum after load and 10 ticks");
+        }
+
+        // particle zone: errors, a still pond keeps its level, a moving zone fills ahead and gives back behind
+        {
+            CHECK(expectError(R"({"id":"z","box":{"lo":[0,0,0],"hi":[1,1,1]},"zone":{"radius":1}})").find("zone") == 0,
+                  "zone without open bounds");
+            CHECK(expectError(R"({"id":"z","box":{"lo":[0,0,0],"hi":[1,1,1]},"bounds":"open","zone":{"radius":1},
+                "fills":[{"lo":[0,0,0],"hi":[1,1,1]}]})").find("zone") == 0, "zone with fills");
+            CHECK(expectError(R"({"id":"z","box":{"lo":[0,0,0],"hi":[1,1,1]},"h":0.2,"bounds":"open","zone":{"radius":0.3}})").find("zone.radius") == 0,
+                  "zone radius below 2 h");
+            const char* pond = R"({"id":"pond","box":{"lo":[-1,0,-1],"hi":[1,1.2,1]},"h":0.2,"spacing":0.5,"bounds":"open",
+              "limit":{"lo":[-5,-2,-5],"hi":[5,4,5]},"materials":[{"preset":"water"}],
+              "zone":{"radius":0.8,"depth":0.6,"margin":0.3,"center":[0,0],"level":1.0}})";
+            LiquaVolumeDesc d;
+            std::string e;
+            CHECK(liquaParseVolume(Json::parse(pond), d, e), "zone parse: %s", e.c_str());
+            LiquaVolumeDesc rt;
+            CHECK(liquaParseVolume(liquaVolumeJson(d), rt, e) && rt.zone && !rt.zoneCamera && rt.zoneDesc.hasLevel &&
+                  rt.zoneDesc.radius == d.zoneDesc.radius, "zone round trip: %s", e.c_str());
+            const LiquaRunStats st = liquaRun(d, 40);
+            CHECK(st.zoneSpawned > 500, "zone filled: %u", st.zoneSpawned);
+            CHECK(st.particles * 10 >= st.zoneSpawned * 9, "still pond keeps its water: %u of %u", st.particles, st.zoneSpawned);
+            CHECK(st.maxY < 1.15 && st.meanY > 0.4 && st.meanY < 1.0, "pond level: max y %.3f mean y %.3f", st.maxY, st.meanY);
+            std::printf("zone pond: %u spawned, %u particles after 40 ticks (%u given back), max y %.3f (level 1.0)\n",
+                        st.zoneSpawned, st.particles, st.zoneReturned, st.maxY);
+            CHECK(liquaRun(d, 40).hash == st.hash, "zone preview deterministic");
+            // moving zone: 0.05 m per tick along x
+            LiquaVolume vol;
+            CHECK(liquaBuildVolume(d, vol), "zone volume builds");
+            LiquaZone z = d.zoneDesc;
+            uint64_t first = 0;
+            for (int t = 0; t < 30; ++t) {
+                if (t) { z.center.x = z.center.x + Real::fromRatio(5, 100); vol.solver.step(); vol.solver.step(); }
+                liquaZoneUpdate(vol.solver, z, z.center, liquaZoneWater(nullptr, z, z.center));
+                if (!t) first = z.spawned;
+            }
+            size_t outside = 0;
+            const Real reach = z.radius + z.margin;
+            for (size_t i = 0; i < vol.solver.size(); ++i) {
+                const Vec3 w = vol.solver.worldPosition(i);
+                const Real dx = w.x - z.center.x, dz = w.z - z.center.z;
+                if (reach * reach < dx * dx + dz * dz) ++outside;
+            }
+            CHECK(z.spawned > first && z.returned > 0 && outside == 0, "moving zone: spawned %llu (first %llu), returned %llu, outside %zu",
+                  (unsigned long long)z.spawned, (unsigned long long)first, (unsigned long long)z.returned, outside);
+            CHECK(vol.solver.size() * 10 >= first * 7 && vol.solver.size() * 10 <= first * 13, "moving zone keeps its size: %zu vs %llu",
+                  vol.solver.size(), (unsigned long long)first);
+            std::printf("zone moving 1.45 m: %zu particles (first fill %llu), spawned %llu, given back %llu\n", vol.solver.size(),
+                        (unsigned long long)first, (unsigned long long)z.spawned, (unsigned long long)z.returned);
+            // in a Simulation over a NEREID body (no level): fills from the body, save/load continues identically
+            const Json zoneScene = Json::parse(std::string(R"({"liqua":{"volumes":[)") +
+                R"({"id":"pond","box":{"lo":[-1,0,-1],"hi":[1,1.2,1]},"h":0.2,"spacing":0.5,"bounds":"open",
+                "limit":{"lo":[-5,-2,-5],"hi":[5,4,5]},"materials":[{"preset":"water"}],
+                "zone":{"radius":0.8,"depth":0.6,"center":[0,0]}}]}})");
+            auto makeSim = [&](bool withLake) {
+                auto sim = std::make_unique<Simulation>(SimConfig{}, std::make_unique<Host>());
+                sim->setup(Json::object(), zoneScene);
+                if (!withLake) return sim;   // a load brings the saved lake back
+                lib::nereid::WaterBodyComponent lake;
+                lake.footprint = lib::nereid::WaterFootprint::Box;
+                lake.halfExtents = {Real::fromInt(10), Real::fromInt(10)};
+                lake.surfaceY = Real::fromRatio(9, 10);
+                lake.bottomY = Real::fromInt(-2);
+                sim->world().add<lib::nereid::WaterBodyComponent>(sim->world().create(), lake);
+                return sim;
+            };
+            auto a = makeSim(true);
+            for (int t = 0; t < 20; ++t) a->step();
+            const Entity ve = static_cast<Host&>(a->module()).spawned[0].volume;
+            const auto& za = a->world().get<LiquaZone>(ve);
+            CHECK(za.placed && za.placedTop == Real::fromRatio(9, 10) && za.spawned > 500, "zone filled from the NEREID body: %llu",
+                  (unsigned long long)za.spawned);
+            const std::string save = a->serialize();
+            auto b = makeSim(false);
+            std::string lerr;
+            CHECK(b->deserialize(save, &lerr), "zone load: %s", lerr.c_str());
+            for (int t = 0; t < 5; ++t) { a->step(); b->step(); }
+            CHECK(a->checksum() == b->checksum(), "zone: checksum after load and 5 ticks");
         }
 
         // spawn into a Simulation from the map section

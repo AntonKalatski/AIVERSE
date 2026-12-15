@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-15-liqua-camera-zone",
+  "date": "2026-12-15",
+  "system": "physics",
+  "status": "done",
+  "title": "LIQUA: частицы только у камеры, дальше меш NEREID",
+  "titleEn": "LIQUA: particles only near the camera, the NEREID mesh beyond",
+  "summary": "Большая вода остаётся поверхностью NEREID, а вокруг камеры она становится объёмной жидкостью из частиц. Зона движется за камерой: впереди заполняется водой, сзади отдаёт её обратно, а край плавно растворяется в меше.",
+  "summaryEn": "Large water stays a NEREID surface, and around the camera it becomes volumetric particle liquid. The zone follows the camera: it fills ahead and gives the water back behind, and its edge fades smoothly into the mesh.",
+  "body": [
+    "Объём с \"zone\" держит частицы только в цилиндре заданного радиуса и глубины. Его стенка и дно ведут себя как вода в покое снаружи, поэтому частицы внутри ведут себя как часть большого водоёма и не растекаются. Уровень и дно берутся из воды NEREID в этом месте карты или из заданного уровня.",
+    "Зона у камеры работает только в виде игры, симуляция её не видит, поэтому сетевой игре, повторам и контрольным суммам всё равно, куда смотрит игрок. Зону с фиксированным центром можно поставить и в симуляцию: она детерминирована, а её шаг на GPU совпадает с CPU бит в бит. В демо liqua-pools появилась карта «озеро»."
+  ],
+  "bodyEn": [
+    "A volume with \"zone\" keeps particles only in a cylinder of a given radius and depth. Its side and floor act as water at rest outside, so the particles inside behave as part of the larger body and do not spread. Level and floor come from the NEREID water at that place of the map or from a given level.",
+    "The camera zone runs only in the game view and the simulation never sees it, so networked games, replays and checksums do not care where a player looks. A zone with a fixed centre can live in the simulation too: it is deterministic and its GPU step matches the CPU bit for bit. The liqua-pools demo has a new lake map."
+  ],
+  "verified": "Linux: тесты liqua_* и compute_gpu 11 из 11 на Vulkan (lavapipe) и GLES (llvmpipe), включая движущуюся зону с пакетными подшагами на GPU бит в бит; liqua_data: пруд держит 100 % воды 40 тиков, сохранение и загрузка зоны; MCP-тест с зоной. Кадр — AiverseGame, карта «озеро», Vulkan.",
+  "verifiedEn": "Linux: liqua_* and compute_gpu tests 11 of 11 on Vulkan (lavapipe) and GLES (llvmpipe), including a moving zone with batched GPU substeps bit for bit; liqua_data: a pond keeps 100 % of its water over 40 ticks, zone save/load; MCP test with a zone. Frame: AiverseGame, lake map, Vulkan.",
+  "limits": "Metal на зоне ещё не запускался. Вода в зоне пока стоячая: течение тела NEREID в частицы не переносится. Внутри зоны вода чуть темнее меша.",
+  "limitsEn": "Metal has not run the zone yet. Water in the zone is still for now: the NEREID body's flow is not carried into the particles. Inside the zone the water is slightly darker than the mesh.",
+  "branch": "claude/project-thread-tf8bqe",
+  "commit": "",
+  "author": "liqua",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-liqua-camera-zone/lake-mesh-vs-zone.jpg",
+      "caption": "Слева только меш NEREID, справа частицы у камеры",
+      "captionEn": "Left: NEREID mesh only; right: particles near the camera"
+    }
+  ],
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/liqua-pools/?map=3"
+    },
+    {
+      "title": "LIQUA guide",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/liqua.md"
+    }
+  ]
+}

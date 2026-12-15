@@ -131,8 +131,11 @@ void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
         const float z = c.view.at(2, 0) * t.x + c.view.at(2, 1) * t.y + c.view.at(2, 2) * t.z + c.view.at(2, 3);
         nearest = std::min(nearest, -z);
     }
-    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, float(scale_), float(clipCount_), 0.f};
-    for (int i = 0; i < clipCount_; ++i) {
+    const int clips = fadeCount_ ? std::min(clipCount_, 7) : clipCount_;
+    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, float(scale_), float(clips), float(fadeCount_)};
+    for (int i = 0; i < fadeCount_; ++i)
+        u_.boxes[14 + i] = {fade_[size_t(i)].x, fade_[size_t(i)].z, fade_[size_t(i)].radius, fade_[size_t(i)].width};
+    for (int i = 0; i < clips; ++i) {
         u_.boxes[i * 2] = {clip_[size_t(i)].lo.x, clip_[size_t(i)].lo.y, clip_[size_t(i)].lo.z, 0.f};
         u_.boxes[i * 2 + 1] = {clip_[size_t(i)].hi.x, clip_[size_t(i)].hi.y, clip_[size_t(i)].hi.z, 0.f};
     }

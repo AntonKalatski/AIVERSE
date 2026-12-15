@@ -9,8 +9,9 @@ namespace aiverse::fluid {
 // `substep` (optional) is asked once per tick for the substep runner (empty: every substep on the CPU); a host with
 // a compute device returns one that runs the GPU twin (GameCore: LiquaGpuStep.h). Results do not depend on it.
 inline void install(Simulation& sim, std::function<LiquaSubstep()> substep = {}) {
-    sim.registerPersistentComponent<LiquaVolume>("liqua.volume", 2);
+    sim.registerPersistentComponent<LiquaVolume>("liqua.volume", 3);
     sim.registerPersistentComponentMigration<LiquaVolume>("liqua.volume", 1, [](Archive& a, LiquaVolume& v) { ioLiquaVolumeV1(a, v); });
+    sim.registerPersistentComponentMigration<LiquaVolume>("liqua.volume", 2, [](Archive& a, LiquaVolume& v) { ioLiquaVolumeV2(a, v); });
     sim.registerPersistentComponent<LiquaEmitterLink>("liqua.emitter", 1);
     sim.registerPersistentComponent<LiquaDrainLink>("liqua.drain", 1);
     sim.registerPersistentComponent<LiquaBodyLink>("liqua.body", 1);

@@ -16,6 +16,10 @@
     {
       "file": "maps/open.json",
       "title": "Open slope: water runs off the box"
+    },
+    {
+      "file": "maps/lake.json",
+      "title": "Lake: particles only near the camera"
     }
   ],
   "camera": {

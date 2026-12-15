@@ -3087,6 +3087,17 @@
           "date": "2026-12-15"
         },
         {
+          "id": "liqua-camera-zone",
+          "status": "done",
+          "target": "4.2.0",
+          "title": "LIQUA: частицы у камеры, дальше меш NEREID",
+          "titleEn": "LIQUA: particles near the camera, NEREID mesh beyond",
+          "text": "Вокруг камеры вода становится объёмной жидкостью из частиц, дальше остаётся поверхностью NEREID; зона заполняется впереди и отдаёт воду сзади, край растворяется в меше. Зона у камеры только для вида, зона с фиксированным центром детерминирована и с GPU-двойником.",
+          "textEn": "Around the camera water becomes volumetric particle liquid, beyond it stays a NEREID surface; the zone fills ahead and gives water back behind, and its edge fades into the mesh. The camera zone is view-only; a fixed zone is deterministic with a GPU twin.",
+          "displaySystem": "liqua",
+          "date": "2026-12-15"
+        },
+        {
           "id": "liqua-flip-apic",
           "status": "planned",
           "target": "5.0.0",

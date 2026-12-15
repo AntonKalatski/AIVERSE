@@ -1,5 +1,7 @@
 #include "engine/view/game/GameLiquids.h"
+#include "engine/fluid/LiquaData.h"
 #include "engine/fluid/LiquaEcs.h"
+#include "engine/fluid/LiquaZone.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
 #include <cmath>
@@ -34,6 +36,7 @@ void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, Liquid
     out.particles.clear();
     out.walls.clear();
     out.bounds.clear();
+    out.zones.clear();
     out.radius = 0; out.spacing = 0;
     out.volumes = 0;
     out.resolutionScale = 1;
@@ -81,6 +84,139 @@ void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, Liquid
         ++out.volumes;
     });
     if (!out.resolutionScale) out.resolutionScale = 1;
+}
+
+// ------------------------------------------------------------------ camera zones (view-only)
+namespace {
+using FR = FloatReal;
+Real realOf(double v) { return Real::fromRatio(int64_t(std::llround(v * 65536.0)), 65536); }
+}
+
+struct GameLiquidCameraZones::Impl {
+    struct Zone {
+        fluid::BasicLiquaSolver<FR> solver;
+        fluid::BasicLiquaZone<FR> zone;
+        uint32_t substeps = 2;
+        std::array<uint32_t, fluid::kLiquaMaxMaterials> slot{};
+        float radius = 0;
+        int scale = 1;
+    };
+    std::vector<Zone> zones;
+    std::vector<lib::nereid::WaterBodyComponent> water;
+    uint32_t tickRate = 20;
+    double acc = 0;
+    float lead = 0;   // seconds since the last tick (drawn ahead along the velocity)
+
+    fluid::BasicLiquaZoneWater<FR> waterAt(const fluid::BasicLiquaZone<FR>& z, float x, float zc) const {
+        const Vec3 at{realOf(x), Real{}, realOf(zc)};
+        const lib::nereid::WaterBodyComponent* best = nullptr;
+        for (const auto& b : water)
+            if (lib::nereid::validWaterBody(b) && lib::nereid::coversXZ(b, at) && (!best || best->priority < b.priority)) best = &b;
+        if (best)
+            return fluid::liquaZoneWaterAt(z, true, FR::fromDouble(best->surfaceY.toDouble()), FR::fromDouble(best->bottomY.toDouble()));
+        return fluid::liquaZoneWaterAt(z, false, FR{}, FR{});
+    }
+};
+
+GameLiquidCameraZones::GameLiquidCameraZones() : impl_(std::make_unique<Impl>()) {}
+GameLiquidCameraZones::~GameLiquidCameraZones() = default;
+void GameLiquidCameraZones::clear() { impl_->zones.clear(); impl_->water.clear(); impl_->acc = 0; }
+bool GameLiquidCameraZones::active() const { return !impl_->zones.empty(); }
+size_t GameLiquidCameraZones::particles() const {
+    size_t n = 0;
+    for (const auto& z : impl_->zones) n += z.solver.size();
+    return n;
+}
+
+void GameLiquidCameraZones::setMap(const Json& map, const std::function<float(float, float)>& ground,
+                                   const std::vector<lib::nereid::WaterBodyComponent>& water, uint32_t tickRate) {
+    clear();
+    std::vector<fluid::LiquaVolumeDesc> vols;
+    std::string err;
+    if (!fluid::liquaParseSection(map["liqua"], vols, err)) return;   // GameCore reports the error
+    impl_->water = water;
+    impl_->tickRate = std::max(tickRate, 1u);
+    const Json& authored = map["liqua"]["volumes"];
+    for (size_t i = 0; i < vols.size(); ++i) {
+        auto& d = vols[i];
+        if (!d.zone || !d.zoneCamera) continue;
+        // same time step as the simulation's volumes (GameCore::setupLiquids)
+        if (authored[i]["substeps"].isNull()) d.substeps = std::clamp((120u + impl_->tickRate / 2) / impl_->tickRate, 1u, 8u);
+        d.params.dt = Real::fromRatio(1, int64_t(impl_->tickRate) * int64_t(d.substeps));
+        fluid::liquaDefaultLimit(d, map);
+        Impl::Zone z;
+        z.substeps = d.substeps;
+        if (!z.solver.configure(fluid::liquaParamsCast<FR>(d.params))) continue;
+        if (d.terrain) {
+            const auto sdf = fluid::liquaHeightSdf(d.params, [&](Real x, Real zc) { return realOf(ground(float(x.toDouble()), float(zc.toDouble()))); });
+            fluid::BasicLiquaSdf<FR> f;
+            f.dims = sdf.dims; f.origin = fluid::liquaVecCast<FR>(sdf.origin); f.cell = FR::fromDouble(sdf.cell.toDouble());
+            f.values.reserve(sdf.values.size());
+            for (Real v : sdf.values) f.values.push_back(FR::fromDouble(v.toDouble()));
+            if (!f.values.empty()) z.solver.setSdf(f);
+        }
+        const auto& zd = d.zoneDesc;
+        z.zone.radius = FR::fromDouble(zd.radius.toDouble()); z.zone.depth = FR::fromDouble(zd.depth.toDouble());
+        z.zone.margin = FR::fromDouble(zd.margin.toDouble()); z.zone.hasLevel = zd.hasLevel; z.zone.level = FR::fromDouble(zd.level.toDouble());
+        z.zone.center = {FR::fromDouble(zd.center.x.toDouble()), FR{}, FR::fromDouble(zd.center.z.toDouble())};
+        for (uint32_t m = 0; m < fluid::kLiquaMaxMaterials; ++m) {
+            fluid::LiquaPreset preset;
+            z.slot[m] = m < d.materialCount && fluid::liquaPresetFromName(d.presets[m], preset) ? uint32_t(preset)
+                                                                                                 : uint32_t(liquidLookGuess(d.params.materials[m]));
+        }
+        const float h = float(d.params.h.toDouble());
+        z.radius = d.renderRadius > 0 ? float(d.renderRadius) : 0.6f * float(d.params.spacing.toDouble()) * h;
+        z.scale = liquidResolutionScale(d.renderResolution);
+        impl_->zones.push_back(std::move(z));
+    }
+}
+
+void GameLiquidCameraZones::update(float x, float z, double seconds) {
+    auto& I = *impl_;
+    if (I.zones.empty()) return;
+    const double tick = 1.0 / double(I.tickRate);
+    I.acc += std::clamp(seconds, 0.0, 0.25);
+    int ticks = 0;
+    const bool first = !I.zones.front().zone.placed;
+    while ((I.acc >= tick || (first && ticks == 0)) && ticks < 3) {
+        if (I.acc >= tick) I.acc -= tick;
+        for (auto& zn : I.zones) {
+            if (zn.zone.placed) for (uint32_t k = 0; k < zn.substeps; ++k) zn.solver.step();
+            zn.solver.removeOutsideLimit();
+            const BasicVec3<FR> c{FR::fromDouble(x), FR{}, FR::fromDouble(z)};
+            zn.zone.center = c;
+            fluid::liquaZoneUpdate(zn.solver, zn.zone, c, I.waterAt(zn.zone, x, z));
+        }
+        ++ticks;
+    }
+    if (ticks == 3) I.acc = 0;
+    I.lead = float(I.acc);
+}
+
+void GameLiquidCameraZones::append(LiquidSceneFrame& out) const {
+    const auto& I = *impl_;
+    for (const auto& zn : I.zones) {
+        const auto& s = zn.solver;
+        if (s.positions().empty()) continue;
+        if (zn.radius >= out.radius) { out.radius = zn.radius; out.spacing = float(s.params().spacing.toDouble() * s.params().h.toDouble()); }
+        out.resolutionScale = out.volumes ? std::min(out.resolutionScale, zn.scale) : zn.scale;
+        const float h = float(s.params().h.toDouble()), k = I.lead * h;
+        const auto& vel = s.velocities();
+        const auto& mat = s.materials();
+        const auto& temp = s.temperatures();
+        const size_t base = out.particles.size(), n = s.positions().size();
+        out.particles.resize(base + n);
+        for (size_t i = 0; i < n; ++i) {
+            const auto w = s.worldPosition(i);
+            out.particles[base + i] = {float(w.x.toDouble()) + float(vel[i].x.toDouble()) * k,
+                                       float(w.y.toDouble()) + float(vel[i].y.toDouble()) * k,
+                                       float(w.z.toDouble()) + float(vel[i].z.toDouble()) * k,
+                                       float(temp[i].toDouble()), zn.slot[mat[i] < zn.slot.size() ? mat[i] : 0]};
+        }
+        ++out.volumes;
+        const float r = float(zn.zone.radius.toDouble());
+        out.zones.push_back({float(zn.zone.center.x.toDouble()), float(zn.zone.center.z.toDouble()), r, std::max(0.6f, r * 0.25f)});
+    }
 }
 
 GameLiquidsView::GameLiquidsView() = default;
@@ -147,6 +283,11 @@ bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const Liquid
         if (frame.bounds.size() <= 8)
             for (const auto& b : frame.bounds) clip.push_back({{b.lo[0], b.lo[1], b.lo[2]}, {b.hi[0], b.hi[1], b.hi[2]}});
         renderer_->setClipBoxes(clip);
+    }
+    {   // particle zones fade into the NEREID surface around them
+        std::vector<fluid::LiquaRenderer::FadeCircle> fade;
+        for (const auto& z : frame.zones) fade.push_back({z.x, z.z, z.radius, z.width});
+        renderer_->setFadeCircles(fade);
     }
     renderer_->setResolutionScale(frame.resolutionScale);
     if (!renderer_->upload(frame.particles)) return false;

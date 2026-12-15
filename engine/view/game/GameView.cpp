@@ -767,6 +767,9 @@ void GameView::shutdown(gfx::Device& dev) {
     nereidLegacy_->shutdown(dev);
     nereidLegacySignature_.clear();
     liquids_->shutdown();
+    if(liquidZones_)liquidZones_->clear();
+    liquidZoneWater_.reset();
+    liquidZonesDirty_=true;
     if(pendingSpriteRecovery_) {
         // The barrier above proves safe retirement of the failed staged view.
         pendingSpriteRecovery_->shutdown(dev);
@@ -1802,9 +1805,36 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
     layers.append("surface paint",LayerPhase::Effects,[&] {
         paintLayers_->draw(r,*dev_,s.paintLayers,grid,*this,vision,time,s.viewer);
     });
-    // LIQUA particle liquids (GameLiquids.h): offscreen surface passes now, composite in the main pass.
-    layers.append("liquids",LayerPhase::Effects,[&] {
-        if(s.liquids&&(!s.liquids->particles.empty()||!s.liquids->walls.empty()))liquids_->draw(r,*dev_,*s.liquids);
+    // LIQUA particle liquids (GameLiquids.h): offscreen surface passes now, composite in the main pass. Camera
+    // zones (view-only particles around the camera's ground point) join the simulation's volumes here.
+    const LiquidSceneFrame* liquidFrame=s.liquids.get();
+    if(liquidZoneMap_) {
+        if(!liquidZones_)liquidZones_=std::make_unique<GameLiquidCameraZones>();
+        auto waterManifest=hasTerrain_?terrain_->nereidWaterManifest():nullptr;
+        if(liquidZonesDirty_||waterManifest!=liquidZoneWater_) {
+            std::vector<lib::nereid::WaterBodyComponent> bodies;
+            if(waterManifest) {
+                try { for(const auto& surf:world::parseNereidWaterManifest(*waterManifest).surfaces)bodies.push_back(surf.body); }
+                catch(const std::exception&) { bodies.clear(); }
+            }
+            liquidZones_->setMap(*liquidZoneMap_,[&](float x,float z){return heightAt(grid,x,z);},bodies,20);
+            liquidZoneWater_=waterManifest;
+            liquidZonesDirty_=false;
+            liquidZoneTime_=-1;
+        }
+        const Camera& cam=r.camera();
+        liquidZones_->update(cam.target.x,cam.target.z,liquidZoneTime_<0?0.0:time-liquidZoneTime_);
+        liquidZoneTime_=time;
+        if(liquidZones_->active()) {
+            if(!liquidZoneFrame_)liquidZoneFrame_=std::make_unique<LiquidSceneFrame>();
+            if(s.liquids)*liquidZoneFrame_=*s.liquids;
+            else *liquidZoneFrame_=LiquidSceneFrame{};
+            liquidZones_->append(*liquidZoneFrame_);
+            liquidFrame=liquidZoneFrame_.get();
+        }
+    }
+    layers.append("liquids",LayerPhase::Effects,[&,liquidFrame] {
+        if(liquidFrame&&(!liquidFrame->particles.empty()||!liquidFrame->walls.empty()))liquids_->draw(r,*dev_,*liquidFrame);
     });
     layers.append("surface links",LayerPhase::Overlay,[&] {
         if(tiles || !groundFx_->drawsLinks())

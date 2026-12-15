@@ -84,6 +84,13 @@ public:
         clipCount_ = 0;
         for (const auto& b : boxes) { if (clipCount_ == 8) break; clip_[clipCount_++] = b; }
     }
+    // Particle zones (up to 2, LiquaZone): the surface fades out over [radius - width, radius] around (x, z) so it
+    // meets the NEREID mesh beyond without a rim. With fade circles at most 7 clip boxes are used.
+    struct FadeCircle { float x = 0, z = 0, radius = 0, width = 0; };
+    void setFadeCircles(std::span<const FadeCircle> circles) {
+        fadeCount_ = 0;
+        for (const auto& c : circles) { if (fadeCount_ == 2) break; fade_[fadeCount_++] = c; }
+    }
     // Resolution divisor of the offscreen surface passes: 1 full (default), 2 half (a quarter of the pixels for
     // splats, smoothing and thickness; for weak GPUs, phones and the web). The composite stays at full resolution.
     void setResolutionScale(int divisor) { scale_ = divisor < 1 ? 1 : divisor > 4 ? 4 : divisor; }
@@ -131,6 +138,8 @@ private:
     float radius_ = 0.03f, refraction_ = 18.f, thicknessScale_ = 1.f;
     std::array<ClipBox, 8> clip_{};
     int clipCount_ = 0;
+    std::array<FadeCircle, 2> fade_{};
+    int fadeCount_ = 0;
     bool prepared_ = false;
     Uniforms u_{};
     std::array<LiquaRenderMaterial, kLiquaMaxMaterials> materials_{};

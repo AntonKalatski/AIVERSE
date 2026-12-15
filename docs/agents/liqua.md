@@ -272,3 +272,23 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
 - Not done: floating origin recentring, sleeping still particles, a faster CPU hashed reference (std::map).
 - Next (user asked): particles only in a zone around the camera, NEREID heightfield beyond (spawn from the
   heightfield, give volume back on exit, seam blend; view-only under lockstep).
+
+### F12 particle zone near the camera (2026-12-15, user: "у камеры делать частицы, а дальше просто меш?")
+- Solver: `LiquaParams::zone` (open only) + zoneX/Z/Radius/Top/Bottom. Boundary: floor plane and the cylinder side
+  below zoneTop (the rim = water surface + h) through the same boundary-density table as walls (ghost water at rest),
+  plus a hard clamp in `clampBox` (floor + side to radius - particleRadius). GPU twin: constants 123..127
+  (kLqZone), `lqBoundaries` zone branch and `kZoneClamp` in Predict and Apply. `setZone` moves it without
+  reconfiguring; `setState` clamps to the box only (saved particles may sit just past a moved zone).
+- `LiquaZone.h`: `BasicLiquaZone<S>` / `liquaZoneUpdate<S>` (template so the view can run a FloatReal copy):
+  give back particles past radius - particleRadius + h/64 below the rim, past radius + margin above it, or 2 h
+  below the floor; fill lattice cells (spacing * h, world-aligned) that entered the zone, skipping ground (SDF);
+  water from the highest-priority NEREID body covering the centre or `level`; floor = max(body bottom, top - depth).
+  `installZones(sim)` adds the system "liqua.zone" and component "liqua.zone" v1; NEREID hand-over skips zoned
+  volumes. liqua.volume v3 (zone params), v1/v2 migrate.
+- Data `"zone"`; `follow: camera` volumes are skipped by GameCore and run by `GameLiquidCameraZones` in GameView
+  (water = the map's NEREID presentation manifest, ground = view heightAt, 20 ticks/s, at most 3 ticks per frame).
+  Fixed zones: GameCore spawns WaterBodyComponents from `nereidWater.surfaces` when `terrainWaterSource` is set.
+- Tests: liqua_data (errors, round trip, still pond keeps 100% of its water over 40 ticks, moving zone fills ahead /
+  gives back behind, zone over a NEREID body in a Simulation with save/load checksum), compute_gpu `runZoneBatched`
+  (moving zone, batched substeps, bit-identical), liqua_mcp zone preview.
+- Limits: still water only (no NEREID flow carried in), surface ~0.1 m below the mesh level, camera zones CPU only.

@@ -341,13 +341,13 @@
       "icons/icon-512.png": "8064f684d1cb4960fcde904cb32a094b3e51c823436dd501e932be92de3ed316",
       "icons/maskable-192.png": "82b2a0758aea6c7cb30fbaa33893316a1ace9d37caddc9f7be28942b23a2854e",
       "icons/maskable-512.png": "2270e405e6b058194fd92cfe34b36eeb2744a37f7f049e1eeab28907033629f6",
-      "index.data": "531d948fb097049f93bbb78f5c473357f55436d14ff4c697c77c20177993ed64",
+      "index.data": "95a91dc0032912a0a014a0507f2ac7481392a5c3bd00c0e63ff2b0bf9a736363",
       "index.html": "95a670370f14698d8e0ac0b6cccce037d2f864ed9f9ef5f80e92fa4cdc41fd65",
-      "index.js": "62218a4a25c7f4adcb798195127c1d68070a5bac28b674f96b642de93326464b",
-      "index.wasm": "5cef811b3edff3b2065fb6a3a092f2745890cba6a2b701bd3f4813c334096b4e",
+      "index.js": "f286fb8edc2f564c02e239c11747f94d763fa63d2b1b1674c3461d9627b1966c",
+      "index.wasm": "c85f0461fea653c276807f2e45df774255ecbd6df372a050510817826f299a7b",
       "manifest.webmanifest": "9e4c1d737061e7f6390006e255a530e0c46703777d1161d805533a7750d01cbb",
-      "size-report.json": "46df3b447cf75873e0ceef806429467ac7a79eb028525ea92dc8dab3b152f444",
-      "size-report.txt": "8421184709ab44ed239ca4a8f05c6c54886fcf06d62d238ca265ff1ef3fc708c"
+      "size-report.json": "23560c5e866f30974e26303438ed03e17cff0ddac36f800d5ddc6dca2f0917e6",
+      "size-report.txt": "a5a5e68ac73ac600c9a9b4754cc69e7e292022aee71c594843175c6f8fc4ad3b"
     },
     "video-screen": {
       "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",

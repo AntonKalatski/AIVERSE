@@ -14,6 +14,10 @@ namespace aiverse::fluid::shaders {
 // ref:   x depth reference (m): the targets store view depth minus it, so half floats keep millimetres far away;
 //        y resolution divisor of the own targets (1 full, 2 half; 0 reads as 1)
 //        z number of clip boxes (0 none)
+//        w number of fade circles (0..2): particle zones (LiquaZone) at boxes[14 + i] = (x, z, radius, width); the
+//          surface covers the NEREID mesh under it at 40 % (the mesh keeps the lake's colour, the particles add
+//          their shape, highlights and splashes), fades out over [radius - width, radius] and stays cut to
+//          radius + width, so it meets the mesh around the zone without a rim; liquid farther away is not touched
 // mats:  per material two rows: (colour rgb, opacity), (emission, hot C, cold C, absorption per m)
 // boxes: up to 8 world boxes (lo, hi) the liquid is cut to: splats stop flat at a container's glass instead of
 //        bulging through it (the volumes' simulation boxes; particles never leave them).
@@ -254,6 +258,15 @@ void main(){
     vec3 col=mix(behind,body,look.a);
     col=mix(col,sky,fres*(1.0-look.a*0.8))+vec3(spec)*((1.0-look.a)+sheen);
     col+=lavaRamp(hot*(0.7+0.3*crack))*heat.x*glow;
+    int nz=int(ref.w+0.5);
+    if(nz>0){
+        vec3 o=p0-view[3].xyz,w=vec3(dot(view[0].xyz,o),dot(view[1].xyz,o),dot(view[2].xyz,o));
+        float keep=1.0;
+        for(int i=0;i<2;++i){if(i>=nz)break;vec4 zc=boxes[14+i];float dd=length(w.xz-zc.xy);
+            if(dd<zc.z+zc.w)keep=min(keep,0.4*(1.0-smoothstep(zc.z-zc.w,zc.z,dd)));}
+        edge*=keep;
+        if(edge<=0.0)discard;
+    }
     vec4 clip=proj*vec4(p0,1.0);float z=clip.z/clip.w;
     gl_FragDepth=cfg.y>0.5?z:z*0.5+0.5;
     frag=vec4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);
@@ -405,6 +418,15 @@ fragment DepthOut fs_composite(ScreenOut in [[stage_in]],constant U0& u [[buffer
     float3 col=mix(behind,body,look.a);
     col=mix(col,sky,fres*(1.0-look.a*0.8))+float3(spec)*((1.0-look.a)+sheen);
     col+=lavaRamp(hot*(0.7+0.3*crack))*heat.x*glow;
+    int nz=int(u.ref.w+0.5);
+    if(nz>0){
+        float3 o=p0-u.view[3].xyz,w=float3(dot(u.view[0].xyz,o),dot(u.view[1].xyz,o),dot(u.view[2].xyz,o));
+        float keep=1.0;
+        for(int i=0;i<2;++i){if(i>=nz)break;float4 zc=u.boxes[14+i];float dd=length(w.xz-zc.xy);
+            if(dd<zc.z+zc.w)keep=min(keep,0.4*(1.0-smoothstep(zc.z-zc.w,zc.z,dd)));}
+        edge*=keep;
+        if(edge<=0.0)discard_fragment();
+    }
     float4 clip=u.proj*float4(p0,1.0);float z=clip.z/clip.w;
     DepthOut o;o.depth=u.cfg.y>0.5?z:z*0.5+0.5;o.color=float4(col,clamp(alpha+fres*0.5,0.0,1.0)*edge);return o;
 })");

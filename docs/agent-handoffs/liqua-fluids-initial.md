@@ -137,3 +137,13 @@ compute runner parity.
 - Design: SPATIUM hashed neighbour mode reused unchanged; removal limit; liqua.volume v2 with v1 migration.
 - Tests and evidence: see docs/agents/liqua.md F11 and the landing commit message (only runs actually made).
 - Next: camera particle zone + NEREID heightfield beyond.
+
+## F12: particle zone near the camera (branch claude/project-thread-tf8bqe)
+- Paths: engine/fluid/{Liqua.h, GpuLiqua.h, LiquaZone.h, LiquaEcs.h, LiquaInstall.h, LiquaData.h, LiquaNereid.h,
+  LiquaRender.{h,cpp}, LiquaShaders.h}, engine/game/GameCore.cpp, engine/view/game/{GameLiquids.{h,cpp}, GameView.{h,cpp},
+  GameTerrain.cpp}, apps/editor/core/LiquaOps.cpp, demos/liqua-pools/maps/lake.json, tests (liqua_data, compute_gpu zone,
+  liqua_mcp), docs, skill, roadmap liqua-camera-zone.
+- Tests: Linux ctest liqua|compute_gpu 11/11 (Vulkan lavapipe, GLES llvmpipe). Metal NOT RUN (fade circles in MSL
+  composite, zone constants/clamp in the twin).
+- Next: Mac liqua_render_metal + compute_gpu_metal; flow of the NEREID body into the zone; 5.0 items (FLIP, shallow
+  water, mesh surface, LBM).

@@ -5,6 +5,7 @@
 // body's owner may use (level, flow, ripples). Opt-in: call installNereidHandover after install() and after the
 // NEREID water persistence (registerNereidWaterPersistence) in Simulation::setup.
 #include "LiquaEcs.h"
+#include "LiquaZone.h"
 #include "engine/sim/Simulation.h"
 #include "engine/world/nereid/NereidWater.h"
 #include <type_traits>
@@ -43,6 +44,7 @@ inline void handOverToNereid(World& world) {
         if (!link.enabled) return;
         LiquaVolume* vol = world.tryGet<LiquaVolume>(link.volume);
         if (!vol || !vol->solver.configured() || vol->solver.size() == 0) return;
+        if (liquaVolumeHasZone(world, link.volume)) return;   // a particle zone gives its volume back itself
         std::vector<const lib::nereid::WaterBodyComponent*> bodies;
         if (link.water != kNullEntity) {
             if (const auto* b = world.tryGetConst<lib::nereid::WaterBodyComponent>(link.water)) bodies.push_back(b);

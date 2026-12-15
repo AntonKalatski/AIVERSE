@@ -146,14 +146,18 @@ inline void ioLiquaParamsV1(Archive& a, LiquaParams& p) {
       p.particleRadius, p.maxNeighbors, p.density, p.ambientTemp);
     for (auto& m : p.materials) io(a, m);
 }
-inline void io(Archive& a, LiquaParams& p) {   // v2: open bounds and their limit
+inline void ioLiquaParamsV2(Archive& a, LiquaParams& p) {   // v2: open bounds and their limit
     ioLiquaParamsV1(a, p);
     a(p.open, p.limitLo, p.limitHi);
+}
+inline void io(Archive& a, LiquaParams& p) {   // v3: the particle zone (LiquaZone.h)
+    ioLiquaParamsV2(a, p);
+    a(p.zone, p.zoneX, p.zoneZ, p.zoneRadius, p.zoneTop, p.zoneBottom);
 }
 inline void io(Archive& a, BasicLiquaSdf<Real>& g) {
     a(g.dims[0], g.dims[1], g.dims[2], g.origin, g.cell, g.values);
 }
-template <bool V1 = false>
+template <int Version = 3>
 inline void ioLiquaVolume(Archive& a, LiquaVolume& v) {
     LiquaParams params = v.solver.params();
     BasicLiquaSdf<Real> sdf;
@@ -174,16 +178,19 @@ inline void ioLiquaVolume(Archive& a, LiquaVolume& v) {
         x = v.solver.positions(); vel = v.solver.velocities(); mat = v.solver.materials(); temp = v.solver.temperatures();
     }
     a(configured);
-    if constexpr (V1) ioLiquaParamsV1(a, params); else io(a, params);
+    if constexpr (Version == 1) ioLiquaParamsV1(a, params);
+    else if constexpr (Version == 2) ioLiquaParamsV2(a, params);
+    else io(a, params);
     a(sdf, x, vel, mat, temp, v.substeps, v.enabled, v.steps);
-    if constexpr (!V1) a(v.lost);
+    if constexpr (Version >= 2) a(v.lost);
     if (a.writing() || !a.ok()) return;
     v.solver = {};
     if (!configured) return;
     if (!v.solver.configure(params) || !v.solver.setSdf(sdf) || !v.solver.setState(x, vel, mat, temp)) a.fail();
 }
-inline void io(Archive& a, LiquaVolume& v) { ioLiquaVolume<false>(a, v); }
-inline void ioLiquaVolumeV1(Archive& a, LiquaVolume& v) { ioLiquaVolume<true>(a, v); }
+inline void io(Archive& a, LiquaVolume& v) { ioLiquaVolume<3>(a, v); }
+inline void ioLiquaVolumeV1(Archive& a, LiquaVolume& v) { ioLiquaVolume<1>(a, v); }
+inline void ioLiquaVolumeV2(Archive& a, LiquaVolume& v) { ioLiquaVolume<2>(a, v); }
 inline void io(Archive& a, BasicLiquaEmitter<Real>& e) {
     a(e.position, e.velocity, e.radius, e.material, e.temperature, e.enabled, e.travel);
 }
