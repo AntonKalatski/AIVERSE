@@ -64,8 +64,8 @@ inline LiquaZoneWater liquaZoneWater(const World* world, const LiquaZone& z, con
         if (z.water != kNullEntity) {
             if (const auto* b = world->tryGetConst<lib::nereid::WaterBodyComponent>(z.water)) consider(*b);
         } else {
-            const_cast<World*>(world)->eachExisting<lib::nereid::WaterBodyComponent>(
-                [&](Entity, lib::nereid::WaterBodyComponent& b) { consider(b); });
+            world->eachExistingConst<lib::nereid::WaterBodyComponent>(
+                [&](Entity, const lib::nereid::WaterBodyComponent& b) { consider(b); });
         }
         if (best) return liquaZoneWaterAt(z, true, best->surfaceY, best->bottomY);
     }
@@ -154,9 +154,9 @@ inline void stepZones(World& world) {
     });
 }
 
-inline bool liquaVolumeHasZone(World& world, Entity volume) {
+inline bool liquaVolumeHasZone(const World& world, Entity volume) {
     bool any = false;
-    world.eachExisting<LiquaZone>([&](Entity, LiquaZone& z) { any = any || (z.enabled && z.volume == volume); });
+    world.eachExistingConst<LiquaZone>([&](Entity, const LiquaZone& z) { any = any || (z.enabled && z.volume == volume); });
     return any;
 }
 
@@ -168,7 +168,13 @@ inline void io(Archive& a, LiquaZone& z) {
 // Opt-in: after install() (and after the NEREID water persistence when the zone reads NEREID bodies).
 inline void installZones(Simulation& sim) {
     sim.registerPersistentComponent<LiquaZone>("liqua.zone", 1);
-    sim.addSystem("liqua.zone", [](Simulation& s) { stepZones(s.world()); });
+    // Reads the NEREID bodies and followed transforms; changes only the zone and its volume (particles are solver
+    // data inside LiquaVolume, no entity is created or removed).
+    sim.addSystem(SystemAccess::named("liqua.zone")
+                      .read<lib::nereid::WaterBodyComponent, WorldTransform>()
+                      .write<LiquaZone, LiquaVolume>()
+                      .stage("simulation.fluid"),
+                  [](Simulation& s) { stepZones(s.world()); });
 }
 
 } // namespace aiverse::fluid
