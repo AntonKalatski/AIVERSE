@@ -589,16 +589,15 @@ void GameCore::sysMatchStats(Simulation& sim) {
             if (w.alive(ev.b))
                 if (auto* o = w.tryGet<Owner>(ev.b); o && ok(o->player) && o->player != ev.player) ++sideOf<SideMatch>(w, o->player).stats[kMsKills];
             if (aiKind_ && aiKind_->pointStats && w.alive(ev.b) && w.has<Garrison>(ev.b)) {   // a tower's kills (controllers with pointStats)
-                if (ms.pointKills.size() <= ev.b.index) ms.pointKills.resize(ev.b.index + 1, 0);
-                ++ms.pointKills[ev.b.index];
+                if (auto* ps = w.tryGet<ModePointStats>(ev.b)) ++ps->kills;
+                else w.add<ModePointStats>(ev.b, ModePointStats{0, 1});
             }
             break;
         }
         case kEvTrainDone: if (ok(ev.player)) ++sideOf<SideMatch>(w, ev.player).stats[kMsProduced]; break;
         case kEvCaptured:
             if (w.alive(ev.a)) {   // a captured point starts counting again
-                if (ev.a.index < ms.pointProduced.size()) ms.pointProduced[ev.a.index] = 0;
-                if (ev.a.index < ms.pointKills.size()) ms.pointKills[ev.a.index] = 0;
+                if (auto* ps = w.tryGet<ModePointStats>(ev.a)) *ps = ModePointStats{};
             }
             if (ok(ev.player)) ++sideOf<SideMatch>(w, ev.player).stats[ev.value == 0 ? kMsCapturedNeutral : kMsCaptured];
             if (ev.value > 0 && ev.value < int64_t(np) && ev.value != ev.player) ++sideOf<SideMatch>(w, size_t(ev.value)).stats[kMsStructuresLost];
@@ -649,8 +648,10 @@ void GameCore::hashModes(Simulation& sim, Hasher& h) {
     for (size_t l = 0; l < nl; ++l) for (size_t p = 0; p < ns; ++p) h.fx(side(p).decayTimer[l]);
     for (size_t l = 0; l < nl; ++l) for (size_t p = 0; p < ns; ++p) h.u32(side(p).lastGain[l]);
     for (size_t p = 0; p < ns; ++p) for (auto x : side(p).stats) h.u64(uint64_t(x));
-    for (auto x : ms.pointProduced) h.u64(uint64_t(x));   // per point counters (pointStats controllers)
-    for (auto x : ms.pointKills) h.u64(uint64_t(x));
+    for (Entity e : entitiesByIndex<ModePointStats>(w)) {   // per point counters (pointStats controllers)
+        const ModePointStats& ps = *w.tryGetConst<ModePointStats>(e);
+        h.u32(e.index); h.u64(uint64_t(ps.produced)); h.u64(uint64_t(ps.kills));
+    }
     for (size_t p = 0; p < ns; ++p) h.i32(side(p).outcome);
 }
 
@@ -690,7 +691,8 @@ bool ioModesState(GameCore& m, Simulation& sim, Archive& a) {
         }
     }
     a(s.realTime, s.speed, s.timeSpeed, s.sdSpeed, s.timeLeft, s.timeIndex, s.sdPhase, s.sdCounter, s.sdRuleSet, s.points, s.kohScore,
-      s.kohAlarmed, zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome, s.pointProduced, s.pointKills);
+      s.kohAlarmed, zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome);
+    if (a.ok()) ioByIndex<ModePointStats>(a, w, [&](ModePointStats& ps) { a(ps.produced, ps.kills); });   // ECS-only E2.6
     if (!a.writing() && a.ok()) {
         const size_t slots = sideEconomySlots(w);
         if (zone.empty()) { clearSides<SideMatch>(w); return true; }

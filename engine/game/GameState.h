@@ -387,8 +387,9 @@ inline constexpr size_t kSideComponentCount = 19;
 // Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
 // FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h),
 // ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h),
-// ArsenalCrate (Arsenal.h), TrafficCar, TrafficPerson, TrafficUsedCar (Traffic.h).
-inline constexpr size_t kModuleComponentCount = 13;
+// ArsenalCrate (Arsenal.h), TrafficCar, TrafficPerson, TrafficUsedCar (Traffic.h),
+// ModePointStats (ModesData.h).
+inline constexpr size_t kModuleComponentCount = 14;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

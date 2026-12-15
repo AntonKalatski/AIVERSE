@@ -389,3 +389,10 @@ many helpers; `gatherByIndex<T>` / `scatterByIndex<T>` (GameState.h) stream them
 `byIndex<T>(w)` walks them in ascending entity index, re-fetching each step. A car record used to outlive its
 destroyed entity so that the next traffic tick dropped its call: now the death pass calls `Traffic::unitDied`, which
 keeps a copy in `TrafficStore::gone` until that tick. `kModuleComponentCount` = 13.
+
+## ECS-only migration E2.6: mode point counters are components; E2 closed (2026-12-15)
+`ModesState::pointProduced/pointKills` (by entity index, no generation: a reused index inherited the old counts) →
+`ModePointStats{produced, kills}` on the garrison point, added on first count (pointStats controllers only), reset
+on capture, gone with the point. Save `ioByIndex`, hash per entity index. `kModuleComponentCount` = 14.
+Left for E3 (derived caches inside the GameCore host, rebuilt from the world): `GameCore::gatherCount_` and the
+incremental Vision cache entries. Commerce accounts are records by account id, not per entity: no move needed.

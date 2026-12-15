@@ -174,6 +174,7 @@
 | E2.3 | `RaidStore::uses`, `ProgressionStore::units`, `EnvState::units` → компоненты `RaidUse`, `ProgUnit`, `EnvBlizzard`. Долг 386 → 383. |
 | E2.4 | `ArsenalStore::crates`, `NatureFallHostState::bindings` → компоненты `ArsenalCrate`, `NatureFallPlant` (постоянный). Долг 383 → 381. |
 | E2.5 | `TrafficStore::cars/people/used` → компоненты `TrafficCar`, `TrafficPerson`, `TrafficUsedCar`; записи уничтоженных машин держит `TrafficStore::gone` до следующего тика трафика (`Traffic::unitDied`). Долг 381 → 378. |
-| E2.6, E3–E9 | не начаты (E2.6: обзор, торговля, очки режимов, `gatherCount_`) |
+| E2.6 | `ModesState::pointProduced/pointKills` → компонент `ModePointStats` на точке. E2 закрыт; производные кэши `GameCore::gatherCount_` и записи кэша обзора (Vision.cpp) уходят в E3 вместе с разделением GameCore. |
+| E3–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

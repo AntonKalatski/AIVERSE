@@ -8,10 +8,10 @@ namespace aiverse::game {
 
 void GameCore::notePointProduced(Simulation& sim, Entity e, int n) {
     if (!aiKind_ || !aiKind_->pointStats) return;   // only games whose controller asks for them keep (and hash) the counters
-    ModesState& ms = state(sim).modes;
-    if (sideCount<SideMatch>(sim.world()) == 0) return;
-    if (ms.pointProduced.size() <= e.index) ms.pointProduced.resize(e.index + 1, 0);
-    ms.pointProduced[e.index] += n;
+    World& w = sim.world();
+    if (sideCount<SideMatch>(w) == 0 || !w.alive(e)) return;
+    if (auto* ps = w.tryGet<ModePointStats>(e)) ps->produced += n;
+    else w.add<ModePointStats>(e, ModePointStats{n, 0});
 }
 
 // kCmdSend from a structure the sender does not own: allowed while it carries a "hypnotised" status the sender

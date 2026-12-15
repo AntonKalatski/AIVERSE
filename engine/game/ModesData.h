@@ -118,8 +118,11 @@ struct ModesState {
     std::vector<Real> kohScore;  // per team
     std::vector<uint8_t> kohAlarmed;
     // per side: SideMatch components on the seat entities (ECS-only E1.6)
-    // per garrison entity index
-    std::vector<int64_t> pointProduced, pointKills;
+    // per garrison: ModePointStats components on the points (ECS-only E2.6)
 };
+
+// Counters of a garrison point for controllers that ask for them (aiKind.pointStats): units it produced, kills it
+// made since it was last captured. A component on the point.
+struct ModePointStats { int64_t produced = 0, kills = 0; };
 
 } // namespace aiverse::game

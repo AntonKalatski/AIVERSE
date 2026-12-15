@@ -170,13 +170,13 @@ TEST(bwai_point_counters) {
     auto sim = bwaiSim(rules, bwaiMap(), 1);
     for (int i = 0; i < 20 * 30; ++i) sim->step();
     int64_t produced = 0;
-    for (auto v : mod(*sim).state(*sim).modes.pointProduced) produced += v;
+    sim->world().eachExistingConst<game::ModePointStats>([&](Entity, const game::ModePointStats& ps) { produced += ps.produced; });
     CHECK(produced > 0);
     Json plain = Json::parseFile(kBwaiShroom + "/rules.json");
     plain.set("matchStats", Json::fromBool(true));
     auto other = bwaiSim(plain, bwaiMap(), 1);
     for (int i = 0; i < 20 * 30; ++i) other->step();
-    CHECK(mod(*other).state(*other).modes.pointProduced.empty());   // other games keep their checksums
+    CHECK(other->world().countExisting<game::ModePointStats>() == 0);   // other games keep their checksums
 }
 
 // Database/AI ActionSetMorale / ActionAddSkillEnergy / ActionSetProductionCoefficient / ActionSetTimeScale as rules triggers

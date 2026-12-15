@@ -133,8 +133,7 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
                 p.screenTime = Real::fromInt(int64_t(c.sim.tick() - it->second)) / int64_t(c.sim.tickRate());
             }
         }
-        if (const auto& pc = gs.modes.pointProduced; e.index < pc.size()) p.produced = int(pc[e.index]);
-        if (const auto& pk = gs.modes.pointKills; e.index < pk.size()) p.kills = int(pk[e.index]);
+        if (const auto* ps = w.tryGetConst<ModePointStats>(e)) { p.produced = int(ps->produced); p.kills = int(ps->kills); }
         p.max = adv ? int(c.m.stat(c.sim, e, Stat::GarrisonCap).floorInt()) : t.garrisonMax;
         p.def = t.garrisonDefense * (statDef ? c.m.stat(c.sim, e, Stat::Defense) : Real::fromInt(1));
         p.defNext = p.def;

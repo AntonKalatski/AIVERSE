@@ -284,7 +284,7 @@ using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, Side
 constexpr size_t kSidePools = kSidePoolList::count;
 static_assert(kSidePools == kSideComponentCount);
 // Per-unit components of the game modules (ECS-only E2), saved by the module streams in entity index order.
-using kModulePoolList = PoolList<FieldSelfDestruct, FieldStockpile, FieldAttackRun, EncBossState, EncAdd, EncMobState, ProgUnit, RaidUse, EnvBlizzard, ArsenalCrate, TrafficCar, TrafficPerson, TrafficUsedCar>;
+using kModulePoolList = PoolList<FieldSelfDestruct, FieldStockpile, FieldAttackRun, EncBossState, EncAdd, EncMobState, ProgUnit, RaidUse, EnvBlizzard, ArsenalCrate, TrafficCar, TrafficPerson, TrafficUsedCar, ModePointStats>;
 constexpr size_t kModulePools = kModulePoolList::count;
 static_assert(kModulePools == kModuleComponentCount);
 constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;
