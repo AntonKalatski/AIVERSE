@@ -1,0 +1,11 @@
+{
+  "sha": "8b179ae682c3dea19296a2e18e61d90e8810861c",
+  "argv": [
+    "py",
+    "-3",
+    "tests/web/webgpu_record_pack_python_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-record-pack-python-tests-main3.log.txt",
+  "sha256": "3f20a493701217625b7ff5113997d0426250707e9857b443d853211259a37e25"
+}

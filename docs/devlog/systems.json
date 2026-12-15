@@ -7638,6 +7638,16 @@
           "titleEn": "WGSL pack recording and the WebGPU smoke test work on Windows",
           "text": "record_misses.mjs и smoke.mjs запускали headless Chromium с ANGLE на Vulkan, а на Windows так не находится адаптер WebGPU, и record_pack.sh ничего не записывал. Теперь флаги берутся из одного модуля: на Windows ANGLE на D3D11 с FXC, на остальных системах ANGLE на Vulkan.",
           "textEn": "record_misses.mjs and smoke.mjs launched headless Chromium with ANGLE on Vulkan, which gives no WebGPU adapter on Windows, so record_pack.sh recorded nothing there. The flags now come from one module: ANGLE on D3D11 with FXC on Windows, ANGLE on Vulkan elsewhere."
+        },
+        {
+          "id": "webgpu-record-pack-python",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "Запись WGSL-пакета находит рабочий Python на Windows",
+          "titleEn": "The WGSL pack recorder finds a working Python on Windows",
+          "text": "record_pack.sh вызывал python3, который на Windows часто отсутствует или оказывается заглушкой Microsoft Store, и шаг упаковки падал. Теперь берётся первый работающий интерпретатор из $PYTHON, python3, python и py -3, а если ни один не запускается, скрипт останавливается с понятным сообщением.",
+          "textEn": "record_pack.sh called python3, which on Windows is often missing or the Microsoft Store stub, so the pack step failed. It now uses the first interpreter that runs among $PYTHON, python3, python and py -3, and stops with a clear message if none runs."
         }
       ],
       "core": true,
