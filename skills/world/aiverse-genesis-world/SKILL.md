@@ -13,6 +13,14 @@ its operations appear among the `aiverse` MCP tools. This recipe has no engine
 runtime library and no CMake target: the plugin and its sources live in the
 [GENESIS SDK repository](https://github.com/chromealex/AIVERSE-SDK-GENESIS).
 
+**In a game's own C++ code** (plants and animals at run time, not in Studio): start from the
+[game template](https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/templates/planet-game/README.md).
+The game compiles the plugin from `plugins/genesis/src/*.cpp` against the engine revision pinned in
+GENESIS `AGENTS.md`, calls the plugin method `world` (`{"planet":"kepler-452b","schema":30}`, a preset or
+own keys) and uses `src/Kit.h`: `kit::read` (reply to plans), `kit::bakeAnimal` / `kit::bakePlant`
+(skinned GLB with gait, swim, flight and emotion clips in 10-100 ms; `render::loadModel`),
+`kit::species` + `kit::config` for `living::World`, `kit::Animator` for clips.
+
 | Operation | Use |
 | --- | --- |
 | `genesis_world_options` | No parameters. Presets, styles, roles, scary levels, planet parameter ranges, request limits. Call it once when unsure of a value. |
