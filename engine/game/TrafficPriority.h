@@ -7,10 +7,10 @@
 namespace aiverse::game {
 inline bool activeResponse(aiverse::game::GameHost& m,aiverse::Simulation& sim,aiverse::Entity e){
  if(auto*d=m.driving())if(auto*car=d->car(sim,e))if(car->player)return false;
- auto*t=m.traffic();auto*store=t?t->store(sim):nullptr;if(!store)return false;
+ auto*t=m.traffic();if(!t||!t->store(sim))return false;
  const auto* carry=sim.world().tryGet<aiverse::game::CarryCar>(e);
  const bool transporting=carry&&carry->owned;
- for(const auto&c:store->cars)if(c.e==e)return c.kind==aiverse::game::kTrafficEmergency && (c.task==aiverse::game::kTaskNone||c.task==aiverse::game::kTaskGoing||(c.task==aiverse::game::kTaskHome&&transporting));
+ if(const auto*tc=sim.world().tryGetConst<aiverse::game::TrafficCar>(e)){const auto&c=*tc;return c.kind==aiverse::game::kTrafficEmergency && (c.task==aiverse::game::kTaskNone||c.task==aiverse::game::kTaskGoing||(c.task==aiverse::game::kTaskHome&&transporting));}
  return false;
 }
 inline bool beaconEnabled(aiverse::game::GameHost& m,aiverse::Simulation& sim,aiverse::Entity e){

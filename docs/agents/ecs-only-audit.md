@@ -173,6 +173,7 @@
 | E2.2 | `EncounterStore` bosses/adds/mobs → компоненты `EncBossState`, `EncAdd`, `EncMobState` (без зеркального поля entity); порядок по упакованному дескриптору `entitiesByPacked<T>`. Долг 389 → 386. |
 | E2.3 | `RaidStore::uses`, `ProgressionStore::units`, `EnvState::units` → компоненты `RaidUse`, `ProgUnit`, `EnvBlizzard`. Долг 386 → 383. |
 | E2.4 | `ArsenalStore::crates`, `NatureFallHostState::bindings` → компоненты `ArsenalCrate`, `NatureFallPlant` (постоянный). Долг 383 → 381. |
-| E2.5–E2.6, E3–E9 | не начаты (E2.5: трафик; E2.6: обзор, торговля, очки режимов) |
+| E2.5 | `TrafficStore::cars/people/used` → компоненты `TrafficCar`, `TrafficPerson`, `TrafficUsedCar`; записи уничтоженных машин держит `TrafficStore::gone` до следующего тика трафика (`Traffic::unitDied`). Долг 381 → 378. |
+| E2.6, E3–E9 | не начаты (E2.6: обзор, торговля, очки режимов, `gatherCount_`) |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

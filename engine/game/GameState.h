@@ -182,6 +182,49 @@ template <class T, class ArchiveT, class Fn> void ioByIndex(ArchiveT& a, World& 
     }
 }
 
+// Range over the entities that have T, ascending entity index, as a snapshot taken when the range is made:
+// for (TrafficCar& c : byIndex<TrafficCar>(w)). Each step fetches the component again, so the body may add or
+// remove T on other entities (an entity that lost T meanwhile is skipped); a reference must not outlive its step.
+template <class WorldT, class T>
+class ByIndexRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, const std::vector<Entity>* l, size_t i) : w_(w), l_(l), i_(i) { skip(); }
+        T& operator*() const { return *w_->template tryGet<std::remove_const_t<T>>((*l_)[i_]); }
+        T* operator->() const { return &**this; }
+        Entity entity() const { return (*l_)[i_]; }
+        iterator& operator++() { ++i_; skip(); return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+    private:
+        void skip() { while (i_ < l_->size() && !w_->template has<std::remove_const_t<T>>((*l_)[i_])) ++i_; }
+        WorldT* w_; const std::vector<Entity>* l_; size_t i_;
+    };
+    explicit ByIndexRange(WorldT& w) : w_(&w), list_(entitiesByIndex<std::remove_const_t<T>>(w)) {}
+    iterator begin() const { return iterator(w_, &list_, 0); }
+    iterator end() const { return iterator(w_, &list_, list_.size()); }
+private:
+    WorldT* w_;
+    std::vector<Entity> list_;
+};
+template <class T> ByIndexRange<World, T> byIndex(World& w) { return ByIndexRange<World, T>(w); }
+
+// Components that carry their own entity in field `e` (records also passed around alone, e.g. traffic cars):
+// copy them out in ascending entity index (the layout of the former sorted store vectors) and put a list back,
+// replacing every T. scatterByIndex fails on an unsorted list, a dead or repeated entity.
+template <class T> std::vector<T> gatherByIndex(const World& w) {
+    std::vector<T> out;
+    for (Entity e : entitiesByIndex<T>(w)) out.push_back(*w.tryGetConst<T>(e));
+    return out;
+}
+template <class T> bool scatterByIndex(World& w, std::vector<T>&& list) {
+    for (size_t i = 0; i < list.size(); ++i)
+        if (!w.alive(list[i].e) || (i && list[i - 1].e.index >= list[i].e.index)) return false;
+    for (Entity e : entitiesByIndex<T>(w)) w.remove<T>(e);
+    for (auto& x : list) { const Entity e = x.e; w.add<T>(e, std::move(x)); }
+    return true;
+}
+
 // Range over a dense per-side T in slot order, slot 0 (neutral) included: for (auto& x : allSides<T>(w)).
 template <class WorldT, class T>
 class AllSidesRange {
@@ -266,6 +309,9 @@ using aiverse::allSides;
 using aiverse::entitiesByIndex;
 using aiverse::entitiesByPacked;
 using aiverse::ioByIndex;
+using aiverse::byIndex;
+using aiverse::gatherByIndex;
+using aiverse::scatterByIndex;
 
 struct WaveDef {
     uint32_t tick = 0;
@@ -341,8 +387,8 @@ inline constexpr size_t kSideComponentCount = 19;
 // Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
 // FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h),
 // ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h),
-// ArsenalCrate (Arsenal.h).
-inline constexpr size_t kModuleComponentCount = 10;
+// ArsenalCrate (Arsenal.h), TrafficCar, TrafficPerson, TrafficUsedCar (Traffic.h).
+inline constexpr size_t kModuleComponentCount = 13;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

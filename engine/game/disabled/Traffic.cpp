@@ -30,6 +30,7 @@ void Traffic::setup(Simulation&, GameHost& m, const Json& rulesJson, const Json&
 }
 void Traffic::tick(Simulation&) {}
 void Traffic::collect(Simulation&) {}
+void Traffic::unitDied(Simulation&, Entity) {}
 void Traffic::hash(Simulation&, Hasher&) const {}
 void Traffic::io(Simulation&, Archive&) {}
 TrafficStore* Traffic::store(Simulation&) const { return nullptr; }

@@ -64,6 +64,9 @@ const char* kTrafficRules = R"J({
 const char* kTrafficHero = R"({"type":"guy","owner":1,"pos":[8.5,4.5]},{"type":"dummy","owner":2,"pos":[8.5,8.5]})";
 game::Traffic& trf(Simulation& sim) { return *mod(sim).traffic(); }
 game::TrafficStore& tstore(Simulation& sim) { return *trf(sim).store(sim); }
+// traffic cars and people are components (ECS-only E2.5): copies in ascending entity index, as the former lists
+std::vector<game::TrafficCar> tcars(Simulation& sim) { return game::gatherByIndex<game::TrafficCar>(sim.world()); }
+std::vector<game::TrafficPerson> tpeople(Simulation& sim) { return game::gatherByIndex<game::TrafficPerson>(sim.world()); }
 // the traffic the strip crosses is held (the walk window of the other axis, without the start margin)
 bool walkNow(Simulation& sim, int cell) {
     auto& t = *mod(sim).traffic();
@@ -144,14 +147,14 @@ TEST(traffic_cars_keep_moving_and_never_enter_on_red) {
     auto& w = sim->world();
     const auto& net = trf(*sim).net();
     run(*sim, 3.0);
-    CHECK(tstore(*sim).cars.size() >= 3 && tstore(*sim).lights.size() == 5 * 4 - 4);   // the rest appear out of sight later   // 4 arms in the middle, 3 at the edges
+    CHECK(tcars(*sim).size() >= 3 && tstore(*sim).lights.size() == 5 * 4 - 4);   // the rest appear out of sight later   // 4 arms in the middle, 3 at the edges
     std::map<uint32_t, int> inBox;         // car -> junction it is in (-1 outside)
     std::map<uint32_t, Real> travelled;
     std::map<uint32_t, Vec3> last;
     int entries = 0, onRed = 0;
     for (int i = 0; i < 60 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             const Vec3 p = w.get<Transform>(c.e).pos;
             if (last.count(c.e.index)) travelled[c.e.index] += (p - last[c.e.index]).length();
             last[c.e.index] = p;
@@ -172,7 +175,7 @@ TEST(traffic_cars_keep_moving_and_never_enter_on_red) {
     int moving = 0;
     for (auto& [e, d] : travelled) moving += d > Real::fromInt(15);
     CHECK(moving >= 4);
-    CHECK(tstore(*sim).cars.size() == 6);
+    CHECK(tcars(*sim).size() == 6);
     // the props show the signals
     int red = 0;
     for (auto& l : tstore(*sim).lights) {
@@ -190,15 +193,15 @@ TEST(traffic_pedestrians_walk_the_sidewalks_and_cross_on_walk) {
     auto sim = makeSimJson(rules, trafficMap(kTrafficHero), 11);
     auto& w = sim->world();
     run(*sim, 3.0);
-    CHECK(tstore(*sim).people.size() >= 4);
+    CHECK(tpeople(*sim).size() >= 4);
     const int W = trf(*sim).net().w;
     std::map<uint32_t, int> lastCell;
     std::map<uint32_t, Vec3> start;
-    for (auto& p : tstore(*sim).people) start[p.e.index] = w.get<Transform>(p.e).pos;
+    for (auto& p : tpeople(*sim)) start[p.e.index] = w.get<Transform>(p.e).pos;
     int stepsOnRoad = 0, crossings = 0, badCrossings = 0;
     for (int i = 0; i < 90 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& p : tstore(*sim).people) {
+        for (auto& p : tpeople(*sim)) {
             const Vec3 pos = w.get<Transform>(p.e).pos;
             const int cell = int(pos.z.floorInt()) * W + int(pos.x.floorInt());
             const int strip = trf(*sim).stripAt(cell);
@@ -217,9 +220,9 @@ TEST(traffic_pedestrians_walk_the_sidewalks_and_cross_on_walk) {
     CHECK(badCrossings <= crossings / 8);   // pushed onto the kerb by the crowd at most
     CHECK(stepsOnRoad < 90 * int(sim->tickRate()) / 10);   // only brushing past the curb, never walking down the road
     int walked = 0;
-    for (auto& p : tstore(*sim).people) if (start.count(p.e.index) && (w.get<Transform>(p.e).pos - start[p.e.index]).length() > Real::fromInt(3)) ++walked;
+    for (auto& p : tpeople(*sim)) if (start.count(p.e.index) && (w.get<Transform>(p.e).pos - start[p.e.index]).length() > Real::fromInt(3)) ++walked;
     CHECK(walked >= int(start.size()) / 2 && walked >= 2);
-    CHECK(tstore(*sim).people.size() == 10);
+    CHECK(tpeople(*sim).size() == 10);
 }
 
 TEST(traffic_hijack_throws_the_driver_out) {
@@ -227,21 +230,21 @@ TEST(traffic_hijack_throws_the_driver_out) {
     auto& w = sim->world();
     run(*sim, 2.0);
     Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
-    CHECK(!tstore(*sim).cars.empty());
-    const Entity car = tstore(*sim).cars.front().e;
+    CHECK(!tcars(*sim).empty());
+    const Entity car = tcars(*sim).front().e;
     // stand next to the car
     const Vec3 cp = w.get<Transform>(car).pos;
     w.get<Transform>(hero).pos = cp + Vec3{Real{}, Real{}, Real::fromRatio(1, 2)};
-    const size_t people = tstore(*sim).people.size();
+    const size_t people = tpeople(*sim).size();
     Command c; c.player = 1; c.type = game::kCmdDirectControlEnter; sim->submit(c);
     run(*sim, 0.3);
     CHECK(mod(*sim).driving()->isDriving(*sim, hero) && mod(*sim).driving()->vehicleOf(*sim, hero) == car);
     bool still = false;
-    for (auto& tc : tstore(*sim).cars) still = still || tc.e == car;
+    for (auto& tc : tcars(*sim)) still = still || tc.e == car;
     CHECK(!still);
-    CHECK(tstore(*sim).people.size() >= people + 1);
+    CHECK(tpeople(*sim).size() >= people + 1);
     bool runner = false;
-    for (auto& p : tstore(*sim).people) runner = runner || p.panic;
+    for (auto& p : tpeople(*sim)) runner = runner || p.panic;
     CHECK(runner);
 }
 
@@ -313,7 +316,7 @@ TEST(traffic_buses_call_at_stops_and_emergency_vehicles_run) {
     for (int i = 0; i < 90 * int(sim->tickRate()); ++i) {
         sim->step();
         int buses = 0;
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             CHECK(c.kind != game::kTrafficCar);
             CHECK(trf(*sim).kindOf(*sim, c.e) == int(c.kind));
             const Vec3 p = w.get<Transform>(c.e).pos;
@@ -372,7 +375,7 @@ TEST(traffic_goes_round_an_island_in_a_junction) {
     int through = 0;
     for (int i = 0; i < 120 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             const Vec3 p = w.get<Transform>(c.e).pos;
             if (last.count(c.e.index)) travelled[c.e.index] += (p - last[c.e.index]).length();
             last[c.e.index] = p;
@@ -456,22 +459,22 @@ TEST(traffic_city_ambulance_takes_the_injured_to_hospital_and_he_walks_out) {
     Real far{};
     for (int i = 0; i < 200 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             if (c.task == game::kTaskGoing) { coming = true; CHECK(c.kind == game::kTrafficEmergency && c.homePiece >= 0); far = fxMax(far, (w.get<Transform>(c.e).pos - Vec3{Real::fromRatio(41, 2), Real{}, Real::fromRatio(5, 2)}).length()); }
             if (c.task == game::kTaskCrewOut) { medics = true; CHECK(c.crew.size() == 2 && countOfType(*sim, "medic") == 2); }
             if (c.task == game::kTaskWorking) worked = true;
         }
         if (taken < 0 && countOfType(*sim, "body") == 0) { taken = i; CHECK(tstore(*sim).patients.size() == 1 && !incidentKind(*sim, game::kIncidentInjured)); }
         if (taken >= 0 && out < 0 && countOfType(*sim, "ped") == 1) out = i;
-        if (out >= 0 && tstore(*sim).cars.empty()) break;
+        if (out >= 0 && tcars(*sim).empty()) break;
     }
     CHECK(coming && medics && worked && far > Real::fromInt(8));
     CHECK(taken > 0 && out > taken + 4 * int(sim->tickRate()));   // treated for 5 s first
-    CHECK(countOfType(*sim, "medic") == 0 && tstore(*sim).cars.empty());   // crew back in, the ambulance drove into its station
-    CHECK(tstore(*sim).patients.empty() && tstore(*sim).people.size() == 1);
+    CHECK(countOfType(*sim, "medic") == 0 && tcars(*sim).empty());   // crew back in, the ambulance drove into its station
+    CHECK(tstore(*sim).patients.empty() && tpeople(*sim).size() == 1);
     // he walks out next to the hospital
-    if (!tstore(*sim).people.empty()) {
-        const Vec3 p = w.get<Transform>(tstore(*sim).people[0].e).pos;
+    if (!tpeople(*sim).empty()) {
+        const Vec3 p = w.get<Transform>(tpeople(*sim)[0].e).pos;
         CHECK((p - Vec3{Real::fromRatio(41, 2), Real{}, Real::fromRatio(22, 5)}).length() < Real::fromInt(12));
     }
 }
@@ -493,7 +496,7 @@ TEST(traffic_city_a_fatal_blow_is_taken_to_hospital_too_but_never_comes_back) {
         CHECK(tstore(*sim).patients.empty());
     }
     CHECK(medics && taken > 0);                 // the ambulance came for him all the same
-    CHECK(countOfType(*sim, "ped") == 0 && tstore(*sim).people.empty());   // 15 s later (treat is 5): nobody walked out
+    CHECK(countOfType(*sim, "ped") == 0 && tpeople(*sim).empty());   // 15 s later (treat is 5): nobody walked out
 }
 
 TEST(traffic_city_fire_engine_first_then_the_tow_truck_takes_the_wreck_to_the_lot) {
@@ -562,7 +565,7 @@ TEST(traffic_city_determinism_and_saves_with_services_on_call) {
     CHECK(c1 == c2);
     CHECK(tstore(*s1).incidents.size() >= 2);   // the injured (and the crime the other one saw), the fire, the wreck
     bool onCall = false;
-    for (auto& c : tstore(*s1).cars) onCall = onCall || c.task != game::kTaskNone;
+    for (auto& c : tcars(*s1)) onCall = onCall || c.task != game::kTaskNone;
     CHECK(onCall);
     std::string save = s1->serialize();
     auto s3 = makeSimJson(kTrafficCityRules, map, 6);
@@ -623,7 +626,7 @@ TEST(traffic_population_people_go_to_work_by_their_shifts_and_can_be_followed) {
     while (trf(*sim).minuteOfDay(*sim) != 11 * 60) {
         sim->step();
         int live = 0;
-        for (auto& p : tstore(*sim).people) {
+        for (auto& p : tpeople(*sim)) {
             if (p.citizen < 0) continue;
             ++live;
             if (followed < 0) { followed = p.citizen; CHECK(trf(*sim).citizenOf(*sim, p.e) == &tstore(*sim).citizens[size_t(followed)]); }
@@ -657,7 +660,7 @@ TEST(traffic_population_far_from_the_hero_runs_on_the_schedule_alone) {
     int units = 0;
     sim->world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform&) { ++units; });
     runToHour(*sim, 11);
-    CHECK(tstore(*sim).people.empty());
+    CHECK(tpeople(*sim).empty());
     int now = 0;
     sim->world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform&) { ++now; });
     CHECK(now == units);   // nobody was ever spawned
@@ -695,7 +698,7 @@ TEST(traffic_population_determinism_and_saves) {
     for (int i = 0; i < 1500; ++i) { s1->step(); s2->step(); if (i % 100 == 0) { c1.push_back(s1->checksum()); c2.push_back(s2->checksum()); } }
     CHECK(c1 == c2 && c1.front() != c1.back());
     bool live = false;
-    for (auto& p : tstore(*s1).people) live = live || p.citizen >= 0;
+    for (auto& p : tpeople(*s1)) live = live || p.citizen >= 0;
     CHECK(live);   // saved in the middle of the morning walk
     std::string save = s1->serialize();
     auto s3 = makeSimJson(populationRules(), populationMap(), 5);
@@ -798,13 +801,13 @@ TEST(traffic_population_drivers_park_at_the_kerb_drive_to_work_and_walk_in) {
         CHECK(mod(*sim).driving()->car(*sim, c.car) && !trf(*sim).onRoad({w.get<Transform>(c.car).pos.x, w.get<Transform>(c.car).pos.z}) == false);
         CHECK(trf(*sim).kindOf(*sim, c.car) < 0);   // parked: not traffic
     }
-    CHECK(owned >= 3 && owned == cars0 && tstore(*sim).cars.empty());   // their cars stand at the kerb by the house
+    CHECK(owned >= 3 && owned == cars0 && tcars(*sim).empty());   // their cars stand at the kerb by the house
     int drove = -1;
     bool parkedAtWork = false, walkedIn = false, lookedUp = false;
     Entity theCar = kNullEntity;
     while (trf(*sim).minuteOfDay(*sim) != 11 * 60) {
         sim->step();
-        for (auto& tc : tstore(*sim).cars) {
+        for (auto& tc : tcars(*sim)) {
             if (tc.citizen < 0) continue;   // could not get to the kerb: it dropped him off and drives on
             CHECK(tc.task == game::kTaskTrip);
             if (drove < 0) { drove = tc.citizen; theCar = tc.e; }
@@ -862,7 +865,7 @@ TEST(traffic_population_held_walker_reifies_after_release_and_restore) {
         run(*peer, 2.5);
         auto body = tstore(*peer).citizens[id].e;
         CHECK(peer->world().alive(body) && body != first);
-        const auto& people = tstore(*peer).people;
+        const auto& people = tpeople(*peer);
         CHECK(std::count_if(people.begin(), people.end(), [id](const auto& p){ return p.citizen == int32_t(id); }) == 1);
     }
     CHECK(restored->checksum() == sim->checksum());
@@ -873,7 +876,7 @@ TEST(traffic_moving_car_with_passenger_survives_distance_retirement) {
                                 R"("spawnMin": 2, "spawnMax": 10, "despawn": 12)");
     auto sim = makeSimJson(rules, trafficMap(kTrafficHero), 3);
     run(*sim, 1);
-    const auto& cars = tstore(*sim).cars;
+    const auto& cars = tcars(*sim);
     CHECK(!cars.empty());
     if (cars.empty()) return;
     auto& world = sim->world();
@@ -979,7 +982,7 @@ TEST(traffic_population_bus_riders_wait_at_the_stop_and_ride) {
                 ++boarded;
                 const int kind = trf(*sim).kindOf(*sim, c.e);
                 CHECK(c.e.valid() && kind == game::kTrafficBus && c.line >= 0);
-                for (auto& bus : tstore(*sim).cars) if (bus.e == c.e) CHECK(bus.line == c.line);
+                for (auto& bus : tcars(*sim)) if (bus.e == c.e) CHECK(bus.line == c.line);
             }
             if (c.leg == game::kLegWalk && leg[i] == game::kLegRide && c.e.valid()) {   // got off at his stop
                 ++alighted;
@@ -1134,7 +1137,7 @@ TEST(traffic_gang_meets_the_police) {
     for (int i = 0; i < 200 * int(s1->tickRate()) && tstore(*s1).gangRobberies + tstore(*s1).gangCaught == 0 && !(tstore(*s1).gang.state == game::kGangNone && i > 60 * 20); ++i) {
         s1->step(); s2->step();
         if (i % 100 == 0) CHECK(s1->checksum() == s2->checksum());
-        for (auto& c : tstore(*s1).cars) policeCame = policeCame || (c.service >= 0 && c.call == tstore(*s1).gang.call && c.call != 0);
+        for (auto& c : tcars(*s1)) policeCame = policeCame || (c.service >= 0 && c.call == tstore(*s1).gang.call && c.call != 0);
     }
     CHECK(policeCame);
     // however it ended (arrest, shot at the door, got away): nobody is left "out with the gang", and jail lets them out
@@ -1200,7 +1203,7 @@ TEST(traffic_gang_robber_is_detained_by_a_custody_patrol) {
         if (g.state == game::kGangRob && !suspect.valid() && !g.crew.empty()) { suspect = g.crew[0]; call = g.call; }
         if (g.state != game::kGangNone) held = held || g.held > 0;
         if (suspect.valid() && w.alive(suspect)) loaded = loaded || (w.get<game::Unit>(suspect).flags & game::kUnitInCargo) != 0;
-        for (auto& c : tstore(*sim).cars) patrolCame = patrolCame || (c.service >= 0 && call != 0 && c.call == call);
+        for (auto& c : tcars(*sim)) patrolCame = patrolCame || (c.service >= 0 && call != 0 && c.call == call);
     }
     CHECK(suspect.valid() && patrolCame && held && loaded);   // taken to the patrol car and driven off in it
     CHECK(tstore(*sim).gangCaught == 1);                       // he counts as arrested, whatever the others did
@@ -1208,7 +1211,7 @@ TEST(traffic_gang_robber_is_detained_by_a_custody_patrol) {
     for (auto& c : tstore(*sim).citizens) CHECK(c.state != game::kCitizenGang);
     bool open = false, busy = false;
     for (auto& inc : tstore(*sim).incidents) open = open || inc.id == call;
-    for (auto& c : tstore(*sim).cars) busy = busy || (c.service >= 0 && c.call == call);
+    for (auto& c : tcars(*sim)) busy = busy || (c.service >= 0 && c.call == call);
     CHECK(!open && !busy && !w.alive(suspect));   // handed over at the station: the call is closed, the patrol is free
 }
 
@@ -1258,14 +1261,14 @@ TEST(traffic_drives_spline_roads) {
         }
     }
     run(*sim, 3.0);
-    CHECK(tstore(*sim).cars.size() >= 3);
+    CHECK(tcars(*sim).size() >= 3);
     auto& w = sim->world();
     std::map<uint32_t, Real> travelled;
     std::map<uint32_t, Vec3> last;
     int samples = 0, onRoad = 0;
     for (int i = 0; i < 60 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             const Vec3 p = w.get<Transform>(c.e).pos;
             if (last.count(c.e.index)) travelled[c.e.index] += (p - last[c.e.index]).length();
             last[c.e.index] = p;
@@ -1352,7 +1355,7 @@ std::pair<int, int> trafficWrongSide(Simulation& sim, int seconds) {
     int wrong = 0, all = 0;
     for (int i = 0; i < seconds * int(sim.tickRate()); ++i) {
         sim.step();
-        for (auto& c : tstore(sim).cars) {
+        for (auto& c : tcars(sim)) {
             if (mod(sim).driving()->speed(sim, c.e) < Real::fromInt(1)) continue;
             const Vec3 p = w.get<Transform>(c.e).pos;
             const int x = int(p.x.floorInt()), z = int(p.z.floorInt());
@@ -1401,7 +1404,7 @@ TEST(traffic_spline_roads_have_crossings_people_use) {
     std::set<uint32_t> crossed;
     for (int i = 0; i < 120 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& p : tstore(*sim).people) {
+        for (auto& p : tpeople(*sim)) {
             if (!w.alive(p.e) || p.panic) continue;
             const Vec3 q = w.get<Transform>(p.e).pos;
             const int cell = int(q.z.floorInt()) * net.w + int(q.x.floorInt());
@@ -1444,7 +1447,7 @@ TEST(traffic_spline_roads_join_through_decks) {
     int over = 0;
     for (int i = 0; i < 90 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             const Vec3 p = w.get<Transform>(c.e).pos;
             over += p.x > Real::fromInt(32) && p.x < Real::fromInt(36) && fxAbs(p.z - Real::fromInt(24)) < Real::fromInt(2);
         }
@@ -1467,13 +1470,13 @@ TEST(traffic_cars_without_business_keep_out_of_dead_ends) {
     int entered = 0, cars = 0;
     for (int i = 0; i < 150 * int(sim->tickRate()); ++i) {
         sim->step();
-        for (auto& c : tstore(*sim).cars) {
+        for (auto& c : tcars(*sim)) {
             const bool now = inBranch(w.get<Transform>(c.e).pos);
             auto it = was.find(c.e.packed());
             if (it != was.end() && !it->second && now) ++entered;
             was[c.e.packed()] = now;
         }
-        cars = std::max(cars, int(tstore(*sim).cars.size()));
+        cars = std::max(cars, int(tcars(*sim).size()));
     }
     CHECK(cars >= 3);
     CHECK(entered == 0);

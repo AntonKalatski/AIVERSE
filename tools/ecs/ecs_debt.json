@@ -125,9 +125,6 @@
  "engine/game/ScriptHooks.h": {
   "virtual_sim": 4
  },
- "engine/game/Traffic.h": {
-  "entity_store": 3
- },
  "engine/game/Vision.cpp": {
   "entity_store": 1
  },

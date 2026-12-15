@@ -31,10 +31,8 @@ void silentRemove(Simulation& sim, Entity e) {
     u.flags |= kUnitSilent;
     u.hp = Real{};
 }
-template <class T> void insertSorted(std::vector<T>& v, T x) {
-    auto it = std::lower_bound(v.begin(), v.end(), x.e.index, [](const T& a, uint32_t i) { return a.e.index < i; });
-    v.insert(it, std::move(x));
-}
+// traffic records are components on their own entity (ECS-only E2.5)
+template <class T> void insertSorted(World& w, T x) { const Entity e = x.e; w.add<T>(e, std::move(x)); }
 Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
     Real best = Real::fromInt(1 << 20);
     for (auto& f : foci) best = fxMin(best, (f - p).lengthSq());
@@ -256,7 +254,7 @@ Entity Traffic::citizenPerson(Simulation& sim, TrafficStore& st, int32_t id, Vec
     p.side = Real::fromRatio(int(id % 21) - 10, 10) * rules_.side;
     p.citizen = id;
     p.goal = goalCell;
-    insertSorted(st.people, std::move(p));
+    insertSorted(w, std::move(p));
     return e;
 }
 
@@ -537,7 +535,7 @@ bool Traffic::startTrip(Simulation& sim, TrafficStore& st, int32_t id, Entity ca
     const int to = destOf(c);
     Driving* drv = m_->driving();
     if (to < 0 || places_[size_t(to)].piece < 0 || !drv || !drv->active()) return false;
-    for (auto& o : st.cars) if (o.e == car) return false;
+    if (w.has<TrafficCar>(car)) return false;
     TrafficCar t;
     t.e = car;
     t.citizen = id;
@@ -547,7 +545,7 @@ bool Traffic::startTrip(Simulation& sim, TrafficStore& st, int32_t id, Entity ca
     const Vec3 f = w.get<Unit>(car).facing;
     if (!reroute(sim, t, v2(w.get<Transform>(car).pos), Vec2{f.x, f.z})) return false;
     if (!drv->adopt(sim, car, Real{})) return false;
-    insertSorted(st.cars, std::move(t));
+    insertSorted(w, std::move(t));
     return true;
 }
 
@@ -591,7 +589,7 @@ bool Traffic::spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at) 
     t.route.push_back({tl::trafficLanePoint(net_, P, s, k, tl::trafficPieceEnd(P, s)), int32_t(P.junction[s > 0 ? 1 : 0]), uint8_t(tl::trafficApproachAxis(P, s > 0 ? 1 : 0)), 0});
     t.wp = 1;
     drv->adopt(sim, e, t.cruise * Real::fromRatio(3, 4));
-    insertSorted(st.cars, std::move(t));
+    insertSorted(w, std::move(t));
     c.e = e;
     return true;
 }
@@ -620,9 +618,9 @@ void Traffic::trips(Simulation& sim, TrafficStore& st) {
     Driving* drv = m_->driving();
     std::vector<Entity> parkedNow;
     auto release = [](TrafficCar& c) { c.citizen = -1; c.task = kTaskNone; c.destPiece = -1; c.dwellUntil = 0; };
-    for (size_t i = 0; i < st.cars.size(); ++i) {
-        if (st.cars[i].task != kTaskTrip) continue;
-        TrafficCar& c = st.cars[i];
+    for (const Entity ce : entitiesByIndex<TrafficCar>(w)) {
+        if (w.get<TrafficCar>(ce).task != kTaskTrip) continue;
+        TrafficCar& c = w.get<TrafficCar>(ce);
         if (c.citizen < 0 || size_t(c.citizen) >= st.citizens.size() || st.citizens[size_t(c.citizen)].e != c.e) { release(c); continue; }
         const int32_t id = c.citizen;
         const Vec3 pos3 = w.get<Transform>(c.e).pos;
@@ -662,15 +660,14 @@ void Traffic::trips(Simulation& sim, TrafficStore& st) {
         TrafficCitizen& ct = st.citizens[size_t(id)];
         const int to = destOf(ct);
         const bool atKerb = rules_.net.parkingLanes > 0 && fxAbs(tl::trafficAcrossOf(P, pos) - kerbAcross) < Real::fromRatio(9, 20);
-        const Entity car = c.e;   // citizenPerson grows st.people only; `c` stays valid
+        const Entity car = c.e;   // citizenPerson adds a TrafficPerson only; `c` (a TrafficCar) stays valid
         ct.e = kNullEntity;
         if (to < 0 || !gs.grid.passableAt(spot, kLayerGround) || !citizenPerson(sim, st, id, spot, places_[size_t(to)].cell).valid()) arrive(ct);
         else ct.leg = kLegWalk;
         if (atKerb) { ct.car = car; parkedNow.push_back(car); }
-        else release(st.cars[i]);
+        else release(w.get<TrafficCar>(ce));
     }
-    for (Entity e : parkedNow)
-        for (size_t i = 0; i < st.cars.size(); ++i) if (st.cars[i].e == e) { st.cars.erase(st.cars.begin() + long(i)); break; }
+    for (Entity e : parkedNow) w.remove<TrafficCar>(e);
 }
 
 // The car is about to leave the street (out of sight, stuck out of sight): he drives on unseen.

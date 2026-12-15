@@ -26,10 +26,7 @@ void silentRemove(Simulation& sim, Entity e) {
     u.flags |= kUnitSilent;
     u.hp = Real{};
 }
-TrafficCar* carOf(TrafficStore& st, Entity e) {
-    auto it = std::lower_bound(st.cars.begin(), st.cars.end(), e.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
-    return it != st.cars.end() && it->e == e ? &*it : nullptr;
-}
+TrafficCar* carOf(World& w, Entity e) { return w.tryGet<TrafficCar>(e); }   // a component on the car (ECS-only E2.5)
 Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
     Real best = Real::fromInt(1 << 20);
     for (auto& f : foci) best = fxMin(best, (f - p).lengthSq());
@@ -76,6 +73,7 @@ void Traffic::parseGangs(const Json& j, TrafficRules& r, const std::vector<std::
 
 // The gang is over: its people are where `state` says (home, jail, the hospital).
 void Traffic::gangEnd(Simulation& sim, TrafficStore& st, uint8_t state, bool paid) {
+    World& w = sim.world();
     TrafficGang& g = st.gang;
     for (Entity m : g.crew) silentRemove(sim, m);
     for (size_t k = 0; k < g.members.size(); ++k) {
@@ -88,9 +86,9 @@ void Traffic::gangEnd(Simulation& sim, TrafficStore& st, uint8_t state, bool pai
         c.state = his; c.e = kNullEntity;
         c.eta = sim.tick() + (his == kCitizenJail ? rules_.gangs.jailTicks : rules_.incidents.treatTicks);
     }
-    if (TrafficCar* c = carOf(st, g.car); c && c->task == kTaskGang) {   // the car stays where it is, nobody's
+    if (TrafficCar* c = carOf(w, g.car); c && c->task == kTaskGang) {   // the car stays where it is, nobody's
         const Entity e = c->e;
-        st.cars.erase(st.cars.begin() + (c - st.cars.data()));
+        w.remove<TrafficCar>(e);
         if (Driving* drv = m_->driving()) drv->adopt(sim, e, Real{});
     }
     // (with a prisoner taken the call stays with whoever holds him)
@@ -133,7 +131,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
             Real best = Real::fromInt(12 * 12);
             gs.hash.query(v3(home.pos), Real::fromInt(12), [&](Entity o) {
                 const vehicles::VehicleDrive* dc = drv->car(sim, o);
-                if (!dc || dc->driver.valid() || !living(w, o) || carOf(st, o)) return;
+                if (!dc || dc->driver.valid() || !living(w, o) || carOf(w, o)) return;
                 bool cruiser = false;   // not a patrol car, a bus, an ambulance
                 for (auto& sv : rules_.services) for (auto& t : sv.types) cruiser = cruiser || t.type == w.get<Unit>(o).type;
                 for (auto& t : rules_.buses) cruiser = cruiser || t.type == w.get<Unit>(o).type;
@@ -154,8 +152,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
             t.cruise = rules_.speedMax;
             const Vec3 f = w.get<Unit>(car).facing;
             if (reroute(sim, t, v2(w.get<Transform>(car).pos), Vec2{f.x, f.z}) && drv->adopt(sim, car, Real{})) {
-                auto it = std::lower_bound(st.cars.begin(), st.cars.end(), car.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
-                st.cars.insert(it, std::move(t));
+                w.add<TrafficCar>(car, std::move(t));
                 g.car = car; g.state = kGangDrive; g.until = sim.tick() + rate * 180;
                 return;
             }
@@ -173,7 +170,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
         return;
     }
     // the real thing
-    TrafficCar* car = carOf(st, g.car);
+    TrafficCar* car = carOf(w, g.car);
     if (!living(w, g.car)) { gangEnd(sim, st, kCitizenHospital, false); return; }   // their car was wrecked
     if (!car || car->task != kTaskGang) { gangEnd(sim, st, kCitizenHome, false); return; }   // somebody took it from them
     const Vec3 pos3 = w.get<Transform>(g.car).pos;
@@ -250,7 +247,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
         bool caught = false;
         const int cell = gs.grid.cellOf(pos3);
         const int piece = cell >= 0 ? net_.pieceAt[size_t(cell)] : -1;
-        for (auto& o : st.cars) {
+        for (TrafficCar& o : byIndex<TrafficCar>(w)) {
             if (o.service < 0 || o.call != g.call || g.call == 0 || g.held || !living(w, o.e)) continue;
             if (piece >= 0 && o.task == kTaskGoing && sim.tick() % 20 == 0) { o.destPiece = piece; o.destAlong = tl::trafficAlongOf(net_.pieces[size_t(piece)], pos); }
             caught = caught || (v2(w.get<Transform>(o.e).pos) - pos).lengthSq() < Real::fromRatio(49, 4);

@@ -381,3 +381,11 @@ on the unit (it dies with the unit, so the generation check is gone). Raid and p
 index). `NatureFallHostState::bindings` → persistent component `NatureFallPlant` ("world.physis_nature_fall_plant"
 v1; resource "world.physis_nature_fall" is v2 without the bindings); a load validator rejects one plant bound to two
 entities. Look up with `natureFallPlantOf(world, e)`. `kModuleComponentCount` = 10.
+
+## ECS-only migration E2.5: traffic cars, people and used cars are components (2026-12-15)
+`TrafficStore::cars/people/used` → `TrafficCar`, `TrafficPerson`, `TrafficUsedCar{since}` components on the vehicles
+and pedestrians. `TrafficCar` / `TrafficPerson` keep `e` (their own entity) because the records are passed alone to
+many helpers; `gatherByIndex<T>` / `scatterByIndex<T>` (GameState.h) stream them in the former list layout, and
+`byIndex<T>(w)` walks them in ascending entity index, re-fetching each step. A car record used to outlive its
+destroyed entity so that the next traffic tick dropped its call: now the death pass calls `Traffic::unitDied`, which
+keeps a copy in `TrafficStore::gone` until that tick. `kModuleComponentCount` = 13.

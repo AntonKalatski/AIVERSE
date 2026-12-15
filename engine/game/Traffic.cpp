@@ -120,14 +120,8 @@ Vec2 widenTurn(Vec2 e, Vec2 c, Vec2 x, Real need) {
         if (curveMinRadius(e, c + out * t, x) >= need) return c + out * t;
     return c + out * lim;
 }
-template <class T> T* byEntity(std::vector<T>& v, Entity e) {
-    auto it = std::lower_bound(v.begin(), v.end(), e.index, [](const T& x, uint32_t i) { return x.e.index < i; });
-    return it != v.end() && it->e == e ? &*it : nullptr;
-}
-template <class T> void insertSorted(std::vector<T>& v, T x) {
-    auto it = std::lower_bound(v.begin(), v.end(), x.e.index, [](const T& a, uint32_t i) { return a.e.index < i; });
-    v.insert(it, std::move(x));
-}
+// traffic records are components on their own entity (ECS-only E2.5)
+template <class T> void insertSorted(World& w, T x) { const Entity e = x.e; w.add<T>(e, std::move(x)); }
 // A type change for light props: no kEvUpgraded (the view swaps the look; nothing was upgraded)
 void showType(GameHost& m, Simulation& sim, Entity e, uint16_t type) {
     World& w = sim.world();
@@ -676,9 +670,9 @@ bool Traffic::walkAllowed(Simulation& sim, int strip) const {
 bool Traffic::aiInput(Simulation& sim, Entity vehicle, tl::VehicleInput& out) const {
     auto* st = store(sim);
     if (!st) return false;
-    auto it = std::lower_bound(st->cars.begin(), st->cars.end(), vehicle.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
-    if (it == st->cars.end() || it->e != vehicle) return false;
-    out = it->input;
+    const TrafficCar* c = sim.world().tryGetConst<TrafficCar>(vehicle);
+    if (!c) return false;
+    out = c->input;
     return true;
 }
 
@@ -727,8 +721,11 @@ Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
 void Traffic::hash(Simulation& sim, Hasher& h) const {
     auto* st = store(sim);
     if (!st) return;
-    h.u32(uint32_t(st->cars.size()));
-    for (auto& c : st->cars) {
+    const World& cw = sim.world();
+    const auto cars = gatherByIndex<TrafficCar>(cw);
+    const auto people = gatherByIndex<TrafficPerson>(cw);
+    h.u32(uint32_t(cars.size()));
+    for (auto& c : cars) {
         h.u64(c.e.packed()); h.u32(c.kind); h.i32(c.lastStop); h.u32(c.dwellUntil); h.i32(c.line); h.u32(c.lineLeg);
         h.i32(c.service); h.i32(c.citizen); h.u32(c.task); h.u32(c.call); h.u32(c.taskUntil); h.i32(c.destPiece); h.i32(c.homePiece); h.fx(c.destAlong); h.fx(c.homeAlong);
         h.u32(uint32_t(c.crew.size()));
@@ -738,8 +735,8 @@ void Traffic::hash(Simulation& sim, Hasher& h) const {
         h.u32(uint32_t(c.route.size()));
         for (auto& p : c.route) { h.fx(p.p.x); h.fx(p.p.y); h.i32(p.junction); h.u32(uint32_t(p.axis) | uint32_t(p.turn) << 8); }
     }
-    h.u32(uint32_t(st->people.size()));
-    for (auto& p : st->people) {
+    h.u32(uint32_t(people.size()));
+    for (auto& p : people) {
         h.u64(p.e.packed()); h.u32(uint32_t(p.state) | uint32_t(p.panic) << 8); h.u32(p.idx); h.u32(p.legEnd); h.u32(p.until); h.u32(p.moved);
         h.i32(p.citizen); h.i32(p.goal);
         h.fx(p.side); h.fx(p.hp); h.v3(p.lastPos); h.u32(p.legPt); h.u32(uint32_t(p.leg.size()));
@@ -775,8 +772,12 @@ void Traffic::hash(Simulation& sim, Hasher& h) const {
     for (auto& b : st->blows) { h.u64(b.e.packed()); h.fx(b.damage); h.u32(b.tick); }
     h.u32(uint32_t(st->happened.size()));
     for (auto& e : st->happened) { h.u32(uint32_t(e.type) | uint32_t(e.unitType) << 16); h.v3(e.pos); h.u64(e.a.packed()); h.u64(e.b.packed()); h.fx(e.blow); }
-    h.u32(st->nextIncident); h.u32(st->towed); h.u32(uint32_t(st->used.size()));
-    for (auto& u : st->used) { h.u64(u.e.packed()); h.u32(u.since); }
+    h.u32(st->nextIncident); h.u32(st->towed);
+    const auto used = entitiesByIndex<TrafficUsedCar>(cw);
+    h.u32(uint32_t(used.size()));
+    for (Entity e : used) { h.u64(e.packed()); h.u32(cw.tryGetConst<TrafficUsedCar>(e)->since); }
+    h.u32(uint32_t(st->gone.size()));
+    for (auto& c : st->gone) { h.u64(c.e.packed()); h.u32(c.call); h.u32(uint32_t(c.crew.size())); for (Entity m : c.crew) h.u64(m.packed()); }
     h.u32(uint32_t(st->lit.size()));
     for (int32_t j : st->lit) h.i32(j);
     h.u32(uint32_t(st->placed)); h.u32(st->nextAdopt); h.u32(st->nextEmergency);
@@ -793,19 +794,38 @@ void io(Archive& a, TrafficIncident& i) { a(i.id, i.kind, i.state, i.pos.x, i.po
 void io(Archive& a, TrafficPatient& q) { a(q.type, q.at.x, q.at.y, q.release, q.citizen); }
 void io(Archive& a, TrafficBlow& b) { a(b.e, b.damage, b.tick); }
 void io(Archive& a, TrafficEvent& e) { a(e.type, e.unitType, e.pos, e.a, e.b, e.blow); }
-void io(Archive& a, TrafficUsedCar& u) { a(u.e, u.since); }
 void io(Archive& a, TrafficLightProp& l) { a(l.e, l.junction, l.axis, l.shown); }
 
 void Traffic::io(Simulation& sim, Archive& a) {
     auto* st = store(sim);
     if (!st) return;
-    a(st->cars, st->people, st->lights, st->lit, st->placed, st->nextAdopt, st->nextEmergency);
-    a(st->incidents, st->nextIncident, st->used, st->towed, st->patients, st->happened, st->blows, st->citizens, st->citizenCursor);
+    // cars, people and used cars are components (ECS-only E2.5); the stream keeps the former sorted lists
+    World& w = sim.world();
+    auto cars = gatherByIndex<TrafficCar>(w);
+    auto people = gatherByIndex<TrafficPerson>(w);
+    a(cars, people, st->lights, st->lit, st->placed, st->nextAdopt, st->nextEmergency);
+    {
+        const auto list = entitiesByIndex<TrafficUsedCar>(w);
+        uint32_t n = a.count(uint32_t(list.size()), 12);
+        std::vector<std::pair<Entity, uint32_t>> used;
+        if (a.writing()) for (Entity e : list) used.push_back({e, w.tryGetConst<TrafficUsedCar>(e)->since});
+        else used.resize(n);
+        for (auto& [e, since] : used) { if (!a.ok()) return; a(e, since); }
+        if (!a.writing() && a.ok()) {
+            for (Entity e : list) w.remove<TrafficUsedCar>(e);
+            for (size_t i = 0; i < used.size(); ++i) {
+                if (!w.alive(used[i].first) || (i && used[i - 1].first.index >= used[i].first.index)) { a.fail(); return; }
+                w.add<TrafficUsedCar>(used[i].first, TrafficUsedCar{used[i].second});
+            }
+        }
+    }
+    a(st->incidents, st->nextIncident, st->towed, st->patients, st->happened, st->blows, st->citizens, st->citizenCursor, st->gone);
+    if (!a.writing() && a.ok() && (!scatterByIndex(w, std::move(cars)) || !scatterByIndex(w, std::move(people)))) { a.fail(); return; }
     {
         TrafficGang& g = st->gang;
         a(g.state, g.leader, g.target, g.loot, g.members, g.car, g.crew, g.until, g.call, g.held, st->exempt, st->nextGang, st->gangLoot, st->gangRobberies, st->gangCaught);
     }
-    if (!a.writing()) for (auto& c : st->cars) c.input = {};
+    if (!a.writing()) for (TrafficCar& c : byIndex<TrafficCar>(w)) c.input = {};
 }
 
 // ================================================================= per tick
@@ -826,6 +846,14 @@ void Traffic::tick(Simulation& sim) {
     people(sim, *st, foci);
     st->happened.clear();
     st->placed = true;
+}
+
+// The death system, before a unit leaves the world: a traffic car's record goes with its component, so it is kept
+// until the next traffic tick drops its call there (its crew, the incident it answered).
+void Traffic::unitDied(Simulation& sim, Entity e) {
+    auto* st = store(sim);
+    if (!st) return;
+    if (const TrafficCar* c = sim.world().tryGetConst<TrafficCar>(e)) st->gone.push_back(*c);
 }
 
 void Traffic::collect(Simulation& sim) {
@@ -1091,7 +1119,7 @@ bool Traffic::reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd) {
 
 // A random cell of the square around a hero that is a lane of a driven road, in the spawn ring: the cost does not
 // depend on the size of the city.
-bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist, uint8_t kind, int service, Entity* out) {
+bool Traffic::spawnCar(Simulation& sim, TrafficStore& /*st*/, const std::vector<Vec2>& foci, Real minDist, uint8_t kind, int service, Entity* out) {
     const auto& fleet = service >= 0 ? rules_.services[size_t(service)].types : kind == kTrafficBus ? rules_.buses : kind == kTrafficEmergency ? rules_.emergency : rules_.cars;
     if (fleet.empty()) return false;
     World& w = sim.world();
@@ -1114,7 +1142,7 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
             for (size_t n = 0; n < lines_.size(); ++n) {
                 const size_t li = (n + turn) % lines_.size();
                 int count = 0;
-                for (auto& o : st.cars) count += o.kind == kTrafficBus && o.line == int(li);
+                for (TrafficCar& o : byIndex<TrafficCar>(w)) count += o.kind == kTrafficBus && o.line == int(li);
                 if (line < 0 || count < bestCount) { line = int(li); bestCount = count; }
             }
             const auto& path = lines_[size_t(line)].path;
@@ -1191,7 +1219,7 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         c.route.push_back({tl::trafficLanePoint(net_, P, s, k, tl::trafficPieceEnd(P, s)), int32_t(P.junction[s > 0 ? 1 : 0]), uint8_t(tl::trafficApproachAxis(P, s > 0 ? 1 : 0)), 0});
         c.wp = 1;
         m_->driving()->adopt(sim, e, c.cruise * Real::fromRatio(3, 4));
-        insertSorted(st.cars, std::move(c));
+        insertSorted(w, std::move(c));
         return true;
     }
     return false;
@@ -1202,10 +1230,13 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
     Driving* drv = m_->driving();
     if (!drv || !drv->active()) return;
     // gone, wrecked or taken by a hero: no longer traffic
-    for (size_t i = 0; i < st.cars.size();) {
-        TrafficCar& c = st.cars[i];
-        const vehicles::VehicleDrive* dc = w.alive(c.e) && w.get<Unit>(c.e).hp > Real{} ? drv->car(sim, c.e) : nullptr;
-        if (dc && !dc->driver.valid()) { ++i; continue; }
+    // cars destroyed since the last tick (their component went with them): their calls are dropped
+    for (TrafficCar& g : st.gone) dropCall(sim, st, g);
+    st.gone.clear();
+    for (const Entity ce : entitiesByIndex<TrafficCar>(w)) {
+        TrafficCar& c = w.get<TrafficCar>(ce);
+        const vehicles::VehicleDrive* dc = w.get<Unit>(c.e).hp > Real{} ? drv->car(sim, c.e) : nullptr;
+        if (dc && !dc->driver.valid()) continue;
         if (dc && dc->driver.valid() && (rules_.driverPerson != UINT16_MAX || c.citizen >= 0)) {   // hijacked: the driver gets out on the far side
             const Vec3 cp = w.get<Transform>(c.e).pos, hp = w.get<Transform>(dc->driver).pos;
             Vec3 away = flat(cp - hp);
@@ -1216,24 +1247,25 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
             const bool room = m_->state(sim).grid.passableAt(spot, kLayerGround);
             if (c.citizen >= 0) {   // a citizen on his way: he is on the street now and goes on on foot
                 const Entity pe = tripDriverOut(sim, st, c, spot, room);
-                if (pe.valid()) panic(sim, *byEntity(st.people, pe), v2(hp));
+                if (pe.valid()) panic(sim, w.get<TrafficPerson>(pe), v2(hp));
             } else if (room) {
                 const Entity pe = m_->spawn(sim, rules_.driverPerson, rules_.peopleOwner, spot);
                 if (pe.valid()) {
                     TrafficPerson p; p.e = pe; p.hp = w.get<Unit>(pe).hp; p.lastPos = spot;
                     p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
-                    insertSorted(st.people, p);
-                    panic(sim, *byEntity(st.people, pe), v2(hp));
+                    insertSorted(w, p);
+                    panic(sim, w.get<TrafficPerson>(pe), v2(hp));
                 }
             }
         }
-        if (c.kind == kTrafficBus) busGone(sim, st, c.e);   // taken by a hero or wrecked: everybody out (unseen)
-        dropCall(sim, st, c);
-        st.cars.erase(st.cars.begin() + long(i));
+        TrafficCar& gc = w.get<TrafficCar>(ce);   // the people spawned above may have moved the pools: fetch again
+        if (gc.kind == kTrafficBus) busGone(sim, st, ce);   // taken by a hero or wrecked: everybody out (unseen)
+        dropCall(sim, st, gc);
+        w.remove<TrafficCar>(ce);
     }
     // too far from every hero: gone (when nobody watches)
     if (!foci.empty())
-        for (auto& c : st.cars) {
+        for (TrafficCar& c : byIndex<TrafficCar>(w)) {
             if (c.task != kTaskNone && c.task != kTaskTrip) continue;   // on call: it gets there wherever the heroes are
             const bool depotBus = rules_.busDepot && c.kind == kTrafficBus && c.service < 0;   // depot buses run citywide
             const Vec2 p = v2(w.get<Transform>(c.e).pos);
@@ -1248,20 +1280,16 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
                 silentRemove(sim, c.e);
             }
         }
-    for (size_t i = 0; i < st.cars.size();) {
-        if (w.get<Unit>(st.cars[i].e).hp <= Real{}) { dropCall(sim, st, st.cars[i]); st.cars.erase(st.cars.begin() + long(i)); continue; }
-        ++i;
-    }
+    for (const Entity ce : entitiesByIndex<TrafficCar>(w))
+        if (w.get<Unit>(ce).hp <= Real{}) { dropCall(sim, st, w.get<TrafficCar>(ce)); w.remove<TrafficCar>(ce); }
     responders(sim, st);
     trips(sim, st);
-    for (size_t i = 0; i < st.cars.size();) {   // drove into its station
-        if (w.get<Unit>(st.cars[i].e).hp <= Real{}) { st.cars.erase(st.cars.begin() + long(i)); continue; }
-        ++i;
-    }
+    for (const Entity ce : entitiesByIndex<TrafficCar>(w))   // drove into its station
+        if (w.get<Unit>(ce).hp <= Real{}) w.remove<TrafficCar>(ce);
     // top up: the first tick fills the whole area, later ones only out of sight; a couple per tick at most
     const Real minDist = st.placed ? rules_.spawnMin : Real::fromInt(4);
     int count[3] = {0, 0, 0};
-    for (auto& c : st.cars) if (c.service < 0) count[c.kind]++;
+    for (TrafficCar& c : byIndex<TrafficCar>(w)) if (c.service < 0) count[c.kind]++;
     int budget = st.placed ? (base_ ? std::max(1, (rules_.maxCars - count[kTrafficCar]) / 10) : 1) : rules_.maxCars * 3;   // the first tick fills the streets; scaled limits (a server) catch up fast
     if (!st.placed || sim.tick() % 5 == 0)
         while (budget-- > 0 && count[kTrafficCar] < rules_.maxCars)
@@ -1274,8 +1302,8 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
         st.buses = count[kTrafficBus];
         // a driver's shift is over: the first bus past the depot goes in (its riders get off there)
         if (count[kTrafficBus] > busLimit && sim.tick() % 20 == 0)
-            for (size_t i = 0; i < st.cars.size(); ++i) {
-                TrafficCar& c = st.cars[i];
+            for (const Entity ce : entitiesByIndex<TrafficCar>(w)) {
+                TrafficCar& c = w.get<TrafficCar>(ce);
                 if (c.kind != kTrafficBus || c.service >= 0 || c.line < 0) continue;
                 const BusLine::Step* ds = depotStep(c.line);
                 if (!ds) continue;
@@ -1284,8 +1312,8 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
                 const Real reach = Real::fromInt(int(P.length()) / 2 + 2);
                 const Vec2 mid = tl::trafficLanePoint(net_, P, ds->dir, 0, (Real::fromInt(P.along0) + Real::fromInt(P.along1)) / 2);
                 if ((at - mid).lengthSq() > reach * reach || hasLivePassengers(w, c.e)) continue;
-                tripGone(sim, st, c); busGone(sim, st, c.e); silentRemove(sim, c.e);
-                st.cars.erase(st.cars.begin() + long(i));
+                tripGone(sim, st, c); busGone(sim, st, ce); silentRemove(sim, ce);
+                w.remove<TrafficCar>(ce);
                 --count[kTrafficBus];
                 break;
             }
@@ -1300,7 +1328,7 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
         }
     }
     occupied_.clear();
-    for (auto& c : st.cars) {
+    for (TrafficCar& c : byIndex<TrafficCar>(w)) {
         const int cell = m_->state(sim).grid.cellOf(w.get<Transform>(c.e).pos);
         const int j = cell >= 0 && size_t(cell) < net_.junctionAt.size() ? net_.junctionAt[size_t(cell)] : -1;
         if (j < 0 || !ring_[size_t(j)].on) continue;
@@ -1313,7 +1341,7 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
     sirens_.clear();
     if(drv->active())for(const Entity ce:vehicles::vehicleEntities(w)){const auto& car=*vehicles::driveOf(w,ce);
         if(beaconEnabled(*m_,sim,ce))sirens_.push_back({v2(w.get<Transform>(ce).pos),{fxSinTurns(car.controller.yaw),fxCosTurns(car.controller.yaw)}});}
-    for (auto& c : st.cars) plan(sim, st, c);
+    for (TrafficCar& c : byIndex<TrafficCar>(w)) plan(sim, st, c);
 }
 
 // The bot driver: route upkeep, the speed it may go (cruise, turns, stop lines, whatever is ahead) and the pedals.
@@ -1561,7 +1589,7 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
     if (c.anchorTick == 0 || (pos - c.anchor).lengthSq() > Real::fromRatio(9, 4) || sim.tick() < c.dwellUntil) { c.anchor = pos; c.anchorTick = sim.tick(); }
     c.blocker = standing ? blocker : kNullEntity;
     if (standing && blocker.valid() && c.stopped > sim.tickRate() * 2) {
-        TrafficCar* other = byEntity(st.cars, blocker);
+        TrafficCar* other = w.tryGet<TrafficCar>(blocker);
         const bool person = isPersonType(w.get<Unit>(blocker).type) || !drv->car(sim, blocker);
         if (!(fireResponse || responsePriority) && person && !other && m_->rules().types[w.get<Unit>(blocker).type].speed > Real{}) {
             if(c.kind!=kTrafficEmergency || (fireResponse || responsePriority)){if (c.stopped > sim.tickRate()*4) { c.reverseUntil=sim.tick()+sim.tickRate()*2; c.stopped=0; }}else{if (c.stopped > sim.tickRate() * 3) { c.ignore = blocker; c.ignoreUntil = sim.tick() + sim.tickRate() * 3 / 2; }}   // creep on: people step aside
@@ -1699,7 +1727,7 @@ void Traffic::passengers(Simulation& sim, TrafficStore& st, const BusStop& stop,
     World& w = sim.world();
     const int stopIndex = int(&stop - stops_.data());
     int on = int(sim.rng().below(uint32_t(rules_.passengers + 1)));
-    for (auto& p : st.people) {
+    for (TrafficPerson& p : byIndex<TrafficPerson>(w)) {
         if (personPinned(w, st, p)) continue;
         if (p.citizen >= 0) { busCitizen(sim, st, stopIndex, &p, bus); continue; }   // citizens take the bus at their own stop only
         if (on <= 0) continue;
@@ -1720,7 +1748,7 @@ void Traffic::passengers(Simulation& sim, TrafficStore& st, const BusStop& stop,
                 cell = z * net_.w + x; break;
             }
     if (cell < 0) return;
-    for (int i = 0; i < off && int(st.people.size()) < rules_.maxPeople + rules_.passengers; ++i) {
+    for (int i = 0; i < off && int(w.countExisting<TrafficPerson>()) < rules_.maxPeople + rules_.passengers; ++i) {
         const Vec3 pos{Real::fromInt(cell % net_.w) + Real::fromRatio(int(sim.rng().below(7)) + 2, 10), Real{},
                        Real::fromInt(cell / net_.w) + Real::fromRatio(int(sim.rng().below(7)) + 2, 10)};
         const uint16_t type = pick(sim, rules_.people);
@@ -1730,15 +1758,15 @@ void Traffic::passengers(Simulation& sim, TrafficStore& st, const BusStop& stop,
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = pos;
         p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick() + uint32_t(i) * sim.tickRate() / 2;
-        insertSorted(st.people, p);
+        insertSorted(w, p);
     }
 }
 
 int Traffic::kindOf(Simulation& sim, Entity vehicle) const {
     auto* st = store(sim);
     if (!st) return -1;
-    auto it = std::lower_bound(st->cars.begin(), st->cars.end(), vehicle.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
-    return it != st->cars.end() && it->e == vehicle ? int(it->kind) : -1;
+    const TrafficCar* c = sim.world().tryGetConst<TrafficCar>(vehicle);
+    return c ? int(c->kind) : -1;
 }
 
 // ----------------------------------------------------------------- people
@@ -1873,7 +1901,7 @@ void Traffic::adoptPeople(Simulation& sim, TrafficStore& st) {
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform&) {
         if (u.hp <= Real{} || (u.flags & kUnitOffMap) || !isPersonType(u.type) || !w.has<Mobile>(e)) return;
         if (std::binary_search(st.exempt.begin(), st.exempt.end(), e, [](Entity a, Entity b) { return a.index < b.index; })) return;
-        if (!byEntity(st.people, e)) fresh.push_back(e);
+        if (!w.has<TrafficPerson>(e)) fresh.push_back(e);
     });
     std::sort(fresh.begin(), fresh.end(), [](Entity a, Entity b) { return a.index < b.index; });
     for (Entity e : fresh) {
@@ -1881,11 +1909,11 @@ void Traffic::adoptPeople(Simulation& sim, TrafficStore& st) {
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = w.get<Transform>(e).pos;
         p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick() + sim.rng().below(sim.tickRate() * 3 + 1);
-        insertSorted(st.people, p);
+        insertSorted(w, p);
     }
 }
 
-bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist) {
+bool Traffic::spawnPerson(Simulation& sim, TrafficStore& /*st*/, const std::vector<Vec2>& foci, Real minDist) {
     World& w = sim.world();
     GameState& gs = m_->state(sim);
     const int W = net_.w, R = int(rules_.peopleMax.toInt()) + 1;
@@ -1919,7 +1947,7 @@ bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<V
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = v3(pos);
         p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick();
-        insertSorted(st.people, p);
+        insertSorted(w, p);
         return true;
     }
     return false;
@@ -1932,12 +1960,9 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
     // the standard sidewalk / signal walker, which answers their walk requests.
     auto claimed=[&](Entity e) {const auto* sp=w.tryGet<ServicePassenger>(e);return sp && sp->claim;};
     if (sim.tick() >= st.nextAdopt) { adoptPeople(sim, st); st.nextAdopt = sim.tick() + sim.tickRate(); }
-    for (size_t i = 0; i < st.people.size();) {
-        const Entity e = st.people[i].e;
-        if (w.alive(e) && w.get<Unit>(e).hp > Real{} && (!(w.get<Unit>(e).flags & kUnitOffMap) || claimed(e))) { ++i; continue; }
-        st.people.erase(st.people.begin() + long(i));
-    }
-    for(auto& p:st.people) {
+    for (const Entity e : entitiesByIndex<TrafficPerson>(w))
+        if (!(w.get<Unit>(e).hp > Real{} && (!(w.get<Unit>(e).flags & kUnitOffMap) || claimed(e)))) w.remove<TrafficPerson>(e);
+    for(TrafficPerson& p:byIndex<TrafficPerson>(w)) {
         auto* sp=w.tryGet<ServicePassenger>(p.e);
         const bool held=sp && sp->claim,wasHeld=sp && sp->seen;
         auto& unit=w.get<Unit>(p.e);
@@ -1970,19 +1995,17 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
             sp->walkDone=request;
     }
     if (!foci.empty())
-        for (auto& p : st.people)
+        for (TrafficPerson& p : byIndex<TrafficPerson>(w))
             if (!personPinned(w, st, p) && nearestSq(foci, v2(w.get<Transform>(p.e).pos)) > rules_.peopleDespawn * rules_.peopleDespawn) {
                 citizenUnseen(sim, st, p, v2(w.get<Transform>(p.e).pos));   // a citizen goes on unseen, from where he is
                 silentRemove(sim, p.e);
             }
-    for (size_t i = 0; i < st.people.size();) {
-        if (w.get<Unit>(st.people[i].e).hp <= Real{}) { st.people.erase(st.people.begin() + long(i)); continue; }
-        ++i;
-    }
+    for (const Entity e : entitiesByIndex<TrafficPerson>(w))
+        if (w.get<Unit>(e).hp <= Real{}) w.remove<TrafficPerson>(e);
     const Real minDist = st.placed ? rules_.peopleMin : Real::fromInt(3);
-    int budget = st.placed ? (base_ ? std::max(1, (rules_.maxPeople - int(st.people.size())) / 10) : 1) : rules_.maxPeople * 3;   // the first tick fills the streets (a failed try is just a bad spot)
+    int budget = st.placed ? (base_ ? std::max(1, (rules_.maxPeople - int(w.countExisting<TrafficPerson>())) / 10) : 1) : rules_.maxPeople * 3;   // the first tick fills the streets (a failed try is just a bad spot)
     if (!st.placed || sim.tick() % 4 == 0)
-        while (budget-- > 0 && int(st.people.size()) < rules_.maxPeople) spawnPerson(sim, st, foci, minDist);
+        while (budget-- > 0 && int(w.countExisting<TrafficPerson>()) < rules_.maxPeople) spawnPerson(sim, st, foci, minDist);
 
     // threats this tick: shots, hits, deaths; fast cars driven by heroes
     std::vector<Vec2> threats;
@@ -2005,7 +2028,7 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
             }
 
     const Real r2 = rules_.panicRadius * rules_.panicRadius;
-    for (auto& p : st.people) {
+    for (TrafficPerson& p : byIndex<TrafficPerson>(w)) {
         const Unit& u = w.get<Unit>(p.e);
         const Vec3 pos3 = w.get<Transform>(p.e).pos;
         const Vec2 pos = v2(pos3);

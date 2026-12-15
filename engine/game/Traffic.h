@@ -25,6 +25,7 @@
 #include "../core/Fixed.h"
 #include "../data/Json.h"
 #include "engine/mechanics/Traffic.h"
+#include "GameState.h"
 
 namespace aiverse { class Simulation; class Hasher; class Archive; }
 
@@ -229,6 +230,7 @@ struct TrafficWaypoint {
 
 enum TrafficKind : uint8_t { kTrafficCar = 0, kTrafficBus = 1, kTrafficEmergency = 2 };
 
+// A traffic car, a component on its vehicle (ECS-only E2.5). `e` is that vehicle: the record is passed around alone.
 struct TrafficCar {
     Entity e = kNullEntity;
     uint8_t kind = kTrafficCar;
@@ -288,10 +290,11 @@ struct TrafficPatient { uint16_t type = UINT16_MAX; Vec2 at{}; uint32_t release 
 struct TrafficEvent { uint16_t type = 0; uint16_t unitType = 0; Vec3 pos{}; Entity a = kNullEntity, b = kNullEntity; Real blow{}; };   // blow: the hardest hit the dead unit took in its last ticks
 struct TrafficBlow { Entity e = kNullEntity; Real damage{}; uint32_t tick = 0; };
 
-struct TrafficUsedCar { Entity e = kNullEntity; uint32_t since = 0; };   // a car a hero drove; left alone since (0: in use)
+struct TrafficUsedCar { uint32_t since = 0; };   // component on a car a hero drove (ECS-only E2.5); left alone since (0: in use)
 
 enum class PedState : uint8_t { Pause, Walk, Wait };
 
+// A pedestrian, a component on its unit (ECS-only E2.5). `e` is that unit: the record is passed around alone.
 struct TrafficPerson {
     Entity e = kNullEntity;
     PedState state = PedState::Pause;
@@ -312,8 +315,8 @@ struct TrafficPerson {
 struct TrafficLightProp { Entity e = kNullEntity; int32_t junction = -1; uint8_t axis = 0; uint8_t shown = 255; };
 
 struct TrafficStore {
-    std::vector<TrafficCar> cars;            // ascending entity index
-    std::vector<TrafficPerson> people;       // ascending entity index
+    // cars and people are TrafficCar / TrafficPerson components (ECS-only E2.5); byIndex<T>(w) walks them
+    std::vector<TrafficCar> gone;            // cars destroyed since the last traffic tick (unitDied): their calls are dropped there
     std::vector<TrafficLightProp> lights;
     std::vector<TrafficCitizen> citizens;    // the population; the index is the citizen's id
     TrafficGang gang;                        // the one that is out now
@@ -325,7 +328,6 @@ struct TrafficStore {
     int32_t busDrivers = -1, buses = 0;      // bus depot: drivers on shift (-1: no depot rule), buses out (derived)
     std::vector<TrafficIncident> incidents;  // in the order they happened
     uint32_t nextIncident = 1;
-    std::vector<TrafficUsedCar> used;        // ascending entity index
     std::vector<TrafficEvent> happened;      // last tick's events (collect), consumed by tick
     std::vector<TrafficBlow> blows;          // recent hits on people (was the last one fatal?), kept three ticks
     std::vector<TrafficPatient> patients;    // in the order they were brought in
@@ -345,6 +347,7 @@ public:
     void setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
     void tick(Simulation& sim);              // before the vehicles step (inside the movement system)
     void collect(Simulation& sim);           // after the death system: remembers the tick's events
+    void unitDied(Simulation& sim, Entity e);   // the death system, before the unit goes: keeps a car's record for its tick
     void hash(Simulation& sim, Hasher& h) const;
     void io(Simulation& sim, Archive& a);
     TrafficStore* store(Simulation& sim) const;

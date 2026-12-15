@@ -10,7 +10,7 @@ namespace aiverse::game {
 // stand-in body a fallen hero leaves for the officers to take away. State: ServiceState.h.
 inline bool custodyOfficer(aiverse::Simulation& s,aiverse::Entity e){
  using namespace aiverse;using namespace game;auto&m=hostOf(s);auto*t=m.traffic();
- if(t)if(auto*st=t->store(s))for(const auto&c:st->cars)if(c.service>=0&&t->rules().services[size_t(c.service)].answers==kIncidentCrime)
+ if(t&&t->store(s))for(const auto&c:byIndex<TrafficCar>(s.world()))if(c.service>=0&&t->rules().services[size_t(c.service)].answers==kIncidentCrime)
   if(std::find(c.crew.begin(),c.crew.end(),e)!=c.crew.end())return true;
  const auto*u=s.world().tryGet<Unit>(e);if(!u||!t)return false;
  for(const auto&sv:t->rules().services)if(sv.custody&&(sv.crew==u->type||std::find(sv.officers.begin(),sv.officers.end(),u->type)!=sv.officers.end()))return true;

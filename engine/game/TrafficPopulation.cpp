@@ -242,12 +242,9 @@ const TrafficCitizen* Traffic::citizenOf(Simulation& sim, Entity e) const {
     auto* st = store(sim);
     if (!st) return nullptr;
     int32_t id = -1;
-    auto it = std::lower_bound(st->people.begin(), st->people.end(), e.index, [](const TrafficPerson& p, uint32_t i) { return p.e.index < i; });
-    if (it != st->people.end() && it->e == e) id = it->citizen;
-    else {
-        auto ct = std::lower_bound(st->cars.begin(), st->cars.end(), e.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
-        if (ct != st->cars.end() && ct->e == e) id = ct->citizen;
-    }
+    const World& w = sim.world();
+    if (const TrafficPerson* p = w.tryGetConst<TrafficPerson>(e)) id = p->citizen;
+    else if (const TrafficCar* c = w.tryGetConst<TrafficCar>(e)) id = c->citizen;
     return id >= 0 && size_t(id) < st->citizens.size() ? &st->citizens[size_t(id)] : nullptr;
 }
 
@@ -266,8 +263,8 @@ void Traffic::population(Simulation& sim, TrafficStore& st, const std::vector<Ve
     const uint32_t rate = sim.tickRate();
     const int64_t minuteTicks = std::max<int64_t>(1, pr.dayTicks / 1440);
     int live = 0, driving = 0, parked = 0;
-    for (auto& p : st.people) live += p.citizen >= 0;
-    for (auto& c : st.cars) driving += c.citizen >= 0;
+    w.eachExistingConst<TrafficPerson>([&](Entity, const TrafficPerson& p) { live += p.citizen >= 0; });
+    w.eachExistingConst<TrafficCar>([&](Entity, const TrafficCar& c) { driving += c.citizen >= 0; });
     if (pr.carShare > 0) for (auto& c : st.citizens) parked += c.car.valid();
     const int cap = pr.live, carCap = std::max(4, rules_.maxCars / 2);
     // Recurring discretionary population decisions use the existing saved
