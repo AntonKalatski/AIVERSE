@@ -308,6 +308,14 @@ to update fire and quake but clears/skips its local shallow-flood depth. This
 opt-in switch is authored and covered by tests; cross-module NEREID/Terra
 integration and real build/CTest verification remain pending.
 
+**External snow/ice authority (2026-12-14).** A game whose seasons follow its own calendar (snow cover and river
+ice set by the game's clock, not by the weather) sets `"snowIce": "external"` in the map's `physis` block
+(`InstallOptions::externalSnowIce`; excludes the `snowpack` model). PHYSIS then keeps temperature, precipitation and
+wetness but never writes `Surface.snowpack` or `Surface.ice`; the game writes them with `physis::writeSnowIce(world,
+snowpack, ice)` (every cell) or `physis::writeSnowIce(world, x, z, snowpack, ice)` (one cell), one writer per field.
+The values are ordinary saved Surface state. Heightfield game maps draw them through `terrain.cover`
+(`docs/game-format.md` § Season cover). Code: `SurfaceAuthority` in `engine/physis/Physis.h`.
+
 This is a **design contract only**. <!-- internal:start -->Terra/NEREID integration, rendering and
 cross-system tests remain NOT IMPLEMENTED / NOT RUN on this branch.<!-- internal:end -->
 

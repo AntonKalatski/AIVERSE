@@ -70,6 +70,36 @@ inline Json cameraFollowJson(const CameraFollowComponent& f) {
     }
     return j;
 }
+// "shoulder" block of a camera (CameraShoulderComponent, Shoulder rig modifiers): degrees, metres, 1/s.
+inline bool cameraShoulderFromJson(const Json& j,CameraShoulderComponent& c,std::string* error=nullptr) {
+    if(!j.isObject())return true;
+    c.minDistance=j.getFx("minDistance",c.minDistance);c.probeRadius=j.getFx("radius",c.probeRadius);
+    c.minPitch=j.getFx("minPitch",c.minPitch);c.maxPitch=j.getFx("maxPitch",c.maxPitch);c.pitch=j.getFx("pitch",c.pitch);
+    c.pullInResponse=j.getFx("pullIn",c.pullInResponse);c.pushOutResponse=j.getFx("pushOut",c.pushOutResponse);
+    c.angleResponse=j.getFx("angleResponse",c.angleResponse);
+    c.headingResponse=j.getFx("headingResponse",c.headingResponse);
+    c.recenterAfter=j.getFx("recenterAfter",c.recenterAfter);c.recenterResponse=j.getFx("recenterResponse",c.recenterResponse);
+    c.returnWhileMoving=j.getBool("returnWhileMoving",c.returnWhileMoving);
+    c.orbitSensitivity=j.getFx("orbitSensitivity",c.orbitSensitivity);c.pitchSensitivity=j.getFx("pitchSensitivity",c.pitchSensitivity);c.fov=j.getFx("fov",c.fov);
+    if(c.minDistance<=0_fx||c.probeRadius<0_fx||c.minPitch>=c.maxPitch||c.minPitch<-89_fx||c.maxPitch>89_fx||
+       c.pullInResponse<=0_fx||c.pushOutResponse<=0_fx||c.angleResponse<=0_fx||c.headingResponse<0_fx||
+       c.recenterAfter<0_fx||c.recenterResponse<0_fx||c.fov<0_fx||c.fov>=179_fx){
+        if(error)*error="Invalid camera shoulder values";
+        return false;
+    }
+    return true;
+}
+inline Json cameraShoulderJson(const CameraShoulderComponent& c) {
+    Json j=Json::object();
+    j.set("minDistance",Json::number(c.minDistance));j.set("radius",Json::number(c.probeRadius));
+    j.set("minPitch",Json::number(c.minPitch));j.set("maxPitch",Json::number(c.maxPitch));j.set("pitch",Json::number(c.pitch));
+    j.set("pullIn",Json::number(c.pullInResponse));j.set("pushOut",Json::number(c.pushOutResponse));
+    j.set("angleResponse",Json::number(c.angleResponse));j.set("headingResponse",Json::number(c.headingResponse));
+    j.set("recenterAfter",Json::number(c.recenterAfter));j.set("recenterResponse",Json::number(c.recenterResponse));
+    j.set("returnWhileMoving",Json::fromBool(c.returnWhileMoving));
+    j.set("orbitSensitivity",Json::number(c.orbitSensitivity));j.set("pitchSensitivity",Json::number(c.pitchSensitivity));j.set("fov",Json::number(c.fov));
+    return j;
+}
 struct CameraNameComponent {
     uint64_t stableId=0;
     std::string name="Camera";
@@ -173,6 +203,8 @@ inline Json cameraSceneToJson(const World& world) {
         }
         if(const auto* follow=world.tryGetConst<CameraFollowComponent>(entity))
             item.set("follow",cameraFollowJson(*follow));
+        if(const auto* shoulder=world.tryGetConst<CameraShoulderComponent>(entity))
+            item.set("shoulder",cameraShoulderJson(*shoulder));
         if(const auto* rail=world.tryGetConst<CameraRailComponent>(entity)){
             Json j=Json::object(),points=Json::array();
             const int count=std::min<int>(rail->count,int(rail->points.size()));
@@ -229,8 +261,9 @@ inline bool loadCameraScene(World& world,SceneHierarchy& hierarchy,const Json& j
         CameraRigComponent rig{};
         CameraLensComponent lens{};
         CameraNameComponent name{};
-        bool hasRail=false, hasShake=false, hasFollow=false;
+        bool hasRail=false, hasShake=false, hasFollow=false, hasShoulder=false;
         CameraFollowComponent follow{};
+        CameraShoulderComponent shoulder{};
         CameraRailComponent rail{};
         CameraShakeComponent shake{};
     };
@@ -331,6 +364,14 @@ inline bool loadCameraScene(World& world,SceneHierarchy& hierarchy,const Json& j
             }
             it.hasFollow=true;
         }
+        if(const Json& shoulder=input["shoulder"];shoulder.isObject()) {
+            std::string shoulderError;
+            if(!cameraShoulderFromJson(shoulder,it.shoulder,&shoulderError)){
+                if(error)*error=shoulderError;
+                return false;
+            }
+            it.hasShoulder=true;
+        }
         const Json& rail=input["rail"];
         if(rail.isObject()) {
             const Json& points=rail["points"];
@@ -402,6 +443,7 @@ inline bool loadCameraScene(World& world,SceneHierarchy& hierarchy,const Json& j
         world.add<CameraRigComponent>(entity,c.rig);
         world.add<CameraLensComponent>(entity,c.lens);
         if(c.hasFollow)world.add<CameraFollowComponent>(entity,c.follow);
+        if(c.hasShoulder)world.add<CameraShoulderComponent>(entity,c.shoulder);
         if(c.hasRail)world.add<CameraRailComponent>(entity,c.rail);
         if(c.hasShake)world.add<CameraShakeComponent>(entity,c.shake);
         if(created)created->push_back(entity);

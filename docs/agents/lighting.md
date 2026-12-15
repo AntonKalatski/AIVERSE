@@ -243,6 +243,10 @@ docs/handoffs/prisma-stage-night-sky-2026-11-30.md.
 
 - **One governor**: `render::QualityGovernor` (`engine/render/QualityGovernor.h`) stays the only frame-time governor of
   shadow / light / material tiers; `RtQualityGovernor` keeps GPU timings for RT reflections. Do not add another.
+- **Seconds-per-frame devices (2026-12-14)**: a sustained run of long frames (3+ frames clamped to 250 ms) ends the
+  30-frame warmup and counts each frame as 1 s of window / cooldown time (`kLongFrameSeconds`), so software GL or a
+  weak GPU under a heavy scene starts stepping down within a few dozen frames instead of after minutes of wall time.
+  Test: `lighting_quality_governor` (crawl case). Handoff: docs/agent-handoffs/quality-governor-long-frames.md.
 - **Absolute bound = minimum frame rate**: a frame over `absoluteSlowMs()` = 1000 / `minFps()` x 1.1 is slow whatever the
   best frame was, so a device that is slow from its first frame steps down (a 68 ms phone used to keep its start tiers).
   `setMinFps` (default `kDefaultMinFps` = 30, kept across `reset`, 0 = off; env `AIVERSE_ADAPTIVE_MIN_FPS`) is the floor

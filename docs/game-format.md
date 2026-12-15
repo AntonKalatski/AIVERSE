@@ -2236,6 +2236,7 @@ colours per cell kind, plateaus with sharp cliff walls, ramps, soft colour trans
 | `cliff` | texture on cliff walls and steep slopes (Medium: one projection, High: triplanar + normal map) |
 | `water.mode` | `sheet` = one plane under the whole map (classic, default for cliff-level maps), `bodies` = each connected water area gets its own surface just below its lowest shore (lakes on plateaus, valleys of heightfield maps; default for heightfield maps), `auto` |
 | `lod`, `lodRange` | big heightfield maps: chunks drawn with 2^k cell steps (k ≤ 4) by camera distance, geomorphing in the vertex shader, skirts against cracks |
+| `water.floodMax` | highest rise (metres) of the map water the banks are prepared for. The rise itself is NEREID state: the game writes it with `lib::nereid::setMapWaterRise(world, metres)` (`engine/world/nereid/NereidMapWaterLevel.h`; floods, tides, a module's surge) and the view raises the legacy mesh and NEREID surfaces by it, clamped to ±`floodMax`. The surfaces also span the banks lower than level + `floodMax`, so a raised level covers them (at the normal level that ground hides the water). Without `floodMax` the water never rises |
 
 **Map key `terrainMaterial`** (optional, visual): rows of `0`..`3` (layer index) per cell, other characters = by cell
 kind. Painted with the editor's **Рельеф** window or `terrain_material`.
@@ -2244,6 +2245,45 @@ kind. Painted with the editor's **Рельеф** window or `terrain_material`.
 `AIVERSE_TERRAIN=low|medium|high` overrides for testing): Low = vertex colours (weak Mali / Adreno / PowerVR, also every
 game without `layers`), Medium = splat textures + cliff texture, High = + normal maps and triplanar cliffs. Shaders:
 `engine/view/game/GameTerrainShaders.h` (GLSL + MSL, sun + soft shadows + point lights + clouds as the lit shader).
+
+### Season cover
+
+Optional `terrain.cover` (visual, every tier): snow on land cells and ice on water cells. How much snow and ice there
+is comes from **PHYSIS** (`Surface.snowpack`, `Surface.ice` of the climate grid, `docs/physis.md`); where it shows is
+a **grid field** per cover (`docs/fields.md`) that the simulation writes. Read only: the view never writes PHYSIS,
+the fields, the map or the checksum. Without the block nothing changes.
+
+```jsonc
+"terrain": {
+  "cover": {
+    "field": "snow_line",                  // land cells; value / field max = 0..1
+    "level": "physis",                     // optional: threshold mode, level from PHYSIS (below)
+    "range": 1, "band": [-0.04, 0.91],     // threshold t = value x range; depth = smoothstep(band, level - t)
+    "lift": 0.15,                          // metres of snow at depth 1 (vertices lift)
+    "slope": 0.75,                         // 1 - normal.y above which snow slides off
+    "color": [0.73, 0.79, 0.87], "specular": 0.06,
+    "ice": {"field": "ice_edge", "level": "physis", "range": 1, "band": [-0.046, 0.046],
+            "top": 0.514,                  // world height of the frozen surface (default: lowest water level + 0.034)
+            "color": [0.6, 0.79, 0.84], "specular": 0.5}
+  }
+}
+```
+
+| mode | field holds | drawn |
+|---|---|---|
+| amount (no `level`) | the cover amount 0..1 per cell | snow depth = amount (lift, colour with ragged edges), ice = amount |
+| threshold (`"level": "physis"`) | a static per-cell threshold, `0` = never | level = PHYSIS `Surface.snowpack` (metres SWE) / `Surface.ice` (0..1) under the cell; snow depth = smoothstep(band, level - t), the colour follows the margin level - t with ragged static edges; ice = smoothstep(ice band, level - t) |
+
+Threshold mode is a deposition model: the module writes the thresholds once (a snow line from wind, paths and tree
+shade; a freeze point per shore cell) and PHYSIS drives the season. A game whose seasons follow its own calendar
+sets `"physis": {"snowIce": "external"}` in the map and writes the values with `physis::writeSnowIce` (whole grid or a
+cell); PHYSIS then keeps the climate and wetness and never writes snowpack or ice itself. An even PHYSIS grid only
+moves the shader's level (the grid mean), so nothing is recomposed while snow falls; an uneven one shifts each
+cell's threshold by its deviation from the mean (the bytes then hold threshold - deviation over 2 x `range`).
+Ice raises water cells to `top` (a flat frozen surface over the water, normal up), snow lifts land vertices by
+`lift` x depth. Per-cell bytes go to the alpha channel of the terrain's dynamic texture (`tex3.a`, vertex stage;
+bits 0..6 amount or threshold, bit 7 water); no extra sampler. Shadow casters keep the uncovered surface (at most
+`lift`). Code: `TerrainLook::Cover`, `composeSeasonCover` (GameTerrainRender.cpp), `GameView::applySeasonPresentation`, `seasonFromSim` (GameView.cpp: copies the PHYSIS grid, at most 256 cells a side).
 
 **Performance**: the terrain is cut into 32x32-cell chunks, frustum-culled; the editor rebuilds only chunks whose cells
 changed; during a match nothing is rebuilt: resource fields, creep and (heightfield maps) fog of war are read by the

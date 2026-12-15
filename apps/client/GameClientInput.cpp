@@ -250,6 +250,14 @@ void GameClient::event(const Event& incoming) {
     inputShortcuts_.setPlanetEnabled(screen_==Screen::Playing && planet());
     inputShortcuts_.setPossessionEnabled(screen_==Screen::Playing && possessedUnit().valid());
     const auto inputActions=inputShortcuts_.onEvent(e,screen_==Screen::Playing && !uiWants && !howtoOpen_ && sim_);
+    // camera orbit (InputFlow CameraOrbit while CameraOrbitHold) for the ECS view camera's rig: mouse deltas live until
+    // the next InputFlow update, which onEvent runs per event, so they are taken here and not in the camera update
+    if (e.type == EventType::MouseMove && screen_ == Screen::Playing && directControlActive())
+    {
+        const auto* orbit = inputShortcuts_.system().state("CameraOrbit");
+        const auto* tilt = inputShortcuts_.system().state("CameraTilt");
+        viewCameraLook(orbit && orbit->active ? orbit->value.x : 0.f, tilt && tilt->active ? tilt->value.x : 0.f);
+    }
     voice_.onEvent(e, !ui_.textInputFocused());   // Voice.* actions work in menus too, never while typing
     clip_.onEvent(e, !ui_.textInputFocused());    // Clip.Record works in menus too
     if (platform::isTouchDevice() && (e.type == EventType::FocusLost || e.type == EventType::FocusGained))
@@ -294,9 +302,11 @@ void GameClient::event(const Event& incoming) {
         return;
     }
     if (e.type == EventType::KeyDown && !e.repeat && e.key != Key::Unknown && sim_ &&
-        screen_ == Screen::Playing && !uiWants && !ui_.textInputFocused() && !howtoOpen_ &&
+        (screen_ == Screen::Playing || screen_ == Screen::Paused) && !uiWants && !ui_.textInputFocused() && !howtoOpen_ &&
         viewScripts_.hasUiHandler("keydown")) {
+        // also while paused (a script panel that pauses the match closes on its own key), like "back"
         Json args = Json::object();
+        args.set("screen", Json::string(screen_ == Screen::Paused ? "paused" : "playing"));
         args.set("key", Json::string(ClientGamepad::keyName(e.key)));
         args.set("shift", Json::fromBool(e.mods & platform::kModShift));
         args.set("ctrl", Json::fromBool(e.mods & platform::kModCtrl));

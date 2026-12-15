@@ -4310,6 +4310,30 @@ TEST(selection_outline_mask_pipeline_preserves_scene_depth) {
     renderer.shutdown();
 }
 
+TEST(view_hidden_unit_flag) {
+    // kUnitHidden: a game module keeps the unit in the world (its components, the checksum) but GameView leaves it out
+    // of the scene; clearing the flag shows it again, the state round-trips unchanged
+    Json rules = Json::parseFile(kSkirmish + "/rules.json"), map = Json::parseFile(kSkirmish + "/maps/valley.json");
+    Simulation sim(SimConfig{}, std::make_unique<game::GameCore>()); sim.setup(rules, map);
+    Entity unit;
+    sim.world().each<game::Unit>([&](Entity e, game::Unit&) { if (!unit.valid()) unit = e; });
+    CHECK(unit.valid());
+    auto drawn = [&] {
+        game::GameScene scene; game::sceneFromSim(sim, scene, 1, 0);
+        for (const auto& o : scene.objects) if (o.entity == unit) return true;
+        return false;
+    };
+    CHECK(drawn());
+    const auto shown = sim.checksum();
+    sim.world().get<game::Unit>(unit).flags |= game::kUnitHidden;
+    CHECK(!drawn());
+    CHECK(sim.world().alive(unit));
+    CHECK(sim.checksum() != shown);
+    sim.world().get<game::Unit>(unit).flags &= uint16_t(~game::kUnitHidden);
+    CHECK(drawn());
+    CHECK(sim.checksum() == shown);
+}
+
 TEST(view_entity_fx_renders_scaled_translucent) {
     // GameView applies view.entity_fx: the model matrix is scaled about the object's ground point, opacity < 1 moves
     // the object to the blended pass (back to front, still writing depth: kDrawFadeDepth) with tint.w = opacity, the team glow lands in

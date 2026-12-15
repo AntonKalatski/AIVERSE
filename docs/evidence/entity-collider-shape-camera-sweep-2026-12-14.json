@@ -1,0 +1,9 @@
+{
+  "sha": "d90ace0c123aa2b4a82dee9dd4d0f2180870ac16",
+  "argv": [
+    "$BUILD_ROOT/aiverse_collider_shape_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/entity-collider-shape-camera-sweep-2026-12-14.log.txt",
+  "sha256": "64d624f1117b0c4753ad2a2674d331ee23991c000943619c61472f0b6bafe2ea"
+}

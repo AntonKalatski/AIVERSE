@@ -7,6 +7,7 @@
 #include "engine/view/AppearanceAssetRegistry.h"
 #include "engine/view/game/GameViewTypes.h"
 #include "engine/view/game/FieldSceneLayer.h"
+#include "engine/view/game/SeasonSurface.h"
 #include "engine/view/game/ViewCanvas.h"
 #include "engine/view/game/GamePlanetCamera.h"
 #include "engine/view/game/GameSpriteShadow.h"
@@ -214,6 +215,9 @@ struct GameScene {
     // grid fields (GameFieldView): definitions (with map overrides) and the layers to draw (read only, valid this frame)
     const std::vector<GridFieldDef>* fieldDefs = nullptr;
     std::vector<FieldSceneLayer> fields;
+    // PHYSIS snow and ice (terrain.cover "level": "physis") and the NEREID map water rise (metres) of this frame
+    SeasonSurface seasonSurface;
+    float waterRise = 0;
     // drag-to-send arrows (Mushroom-Wars input) and box selection are drawn by the client
     bool gameplayOverlays=true; // authoring Scene opts out; native game hosts retain module HUD
     // LIQUA particle liquids of this frame (sceneFromSim; null = the world has no LiquaVolume). GameLiquids.h
@@ -1291,6 +1295,7 @@ private:
     Indirect<world::NereidWaterScene> nereidLegacy_;   // map water cells drawn by NEREID (GameWaterNereid.h)
     std::string nereidLegacySignature_;
     void drawNereidLegacyWater(render::Renderer3D& r,bool terrainReady);
+    void applySeasonPresentation(const GameScene& s,const MapGrid& grid);
     bool hasTerrain_ = false;
     std::vector<ViewEvent> events_;
     std::vector<ViewEffect> effects_;

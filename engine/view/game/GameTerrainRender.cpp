@@ -53,7 +53,7 @@ struct Hasher {
     void add(uint64_t v) { for (int i = 0; i < 8; ++i) { h ^= (v >> (i * 8)) & 0xff; h *= 1099511628211ull; } }
 };
 
-struct TU0 { float lod[4], mode[4], scale[4], cliff[4], fog[4], tint[4][4], cliffTint[4], fogColor[4], fogGrid[4], detail[4], rock[4], blend[4], pbr[4];
+struct TU0 { float lod[4], mode[4], scale[4], cliff[4], fog[4], tint[4][4], cliffTint[4], fogColor[4], fogGrid[4], detail[4], rock[4], blend[4], pbr[4], cover[4], coverColor[4], iceColor[4], coverLevel[4], coverBand[4];
              view::FogStyleGpu fogStyle; };   // engine/view/FogStyle.h
 
 } // namespace
@@ -1252,6 +1252,23 @@ LegacyWaterLayout mapWaterLayout(const MapGrid& g, const TerrainLook& look,
                     }
                 cells.swap(grown);
             }
+            // terrain.water.floodMax: the surface also spans the low banks a NEREID map water rise can
+            // reach, so a flood surge covers them instead of ending at the dry-level outline. At the
+            // normal level that ground stays above the surface and hides it.
+            if (look.waterLevelMax > 0) {
+                std::vector<uint8_t> in(size_t(W * H), 0);
+                for (int c : cells) in[size_t(c)] = 1;
+                std::vector<int> open = cells;
+                while (!open.empty()) {
+                    const int c = open.back(); open.pop_back();
+                    for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                        const int nx = c % W + dx, ny = c / W + dy;
+                        if (!g.inside(nx, ny) || in[size_t(ny * W + nx)]) continue;
+                        if (groundAt(float(nx) + 0.5f, float(ny) + 0.5f) >= b.level + look.waterLevelMax) continue;
+                        in[size_t(ny * W + nx)] = 1; cells.push_back(ny * W + nx); open.push_back(ny * W + nx);
+                    }
+                }
+            }
             std::sort(cells.begin(), cells.end());
             b.cells = std::move(cells);
             out.bodies.push_back(std::move(b));
@@ -1317,6 +1334,11 @@ void TerrainRenderer::buildWater(gfx::Device& dev, const MapGrid& g, bool flatDi
     }
     const LegacyWaterLayout layout = legacyWaterLayout(g, flatDig);
     const bool nextWaterSheet = layout.sheet;
+    waterTop_ = layout.sheetY;   // ice default (terrain.cover.ice.top): the lowest drawn water level
+    if (!layout.sheet && !layout.bodies.empty()) {
+        waterTop_ = layout.bodies.front().level;
+        for (const auto& b : layout.bodies) waterTop_ = std::min(waterTop_, b.level);
+    }
     nereidWater_.reset();
     nereidWaterStatus_.clear();
     if (waterRenderer() == TerrainLook::WaterRenderer::Nereid) {
@@ -1448,6 +1470,121 @@ void TerrainRenderer::updateCellTextures(gfx::Device& dev, const MapGrid& g, boo
     dev.updateTexture(splatTex_, 0, 0, W, H, splatPx_.data(), W * 4);
 }
 
+// Season cover (terrain.cover): one byte per map cell for tex3.a - bits 0..6 the amount (0..127), bit 7
+// set on water cells (drawn as ice) - from the grid fields the look names.
+namespace {
+struct CoverSources { const FieldSceneLayer* snow = nullptr; const FieldSceneLayer* ice = nullptr; };
+CoverSources coverSources(const TerrainLook::Cover& C, const std::vector<GridFieldDef>& defs,
+                          const std::vector<FieldSceneLayer>& fields) {
+    CoverSources out;
+    for (const auto& L : fields) {
+        if (L.field < 0 || size_t(L.field) >= defs.size() || !L.v || L.w <= 0 || L.h <= 0) continue;
+        const std::string& id = defs[size_t(L.field)].id;
+        if (!C.field.empty() && id == C.field) out.snow = &L;
+        if (!C.iceField.empty() && id == C.iceField) out.ice = &L;
+    }
+    return out;
+}
+} // namespace
+
+float SeasonSurface::mean(const std::vector<float>& v) const {
+    if (empty() || v.size() != snowpack.size()) return 0.0f;
+    double sum = 0;
+    for (float x : v) sum += std::isfinite(x) ? double(x) : 0.0;
+    return float(sum / double(v.size()));
+}
+
+float SeasonSurface::at(const std::vector<float>& v, float x, float z) const {
+    if (empty() || v.size() != snowpack.size() || !(cellSize > 0)) return 0.0f;
+    // cell centres sit at x0 + (i + 0.5) x cellSize
+    const float u = std::clamp((x - x0) / cellSize - 0.5f, 0.0f, float(width - 1));
+    const float w = std::clamp((z - z0) / cellSize - 0.5f, 0.0f, float(height - 1));
+    const int i0 = int(u), j0 = int(w), i1 = std::min(i0 + 1, width - 1), j1 = std::min(j0 + 1, height - 1);
+    const float fu = u - float(i0), fw = w - float(j0);
+    const auto c = [&](int i, int j) { const float f = v[size_t(j) * size_t(width) + size_t(i)]; return std::isfinite(f) ? f : 0.0f; };
+    return (c(i0, j0) * (1 - fu) + c(i1, j0) * fu) * (1 - fw) + (c(i0, j1) * (1 - fu) + c(i1, j1) * fu) * fw;
+}
+
+namespace {
+// threshold byte of the PHYSIS mode: t' = threshold - (level - mean) over 2 x range, 1..127; 0 = never covered
+inline int physisThresholdByte(float amount, float range, float deviation) {
+    if (amount <= 0.0f) return 0;
+    const float t = std::clamp(amount * range - deviation, 0.0f, 2.0f * range);
+    return 1 + int(t / (2.0f * range) * 126.0f + 0.5f);
+}
+} // namespace
+
+std::vector<uint8_t> composeSeasonCover(const TerrainLook::Cover& C, const MapGrid& g,
+                                        const std::vector<GridFieldDef>& defs,
+                                        const std::vector<FieldSceneLayer>& fields,
+                                        const SeasonSurface& surface) {
+    const size_t count = size_t(std::max(g.w, 0)) * size_t(std::max(g.h, 0));
+    if (!C.on() || !count || g.flags.size() < count) return {};
+    const CoverSources src = coverSources(C, defs, fields);
+    std::vector<uint8_t> out(count, 0);
+    // amount 0..1 of a field cell: raw / max (bounded fields), else raw / 1 (fixed) or / 100 (int)
+    const auto amount = [&](const FieldSceneLayer* L, int x, int y) -> float {
+        if (!L) return 0.0f;
+        const GridFieldDef& d = defs[size_t(L->field)];
+        const int res = std::max(1, L->res);
+        const int fx = std::min(x / res, L->w - 1), fy = std::min(y / res, L->h - 1);
+        const double raw = double(L->v[size_t(fy) * size_t(L->w) + size_t(fx)]);
+        const double hi = d.max != INT32_MAX && d.max > 0 ? double(d.max) : (d.fixed ? 65536.0 : 100.0);
+        const float a = float(raw / hi);
+        return std::isfinite(a) ? std::clamp(a, 0.0f, 1.0f) : 0.0f;
+    };
+    const float meanSnow = surface.meanSnow(), meanIce = surface.meanIce();
+    for (int y = 0; y < g.h; ++y)
+        for (int x = 0; x < g.w; ++x) {
+            const size_t i = size_t(y) * size_t(g.w) + size_t(x);
+            const bool water = (g.flags[i] & kCellWater) != 0;
+            const float a = amount(water ? src.ice : src.snow, x, y);
+            int b;
+            if (water ? C.icePhysis : C.physis) {
+                const float cx = float(x) + 0.5f, cz = float(y) + 0.5f;
+                const float deviation = surface.empty() ? 0.0f
+                    : water ? surface.iceAt(cx, cz) - meanIce : surface.snowAt(cx, cz) - meanSnow;
+                b = physisThresholdByte(a, water ? C.iceRange : C.range, deviation);
+            } else {
+                b = int(a * 127.0f + 0.5f);   // amount mode
+            }
+            out[i] = uint8_t(b | (water ? 128 : 0));
+        }
+    return out;
+}
+
+// Recomposed only when a field's presentation version, the map size, the map build or the PHYSIS pattern change.
+void TerrainRenderer::setSeasonCover(const MapGrid& g, const std::vector<GridFieldDef>* defs,
+                                     const std::vector<FieldSceneLayer>& fields, const SeasonSurface& surface) {
+    const auto& C = look_.cover;
+    coverLevel_[0] = C.physis ? surface.meanSnow() : 0.0f;
+    coverLevel_[1] = C.icePhysis ? surface.meanIce() : 0.0f;
+    if (!C.on() || !defs) { coverPx_.clear(); coverSignature_ = 0; return; }
+    const CoverSources src = coverSources(C, *defs, fields);
+    uint64_t sig = 1469598103934665603ull;
+    const auto mix = [&](uint64_t v) { sig = (sig ^ v) * 1099511628211ull; };
+    mix(uint64_t(g.w)); mix(uint64_t(g.h)); mix(globalHash_);
+    for (const FieldSceneLayer* L : {src.snow, src.ice}) {
+        mix(L ? uint64_t(L->version) + 1 : 0);
+        mix(L ? uint64_t(reinterpret_cast<uintptr_t>(L->v)) : 0);
+    }
+    // the PHYSIS pattern: each cell's deviation from the mean in steps of the threshold encoding; an even
+    // grid hashes to zeros whatever its level, so a uniform season never recomposes
+    if ((C.physis || C.icePhysis) && !surface.empty()) {
+        mix(uint64_t(surface.width)); mix(uint64_t(surface.height));
+        mix(uint64_t(int64_t(std::lround(double(surface.x0) * 16.0)))); mix(uint64_t(int64_t(std::lround(double(surface.z0) * 16.0))));
+        mix(uint64_t(int64_t(std::lround(double(surface.cellSize) * 16.0))));
+        const auto pattern = [&](const std::vector<float>& v, float mean, float range) {
+            for (float f : v) mix(uint64_t(int64_t(std::lround(double((std::isfinite(f) ? f : 0.0f) - mean) * 63.0 / double(range)))));
+        };
+        if (C.physis) pattern(surface.snowpack, coverLevel_[0], C.range);
+        if (C.icePhysis) pattern(surface.ice, coverLevel_[1], C.iceRange);
+    }
+    if (sig == coverSignature_ && !coverPx_.empty()) return;
+    coverSignature_ = sig;
+    coverPx_ = composeSeasonCover(C, g, *defs, fields, surface);
+}
+
 // Resource fields and creep: compared against the last upload, a band of rows per call (the whole
 // map when `all`), only changed rows are uploaded.
 void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all) {
@@ -1460,7 +1597,7 @@ void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all
         bool changed = false;
         for (int x = 0; x < W; ++x) {
             size_t i = size_t(y * W + x);
-            uint8_t px[4] = {0, 0, 0, 255};
+            uint8_t px[4] = {0, 0, 0, i < coverPx_.size() ? coverPx_[i] : uint8_t(0)};
             if (g.fieldRes[i] >= 0 && g.fieldAmt[i] > Real{}) {
                 float k = std::min(1.0f, float(g.fieldAmt[i].toDouble()) / 60.0f) * (0.55f + noiseOf(x, y) * 0.25f);
                 px[0] = uint8_t(std::clamp(k * 255.0f + 0.5f, 1.0f, 255.0f));
@@ -1663,7 +1800,7 @@ std::shared_ptr<TerrainRenderer::PreparedFrame> TerrainRenderer::prepareFrame(
         const int y=(dynRow_+row)%H;
         for(int x=0;x<W;++x) {
             const size_t i=size_t(y)*size_t(W)+size_t(x);
-            uint8_t px[4]={0,0,0,255};
+            uint8_t px[4]={0,0,0,i<coverPx_.size()?coverPx_[i]:uint8_t(0)};
             if(g.fieldRes[i]>=0 && g.fieldAmt[i] > Real{}) {
                 const float k=std::min(1.0f,float(g.fieldAmt[i].toDouble())/60.0f)*
                     (0.55f+noiseOf(x,y)*0.25f);
@@ -2463,6 +2600,15 @@ void TerrainRenderer::drawInternal(Renderer3D& r,const MapGrid& g,
     u.pbr[3]=look_.packedPbr ? 1.0f:0.0f;
     u.lod[2] = float(mapW_); u.lod[3] = float(mapH_);
     u.mode[0] = 0.05f;
+    if (look_.cover.on() && coverPx_.size() == size_t(mapW_) * size_t(mapH_)) {   // season cover (tex3.a)
+        const auto& C = look_.cover;
+        u.cover[0] = 1; u.cover[1] = C.lift; u.cover[2] = (C.iceTopSet ? C.iceTop : waterTop_ + 0.034f) + waterLift_; u.cover[3] = C.slope;
+        u.coverColor[0] = C.color.x; u.coverColor[1] = C.color.y; u.coverColor[2] = C.color.z; u.coverColor[3] = C.specular;
+        u.iceColor[0] = C.iceColor.x; u.iceColor[1] = C.iceColor.y; u.iceColor[2] = C.iceColor.z; u.iceColor[3] = C.iceSpecular;
+        u.coverLevel[0] = coverLevel_[0]; u.coverLevel[1] = coverLevel_[1];
+        u.coverLevel[2] = C.physis ? 2.0f * C.range : 0.0f; u.coverLevel[3] = C.icePhysis ? 2.0f * C.iceRange : 0.0f;
+        u.coverBand[0] = C.band[0]; u.coverBand[1] = C.band[1]; u.coverBand[2] = C.iceBand[0]; u.coverBand[3] = C.iceBand[1];
+    }
     u.mode[1] = effectiveTier >= 1 && look_.materials() ? 1.0f : 0.0f;
     u.mode[2] = effectiveTier >= 2 ? 1.0f : 0.0f;
     u.mode[3] = fog ? 1.0f : 0.0f;
@@ -2605,7 +2751,7 @@ void TerrainRenderer::drawInternal(Renderer3D& r,const MapGrid& g,
     // Water was already captured as a model/mesh packet in the primary
     // view; avoid duplicating it when the secondary terrain path runs.
     if (look_.render && mapSurfaceEnabled_ && !preparedOnly && hasWater_ && water_.indexCount)
-        r.drawMeshSnapshot(water_,mat4{},look_.waterColor,kDrawNoCastShadow,0.9f);
+        r.drawMeshSnapshot(water_,mat4::translate({0,waterLift_,0}),look_.waterColor,kDrawNoCastShadow,0.9f);
     // AIVERSE_TERRAIN_STATS=1: chunks / triangles / frame time every 60 frames (stderr; perf checks on big maps)
     static const bool printStats = std::getenv("AIVERSE_TERRAIN_STATS") != nullptr;
     if (printStats && !preparedOnly) {
@@ -2668,7 +2814,7 @@ void TerrainRenderer::updateHeightField(gfx::Device& dev, const MapGrid& g) {
 
 void TerrainRenderer::drawWater(render::Renderer3D& r) {
     if (look_.render && mapSurfaceEnabled_ && hasWater_ && water_.indexCount)
-        r.drawMeshSnapshot(water_, render::mat4{}, look_.waterColor, render::kDrawNoCastShadow, .9f);
+        r.drawMeshSnapshot(water_, render::mat4::translate({0, waterLift_, 0}), look_.waterColor, render::kDrawNoCastShadow, .9f);
 }
 
 } // namespace aiverse::game

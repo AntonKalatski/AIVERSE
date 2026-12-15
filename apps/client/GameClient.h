@@ -548,6 +548,14 @@ private:
                       const std::vector<std::string>& actions);   // true: consumed
     void directControlFrame(double dt);    // input -> kCmdDirectControl / kCmdDirectControlAbility
     void directControlCamera(double dt);   // after the scene is built (interpolated hero position)
+    // ECS view camera (game.json "lens": {"screen": true}, cameras.json): a camera entity with an output to the
+    // screen drives the main view through its rig (e.g. Shoulder + CameraShoulderComponent = third-person view).
+    // The client binds a rig without a target to the local hero. ClientViewCamera.cpp.
+    struct ViewCameraState;
+    std::shared_ptr<ViewCameraState> viewCamera_;
+    void viewCameraLoad();
+    bool viewCameraFrame(double dt);   // true: cam_ comes from the ECS camera this frame
+    void viewCameraLook(float dx, float dy);   // InputFlow camera orbit (pixels) for the camera rig
     void directControlDraw();              // screen canvas: sticks and buttons
     void directControlPresent(double dt, float alpha);   // after sceneFromSim: local hero prediction + rollback smoothing
     bool directControlPaused() const;      // single player: the escape preview pauses the match (rules directControl.escape.pause)

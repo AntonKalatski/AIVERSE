@@ -267,6 +267,10 @@ public:
     }
     // 0 disables distance culling. Uses horizontal source bounds (not
     // a camera frustum); infinite oceans are always eligible.
+    // Presentation-only vertical offset of every drawn surface (metres): a game's tide or flood
+    // surge (terrain.water.levelVar). Not simulation state; queries keep the authored surfaceY.
+    void setPresentationLift(float metres) {presentationLift_=std::isfinite(metres)?std::clamp(metres,-50.0f,50.0f):0.0f;}
+    float presentationLift() const {return presentationLift_;}
     void setVisibilityRange(float metres) {
         if(!std::isfinite(metres)||metres<0 || metres>1000000)
             throw std::invalid_argument("nereid.scene: invalid visibility range");
@@ -735,7 +739,7 @@ public:
                 slot.flow->binding(worldOriginX,worldOriginZ):render::NereidFlowBinding{};
             const auto transform=render::mat4::translate({
                 float(basis.originX+offsetX-worldOriginX),
-                float(basis.originY-worldOriginY),
+                float(basis.originY-worldOriginY)+presentationLift_,
                 float(basis.originZ+offsetZ-worldOriginZ)});
             // A resident, matching flow texture already resolves current
             // and whitewater per fragment. Do not repeat fixed-point field
@@ -871,6 +875,7 @@ private:
     uint32_t maxUploadsPerFrame_=2;
     size_t maxEstimatedUploadBytes_=8u*1024u*1024u;
     float visibilityRange_=0;
+    float presentationLift_=0;
     size_t nextUpload_=0;
     NereidSceneStats stats_{};
     mutable NereidSceneDrawStats drawStats_{};

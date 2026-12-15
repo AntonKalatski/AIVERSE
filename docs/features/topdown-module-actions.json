@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "id": "topdown-module-actions",
+  "owner": "game",
+  "changed_paths": [
+    "engine/view/game/DirectControls.h",
+    "engine/view/game/DirectControls.cpp",
+    "apps/client/ClientDirectControl.cpp",
+    "tests/tests_direct_control.inc",
+    "docs/direct-control.md",
+    "apps/client/GameClientInput.cpp",
+    "docs/scripting.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "game.json topDown.moduleActions maps project InputFlow actions to native module commands (type 32768..65535, param); the client issues them when the action triggers in Units.DirectControl. View script ui.on(\"keydown\") also runs while the match is paused (args.screen \"playing\"/\"paused\"), so a script panel that pauses the game closes on its own key.",
+      "evidence": [
+        "engine/view/game/DirectControls.cpp",
+        "apps/client/ClientDirectControl.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Keys resolve through InputFlow only (project actions.json); the command goes through the normal command stream to NativeModule::command, so it is deterministic, recorded and replayed. No second resolver.",
+      "evidence": [
+        "apps/client/ClientDirectControl.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "DirectControlControlConfig::ModuleAction / moduleActions; consumer side is the existing NativeModule::command.",
+      "evidence": [
+        "engine/view/game/DirectControls.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Config only; issued commands are in the command log like all commands.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "One action-name lookup per module action per input event; no profile captured.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (Emscripten 6.0.13) verified in the consumer project; desktop / mobile not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "engine/view/game/DirectControls.h"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "No in-repo example; the consumer project chromealex/AIVERSE-Demo-Bear (taiga_core, keys E F H B G V M J X N) uses it.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "direct_control_module_actions_parse_and_reject_out_of_range (aiverse_tests); web smoke of the consumer project: E, F, J reached the module command handler.",
+      "evidence": [
+        "tests/tests_direct_control.inc"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/topdown-module-actions-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/topdown-module-actions-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/direct-control.md, Keys for native modules.",
+      "evidence": [
+        "docs/direct-control.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Not merged.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/topdown-module-actions-2026-12-14.json"
+  ]
+}

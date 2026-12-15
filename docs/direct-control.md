@@ -198,7 +198,22 @@ sticks and keys stay screen-relative). `"projection": "ortho"` draws orthographi
 (`"perspective"` forces perspective; absent: whatever the game's camera has). Test:
 `topdown_camera_fov_far_yaw_ortho_and_map_override`.
 
-**Presets.** `topDown.camera` and the map's block may start from a preset: `{"preset": "follow-speed", "margin": 4}`
+**Third-person view.** A hero steered like a character (forward / turn) with the camera behind it does not use
+`topDown.camera`: the main view comes from an ECS camera entity with a Shoulder rig and `CameraShoulderComponent`
+(game.json `"lens": {"screen": true}` + `cameras.json`, see [camera-behaviors.md](camera-behaviors.md#ecs-screen-camera)).
+Such games set `topDown.stick` to `"screen"`: the sim then gets the stick in screen axes (as if the camera yaw were 0;
+up = `moveAngle` 32768) and a native module reads it as forward / turn and moves the hero itself.
+
+**Keys for native modules** (`topDown.moduleActions`). A game whose actions a native module implements (interact,
+build, open a journal) binds them as project InputFlow actions in `input/actions.json` (context
+`Units.DirectControl`, trigger `pressed`) and maps each to a module command:
+`"moduleActions": [{"action": "TaigaInteract", "command": 32768, "param": 1}]`. When the action triggers (and no UI
+widget or text field has the input) the client sends `Command{type = command, param}` for the player;
+`NativeModule::command` receives it on its tick like any other command, so it is recorded, replayed and identical on
+every peer. `command` must be in the module range 32768..65535 (other entries are ignored) and match the module's
+`rules.json` `command`. Test: `direct_control_module_actions_parse_and_reject_out_of_range`.
+
+: `{"preset": "follow-speed", "margin": 4}`
 (list: [camera-behaviors.md](camera-behaviors.md)).
 
 **Per-map camera.** A map's top-level `"camera"` block overrides `topDown.camera` key by key for that map

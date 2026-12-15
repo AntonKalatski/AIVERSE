@@ -82,6 +82,13 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
         return std::find(actions.begin(),actions.end(),name)!=actions.end();
     };
     const bool semantic=inputShortcuts_.system().context("Units.DirectControl")!=nullptr;
+    // game.json topDown.moduleActions: project InputFlow actions that send a native module command
+    if (!uiWants && !ui_.textInputFocused())
+        for (const auto& ma : directControl_.config().moduleActions)
+            if (triggered(ma.action)) {
+                Command c; c.type = ma.command; c.param = ma.param;
+                issue(c);
+            }
     switch (e.type) {
     case EventType::FocusLost:   // held buttons cancel; the escape preview stops (Drone Fall: losing focus stops it)
         directControl_.cancelAll(); directControl_.escape().cancel(); tdMouseHeld_ = tdFireHeld_ = false;

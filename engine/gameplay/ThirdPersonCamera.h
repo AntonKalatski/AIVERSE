@@ -23,18 +23,27 @@ inline bool finite(V3 a){return std::isfinite(a.x)&&std::isfinite(a.y)&&std::isf
 struct BoomProfile {
     float distance=4.5f,minDistance=0.6f,height=1.6f,shoulder=0.6f,probeRadius=0.25f;
     float minPitch=-60,maxPitch=70,pullInResponse=40,pushOutResponse=4,angleResponse=18,recenterAfter=2.5f,recenterResponse=2,fov=70;
+    // Heading follow (appended; 0 = off, the original free-look boom). > 0: the boom yaw eases toward the target's
+    // heading at this rate (1/s) every frame and look input swings an orbit offset around it instead; after
+    // recenterAfter seconds without look input the orbit eases back to 0 at recenterResponse (only while
+    // BoomInput::moving when returnWhileMoving). Third-person character games steered by forward / turn.
+    float headingResponse=0;
+    bool returnWhileMoving=false;
+    float pitch=10;   // starting pitch (degrees, positive looks down)
 };
 inline bool valid(const BoomProfile& p){
     for(float v:{p.distance,p.minDistance,p.height,p.shoulder,p.probeRadius,p.minPitch,p.maxPitch,p.pullInResponse,p.pushOutResponse,p.angleResponse,p.recenterAfter,p.recenterResponse,p.fov})
         if(!std::isfinite(v))return false;
+    if(!std::isfinite(p.headingResponse)||p.headingResponse<0||!std::isfinite(p.pitch))return false;
     return p.distance>0&&p.minDistance>0&&p.minDistance<=p.distance&&p.probeRadius>=0&&p.minPitch<p.maxPitch&&p.minPitch>=-89&&p.maxPitch<=89&&p.pullInResponse>0
         &&p.pushOutResponse>0&&p.angleResponse>0&&p.recenterAfter>=0&&p.recenterResponse>=0&&p.fov>1&&p.fov<179;
 }
 // Owner obstacle query: distance along `dir` (unit) from `origin` at which a sphere of `radius` first touches geometry,
 // or `maxDistance` when nothing is hit. Ignore the followed character itself.
 using SweepQuery=std::function<float(V3 origin,V3 dir,float maxDistance,float radius)>;
-struct BoomInput {V3 target{};float targetYaw=0,lookYaw=0,lookPitch=0,dt=0;bool swapShoulder=false;};
-struct BoomState {float yaw=0,pitch=10,distance=4.5f,idle=0,shoulderSign=1,blend=1;BoomProfile from{};bool initialized=false;};
+struct BoomInput {V3 target{};float targetYaw=0,lookYaw=0,lookPitch=0,dt=0;bool swapShoulder=false;bool moving=true;};
+// heading / orbit: heading-follow mode only (yaw = heading + orbit)
+struct BoomState {float yaw=0,pitch=10,distance=4.5f,idle=0,shoulderSign=1,blend=1;BoomProfile from{};bool initialized=false;float heading=0,orbit=0;};
 struct BoomPose {V3 eye{},pivot{},lookAt{};float distance=0,fov=70;bool occluded=false;};
 
 inline float wrapDegrees(float a){return std::remainder(a,360.0f);}
@@ -60,14 +69,25 @@ inline bool updateBoom(BoomState& state,const BoomProfile& base,const ProfileSta
     if(!valid(base)||!finite(in.target)||!std::isfinite(in.dt)||in.dt<0||in.dt>1||!std::isfinite(in.lookYaw)||!std::isfinite(in.lookPitch)||!std::isfinite(in.targetYaw))return false;
     for(auto& [id,p]:stack.entries)if(!valid(p))return false;
     auto s=state;
-    if(!s.initialized){s.yaw=in.targetYaw;s.pitch=10;s.distance=base.distance;s.from=base;s.initialized=true;}
+    const BoomProfile& p0=stack.entries.empty()?base:stack.entries.back().second;
+    if(!s.initialized){s.yaw=in.targetYaw;s.pitch=std::clamp(p0.pitch,p0.minPitch,p0.maxPitch);s.distance=base.distance;s.from=base;s.initialized=true;}
     if(stack.blendSeconds>0)s.blend=std::min(1.0f,s.blend+in.dt/stack.blendSeconds);else s.blend=1;
     auto p=effective(s,stack,base);
     if(in.swapShoulder)s.shoulderSign=-s.shoulderSign;
     bool looking=std::abs(in.lookYaw)>1e-4f||std::abs(in.lookPitch)>1e-4f;
-    s.idle=looking?0:s.idle+in.dt;
-    s.yaw=wrapDegrees(s.yaw+in.lookYaw);s.pitch=std::clamp(s.pitch+in.lookPitch,p.minPitch,p.maxPitch);
-    if(!looking&&s.idle>=p.recenterAfter&&p.recenterResponse>0){float t=1-std::exp(-p.recenterResponse*in.dt);s.yaw=wrapDegrees(s.yaw+wrapDegrees(in.targetYaw-s.yaw)*t);}
+    s.idle=looking?0:s.idle+(p.returnWhileMoving&&!in.moving?0:in.dt);   // the return delay only runs while moving there
+    if(p.headingResponse>0){   // heading follow: the boom trails the heading, look input orbits around it
+        if(!state.initialized){s.heading=in.targetYaw;s.orbit=0;}
+        s.heading=wrapDegrees(s.heading+wrapDegrees(in.targetYaw-s.heading)*(1-std::exp(-p.headingResponse*in.dt)));
+        s.orbit=wrapDegrees(s.orbit+in.lookYaw);
+        if(!looking&&s.idle>=p.recenterAfter&&p.recenterResponse>0&&(in.moving||!p.returnWhileMoving))
+            s.orbit*=std::exp(-p.recenterResponse*in.dt);
+        s.yaw=wrapDegrees(s.heading+s.orbit);
+    } else {
+        s.yaw=wrapDegrees(s.yaw+in.lookYaw);
+        if(!looking&&s.idle>=p.recenterAfter&&p.recenterResponse>0){float t=1-std::exp(-p.recenterResponse*in.dt);s.yaw=wrapDegrees(s.yaw+wrapDegrees(in.targetYaw-s.yaw)*t);}
+    }
+    s.pitch=std::clamp(s.pitch+in.lookPitch,p.minPitch,p.maxPitch);
     V3 pivot=in.target+V3{0,p.height,0};
     V3 fwd=forwardFrom(s.yaw,s.pitch);float yr=s.yaw*3.14159265f/180;V3 right{std::cos(yr),0,-std::sin(yr)};
     V3 shoulderPoint=pivot+right*(p.shoulder*s.shoulderSign);

@@ -1,0 +1,9 @@
+{
+  "sha": "1cf0ad151d2796a5ed6086df43669149af6f9337",
+  "argv": [
+    "$BUILD_ROOT/aiverse_collider_shape_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/entity-collider-shape-2026-12-14.log.txt",
+  "sha256": "520d1a7d0664fef3fc390647be286b65cd9e8dff2ce94faaf80273bedc5d610d"
+}

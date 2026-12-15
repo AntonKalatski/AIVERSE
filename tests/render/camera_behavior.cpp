@@ -181,6 +181,50 @@ int main() {
         check(loaded.mode==CameraRigMode::Shoulder && loaded.offset.x==r.offset.x &&
               loaded.distance==r.distance,"shoulder mode, side and distance persist");
     }
+    // Third-person view: Shoulder rig + CameraShoulderComponent heading follow, orbit, return while moving,
+    // a target resolved from another world, JSON round trip
+    {
+        World w;
+        auto cam = w.create();
+        w.add<WorldTransform>(cam, hierarchy_detail::root({}));
+        w.add<CameraComponent>(cam, CameraComponent{});
+        CameraRigComponent tr; tr.mode = CameraRigMode::Shoulder; tr.offset = {0_fx, Real::fromRatio(86,100), 0_fx};
+        tr.distance = 5_fx; tr.target = Entity::fromPacked(77);
+        w.add<CameraRigComponent>(cam, tr);
+        CameraShoulderComponent sh;
+        std::string serr;
+        check(cameraShoulderFromJson(Json::parse(R"({"headingResponse": 9, "orbitSensitivity": 0.5, "recenterAfter": 1,
+            "recenterResponse": 4, "returnWhileMoving": true, "pitch": 14})"), sh, &serr), "shoulder block");
+        w.add<CameraShoulderComponent>(cam, sh);
+        float heading = 0;   // radians, forward = (sin, cos)
+        render::CameraRigEvaluator rigs;
+        rigs.targetResolver = [&](Entity e, render::float3& pos, render::float3& fwd) {
+            if (e.packed() != 77) return false;
+            pos = {10, 2, 5}; fwd = {std::sin(heading), 0, std::cos(heading)}; return true;
+        };
+        render::EcsCameraView v;
+        auto step = [&](int frames) { bool ok = true; for (int i = 0; i < frames; ++i) { ok = render::resolveEcsCamera(w, cam, v) && rigs.apply(w, v, 0, 1.f / 60) && ok; } return ok; };
+        check(step(1), "third-person camera");
+        check(v.camera.eye().z < 5 - 4.f && std::abs(v.camera.eye().x - 10) < .05f, "starts behind the heading");
+        check(v.camera.eye().y > 2.86f, "above the pivot (pitch)");
+        heading = 1.5707963f;   // turn to +X: the camera trails behind it
+        check(step(60), "heading follow");
+        check(v.camera.eye().x < 10 - 4.f, "trails the new heading");
+        rigs.shoulderLookX = 180;   // 90 degrees of orbit
+        check(step(1), "orbit");
+        const float orbited = v.camera.eye().x;
+        check(orbited > 10 - 4.f, "orbit swings the camera off the back");
+        rigs.shoulderMoving = false;
+        check(step(120), "standing");
+        check(std::abs(v.camera.eye().x - orbited) < .3f, "no return while standing");
+        rigs.shoulderMoving = true;
+        check(step(240), "moving");
+        check(v.camera.eye().x < 10 - 4.f, "returns behind once moving");
+        const Json saved = cameraShoulderJson(sh);
+        CameraShoulderComponent back;
+        check(cameraShoulderFromJson(saved, back) && back == sh, "shoulder block round trip");
+        check(!cameraShoulderFromJson(Json::parse(R"({"minPitch": 50, "maxPitch": 10})"), back), "invalid shoulder rejected");
+    }
     // ECS follow body: a Follow rig with CameraFollowComponent frames its target like the game follow camera
     {
         World w;

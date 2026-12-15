@@ -230,7 +230,7 @@ only the declared hooks, for the listed modules in rules.json order, so a game w
 | `kHookDeath` | `unitDied(game, sim, state, unit, owner, pos, silent)` | in the death system while the unit still exists (`silent`: removed without death effects) |
 | `kHookAssault` | `assault(game, sim, state, structure, attacker, defender, attackerLost, defenderLost)` | a unit hit an enemy garrison: units lost on both sides |
 | `kHookDefeat` | `allowDefeat(game, sim, state, player)` | match modes and the Lua `defeat` call: `false` keeps the player in the match |
-| `kHookScene` | `sceneBodies(game, sim, state, out)` | when the view builds the scene: extra bodies drawn as unit types (`type`, `pos`, `facing`, `moving`). Presentation only: it must not change anything |
+| `kHookScene` | `sceneBodies(game, sim, state, out)` | when the view builds the scene: extra bodies drawn as unit types (`type`, `pos`, `facing`, `moving`; with `posed`: absolute height `pos.y` when `hasY`, tilt `rotX` / `rotZ` in degrees, `scale`, like a map entity's Transform). Presentation only: it must not change anything |
 
 The hooks run inside the deterministic step (except `kHookScene`), so the rules of `tick` apply: fixed point, `sim.rng()`,
 no hidden state. `unitSpeed`, `allowSend` and `allowDefeat` get the state read-only: they are queries and may be called
@@ -363,6 +363,22 @@ author updates it.
 Without `nativeModules`, old checksums and the save format stay the same. A different set of modules/versions/config is
 rejected when a save is loaded. As with a regular `Simulation::deserialize`, a failed load may partially change the
 simulation: load into a new instance to check.
+
+## Collision shapes of entities (ColliderShape)
+
+`engine/game/ColliderShape.h`: the ECS component `game::ColliderShape` gives one entity its own collision shape, a
+vertical circle (`radius`) or a horizontal capsule (`halfLength` along the unit direction `dir` in x/z) around its
+`Transform` position, with a `height` above it and a `layer` mask. Use it for entities whose size varies per entity
+and that a module creates at run time (a seeded forest, rubble, props); per-type `move.radius` and map `"collider"`
+circles (`Colliders.h`) cover the rest. It is data, not a solver: `nearestColliderGap(world, game.state(sim).hash, p,
+reach, maxExtent, layers)` and `forEachColliderNear(...)` find shapes on units through the unit hash (widened by
+`maxExtent`, the largest `colliderReach` the caller expects) and give the horizontal gap to their edge.
+`registerColliderShape(sim)` from the module's `setup` puts it into saves (idempotent). Test: `collider_shape`.
+
+Presentation probes use `sweepColliders(world, hash, origin, dir, maxDistance, radius, maxColliderReach(world), layers,
+ground)`: how far a sphere travels before it touches a shape (or the optional ground height). The game client's LENS
+Shoulder camera (`lens.screen`, `CameraShoulderComponent`) pulls its boom in with it, so trunks, rocks and logs on
+entities no longer come between the camera and the hero; a shape the probe starts in (a trunk the hero climbs) is skipped.
 
 ## Modules of a specific project
 

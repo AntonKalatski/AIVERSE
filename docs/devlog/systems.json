@@ -425,6 +425,16 @@
           "titleEn": "Studio terrain editor: height brushes, materials, vegetation, edits on pause",
           "text": "Общее ядро кистей рельефа и материалов в движке с GPU-двойником, кисть растительности и объектов (плотность, интервал, уклон, высота, поворот и масштаб, стирание), те же операции для агента через MCP и правка рельефа на паузе в MARKUP без пересборки.",
           "textEn": "One terrain and material brush kernel in the engine with a GPU twin, a vegetation and objects brush (density, spacing, slope, height, rotation and scale, erase), the same operations for agents through MCP, and terrain edits on pause in MARKUP without a rebuild."
+        },
+        {
+          "id": "terrain-season-cover",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": "4.2.0",
+          "title": "Сезонный покров рельефа: снег на земле и лёд на воде из полей карты, подъём воды по переменной",
+          "titleEn": "Seasonal terrain cover: snow on land and ice on water from grid fields, water level from a variable",
+          "text": "terrain.cover рисует снег (подъём вершин, рваные края) и лёд (ровная замёрзшая поверхность) из двух полей карты, которые пишет симуляция; в пороговом режиме поле хранит постоянный порог клетки, а сезон задаёт одна переменная. terrain.water.levelVar поднимает воду (обычная сетка и NEREID) для приливов и паводков.",
+          "textEn": "terrain.cover draws snow (lifted vertices, ragged edges) and ice (a flat frozen surface) from two grid fields the simulation writes; in threshold mode the field keeps a static per-cell threshold and one variable drives the season. terrain.water.levelVar raises the water (legacy mesh and NEREID) for tides and floods."
         }
       ],
       "taglineEn": "Procedural terrain and nature",

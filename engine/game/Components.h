@@ -223,7 +223,8 @@ enum UnitFlags : uint16_t { kUnitHold = 1, kUnitUnderConstruction = 2, kUnitDisa
                           kUnitInTransit = 64 /*between bodies (set together with kUnitInHand: off every surface)*/,
                           kUnitInCargo = 128 /*inside a transport: off the map (agent-mech)*/,
                           kUnitInfected = 256 /*killed by an infecting unit: rises as the infect type (originals)*/,
-                          kUnitFollower = 512 /*top-down squad member: follows its hero, not unit orders / AI (DirectControl.cpp)*/ };
+                          kUnitFollower = 512 /*top-down squad member: follows its hero, not unit orders / AI (DirectControl.cpp)*/,
+                          kUnitHidden = 1024 /*kept in the world with its state but not drawn (a game module hides and shows it)*/ };
 constexpr uint16_t kUnitOffMap = kUnitInHand | kUnitInCargo;
 // Mask for clearing unit flags. Clearing used to go through uint8_t masks, which also dropped kUnitInfected; that
 // stays exactly as it was (checksums), while kUnitFollower (and later high flags) survive.

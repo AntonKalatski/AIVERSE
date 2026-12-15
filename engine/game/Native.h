@@ -126,7 +126,12 @@ public:
     // kHookDefeat: false keeps a player in the match when match modes / victory scripts would defeat it.
     virtual bool allowDefeat(GameCore&, Simulation&, const NativeState&, uint8_t /*player*/) const { return true; }
     // kHookScene: extra objects for the view, drawn as unit types (presentation: must not change anything).
-    struct Body { uint16_t type = 0; Vec3 pos{}, facing{}; bool moving = false; };
+    // posed: like a map entity's AuthoredPose: absolute height y (pos.y is ignored otherwise: bodies stand on the
+    // ground), tilt about the body's own X / Z axes in degrees after its facing, per-axis scale.
+    struct Body {
+        uint16_t type = 0; Vec3 pos{}, facing{}; bool moving = false;
+        bool posed = false; bool hasY = false; float rotX = 0, rotZ = 0; float scale[3] = {1, 1, 1};
+    };
     virtual void sceneBodies(GameCore&, Simulation&, const NativeState&, std::vector<Body>&) const {}
     // Optional client-view read model, separate from privileged editor inspection.
     // Return only bounded, viewer-authorized presentation data. Never mutate

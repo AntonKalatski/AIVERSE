@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "id": "terrain-season-cover",
+  "owner": "terraweave",
+  "changed_paths": [
+    "docs/game-format.md",
+    "docs/nereid/legacy-water-migration.md",
+    "docs/physis.md",
+    "engine/physis/Physis.h",
+    "engine/physis/PhysisIntegration.h",
+    "engine/physis/PhysisProjectConfig.h",
+    "engine/view/game/GameTerrainLook.cpp",
+    "engine/view/game/GameTerrainRender.cpp",
+    "engine/view/game/GameTerrainRender.h",
+    "engine/view/game/GameTerrainShaders.h",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/GameView.h",
+    "engine/view/game/SeasonSurface.h",
+    "engine/world/NereidWaterScene.h",
+    "engine/world/nereid/NereidMapWaterLevel.h",
+    "tests/tests_view.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Implemented: TerrainLook::Cover (terrain.cover, amount mode and PHYSIS threshold mode \"level\": \"physis\"), composeSeasonCover -> tex3.a, vertex lift / ice raise and fragment cover in GLSL + MSL; PHYSIS external snow/ice authority (physis.snowIce \"external\", SurfaceAuthority, writeSnowIce) and the NEREID map water rise (lib::nereid::MapWaterLevel, terrain.water.floodMax) read in sceneFromSim. Pending the merged-tree Mac quick gate and a real GPU capture.",
+      "evidence": [
+        "engine/view/game/GameTerrainRender.cpp",
+        "engine/view/game/GameTerrainShaders.h",
+        "engine/physis/Physis.h",
+        "engine/world/nereid/NereidMapWaterLevel.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Owners per the user (2026-12-14): snow and ice are PHYSIS state (Surface.snowpack / Surface.ice; a game with a scripted calendar takes them over with snowIce external, one writer per field), the map water rise is NEREID state (MapWaterLevel, one writer per world). The view only reads them plus a static per-cell threshold grid field; it writes no simulation state, map cells or checksum. No new sampler (alpha of the existing dynamic texture). Genre-neutral. Not yet reviewed by the terraweave / physis / nereid owners.",
+      "evidence": [
+        "docs/game-format.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Data: game.json terrain.cover (level physis) and terrain.water.floodMax, map physis.snowIce. C++: physis::writeSnowIce (grid / cell), physis::externalSnowIce, lib::nereid::setMapWaterRise / mapWaterRise; view: composeSeasonCover, TerrainRenderer::setSeasonCover / setWaterLift, SeasonSurface.",
+      "evidence": [
+        "engine/view/game/GameTerrainRender.h",
+        "engine/physis/Physis.h",
+        "engine/world/nereid/NereidMapWaterLevel.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "No skill text yet; the terrain / world skills should mention terrain.cover. Pending.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Authoring goes through the existing rules/game.json and field MCP operations (field_paint, rules_merge); no dedicated MCP tool added. Pending review whether one is required.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "No Studio panel yet (keys edited in game.json). Pending.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No ECS component is added; the cover is terrain presentation of grid fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Snow/ice written by writeSnowIce are ordinary saved PHYSIS Surface components; SurfaceAuthority is set from the map by install() on every load; MapWaterLevel is derived state the writer rewrites every tick (its cause is saved by the writer). Covered by the game_season_cover unit test (writes survive PHYSIS ticks); no save round-trip test of its own.",
+      "evidence": [
+        "tests/tests_view.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Per frame: one 4-texel fetch loop per terrain vertex when enabled, bytes recomposed only when a field version changes (W x H loop). No measurement recorded yet.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "GLSL ES 3.0 vertex and fragment shaders of every tier / detail / dynamic-GI variant validate with glslangValidator on Linux. MSL written alongside but NOT compiled (no Mac here). WebGL run pending in the Тайга web build.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "engine/view/game/GameTerrainRender.cpp"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "The simulation side (writeSnowIce, the snowIce install option, setMapWaterRise) is header-only and runs in headless hosts; game_season_cover section 4 runs it without a device (Linux Release, aiverse_tests game_season_cover: 41 checks, 0 failed).",
+      "evidence": [
+        "tests/tests_view.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "First consumer: the Тайга project (AIVERSE-Demo-Bear, taiga/game.json terrain.cover with snow_line / ice_edge fields). No engine template yet.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_tests game_season_cover: 27 checks passed locally (Linux, Release); terrain/fog/water/field filters and game_water_nereid_test also passed. No evidence report recorded yet (tools/agents/evidence.py).",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Initial handoff docs/agent-handoffs/terrain-season-cover-initial.md; stage handoff pending.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-season-cover-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-format.md § Season cover and the water.levelVar / levelMax row.",
+      "evidence": [
+        "docs/game-format.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Visible feature: real captures and a web demo required before main. Pending.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

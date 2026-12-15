@@ -287,6 +287,7 @@ void GameClient::initStep(gfx::Device& dev, int step) {
                     lensError.empty()?"camera asset unavailable":lensError.c_str());
             }
         }
+        viewCameraLoad();   // ECS screen camera (game.json "lens": {"screen": true})
         break;
     case 2:
         view_->setGpuDeviceLease(gpuDeviceLease_);
@@ -1578,7 +1579,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
         scene_->moveMarkers.clear();
         for (auto& [p, until] : markers_) if (until > time_) scene_->moveMarkers.push_back(p);
         markers_.erase(std::remove_if(markers_.begin(), markers_.end(), [&](auto& m) { return m.second < time_; }), markers_.end());
-        if (screen_ == Screen::Playing) { directControlPresent(dt, alpha); directControlCamera(dt); }
+        if (screen_ == Screen::Playing) { directControlPresent(dt, alpha); directControlCamera(dt); viewCameraFrame(dt); }
     }
 
     g_stages.lap(1);   // scene
