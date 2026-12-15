@@ -212,7 +212,7 @@ TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     runBots(*sim, 60);
     CHECK(!raidPlayers(*sim).empty() && raidPlayers(*sim)[0]->status == uint8_t(game::RaidStatus::Extracted));
     // it walked (stick input), not teleported: the hero's pilot saw kCmdDirectControl commands
-    CHECK(td->store(*sim)->pilots[1].inputTick > 0);
+    CHECK(game::sideOf<game::DirectControlPilot>(sim->world(), 1).inputTick > 0);
 }
 
 // Defend objectives: units of a type (own / allied) must survive. Losing them fails the raid ("failed", receipt

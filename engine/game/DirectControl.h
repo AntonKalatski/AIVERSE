@@ -19,6 +19,7 @@
 #include "../core/Fixed.h"
 #include "../data/Json.h"
 #include "../net/HeroInput.h"
+#include "GameState.h"   // sideOf / allSides over the pilots (ECS-only E1.7)
 
 namespace aiverse { class Simulation; class Hasher; class Archive; struct Command; }
 
@@ -130,7 +131,7 @@ struct DirectControlPilot {
 struct DirectControlCast { int index = -1; Entity target = kNullEntity; Vec3 point{}; bool havePoint = false; bool haveDir = false; int32_t angle = 0; int32_t distance = 0; };
 
 struct DirectControlStore {
-    std::vector<DirectControlPilot> pilots;     // by player slot (0 unused)
+    uint8_t active = 1;   // pilots: DirectControlPilot components on the seat entities (ECS-only E1.7), sideOf / allSides
 };
 
 class DirectControl {

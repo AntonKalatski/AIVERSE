@@ -155,7 +155,7 @@ public:
     bool seat(size_t i, Entity car, vs::VehicleDrive& c) override {
         auto* td = d_.m_->directControl()->store(sim_);
         const uint8_t player = uint8_t(std::min<size_t>(i + 1, 255));
-        const Entity hero = td && player < td->pilots.size() ? td->pilots[player].hero : kNullEntity;
+        const Entity hero = td && player < sideCount<DirectControlPilot>(w_) ? sideOf<DirectControlPilot>(w_, player).hero : kNullEntity;
         const bool bot = (i < d_.race_->bots.size() && d_.race_->bots[i]) || !w_.alive(hero) || w_.get<Unit>(hero).hp <= Real{};
         if (!bot) {
             if (Entity other = vs::vehicleOf(w_, hero); other.valid()) d_.leave(sim_, other, hero, true);
@@ -429,7 +429,7 @@ void Driving::seat(Simulation& sim, Entity car, uint8_t player, Entity hero) {
     vs::seatDriver(w, car, *vs::driveOf(w, car), hero, player, sim.tick() + rules_.doorTicks);
     w.get<Unit>(hero).flags |= kUnitInCargo;   // off the map: not hit, not targeted, not drawn; it follows the car
     if (auto* c = w.tryGet<Combat>(hero)) c->target = kNullEntity;
-    if (auto* td = m_->directControl()->store(sim); td && player < td->pilots.size()) { td->pilots[player].vel = {}; td->pilots[player].target = kNullEntity; }
+    if (auto* td = m_->directControl()->store(sim); td && player < sideCount<DirectControlPilot>(sim.world())) { sideOf<DirectControlPilot>(sim.world(), player).vel = {}; sideOf<DirectControlPilot>(sim.world(), player).target = kNullEntity; }
     w.get<Transform>(hero).pos = w.get<Transform>(car).pos;
 }
 
@@ -477,8 +477,8 @@ bool Driving::policeExit(Simulation& sim, Entity hero) {
 bool Driving::command(Simulation& sim, const Command& cmd) {
     if (cmd.type != kCmdDirectControlEnter) return false;
     auto* td = active() ? m_->directControl()->store(sim) : nullptr;
-    if (!td || cmd.player == 0 || cmd.player >= td->pilots.size()) return true;
-    const Entity hero = td->pilots[cmd.player].hero;
+    if (!td || cmd.player == 0 || cmd.player >= sideCount<DirectControlPilot>(sim.world())) return true;
+    const Entity hero = sideOf<DirectControlPilot>(sim.world(), cmd.player).hero;
     if (!sim.world().alive(hero)) return true;
     if (const Entity car = vs::vehicleOf(sim.world(), hero); car.valid()) {
         if (!race_ || !race_->holds(sim.world(), car)) leave(sim, car, hero, false);
@@ -493,9 +493,9 @@ bool Driving::command(Simulation& sim, const Command& cmd) {
 // the hero's sticky top-down input through the shared screen-stick mapping (mechanics/VehicleDrive.h)
 vl::VehicleInput Driving::heroPedals(Simulation& sim, const vs::VehicleDrive& c, bool& ok) const {
     auto* td = m_->directControl()->store(sim);
-    ok = td && c.player < td->pilots.size();
+    ok = td && c.player < sideCount<DirectControlPilot>(sim.world());
     if (!ok) return {};
-    const direct_control::Input& s = td->pilots[c.player].input;
+    const direct_control::Input& s = sideOf<DirectControlPilot>(sim.world(), c.player).input;
     const vl::DriveScreenStick stick{fromQ16(s.moveAngle), Real::fromRatio(s.moveMag, direct_control::kMagMax), s.fire};
     return vs::stickPedals(rules_, stick, c.controller);
 }

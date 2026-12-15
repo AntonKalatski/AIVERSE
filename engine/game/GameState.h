@@ -142,6 +142,29 @@ template <class T, class M> bool scatterSides(World& w, std::vector<M>&& values,
     return true;
 }
 
+// Range over a dense per-side T in slot order, slot 0 (neutral) included: for (auto& x : allSides<T>(w)).
+template <class WorldT, class T>
+class AllSidesRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i) : w_(w), i_(i) {}
+        T& operator*() const { return sideOf<std::remove_const_t<T>>(*w_, i_); }
+        iterator& operator++() { ++i_; return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        WorldT* w_; size_t i_;
+    };
+    explicit AllSidesRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 0); }
+    iterator end() const { return iterator(w_, sideCount<std::remove_const_t<T>>(*w_)); }
+private:
+    WorldT* w_;
+};
+template <class T> AllSidesRange<World, T> allSides(World& w) { return AllSidesRange<World, T>(w); }
+template <class T> AllSidesRange<const World, const T> allSides(const World& w) { return AllSidesRange<const World, const T>(w); }
+
 // Sparse per-side data (ECS-only E1.4): T only on the seats it applies to (raid players, held players). sideIf<T>()
 // is the seat's T or null (slot 0 and unknown slots: null); sidesWith<T>() ranges over the seats that have T in slot order.
 template <class T> T* sideIf(World& w, size_t slot) {
@@ -199,6 +222,7 @@ using aiverse::gatherSides;
 using aiverse::scatterSides;
 using aiverse::sideIf;
 using aiverse::sidesWith;
+using aiverse::allSides;
 
 struct WaveDef {
     uint32_t tick = 0;
@@ -268,8 +292,9 @@ struct SideAbilities { std::vector<PlayerAbilityState> list; };   // [ability]
 struct SideDeck { std::vector<int> abilities; };            // rules mech.deck: player ability indices, hand = first N
 struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diplomacy: [slot] 1 = alliance asked of that side
 // PlayerEconomy, the eleven Side* components above and SideCareer, SidePrompt (Career.h, Prompts.h), RaidPlayer (Raid.h),
-// SideFogSeen (Environment.h), SideProgression (Progression.h), SideMatch (ModesData.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
-inline constexpr size_t kSideComponentCount = 18;
+// SideFogSeen (Environment.h), SideProgression (Progression.h), SideMatch (ModesData.h),
+// DirectControlPilot (DirectControl.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
+inline constexpr size_t kSideComponentCount = 19;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

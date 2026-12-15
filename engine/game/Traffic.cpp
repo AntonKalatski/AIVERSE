@@ -711,7 +711,7 @@ void Traffic::focus(Simulation& sim, std::vector<Vec2>& out) const {
     auto* ts = td && td->active() ? td->store(sim) : nullptr;
     if (!ts) return;
     World& w = sim.world();
-    for (auto& p : ts->pilots) if (p.hero.valid() && w.alive(p.hero)) out.push_back(v2(w.get<Transform>(p.hero).pos));
+    for (auto& p : allSides<DirectControlPilot>(w)) if (p.hero.valid() && w.alive(p.hero)) out.push_back(v2(w.get<Transform>(p.hero).pos));
 }
 
 namespace {

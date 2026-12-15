@@ -342,3 +342,10 @@ are one `SideMatch` component on the seat entities (ModesData.h), neutral side i
 Active when the rules have modes (`sideCount<SideMatch>` > 0; was `stats.empty()`). `ioModesState` and
 `hashModes` keep the former layouts ([slot], [rule * slots + slot], [levels entry][slot], [slot][stat]).
 `kSideComponentCount` = 18.
+
+## ECS-only migration E1.7: hero pilots are components on the seats (2026-12-15)
+`DirectControlStore::pilots` → `DirectControlPilot` component on every seat entity (neutral slot 0 in
+`NeutralSideOf<DirectControlPilot>`); `DirectControlStore` stays as the active marker. Access with
+`sideOf<DirectControlPilot>(w, slot)` / `sideCount`; dense loops over all slots with `allSides<T>(w)` (GameState.h).
+Hash and save keep the slot order. `kSideComponentCount` = 19. E1 is complete; the strategic layer
+(`Strategic::treasury_`, an object outside the World) moves to E3, trigger fired/edge to E5, Commerce to E2.

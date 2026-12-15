@@ -36,7 +36,7 @@ std::string directControlMap(const std::string& entities, bool wall = true) {
     return R"({"size":[32,16],"players":[{"name":"A","team":1},{"name":"B","team":2}],"terrain":{"rows":[)" + rows + "]},\"entities\":[" + entities + "]}";
 }
 
-game::DirectControlPilot& pilot(Simulation& sim, uint8_t p) { return mod(sim).directControl()->store(sim)->pilots[p]; }
+game::DirectControlPilot& pilot(Simulation& sim, uint8_t p) { return game::sideOf<game::DirectControlPilot>(sim.world(), p); }
 Vec3 tdPos(Simulation& sim, Entity e) { return sim.world().get<Transform>(e).pos; }
 void steer(Simulation& sim, uint8_t p, Vec3 dir, int mag = 1000, bool aim = false, Vec3 aimDir = {}) {
     game::direct_control::Input in;

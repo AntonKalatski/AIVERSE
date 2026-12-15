@@ -150,7 +150,7 @@ Server::Server(const Json& rules, const Json& map, uint64_t seed, Options option
     for (uint8_t slot : seats_) queueController(slot, SeatController::Empty, true);
     if (opt_.emptySeats) {   // nobody is in the city yet
         for (uint8_t slot : seats_) {
-            game::DirectControlPilot& pilot = td->store(*sim_)->pilots[slot];
+            game::DirectControlPilot& pilot = game::sideOf<game::DirectControlPilot>(sim_->world(), slot);
             if (sim_->world().alive(pilot.hero)) sim_->world().destroy(pilot.hero);
             pilot.hero = kNullEntity; pilot.respawnAt = 0;
         }
@@ -182,7 +182,7 @@ bool Server::seat(Peer& p, uint8_t slot, const std::string& player) {
         if (game::Career* k = module().career(); k && saved.isObject() && saved.has("career")) k->load(*sim_, slot, saved["career"]);
     }
     if (opt_.emptySeats) {   // his hero walks in: where he left, else at the seat's place on the map
-        game::DirectControlPilot& pilot = module().directControl()->store(*sim_)->pilots[slot];
+        game::DirectControlPilot& pilot = game::sideOf<game::DirectControlPilot>(sim_->world(), slot);
         if (saved.isObject() && saved["pos"].isArray() && saved["pos"].size() == 2)
             pilot.home = Vec3{fromQ16(saved["pos"][size_t(0)].integer(0)), Real{}, fromQ16(saved["pos"][size_t(1)].integer(0))};
         if (!pilot.hero.valid()) pilot.respawnAt = std::max<uint32_t>(1, sim_->tick());
@@ -281,7 +281,7 @@ void Server::leave(Peer& p) {
         if (game::Career* k = module().career()) k->clear(*sim_, p.slot);
     }
     if (opt_.emptySeats) {   // his hero leaves the city with him
-        game::DirectControlPilot& pilot = module().directControl()->store(*sim_)->pilots[p.slot];
+        game::DirectControlPilot& pilot = game::sideOf<game::DirectControlPilot>(sim_->world(), p.slot);
         if (sim_->world().alive(pilot.hero)) { sim_->world().destroy(pilot.hero); sim_->world().flush(); }
         pilot.hero = kNullEntity; pilot.respawnAt = 0; pilot.input = {}; pilot.vel = {};
     }
@@ -357,7 +357,7 @@ void Server::step() {
         }
     sim_->step();
     if (opt_.emptySeats)   // a seat nobody plays stays without a hero
-        for (uint8_t slot : seats_) if (!occupied(slot)) module().directControl()->store(*sim_)->pilots[slot].respawnAt = 0;
+        for (uint8_t slot : seats_) if (!occupied(slot)) game::sideOf<game::DirectControlPilot>(sim_->world(), slot).respawnAt = 0;
     collectEvents();
     const uint64_t t = sim_->tick(), rate = sim_->tickRate();
     if (t % rate == 0 && opt_.trafficPerPlayer > 0)   // the streets fill with the players

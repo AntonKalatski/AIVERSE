@@ -244,7 +244,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
         if (!pilots || !e.valid() || !w.alive(e)) return kNullEntity;
         Entity who = e;
         if (drv && drv->active()) if (const vehicles::VehicleDrive* c = drv->car(sim, e); c && c->driver.valid()) who = c->driver;
-        for (auto& p : pilots->pilots) if (p.hero == who) return who;
+        for (auto& p : allSides<DirectControlPilot>(w)) if (p.hero == who) return who;
         return kNullEntity;
     };
     auto isVehicle = [&](uint16_t t) {
@@ -313,7 +313,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
     const bool slow = sim.tick() % 10 == 0;
     // 2) cars the heroes drove and left on a driving lane
     if (slow && ir.abandonTicks > 0 && pilots && drv && drv->active()) {
-        for (auto& p : pilots->pilots) {
+        for (auto& p : allSides<DirectControlPilot>(w)) {
             const Entity car = p.hero.valid() && w.alive(p.hero) ? drv->vehicleOf(sim, p.hero) : kNullEntity;
             if (!car.valid()) continue;
             auto it = std::lower_bound(st.used.begin(), st.used.end(), car.index, [](const TrafficUsedCar& u, uint32_t i) { return u.e.index < i; });

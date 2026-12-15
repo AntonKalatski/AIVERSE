@@ -227,7 +227,7 @@ void Mirror::apply() {
         heroInside_ = (it->second.state.flags & 2) != 0;
     } else heroKnown_ = false;
     if (game::DirectControl* td = m.directControl(); td && td->active())
-        if (auto* ts = td->store(sim_); ts && client_.slot() < ts->pilots.size()) ts->pilots[client_.slot()].hero = hero_;
+        if (auto* ts = td->store(sim_); ts && client_.slot() < game::sideCount<game::DirectControlPilot>(sim_.world())) game::sideOf<game::DirectControlPilot>(sim_.world(), client_.slot()).hero = hero_;
     // His money, as the UI reads it.
     if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < sideEconomySlots(w)) {
         if (bound_ != client_.slot()) { c->bind(sim_, client_.slot(), 1); bound_ = client_.slot(); }

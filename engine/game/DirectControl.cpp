@@ -187,8 +187,9 @@ void DirectControl::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
             for (auto& l : a.levels) rules_.extended |= l.castTime > Real{};
         }
     auto& st = sim.world().setResource<DirectControlStore>();
-    st.pilots.assign(sim.players().size() + 1, {});
-    for (auto& p : st.pilots) p.heroType = rules_.heroTypes[0];
+    DirectControlPilot first;
+    first.heroType = rules_.heroTypes[0];
+    assignSides<DirectControlPilot>(sim.world(), first);   // pilots are components on the seat entities (ECS-only E1.7)
     respawnAndAdopt(sim, st);
 }
 
@@ -210,8 +211,8 @@ void DirectControl::adopt(Simulation& sim, DirectControlPilot& p, Entity e) {
 void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& st) {
     World& w = sim.world();
     const uint32_t tick = sim.tick();
-    for (size_t pl = 1; pl < st.pilots.size(); ++pl) {
-        DirectControlPilot& p = st.pilots[pl];
+    for (size_t pl = 1; pl < sideCount<DirectControlPilot>(sim.world()); ++pl) {
+        DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), pl);
         if (p.hero.valid()) {
             const Unit* u = w.alive(p.hero) ? w.tryGet<Unit>(p.hero) : nullptr;
             if (u && u->hp > Real{}) continue;
@@ -239,29 +240,29 @@ void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& st) {
 
 Entity DirectControl::heroOf(Simulation& sim, uint8_t player) const {
     auto* st = store(sim);
-    if (!st || player >= st->pilots.size()) return kNullEntity;
-    Entity e = st->pilots[player].hero;
+    if (!st || player >= sideCount<DirectControlPilot>(sim.world())) return kNullEntity;
+    Entity e = sideOf<DirectControlPilot>(sim.world(), player).hero;
     return sim.world().alive(e) ? e : kNullEntity;
 }
 
 bool DirectControl::isHero(Simulation& sim, Entity e) const {
     auto* st = store(sim);
     if (!st) return false;
-    for (auto& p : st->pilots) if (p.hero == e) return true;
+    for (auto& p : allSides<DirectControlPilot>(sim.world())) if (p.hero == e) return true;
     return false;
 }
 
 bool DirectControl::heroVelocity(Simulation& sim, Entity e, Vec3& vel) const {
     auto* st = store(sim);
     if (!st) return false;
-    for (auto& p : st->pilots) if (p.hero == e) { vel = p.vel; return true; }
+    for (auto& p : allSides<DirectControlPilot>(sim.world())) if (p.hero == e) { vel = p.vel; return true; }
     return false;
 }
 
 void DirectControl::hash(Simulation& sim, Hasher& h) const {
     auto* st = store(sim);
     if (!st) return;
-    for (auto& p : st->pilots) {
+    for (auto& p : allSides<DirectControlPilot>(sim.world())) {
         h.u64(p.hero.packed()); h.u32(p.heroType); h.v3(p.home); h.u32(p.respawnAt);
         h.u64(uint64_t(direct_control::pack(p.input))); h.u32(p.inputTick);
         if (p.controlHeld) h.u32(1);
@@ -277,10 +278,10 @@ void DirectControl::hash(Simulation& sim, Hasher& h) const {
 void DirectControl::io(Simulation& sim, Archive& a) {
     auto* st = store(sim);
     if (!st) return;
-    uint32_t n = uint32_t(st->pilots.size());
+    uint32_t n = uint32_t(sideCount<DirectControlPilot>(sim.world()));
     aiverse::io(a, n);
-    if (!a.writing() && n != st->pilots.size()) { a.fail(); return; }
-    for (auto& p : st->pilots) {
+    if (!a.writing() && n != sideCount<DirectControlPilot>(sim.world())) { a.fail(); return; }
+    for (auto& p : allSides<DirectControlPilot>(sim.world())) {
         int64_t in = direct_control::pack(p.input);
         a(p.hero, p.heroType, p.home, p.respawnAt, in, p.inputTick, p.controlHeld, p.vel, p.target, p.retargetAt);
         if (!a.writing()) p.input = direct_control::unpack(in);
@@ -298,8 +299,8 @@ void DirectControl::io(Simulation& sim, Archive& a) {
 bool DirectControl::command(Simulation& sim, const Command& cmd) {
     if (cmd.type != kCmdDirectControl && cmd.type != kCmdDirectControlAbility) return false;
     auto* st = store(sim);
-    if (!st || cmd.player == 0 || cmd.player >= st->pilots.size()) return true;
-    DirectControlPilot& p = st->pilots[cmd.player];
+    if (!st || cmd.player == 0 || cmd.player >= sideCount<DirectControlPilot>(sim.world())) return true;
+    DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), cmd.player);
     if (cmd.type == kCmdDirectControl) {
         if (p.controlHeld) { p.inputTick = sim.tick(); return true; }   // somebody else moves him (DirectControlPilot::controlHeld)
         p.input = requantize(direct_control::unpack(cmd.param));
@@ -451,7 +452,7 @@ void DirectControl::tickCasts(Simulation& sim, DirectControlPilot& p) {
 
 uint32_t DirectControl::escapeReadyAt(Simulation& sim, uint8_t player) const {
     auto* st = store(sim);
-    return st && player < st->pilots.size() ? st->pilots[player].escapeReadyAt : 0;
+    return st && player < sideCount<DirectControlPilot>(sim.world()) ? sideOf<DirectControlPilot>(sim.world(), player).escapeReadyAt : 0;
 }
 
 Real DirectControl::escapeBudget(Simulation& sim, uint8_t player) const {
@@ -521,8 +522,8 @@ void DirectControl::doEscape(Simulation& sim, DirectControlPilot& p, uint8_t pla
 std::vector<Entity> DirectControl::squadOf(Simulation& sim, uint8_t player) const {
     auto* st = store(sim);
     std::vector<Entity> out;
-    if (!st || player >= st->pilots.size()) return out;
-    for (Entity e : st->pilots[player].squad) if (sim.world().alive(e)) out.push_back(e);
+    if (!st || player >= sideCount<DirectControlPilot>(sim.world())) return out;
+    for (Entity e : sideOf<DirectControlPilot>(sim.world(), player).squad) if (sim.world().alive(e)) out.push_back(e);
     return out;
 }
 
@@ -569,8 +570,8 @@ Vec3 DirectControl::squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle,
 
 void DirectControl::adoptSquad(Simulation& sim, DirectControlStore& st) {
     World& w = sim.world();
-    for (size_t pl = 1; pl < st.pilots.size(); ++pl) {
-        DirectControlPilot& p = st.pilots[pl];
+    for (size_t pl = 1; pl < sideCount<DirectControlPilot>(sim.world()); ++pl) {
+        DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), pl);
         // alive members stay in order at the front; the dead drop out (their slots close up)
         p.squad.erase(std::remove_if(p.squad.begin(), p.squad.end(), [&](Entity e) {
             const Unit* u = w.alive(e) ? w.tryGet<Unit>(e) : nullptr;
@@ -713,8 +714,8 @@ void DirectControl::tick(Simulation& sim) {
     respawnAndAdopt(sim, *st);
     if (rules_.squad.enabled) adoptSquad(sim, *st);
     World& w = sim.world();
-    for (size_t pl = 1; pl < st->pilots.size(); ++pl) {
-        DirectControlPilot& p = st->pilots[pl];
+    for (size_t pl = 1; pl < sideCount<DirectControlPilot>(sim.world()); ++pl) {
+        DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), pl);
         if (!w.alive(p.hero) || w.get<Unit>(p.hero).hp <= Real{}) { p.casting = -1; p.held = -1; continue; }
         if (w.has<InCustody>(p.hero) || w.has<StandIn>(p.hero)) { p.input = {}; p.vel = {}; p.target = kNullEntity; continue; }   // held (ServiceState.h)
         if (m_->driving() && m_->driving()->isDriving(sim, p.hero)) continue;   // at the wheel: Driving.cpp reads the stick
@@ -1007,8 +1008,8 @@ void DirectControl::aimHero(Simulation& sim, DirectControlPilot& p, uint8_t owne
 
 bool DirectControl::botCommand(Simulation& sim, uint8_t player, Command& out) {
     auto* st = store(sim);
-    if (!st || player == 0 || player >= st->pilots.size()) return false;
-    DirectControlPilot& p = st->pilots[player];
+    if (!st || player == 0 || player >= sideCount<DirectControlPilot>(sim.world())) return false;
+    DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), player);
     World& w = sim.world();
     if (!w.alive(p.hero)) return false;
     const Entity e = p.hero;
@@ -1120,8 +1121,8 @@ bool DirectControl::botPickupGoal(Simulation& sim, uint8_t player, Vec3& goal, R
 
 bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Real stand, Command& out, Real kite) {
     auto* st = store(sim);
-    if (!st || player == 0 || player >= st->pilots.size()) return false;
-    DirectControlPilot& p = st->pilots[player];
+    if (!st || player == 0 || player >= sideCount<DirectControlPilot>(sim.world())) return false;
+    DirectControlPilot& p = sideOf<DirectControlPilot>(sim.world(), player);
     World& w = sim.world();
     if (!w.alive(p.hero)) return false;
     const Entity e = p.hero;

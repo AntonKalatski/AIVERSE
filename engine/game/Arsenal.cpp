@@ -377,7 +377,7 @@ void Arsenal::hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapo
 void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player) {
     World& w = sim.world();
     DirectControl* td = m_->directControl();
-    const DirectControlPilot& pilot = td->store(sim)->pilots[player];
+    const DirectControlPilot& pilot = sideOf<DirectControlPilot>(sim.world(), player);
     bool trigger = pilot.input.fire || (pilot.input.aim && td->rules().aimFires);
     if (rules_.aimWindup) {   // rule arsenal.aimWindup: a quarter second with the weapon raised before the first shot
     // Saved first-shot windup: a tap is queued, sustained fire keeps its normal cadence.
