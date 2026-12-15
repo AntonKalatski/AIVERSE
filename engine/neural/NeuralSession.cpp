@@ -30,16 +30,51 @@ struct NeedsData : PlanError {
 
 [[noreturn]] void fail(const std::string& s) { throw PlanError(s); }
 
-// CPU execution of one step: convolutions one output row at a time (bit-identical to the per-element reference),
+// CPU execution of one step: convolutions and matrix products one output row at a time (bit-identical to the per-element reference),
 // large steps split over the host's worker pool (elements are independent).
 void runStepCpu(const StepParams& p, const StepMemory<float>& m, WorkerPool* pool) {
     const Kernel k = Kernel(p.kernel);
     const bool parallel = pool && pool->lanes() > 1;
+    if (k == Kernel::Conv && p.i[10] == 1) {   // stride 1 along W: register-blocked, four output channels per task
+        const uint32_t N = uint32_t(p.i[0]), M = uint32_t(p.i[4]), OH = uint32_t(p.i[5]), G = uint32_t(p.i[15]);
+        const uint32_t Mg = M / G, blocks = (Mg + 3) / 4, tasks = N * OH * G * blocks;
+        auto body = [&](size_t b, size_t e) {
+            for (size_t t = b; t < e; ++t) {
+                const uint32_t blk = uint32_t(t % blocks), g = uint32_t(t / blocks % G), oh = uint32_t(t / (blocks * G) % OH);
+                const uint32_t n = uint32_t(t / (blocks * G * OH));
+                const uint32_t mo0 = g * Mg + blk * 4;
+                const uint32_t mc = std::min<uint32_t>(4, g * Mg + Mg - mo0);
+                convRowBlock(p, m, n, oh, mo0, mc);
+            }
+        };
+        if (parallel && p.count >= 4096 && tasks > 1) pool->parallelForRanges(tasks, std::max<size_t>(1, tasks / (pool->lanes() * 8)), body);
+        else body(0, tasks);
+        return;
+    }
     if (k == Kernel::Conv || k == Kernel::ConvTranspose) {
         const uint32_t ow = uint32_t(std::max(1, p.i[6])), rows = p.count / ow;
         auto body = [&](size_t b, size_t e) {
             std::vector<float> acc(ow);
             for (size_t r = b; r < e; ++r) convRow(p, m, uint32_t(r), acc.data(), k == Kernel::ConvTranspose);
+        };
+        if (parallel && p.count >= 4096 && rows > 1) pool->parallelForRanges(rows, std::max<size_t>(1, rows / (pool->lanes() * 4)), body);
+        else body(0, rows);
+        return;
+    }
+    if (k == Kernel::Pointwise && p.i[1] > 0 && p.i[8 + p.i[1] - 1] >= 8) {
+        const uint32_t len = uint32_t(p.i[8 + p.i[1] - 1]), runs = p.count / len;
+        auto body = [&](size_t b, size_t e) {
+            for (size_t r = b; r < e; ++r) pointwiseRun(p, m, uint32_t(r) * len, len);
+        };
+        if (parallel && p.count >= 16384 && runs > 1) pool->parallelForRanges(runs, std::max<size_t>(1, runs / (pool->lanes() * 4)), body);
+        else body(0, runs);
+        return;
+    }
+    if (k == Kernel::MatMul && p.i[1] >= 8) {
+        const uint32_t n = uint32_t(p.i[1]), rows = p.count / n;
+        auto body = [&](size_t b, size_t e) {
+            std::vector<float> acc(n);
+            for (size_t r = b; r < e; ++r) matMulRow(p, m, uint32_t(r), acc.data());
         };
         if (parallel && p.count >= 4096 && rows > 1) pool->parallelForRanges(rows, std::max<size_t>(1, rows / (pool->lanes() * 4)), body);
         else body(0, rows);
@@ -298,7 +333,7 @@ private:
             "Add", "Sub", "Mul", "Div", "Pow", "Max", "Min", "Sum", "Mean", "PRelu", "Equal", "Less", "Greater",
             "LessOrEqual", "GreaterOrEqual", "And", "Or", "Mod", "Where", "Relu", "LeakyRelu", "Sigmoid", "Tanh", "Gelu",
             "Elu", "Selu", "HardSigmoid", "HardSwish", "Clip", "Sqrt", "Exp", "Log", "Neg", "Abs", "Reciprocal", "Erf",
-            "Softplus", "Not", "Floor", "Ceil", "Round", "Sin", "Cos", "Sign", "Mish", "Softsign", "Identity", "Dropout",
+            "Softplus", "Not", "Floor", "Ceil", "Round", "Sin", "Cos", "Atan", "Sign", "Mish", "Softsign", "Identity", "Dropout",
             "Cast", "CastLike", "BatchNormalization", "InstanceNormalization", "LayerNormalization", "Softmax", "LogSoftmax",
             "Gemm", "MatMul", "Conv", "ConvTranspose", "MaxPool", "AveragePool", "LpPool", "GlobalAveragePool",
             "GlobalMaxPool", "ReduceMean", "ReduceSum", "ReduceMax", "ReduceMin", "ReduceProd", "ReduceSumSquare",
@@ -306,7 +341,7 @@ private:
             "Transpose", "Concat", "Split", "Slice", "Gather", "Expand", "Tile", "Pad", "Resize", "Upsample",
             "DepthToSpace", "SpaceToDepth", "Shape", "Size", "Constant", "ConstantOfShape", "Range", "LSTM", "GRU",
             "QuantizeLinear", "DequantizeLinear", "QLinearMatMul", "QLinearConv", "GatherElements", "GatherND", "ScatterND",
-            "CumSum", "NonZero", "RandomNormal", "RandomNormalLike", "RandomUniform", "RandomUniformLike"};
+            "CumSum", "NonZero", "STFT", "RandomNormal", "RandomNormalLike", "RandomUniform", "RandomUniformLike"};
         for (const char* k : kOps)
             if (op == k) return true;
         return false;
@@ -363,6 +398,9 @@ private:
         Value& v = val(name);
         if (folding_) {
             if (!v.isConst) fail("internal: folding a runtime value");
+            // An intermediate of this node (Cast to bool, Sum / Mean chains) is still in the fold arena.
+            for (const auto& [pending, off] : pendingFold_)
+                if (pending == name) return {SlotRef::Fold, off, 0};
             SlotRef r{SlotRef::Fold, uint32_t(foldA_.size()), 0};
             for (int64_t i = 0; i < v.count(); ++i) foldA_.push_back(v.at(size_t(i)));
             if (v.count() == 0) foldA_.push_back(0);
@@ -531,7 +569,7 @@ private:
             {"Relu", PwOp::Relu}, {"Sigmoid", PwOp::Sigmoid}, {"Tanh", PwOp::Tanh}, {"HardSwish", PwOp::HardSwish},
             {"Sqrt", PwOp::Sqrt}, {"Exp", PwOp::Exp}, {"Log", PwOp::Log}, {"Neg", PwOp::Neg}, {"Abs", PwOp::Abs},
             {"Reciprocal", PwOp::Reciprocal}, {"Erf", PwOp::Erf}, {"Softplus", PwOp::Softplus}, {"Not", PwOp::Not},
-            {"Floor", PwOp::Floor}, {"Ceil", PwOp::Ceil}, {"Round", PwOp::Round}, {"Sin", PwOp::Sin}, {"Cos", PwOp::Cos},
+            {"Floor", PwOp::Floor}, {"Ceil", PwOp::Ceil}, {"Round", PwOp::Round}, {"Sin", PwOp::Sin}, {"Cos", PwOp::Cos}, {"Atan", PwOp::Atan},
             {"Sign", PwOp::Sign}, {"Mish", PwOp::Mish}, {"Softsign", PwOp::Softsign}};
         if (auto it = kBinary.find(op); it != kBinary.end()) {
             std::vector<std::string> ins;
@@ -633,6 +671,7 @@ private:
         if (op == "GatherND") return opGatherND(n);
         if (op == "ScatterND") return opScatterND(n);
         if (op == "CumSum") return opCumSum(n);
+        if (op == "STFT") return opStft(n, index);
         if (op == "NonZero") return opNonZero(n);
         if (op == "RandomNormal" || op == "RandomNormalLike" || op == "RandomUniform" || op == "RandomUniformLike") return opRandom(n, index);
         fail("operator not implemented");
@@ -853,6 +892,58 @@ private:
         r[0] = in(n.inputs[0]);
         r[7] = out(n.outputs[0], xs, val(n.inputs[0]).isInt);
         emit(p, r);
+    }
+
+    // STFT (real signal): frames are gathered with one strided copy, then multiplied by a constant windowed DFT basis
+    // [frame_length, bins * 2] (real, imaginary interleaved), so the GPU twin is the existing Copy + MatMul kernels.
+    void opStft(const Node& n, size_t index) {
+        const Shape xs = val(n.inputs[0]).shape;
+        if (xs.size() == 3 && xs[2] == 2) fail("complex STFT input is not supported");
+        if (xs.size() != 2 && !(xs.size() == 3 && xs[2] == 1)) fail("signal must be [batch, length] or [batch, length, 1], got " + shapeText(xs));
+        const auto stepV = constInts(n.inputs[1]);
+        if (stepV.size() != 1 || stepV[0] <= 0) fail("frame_step must be a positive constant");
+        const int64_t hop = stepV[0];
+        std::vector<double> win;
+        if (has(n, 2)) win = constValues(n.inputs[2]);
+        int64_t N = win.empty() ? 0 : int64_t(win.size());
+        if (has(n, 3)) {
+            const auto fl = constInts(n.inputs[3]);
+            if (fl.size() != 1 || fl[0] <= 0 || (N && fl[0] != N)) fail("frame_length does not match the window");
+            N = fl[0];
+        }
+        if (N <= 0) fail("STFT needs a window or a frame_length");
+        if (win.empty()) win.assign(size_t(N), 1.0);
+        const int64_t B = xs[0], L = xs[1];
+        if (L < N) fail("signal is shorter than one frame");
+        const int64_t T = (L - N) / hop + 1;
+        const int64_t bins = n.attrInt("onesided", 1) ? N / 2 + 1 : N;
+        const std::string frames = n.outputs[0] + "#frames", basis = n.outputs[0] + "#basis", prod = n.outputs[0] + "#dft";
+        const SlotRef s = in(n.inputs[0]);
+        const SlotRef d = out(frames, {B, T, N}, false);
+        copy(s, d, {B, T, N}, {L, hop, 1}, contiguousStrides(Shape{B, T, N}), 0, 0);
+        std::vector<double> w(size_t(N * bins * 2));
+        const double kTwoPi = 6.283185307179586476925;
+        for (int64_t t = 0; t < N; ++t)
+            for (int64_t k = 0; k < bins; ++k) {
+                // Quarter turns are exact (sin(pi) is 1.2e-16 in double): a DC / Nyquist imaginary part must be exactly 0,
+                // or its phase flips between +pi and -pi from frame to frame (Kokoro then buzzes at sample rate / hop).
+                const int64_t r = (k * t) % N;
+                double c, sn;
+                if ((4 * r) % N == 0) {
+                    static constexpr double kC[4] = {1, 0, -1, 0}, kS[4] = {0, 1, 0, -1};
+                    c = kC[(4 * r) / N];
+                    sn = kS[(4 * r) / N];
+                } else {
+                    const double a = kTwoPi * double(r) / double(N);
+                    c = std::cos(a);
+                    sn = std::sin(a);
+                }
+                w[size_t(t * bins * 2 + k * 2)] = win[size_t(t)] * c;
+                w[size_t(t * bins * 2 + k * 2 + 1)] = sn == 0 ? 0.0 : -win[size_t(t)] * sn;
+            }
+        constant(basis, {N, bins * 2}, std::move(w), false);
+        matmul(frames, basis, {}, false, false, 1.f, 0.f, prod, index, false);
+        alias(n.outputs[0], prod, {B, T, bins, 2});
     }
 
     void opNonZero(const Node& n) {
@@ -1974,6 +2065,17 @@ bool NeuralSession::adopt(NeuralPlan&& plan, std::string& error) {
 }
 
 bool NeuralSession::create(const NeuralModel& model, const SessionOptions& options, std::string& error) {
+    return createShared(model, nullptr, options, error);
+}
+
+bool NeuralSession::create(std::shared_ptr<const NeuralModel> model, const SessionOptions& options, std::string& error) {
+    if (!model) { error = "SYNAPSE: no model"; return false; }
+    const NeuralModel& m = *model;
+    return createShared(m, std::move(model), options, error);
+}
+
+bool NeuralSession::createShared(const NeuralModel& model, std::shared_ptr<const NeuralModel> shared, const SessionOptions& options,
+                                 std::string& error) {
     if (device_) device_->waitForSubmittedGpuWork();
     valid_ = false;
     gpu_.reset();
@@ -1996,7 +2098,7 @@ bool NeuralSession::create(const NeuralModel& model, const SessionOptions& optio
         // Shapes depend on values: plan at run() for the actual inputs. Input shapes are known now.
         error.clear();
         dynamic_ = true;
-        model_ = std::make_shared<NeuralModel>(model);
+        model_ = shared ? std::move(shared) : std::make_shared<NeuralModel>(model);
         for (const ValueInfo& vi : model.inputs) {
             Shape s = vi.shape;
             for (const auto& [name, given] : options.inputShapes)

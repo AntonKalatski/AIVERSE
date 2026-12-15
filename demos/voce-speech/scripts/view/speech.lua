@@ -1,7 +1,7 @@
 -- VOCE web demo: pick a line and a voice, hear it, watch the mouth follow the phonemes (sound.speaking viseme
--- weights) and the karaoke caption (sound.caption). "neural" plays lines baked with Piper neural voices (CC0 data,
--- audio/speech_providers.json; the engine places lips and words on the recording), the other voices are VOCE's
--- formant synthesizer running on the device. docs/speech.md
+-- weights) and the karaoke caption (sound.caption). "neural" / "neural_male" play lines baked with Kokoro neural
+-- voices through VOCE's on-device path (aiverse_speech_say, audio/speech_providers.json; the engine places lips and
+-- words on the recording), the other voices are VOCE's formant synthesizer running on the device. docs/speech.md
 local LINES = {
   {short = "Стой!", text = "Стой! Кто идёт?", lang = "ru"},
   {short = "Путник", text = "Здравствуй, путник. Дорога на север закрыта до утра.", lang = "ru"},
@@ -11,7 +11,7 @@ local LINES = {
   {short = "Mission", text = "Mission complete. Returning to base in 15 seconds.", lang = "en"},
   {short = "Вопрос?", text = "Ты правда думаешь, что он вернётся?", lang = "ru"},
 }
-local VOICES = {"neural", "narrator", "guard", "heroine", "child", "elder", "giant", "robot", "ghost", "crowd"}
+local VOICES = {"neural", "neural_male", "narrator", "guard", "heroine", "child", "elder", "giant", "robot", "ghost", "crowd"}
 local SPEAKER = 1
 local line, voice, seed, speed = 2, "neural", 1, 1.0
 local handle = nil
@@ -29,10 +29,11 @@ local function publish()
   ui.set("text", LINES[line].text)
 end
 
--- "neural": the baked Piper voice of the line's language.
+-- "neural" / "neural_male": the baked Kokoro voice of the line's language.
 local function voiceFor(i)
-  if voice ~= "neural" then return voice end
-  return LINES[i].lang == "en" and "neural_en" or "neural_ru"
+  local suffix = voice == "neural_male" and "_m" or (voice == "neural" and "" or nil)
+  if not suffix then return voice end
+  return (LINES[i].lang == "en" and "neural_en" or "neural_ru") .. suffix
 end
 
 local function say(i, interrupt)

@@ -1,6 +1,6 @@
 ---
 name: aiverse-speech
-description: Make AIVERSE characters talk and read the UI aloud with VOCE speech synthesis - audio.json "speech" voices, Lua sound.say with speakers, captions and lip sync (VIVID visemes), baked external voices (Piper or a cloud TTS) via speech_bake, neural Piper voices on the device, the screen reader for blind players, speech_* MCP ops and the Studio Speech panel.
+description: Make AIVERSE characters talk and read the UI aloud with VOCE speech synthesis - audio.json "speech" voices, Lua sound.say with speakers, captions and lip sync (VIVID visemes), baked external voices (Piper or a cloud TTS) via speech_bake, neural Piper and Kokoro voices on the device, the screen reader for blind players, speech_* MCP ops and the Studio Speech panel.
 ---
 
 # Speech (VOCE)
@@ -27,17 +27,23 @@ lip-sync table or caption system: reuse `SpeechPlayer`, `speech::visemeKeys`, `F
 
 1. `speech_voice_set` with `"baked": "speech/<voice>"` (keep `preset` / `pitch` as the fallback for missing lines).
 2. Provider in `audio/speech_providers.json`: `{"voices": {"<voice>": {"command": [..., "{out}"], "stdin": "{text}"}}}`
-   (Piper: `["python3", "-m", "piper", "-m", "voices/<model>.onnx", "-f", "{out}"]`; check the voice's licence; a cloud
-   TTS script reads its API key from the environment, never from the game).
+   (Piper: `["python3", "-m", "piper", "-m", "voices/<model>.onnx", "-f", "{out}"]`; VOCE's own neural path:
+   `["aiverse_speech_say", "--model", "voices/kokoro-ru.onnx", "--style", "voices/sveta.bin", "--lang", "ru", "--out", "{out}"]`
+   with `"stdin": "{markup}"` (keeps `+` stress); check the voice's licence; a cloud TTS script reads its API key from
+   the environment, never from the game).
 3. Lines come from `audio/speech_lines.json` and literal `sound.say("...", {voice = "x"})` calls. `speech_lines` shows
    each line's status; `speech_bake` makes missing files (`force` redoes them). Lips and captions follow the recording's
    pauses (`audio::alignToClip`). Lines without a file are synthesized with one warning.
 4. Never run providers from the game build.
 
-## Neural voices on the device (Piper / VITS through SYNAPSE)
+## Neural voices on the device (Piper / VITS or Kokoro through SYNAPSE)
 
 1. Copy `<model>.onnx` and `<model>.onnx.json` (a Piper voice whose licence allows shipping) into the game, then
    `speech_voice_set` `{"neural": "voices/<model>.onnx", "lang": "ru"}` (`speaker` for multi-speaker models).
+   Kokoro (more natural, heavier: 326 MB, about real time on 4 desktop cores): fp32 `model.onnx` of
+   onnx-community/Kokoro-82M-v1.0-ONNX, its `config.json` saved as `<model>.onnx.json`, plus `"style": "voices/<name>.bin"`.
+   Russian fine-tunes exported with Loop / If: `tools/speech/kokoro_graph.py` copies their weights into the English
+   graph first (docs/speech.md). Prefer baked lines for Kokoro on phones and the web.
 2. `speech_preview` returns `source: "neural"` and `ipa` (the symbols sent to the model); `source: "synth"` with a
    warning means the model could not be read or ran. Lips and captions follow the model's own phoneme durations.
 3. Lines render on a background thread (~0.5x real time + ~1 s per new line length on a desktop CPU): a speaker's

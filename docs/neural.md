@@ -65,9 +65,9 @@ operators and reads back only the outputs.
 
 | Group (catalog id) | Operators | CPU reference | GPU twin | Check |
 |---|---|---|---|---|
-| `neural.gemm` | Gemm, MatMul (batched) | `engine/neural/NeuralOps.h` | `engine/neural/GpuNeural.h` | Tolerance |
+| `neural.gemm` | Gemm, MatMul (batched), STFT (real signal, window, onesided: a strided frame copy and a constant windowed DFT matrix) | `engine/neural/NeuralOps.h` | `engine/neural/GpuNeural.h` | Tolerance |
 | `neural.conv` | Conv 1D/2D (groups, dilation, pads, strides), ConvTranspose 1D/2D | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
-| `neural.pointwise` | Add, Sub, Mul, Div, Pow, Max, Min (broadcast), Relu, LeakyRelu, PRelu, Sigmoid, HardSwish, Tanh, Gelu, Silu, Elu, HardSigmoid, Clip, Sqrt, Exp, Neg, Abs | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
+| `neural.pointwise` | Add, Sub, Mul, Div, Pow, Max, Min (broadcast), Relu, LeakyRelu, PRelu, Sigmoid, HardSwish, Tanh, Gelu, Silu, Elu, HardSigmoid, Clip, Sqrt, Exp, Neg, Abs, Sin, Cos, Atan | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
 | `neural.reduce` | Softmax, LogSoftmax, LayerNormalization, BatchNormalization, MaxPool, AveragePool, GlobalAveragePool, ReduceMean/Sum/Max, ArgMax, CumSum | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
 | `neural.layout` | Reshape, Flatten, Squeeze, Unsqueeze, Transpose, Concat, Split, Slice, Gather, GatherElements, GatherND, ScatterND, NonZero, Resize (nearest / linear), DepthToSpace, Pad | `NeuralOps.h` | `GpuNeural.h` | Tolerance (exact for pure data movement) |
 | `neural.pointwise` (random) | RandomNormal(Like), RandomUniform(Like): counter-based (integer hash of seed and element, bit-identical; Box-Muller in float) | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
@@ -165,6 +165,22 @@ max error 5.3e-6, SNR 100.9 dB against onnxruntime; 13 guards; 0.86 s on 4 lanes
 faster than real time; onnxruntime single thread 0.135 s), planning for a new length about 0.35 s. Piper en-us lessac low:
 SNR 88.2 dB. With noise on, both runtimes draw different random numbers (outputs differ by design). Not yet: weights
 shared between cached plans (each plan copies W), GPU run of a real voice, the faster vendor-tuned matmul / conv.
+
+N8d (Kokoro voices, 2026-12-15): STFT and Atan (Kokoro-82M's iSTFTNet takes the STFT of its harmonic source and the
+phase by atan2 written as Atan + Where); CPU fast paths for stride-1 convolutions (four output channels x 8 columns in
+registers over the whole (c, kh, kw) loop), matrix products (one output row, B read along its rows) and pointwise runs
+along the last axis. Each element still sums the same terms in the same order, so the fast paths stay bit-identical to
+the per-element reference (`fastPathTest`). `NeuralSession::create(std::shared_ptr<const NeuralModel>, ...)` shares a
+large data-dependent model between sessions instead of copying it. Fixed: a node folded at plan time in several steps
+(Cast to bool = Not(Not), Sum / Mean chains) read its own pending intermediate as an empty constant (crash on
+Kokoro's BERT mask). Kokoro-82M (onnx-community fp32 export, 2463 nodes, 326 MB) against onnxruntime: same length,
+waveform correlation 0.97 (the harmonic source sums sines of a long phase, so float order differences grow; the
+duration predictor matches to 4e-4). 3.9 s of speech in 4.4 s on 4 lanes of the cloud container (16 s before the fast
+paths), plus about 1.5 s to plan each new input length. The int8 export uses DynamicQuantizeLinear / MatMulInteger /
+ConvInteger (not supported). A Russian fine-tune exported with Loop / If / TopK runs after its weights are copied into
+the English graph (`tools/speech/kokoro_graph.py`, docs/speech.md). The STFT basis is exact at quarter turns, so the DC and Nyquist
+imaginary parts of a real signal are exactly 0 as in an FFT (`stftExactTest`); with sin(pi) = 1.2e-16 their phase
+flipped between +pi and -pi and Kokoro buzzed at 4.8 kHz (sample rate / hop).
 
 ### Accuracy against onnxruntime
 

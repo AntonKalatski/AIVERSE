@@ -180,6 +180,14 @@ Piper (open neural TTS, runs on CPU; `pip install piper-tts`, voices from the
 Any other command line works the same way, for example a cloud TTS script that writes `{out}` with its own API key
 from the environment. The key never goes into the game.
 
+VOCE's own neural path works as a provider too: `aiverse_speech_say` (built with the engine on desktop) renders one line
+with a Piper or Kokoro voice exactly as the game would, and `{markup}` hands it the line with its stress marks:
+
+```json
+{"voices": {"sveta": {"command": ["aiverse_speech_say", "--model", "voices/kokoro-ru.onnx", "--style", "voices/sveta.bin",
+                                  "--lang", "ru", "--preset", "female", "--out", "{out}"], "stdin": "{markup}"}}}
+```
+
 ### Neural voices on the device
 
 A voice with `"neural"` renders its lines in the game with a Piper / VITS model through SYNAPSE (`engine/neural`):
@@ -192,6 +200,28 @@ Put the Piper voice (`<name>.onnx` and its `<name>.onnx.json`) in the game's con
 multi-speaker model, `"rate"` sets the tempo and `"volume"` the output peak (the formant settings do not apply).
 Check the voice's model card: many Piper voices are trained on data with their own licence, so ship only voices
 whose licence allows it. The model files are not part of the engine repository.
+
+Kokoro voices (Kokoro-82M, StyleTTS2 + iSTFTNet, 24 kHz; clearly more natural than Piper medium) work the same way
+with a style pack for the voice:
+
+```json
+{"speech": {"voices": {"sveta": {"neural": "voices/kokoro-ru.onnx", "style": "voices/sveta.bin", "lang": "ru"}}}}
+```
+
+Use the fp32 export of [onnx-community/Kokoro-82M-v1.0-ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX)
+(`onnx/model.onnx`, Apache-2.0; English and other languages, style packs `voices/*.bin`) and save the model's
+`config.json` as `<model>.onnx.json`. Russian: the fine-tune [zaakirio/kokoro-ru](https://huggingface.co/zaakirio/kokoro-ru)
+(voices sveta, masha, dima; weights OpenRAIL per its README, which has no LICENSE file: check the terms before shipping)
+is exported with operators SYNAPSE does not run; copy its weights into the English graph once:
+`python3 tools/speech/kokoro_graph.py kokoro-en.onnx kokoro-ru-model.onnx kokoro-ru.onnx` (same for the dima model).
+The int8 exports are not supported. VOCE maps its symbols to Kokoro's set (English diphthongs as one symbol: oʊ → O,
+eɪ → A, aɪ → I, aʊ → W, ɔɪ → Y; tʃ → ʧ, dʒ → ʤ; no length marks; Russian ɵ → o, ɭ → l), feeds `0 ids 0` without
+padding (padding changes Kokoro's durations) and reads the per-symbol durations after the duration predictor's
+Round / Clip, so lips and captions follow the audio as with Piper. Kokoro exports write torch.angle as Atan + two Where, which gives -pi
+where training gave +pi for an imaginary part of exactly +0; the loader turns that Greater into GreaterOrEqual
+(`kokoroAngleFix`), otherwise the voice whistles at 4.8 kHz. Kokoro is heavier than Piper medium (326 MB, 82M
+parameters): in the cloud container on 4 lanes a 3.9 s line renders in about 4.4 s plus about 1.5 s to plan each new
+line length, so bake lines (or `sound.prepare` them early) rather than rendering them while the player waits.
 
 How it works (`engine/audio/speech/NeuralVoice.h`): the text goes through the VOCE front end (stress, numbers,
 markup, Russian / English per word), the planned phones become the espeak-style IPA symbols the Piper voices were
@@ -215,6 +245,7 @@ there until it is.
 `ctest -R speech` (front end, prosody, spectra, determinism, visemes), `ctest -R speech_audio` (audio engine,
 `audio.json`, cache, 3D, speaker queues and captions, baked lines and their alignment), `ctest -R speech_lua` (Lua `sound` speech calls), `ctest -R speech_mcp` (MCP ops with a fake provider),
 `ctest -R speech_neural` (IPA symbols against espeak, Piper ids, retiming, asynchronous neural voices with a fake
-backend; with `AIVERSE_PIPER_MODEL=<voice>.onnx` also a real Piper voice, which `speech_mcp` previews too), `aiverse_ui_viewport_tests` (screen reader over RmlUi documents),
+backend, Kokoro ids; with `AIVERSE_PIPER_MODEL=<voice>.onnx` also a real Piper voice, which `speech_mcp` previews too,
+and with `AIVERSE_KOKORO_MODEL` + `AIVERSE_KOKORO_STYLE` a real Kokoro voice), `aiverse_ui_viewport_tests` (screen reader over RmlUi documents),
 `ctest -R screen_reader_input` (shortcuts), `ctest -R system_speech` (Linux system voice, argv without a shell), `vivid_face`
 (viseme blending), `compute_gpu_vulkan` / `_gles` / `_metal` (GPU twin).

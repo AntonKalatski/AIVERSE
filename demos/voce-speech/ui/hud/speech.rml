@@ -23,7 +23,7 @@
 <body>
   <div class="panel" data-model="script">
     <h1>VOCE: text to speech in the engine</h1>
-    <div class="hint">"neural": lines voiced ahead by Piper neural voices. Other voices: VOCE synthesizes every line here, in your browser. The face follows the phonemes.</div>
+    <div class="hint">"neural" / "neural_male": lines voiced ahead by Kokoro neural voices through the engine. Other voices: VOCE synthesizes every line here, in your browser. The face follows the phonemes.</div>
     <div class="label">Line</div>
     <div class="row">
       <button data-for="l, i : lines" data-class-on="i + 1 == line" data-event-click="event('line', i + 1)">{{l.short}}</button>

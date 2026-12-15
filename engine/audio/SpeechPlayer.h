@@ -23,7 +23,8 @@
 // the recording. Lines without a file are synthesized with the voice's formant settings (warning once per voice).
 //
 // "neural": "voices/ru-irinia-medium.onnx" — a Piper / VITS voice rendered on the device (VOCE S6b, SYNAPSE; the
-// config <model>.json sits next to it; "speaker" picks a voice of a multi-speaker model). Rendering takes about as
+// config <model>.json sits next to it; "speaker" picks a voice of a multi-speaker model; a Kokoro model also needs
+// "style": "voices/sveta.bin", its voice's style pack). Rendering takes about as
 // long as the line itself on a desktop CPU, so it runs off the game thread (setNeural, NeuralSpeechBackend.h): a
 // speaker's line starts when its audio is ready, a queued line is rendered while the one before it plays, and
 // prepare() renders ahead (dialogue). Lips and word times come from the model's own per-phoneme durations. Without a
@@ -59,6 +60,7 @@ struct SpeechVoiceDef {
     std::string baked;            // content folder of pre-rendered lines ("" = always synthesize)
     std::string neural;           // content path of a Piper / VITS model rendered on the device ("" = none)
     int speaker = 0;              // speaker of a multi-speaker neural model
+    std::string style;            // Kokoro: content path of the voice's style pack (voices/<name>.bin)
 };
 
 // One neural line to render (SpeechPlayer -> backend).
@@ -68,6 +70,7 @@ struct NeuralLineRequest {
     speech::Voice voice;
     speech::Lang lang = speech::Lang::Auto;
     int speaker = 0;
+    std::string style;            // Kokoro style pack (content path), "" for Piper
 };
 // Renders neural voices (implemented by aiverse_speech_neural, engine/audio/NeuralSpeechBackend.h, so the audio
 // library does not link SYNAPSE). submit / take run lines off the calling thread; render() blocks (Studio, tools).

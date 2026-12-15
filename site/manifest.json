@@ -377,13 +377,13 @@
       "icons/icon-512.png": "8064f684d1cb4960fcde904cb32a094b3e51c823436dd501e932be92de3ed316",
       "icons/maskable-192.png": "82b2a0758aea6c7cb30fbaa33893316a1ace9d37caddc9f7be28942b23a2854e",
       "icons/maskable-512.png": "2270e405e6b058194fd92cfe34b36eeb2744a37f7f049e1eeab28907033629f6",
-      "index.data": "b9693dcdabab415a16ce027f3a37daf6cb96679702192e2f12f177a90b52e28e",
+      "index.data": "a0af28cb3731a264ef07e4b6bfa44e52b82b44cb7b86981f596cfe2f7d33fc26",
       "index.html": "585b306f97a39399eb2a00a49d40acbb546d95561e22f8788b0b9ce630482019",
-      "index.js": "a7a64a0f007b4bed51a8e2c8a87f29610763e9f350931bc1d4daf33ae5b03f37",
-      "index.wasm": "342d2bc76a11cbc80dff8b7a44e8950a1789f6b9f7d2c72c4bfd7cf50ebcd44e",
+      "index.js": "ad1330e885102e4d3e57305c731002a1a01a7c652f44278aff200769596cf3ee",
+      "index.wasm": "b92ab95cf99df2613a31a76238c621689a2496df6ec6ca25a2412939831ff0f1",
       "manifest.webmanifest": "07de75ef304afb3d09daaa8a6ce013f990201325df5802a9c874a1fd8b7b2135",
-      "size-report.json": "6fcfdc393383149cd8bf4f5fe6d0c33f9b074c33a33d4884861b44665ad57471",
-      "size-report.txt": "a814b9591733c447f1520d4803f7032b3a29db7d3f5f3b62fd2ee93bf40a011c"
+      "size-report.json": "c1013caed72ab61b6882b72e77f9e2e6e38dee4ccf5c5b25f7ec1fdf9f119fa9",
+      "size-report.txt": "87b911e0f44239fe1986dc39f591b26ef7a5f8c51a6ce02ee0f1eaf98f8a99cb"
     }
   }
 }

@@ -1407,6 +1407,11 @@ target_link_libraries(aiverse_speech_neural PUBLIC aiverse_audio aiverse_neural)
 if(EMSCRIPTEN AND NOT AIVERSE_WEB_EXCEPTIONS STREQUAL "wasm")
     target_compile_options(aiverse_speech_neural PRIVATE -fexceptions)   # Json::parse of the voice config
 endif()
+if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS)
+    # Editor-time provider for tools/speech/bake_lines.py: one line through the on-device neural path into a WAV.
+    add_executable(aiverse_speech_say tools/speech/say.cpp)
+    target_link_libraries(aiverse_speech_say PRIVATE aiverse_speech_neural)
+endif()
 if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_speech_neural_tests tests/speech/speech_neural_test.cpp)
     target_link_libraries(aiverse_speech_neural_tests PRIVATE aiverse_speech_neural)

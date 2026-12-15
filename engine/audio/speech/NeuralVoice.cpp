@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <unordered_map>
 
 namespace aiverse::audio::speech {
 
@@ -19,8 +20,19 @@ bool parsePiperConfig(const std::string& json, PiperConfig& out, std::string& er
         return false;
     }
     if (!j.isObject()) { error = "voice config: must be an object"; return false; }
+    if (j["vocab"].isObject() && !j["phoneme_id_map"].isObject()) {   // Kokoro config.json
+        out = PiperConfig{};
+        out.kokoro = true;
+        for (auto& [sym, id] : j["vocab"].members())
+            if (id.isNumber()) out.ids[sym] = {id.integer(0)};
+        if (out.ids.empty()) { error = "voice config: empty vocab"; return false; }
+        out.sampleRate = int(j.getInt("sample_rate", 24000));
+        out.hop = int(j.getInt("hop_length", 600));
+        out.lengthScale = 1.f;
+        return true;
+    }
     const Json& map = j["phoneme_id_map"];
-    if (!map.isObject() || map.size() == 0) { error = "voice config: no phoneme_id_map (not a Piper voice?)"; return false; }
+    if (!map.isObject() || map.size() == 0) { error = "voice config: no phoneme_id_map / vocab (not a Piper or Kokoro voice?)"; return false; }
     out = PiperConfig{};
     for (auto& [sym, ids] : map.members()) {
         std::vector<int64_t> v;
@@ -62,6 +74,64 @@ std::vector<int64_t> piperIds(std::span<const IpaToken> tokens, const PiperConfi
         add("_", int(i));
     }
     add("$", -1);
+    return ids;
+}
+
+std::vector<int64_t> kokoroIds(std::span<const IpaToken> tokens, const Utterance& u, const PiperConfig& cfg,
+                               std::vector<int>* owner, std::vector<int>* partner, std::vector<std::string>* missing) {
+    std::vector<int64_t> ids;
+    if (owner) owner->clear();
+    if (partner) partner->clear();
+    auto push = [&](int64_t id, int who, int second) {
+        ids.push_back(id);
+        if (owner) owner->push_back(who);
+        if (partner) partner->push_back(second);
+    };
+    auto find = [&](const std::string& sym) -> int64_t {
+        auto it = cfg.ids.find(sym);
+        return it == cfg.ids.end() || it->second.empty() ? -1 : it->second[0];
+    };
+    auto english = [&](size_t i) {
+        const int p = tokens[i].phone;
+        if (p < 0 || size_t(p) >= u.phones.size()) return false;
+        const int w = u.phones[size_t(p)].word;
+        return w >= 0 && size_t(w) < u.words.size() && u.words[size_t(w)].lang == Lang::En;
+    };
+    // English pairs Kokoro writes as one symbol (misaki), and single-symbol substitutions for symbols a vocab lacks.
+    static const struct { const char* a; const char* b; const char* to; } kPairs[] = {
+        {"o", "ʊ", "O"}, {"e", "ɪ", "A"}, {"a", "ɪ", "I"}, {"a", "ʊ", "W"}, {"ɔ", "ɪ", "Y"}, {"t", "ʃ", "ʧ"}, {"d", "ʒ", "ʤ"}};
+    static const struct { const char* from; const char* to; } kSubst[] = {{"ɵ", "o"}, {"ɭ", "l"}, {"ɚ", "ə"}, {"r", "ɹ"}};
+    push(0, -1, -1);
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        const std::string& sym = tokens[i].symbol;
+        const bool en = english(i);
+        if (en && sym == "ː") continue;   // Kokoro English has no length marks
+        if (en && i + 1 < tokens.size()) {
+            bool merged = false;
+            for (const auto& pr : kPairs)
+                if (sym == pr.a && tokens[i + 1].symbol == pr.b) {
+                    const int64_t id = find(pr.to);
+                    if (id >= 0) { push(id, int(i), int(i + 1)); ++i; merged = true; }
+                    break;
+                }
+            if (merged) continue;
+        }
+        int64_t id = find(sym);
+        if (id < 0 || (en && sym == "r")) {
+            for (const auto& sb : kSubst)
+                if (sym == sb.from) { id = find(sb.to); break; }
+        }
+        if (id < 0) {
+            if (missing && std::find(missing->begin(), missing->end(), sym) == missing->end()) missing->push_back(sym);
+            continue;
+        }
+        push(id, int(i), -1);
+        if (en && sym == "ɚ") {   // ɚ -> əɹ: the r colouring is its own symbol in Kokoro
+            const int64_t r = find("ɹ");
+            if (r >= 0) push(r, int(i), -1);
+        }
+    }
+    push(0, -1, -1);
     return ids;
 }
 
@@ -123,15 +193,73 @@ NeuralVoice::NeuralVoice() = default;
 NeuralVoice::~NeuralVoice() = default;
 
 uint32_t NeuralVoice::plansMade() const { return session_ ? session_->plansMade() : 0; }
+// Kokoro's ONNX export spells torch.angle(stft) as Where(re < 0, Where(im > 0, atan + pi, atan - pi), atan). For a bin
+// whose imaginary part is exactly +0 (DC and Nyquist of a real signal) that gives -pi where torch.angle, and so the
+// training, gives +pi; with an exact STFT the vocoder then sees a constant wrong phase and buzzes at sample rate / hop
+// (4.8 kHz). im >= 0 restores torch.angle. Matched by shape, not by node names, so transplanted exports are covered.
+int kokoroAngleFix(neural::NeuralModel& m) {
+    int fixed = 0;
+    std::unordered_map<std::string, size_t> producer;
+    for (size_t i = 0; i < m.nodes.size(); ++i)
+        for (const auto& o : m.nodes[i].outputs) producer[o] = i;
+    auto from = [&](const std::string& name, std::string_view op) -> const neural::Node* {
+        auto it = producer.find(name);
+        return it != producer.end() && m.nodes[it->second].opType == op ? &m.nodes[it->second] : nullptr;
+    };
+    for (const auto& w : m.nodes) {
+        if (w.opType != "Where" || w.inputs.size() != 3) continue;
+        const neural::Node* add = from(w.inputs[1], "Add");
+        const neural::Node* sub = from(w.inputs[2], "Sub");
+        if (!add || !sub || add->inputs.empty() || sub->inputs.empty() || add->inputs[0] != sub->inputs[0]) continue;
+        if (!from(add->inputs[0], "Atan")) continue;
+        auto it = producer.find(w.inputs[0]);
+        if (it != producer.end() && m.nodes[it->second].opType == "Greater") {
+            m.nodes[it->second].opType = "GreaterOrEqual";
+            ++fixed;
+        }
+    }
+    return fixed;
+}
+
+bool NeuralVoice::loaded() const { return session_ != nullptr || model_ != nullptr; }
 
 bool NeuralVoice::load(std::span<const uint8_t> onnx, const std::string& configJson, std::string& error, const NeuralVoiceOptions& o) {
     session_.reset();
+    model_.reset();
+    sessionLength_ = 0;
     durations_.clear();
     opt_ = o;
     opt_.maxIds = std::max(16, opt_.maxIds);
     if (!parsePiperConfig(configJson, cfg_, error)) return false;
     neural::NeuralModel m;
     if (!neural::loadOnnx(onnx, m, error)) return false;
+    if (cfg_.kokoro) {
+        model_.reset();
+        sessionLength_ = 0;
+        if (!m.input("input_ids") || !m.input("style") || !m.input("speed")) {
+            error = "voice model: inputs input_ids / style / speed expected (Kokoro export)";
+            return false;
+        }
+        bool hasWave = false;
+        for (const auto& out : m.outputs) hasWave |= out.name == "waveform";
+        if (!hasWave) { error = "voice model: no output 'waveform'"; return false; }
+        // Per-id durations: the Clip right after the duration predictor's Round.
+        std::string round;
+        for (const auto& node : m.nodes)
+            if (node.opType == "Round" && !node.outputs.empty()) round = node.outputs[0];
+        for (const auto& node : m.nodes)
+            if (!round.empty() && node.opType == "Clip" && !node.inputs.empty() && node.inputs[0] == round) durations_ = node.outputs[0];
+        if (!durations_.empty()) {
+            neural::ValueInfo vi;
+            vi.name = durations_;
+            vi.type = neural::DType::Float;
+            vi.shape = {-1};
+            m.outputs.push_back(vi);
+        }
+        kokoroAngleFix(m);
+        model_ = std::make_shared<const neural::NeuralModel>(std::move(m));
+        return true;
+    }
     if (!m.input("input") || !m.input("input_lengths") || !m.input("scales")) {
         error = "voice model: inputs input / input_lengths / scales expected (Piper VITS export)";
         return false;
@@ -191,11 +319,46 @@ bool NeuralVoice::runIds(const std::vector<int64_t>& ids, float lengthScale, int
     return true;
 }
 
-bool NeuralVoice::speak(std::string_view text, const Voice& v, const SpeakOptions& o, int speaker, SpeechAudio& out, std::string& error) {
+bool NeuralVoice::runKokoro(const std::vector<int64_t>& ids, std::span<const float> style, float speed, std::vector<float>& pcm,
+                           std::vector<float>& widths, std::string& error) {
+    const int64_t n = int64_t(ids.size());
+    if (!session_ || sessionLength_ != n) {
+        neural::SessionOptions so;
+        so.workers = opt_.workers;
+        so.seed = opt_.seed;
+        so.maxPlans = 1;
+        so.inputShapes = {{"input_ids", {1, n}}, {"style", {1, 256}}, {"speed", {1}}};
+        auto s = std::make_unique<neural::NeuralSession>();
+        session_.reset();   // one plan (a copy of the weights) at a time
+        if (!s->create(model_, so, error)) { error = "voice model: " + error; return false; }
+        session_ = std::move(s);
+        sessionLength_ = n;
+    }
+    auto in = session_->input("input_ids");
+    for (size_t i = 0; i < ids.size() && i < in.size(); ++i) in[i] = float(ids[i]);
+    // Style row by symbol count (ids without the two pads), as Kokoro's reference pipeline picks it.
+    const size_t rows = style.size() / 256, row = std::min(rows - 1, size_t(std::max<int64_t>(0, n - 3)));
+    auto st = session_->input("style");
+    std::copy(style.begin() + std::ptrdiff_t(row * 256), style.begin() + std::ptrdiff_t(row * 256 + 256), st.begin());
+    session_->input("speed")[0] = speed;
+    if (!session_->run()) { error = "voice model: " + session_->lastError(); return false; }
+    auto y = session_->output("waveform");
+    pcm.assign(y.begin(), y.end());
+    widths.clear();
+    if (!durations_.empty()) {
+        auto w = session_->output(durations_);
+        widths.assign(w.begin(), w.begin() + std::min(w.size(), ids.size()));
+    }
+    return true;
+}
+
+bool NeuralVoice::speak(std::string_view text, const Voice& v, const SpeakOptions& o, int speaker, SpeechAudio& out, std::string& error,
+                        std::span<const float> style) {
     const auto t0 = std::chrono::steady_clock::now();
     out = SpeechAudio{};
     missing_.clear();
-    if (!session_) { error = "voice not loaded"; return false; }
+    if (!loaded()) { error = "voice not loaded"; return false; }
+    if (cfg_.kokoro && style.size() < 256) { error = "Kokoro voice: no style pack (voices/<name>.bin)"; return false; }
     Utterance u = plan(text, v, o);
     const std::vector<IpaToken> tokens = ipaTokens(u, text);
     out.sampleRate = cfg_.sampleRate;
@@ -210,8 +373,9 @@ bool NeuralVoice::speak(std::string_view text, const Voice& v, const SpeakOption
         size_t last = first, used = 3, cutSentence = 0, cutComma = 0, cutSpace = 0;
         while (last < tokens.size()) {
             const bool known = cfg_.ids.count(tokens[last].symbol) != 0;
-            if (known && used + 2 > cap) break;
-            used += known ? 2 : 0;
+            const size_t cost = cfg_.kokoro ? 1 : 2;
+            if (known && used + cost > cap) break;
+            used += known ? cost : 0;
             const std::string& sym = tokens[last].symbol;
             ++last;
             if (sym == "." || sym == "!" || sym == "?") cutSentence = last;
@@ -220,10 +384,12 @@ bool NeuralVoice::speak(std::string_view text, const Voice& v, const SpeakOption
         }
         if (last < tokens.size()) last = cutSentence > first ? cutSentence : cutComma > first ? cutComma : cutSpace > first ? cutSpace : last;
         const std::span<const IpaToken> piece(tokens.data() + first, last - first);
-        std::vector<int> owner;
-        const auto ids = piperIds(piece, cfg_, &owner, &missing_);
+        std::vector<int> owner, partner;
+        const auto ids = cfg_.kokoro ? kokoroIds(piece, u, cfg_, &owner, &partner, &missing_) : piperIds(piece, cfg_, &owner, &missing_);
         std::vector<float> pcm, widths;
-        if (!runIds(ids, lengthScale, speaker, pcm, widths, error)) return false;
+        if (cfg_.kokoro ? !runKokoro(ids, style, std::clamp(v.rate, 0.25f, 4.f), pcm, widths, error)
+                        : !runIds(ids, lengthScale, speaker, pcm, widths, error))
+            return false;
         const double base = double(out.pcm.size());
         double frames = 0;
         for (float w : widths) frames += std::max(0.f, w);
@@ -233,8 +399,14 @@ bool NeuralVoice::speak(std::string_view text, const Voice& v, const SpeakOption
             const double len = double(std::max(0.f, widths[i])) * perFrame;
             if (owner[size_t(i)] >= 0) {
                 const size_t t = first + size_t(owner[i]);
+                const bool pair = i < partner.size() && partner[i] >= 0;
                 if (tb[t] < 0) tb[t] = at;
-                te[t] = at + len;
+                te[t] = at + (pair ? len * 0.5 : len);
+                if (pair) {   // merged symbol (Kokoro English): the second phone takes the second half
+                    const size_t t2 = first + size_t(partner[i]);
+                    tb[t2] = at + len * 0.5;
+                    te[t2] = at + len;
+                }
             }
             at += len;
         }

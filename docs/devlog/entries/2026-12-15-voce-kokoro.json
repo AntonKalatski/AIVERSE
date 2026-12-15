@@ -1,0 +1,53 @@
+{
+  "id": "2026-12-15-voce-kokoro",
+  "date": "2026-12-15",
+  "system": "audio",
+  "title": "VOCE: голоса Kokoro прямо в движке, русский и английский, мужской и женский",
+  "summary": "Нейроголос VOCE теперь умеет модели Kokoro: движок сам запускает их через SYNAPSE, губы и субтитры идут по длительностям фонем из модели. Демо на сайте озвучено четырьмя голосами Kokoro вместо Piper.",
+  "body": [
+    "Голос в audio.json с ключом neural теперь принимает и модель Kokoro (82 млн параметров, 24 кГц): рядом с моделью лежит её config.json, а ключ style указывает на пакет стиля голоса (.bin). Движок переводит фонемы VOCE в символы Kokoro, в том числе английские дифтонги, которые Kokoro пишет одним знаком, и берёт длительность каждого звука прямо из модели, так что рот открывается ровно на своих звуках.",
+    "Для Kokoro в SYNAPSE добавлены операторы STFT и Atan с GPU-двойником. Ускорены процессорные ядра свёрток, матричного умножения и поэлементных операций; результат совпадает с прежним до бита. Строка в 3,9 секунды считается примерно за 4,4 секунды на четырёх облачных ядрах.",
+    "Нашли и убрали писк на 4,8 кГц. У постоянной и самой высокой частоты спектра мнимая часть должна быть ровно нулём, а в SYNAPSE получалась крошечная ошибка округления, и фаза этих полос прыгала. Теперь эти значения точные, и фаза считается так же, как при обучении модели. После этого уровень тона такой же, как у onnxruntime.",
+    "Русская модель kokoro-ru экспортирована с операторами, которых в SYNAPSE нет. Скрипт tools/speech/kokoro_graph.py переносит её веса в граф английской Kokoro-82M; длительности совпадают с исходной моделью. Утилита aiverse_speech_say озвучивает строку любой такой моделью и подходит как программа для запекания реплик.",
+    "Демо demos/voce-speech получило голоса neural и neural_male: русские sveta и dima, английские af_heart и am_michael. Реплики запечены заранее, губы и субтитр идут по словам."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты SYNAPSE (включая новый STFT, точные нули постоянной и высшей частоты и побитовое совпадение быстрых ядер), GPU-двойник на lavapipe (STFT и Atan, ошибка 0), тесты голосов VOCE (82 проверки с настоящей моделью Kokoro: русская строка 3,9 с, время слов из длительностей модели), тест MCP-операций. Английская Kokoro в SYNAPSE против onnxruntime: та же длина, корреляция 0,97. Сборки MinGW, Emscripten и clang с -Werror для изменённых файлов. Веб-демо (13,6 МБ) проверено в Chromium: голос neural звучит, рот и субтитр идут по словам, первый кадр за 9,1 с при первом заходе и 6,2 с при повторном.",
+  "limits": "Kokoro на устройстве пока медленнее реального времени на слабых процессорах, поэтому в демо реплики запечены; живой синтез Kokoro в браузере и на телефонах не запускался. Модели Kokoro в репозиторий не входят. Русская kokoro-ru выложена автором с пометкой OpenRAIL без отдельного файла лицензии: перед коммерческим выпуском её условия нужно проверить. Mac, Windows и телефоны не запускались.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-voce-kokoro/kokoro-web-demo.jpg",
+      "caption": "Веб-демо: голос neural (Kokoro sveta) говорит «Дорога», рот открыт, слово подсвечено.",
+      "captionEn": "The web demo: the neural voice (Kokoro sveta) says the third word, the mouth is open and the word is highlighted."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-voce-kokoro/kokoro-line-chart.png",
+      "caption": "Строка Kokoro из SYNAPSE: волна, спектрограмма без линии на 4,8 кГц и время слов из длительностей модели.",
+      "captionEn": "A Kokoro line from SYNAPSE: waveform, a spectrogram without the 4.8 kHz line, and word times from the model's durations."
+    }
+  ],
+  "links": [
+    {
+      "title": "Демо: говорящее лицо",
+      "href": "https://chromealex.github.io/AIVERSE/demos/voce-speech/?map=0"
+    },
+    {
+      "title": "Голоса и внешние модели",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio",
+  "titleEn": "VOCE: Kokoro voices inside the engine, Russian and English, male and female",
+  "summaryEn": "VOCE's neural voice now runs Kokoro models: the engine runs them itself through SYNAPSE, and lips and captions follow the model's phoneme durations. The site demo now speaks with four Kokoro voices instead of Piper.",
+  "bodyEn": [
+    "A voice in audio.json with the neural key now also takes a Kokoro model (82M parameters, 24 kHz): its config.json sits next to the model and the style key names the voice's style pack (.bin). The engine maps VOCE phonemes onto Kokoro symbols, including the English diphthongs Kokoro writes as one sign, and takes each sound's duration straight from the model, so the mouth opens on its own sounds.",
+    "For Kokoro, SYNAPSE got STFT and Atan operators with a GPU twin. CPU kernels for convolution, matrix multiplication and pointwise operations got faster with bit-identical results. A 3.9-second line takes about 4.4 seconds on four cloud cores.",
+    "A 4.8 kHz whine was found and removed. The imaginary part of the zero-frequency and highest-frequency bins must be exactly zero, but SYNAPSE left a tiny rounding error there, so the phase of those bins jumped. Those values are now exact, and the phase is computed the way the model was trained. The tone level now matches onnxruntime.",
+    "The Russian kokoro-ru model was exported with operators SYNAPSE lacks. tools/speech/kokoro_graph.py moves its weights into the English Kokoro-82M graph; durations match the original model. The aiverse_speech_say tool speaks a line with any such model and works as the program that bakes lines.",
+    "The demos/voce-speech demo got the neural and neural_male voices: Russian sveta and dima, English af_heart and am_michael. Lines are baked ahead, and the lips and caption follow the words."
+  ],
+  "verifiedEn": "Linux: SYNAPSE tests (including the new STFT, exact zero- and top-frequency zeros, and bit-identical fast kernels), the GPU twin on lavapipe (STFT and Atan, error 0), VOCE voice tests (82 checks with a real Kokoro model: a 3.9 s Russian line, word times from the model's durations), the MCP operations test. English Kokoro in SYNAPSE against onnxruntime: same length, correlation 0.97. MinGW, Emscripten and clang -Werror builds of the changed files. The web demo (13.6 MB) checked in Chromium: the neural voice plays, the mouth and caption follow the words, first frame in 9.1 s cold and 6.2 s on a repeat visit.",
+  "limitsEn": "On-device Kokoro is still slower than real time on weak CPUs, so the demo's lines are baked; live Kokoro synthesis in the browser and on phones was not run. Kokoro models are not in the repository. The Russian kokoro-ru is published by its author marked OpenRAIL with no separate licence file: check its terms before a commercial release. Mac, Windows and phones were not run."
+}

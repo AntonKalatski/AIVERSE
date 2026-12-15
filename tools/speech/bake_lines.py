@@ -12,7 +12,8 @@ in the game's Lua, and the providers from <game>/audio/speech_providers.json:
 Each line becomes <game>/<baked>/<key>.wav where key = FNV-1a 64 (hex) of the normalized text, the same key the
 engine computes (engine/audio/SpeechPlayer.h bakedLineKey). The provider gets the text without VOCE markup
 ("+" stress marks, *emphasis*, [pause 300]). "{out}" and "{text}" are replaced in the command and in "stdin"; no
-shell is used. Existing files are kept unless --force. Writes <baked>/index.json (key -> text) for review.
+shell is used; "{markup}" passes the line with its VOCE markup instead (for aiverse_speech_say, which renders the
+on-device neural voice). Existing files are kept unless --force. Writes <baked>/index.json (key -> text) for review.
 Editor-time only: the game build never calls a provider. Providers may need models or API keys of their own.
 """
 import argparse
@@ -70,7 +71,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--json", action="store_true", help="print one JSON report (Studio / MCP speech_lines, speech_bake)")
     a = ap.parse_args()
-    game = pathlib.Path(a.game)
+    game = pathlib.Path(a.game).resolve()   # providers run in the game folder: {out} must not be relative to ours
     bank = read_json(game / "audio.json", {})
     voices = {n: v for n, v in bank.get("speech", {}).get("voices", {}).items() if v.get("baked")}
     providers = read_json(game / "audio" / "speech_providers.json", {}).get("voices", {})
@@ -110,8 +111,12 @@ def main():
                 log(f"{name}: {key} <- {say!r}")
                 continue
             out_dir.mkdir(parents=True, exist_ok=True)
-            cmd = [c.replace("{out}", str(out)).replace("{text}", say) for c in prov["command"]]
+            # {markup}: the line as written ("+" stress, *emphasis*, [pause]) for providers that read VOCE markup
+            # (aiverse_speech_say); {text}: plain text for other engines.
+            cmd = [c.replace("{out}", str(out)).replace("{markup}", text).replace("{text}", say) for c in prov["command"]]
             stdin = prov.get("stdin")
+            if stdin:
+                stdin = stdin.replace("{markup}", text)
             try:
                 r = subprocess.run(cmd, input=(stdin.replace("{text}", say) if stdin else None), text=True,
                                    capture_output=True, cwd=game, timeout=prov.get("timeoutSeconds", 120))

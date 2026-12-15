@@ -5,6 +5,7 @@
 
 #include <condition_variable>
 #include <deque>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -86,6 +87,7 @@ private:
     using Ticket = uint64_t;
     std::unordered_map<Ticket, Done> done_;
     std::map<std::string, Model> models_;   // guarded by renderMu_
+    std::map<std::string, std::vector<float>> styles_;   // Kokoro style packs, guarded by renderMu_
     uint64_t tickets_ = 0;
 #if defined(AIVERSE_NEURAL_SPEECH_THREAD)
     bool stop_ = false;
@@ -98,7 +100,7 @@ private:
             Model m;
             std::string bytes, config;
             if (!reader_ || !reader_(path, bytes)) m.error = "cannot read " + path;
-            else if (!reader_(path + ".json", config)) m.error = "cannot read " + path + ".json (the Piper voice config)";
+            else if (!reader_(path + ".json", config)) m.error = "cannot read " + path + ".json (the Piper / Kokoro voice config)";
             else {
                 auto v = std::make_unique<speech::NeuralVoice>();
                 speech::NeuralVoiceOptions vo;
@@ -122,7 +124,22 @@ private:
         if (!v) return false;
         speech::SpeakOptions o;
         o.lang = r.lang;
-        return v->speak(r.text, r.voice, o, r.speaker, out, error);
+        std::span<const float> style;
+        if (!r.style.empty()) {
+            auto it = styles_.find(r.style);
+            if (it == styles_.end()) {
+                std::string bytes;
+                if (!reader_ || !reader_(r.style, bytes) || bytes.size() < 256 * sizeof(float)) {
+                    error = "cannot read style pack " + r.style;
+                    return false;
+                }
+                std::vector<float> f(bytes.size() / sizeof(float));
+                std::memcpy(f.data(), bytes.data(), f.size() * sizeof(float));
+                it = styles_.emplace(r.style, std::move(f)).first;
+            }
+            style = it->second;
+        }
+        return v->speak(r.text, r.voice, o, r.speaker, out, error, style);
     }
 
 #if defined(AIVERSE_NEURAL_SPEECH_THREAD)

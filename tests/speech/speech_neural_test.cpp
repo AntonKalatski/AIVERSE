@@ -2,11 +2,16 @@
 // retiming the plan from per-symbol durations, SpeechPlayer's asynchronous "neural" voices with a fake backend.
 // A real Piper voice (not in the repository, GPL data) runs when AIVERSE_PIPER_MODEL names its .onnx:
 //   AIVERSE_PIPER_MODEL=$MODELS/ru-irinia-medium.onnx aiverse_speech_neural_tests
+// A real Kokoro voice (config.json saved as <model>.onnx.json next to it) runs with its style pack:
+//   AIVERSE_KOKORO_MODEL=$MODELS/kokoro-ru.onnx AIVERSE_KOKORO_STYLE=$MODELS/voices/sveta.bin
+//   (optional AIVERSE_KOKORO_TEXT="...", AIVERSE_KOKORO_WAV=line.wav) aiverse_speech_neural_tests
 #include "engine/audio/NeuralSpeechBackend.h"
 #include "engine/audio/SpeechPlayer.h"
 #include "engine/audio/speech/NeuralVoice.h"
 #include "engine/data/Json.h"
+#include "engine/neural/NeuralModel.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -272,6 +277,106 @@ static std::string slurp(const std::string& p) {
     return s.str();
 }
 
+// Kokoro ids from a small vocab: pads, one id per code point, English pairs merged (misaki), substitutions.
+// torch.angle as Kokoro exports it: Where(re < 0, Where(im > 0, atan + pi, atan - pi), atan). The loader turns the
+// inner Greater into GreaterOrEqual, so an exact +0 imaginary part (DC / Nyquist) gives +pi as in training.
+static void kokoroAngleTest() {
+    using neural::Node;
+    neural::NeuralModel m;
+    auto node = [&](const char* op, std::vector<std::string> in, const char* out) {
+        Node n;
+        n.opType = op;
+        n.inputs = std::move(in);
+        n.outputs = {out};
+        m.nodes.push_back(n);
+    };
+    node("Div", {"im", "re"}, "q");
+    node("Atan", {"q"}, "a");
+    node("Greater", {"im", "zero"}, "gt");
+    node("Less", {"re", "zero"}, "lt");
+    node("Add", {"a", "pi"}, "ap");
+    node("Sub", {"a", "pi"}, "am");
+    node("Where", {"gt", "ap", "am"}, "w");
+    node("Where", {"lt", "w", "a"}, "phase");
+    node("Greater", {"re", "zero"}, "other");   // not part of the pattern: stays
+    CHECK(speech::kokoroAngleFix(m) == 1);
+    CHECK(m.nodes[2].opType == "GreaterOrEqual" && m.nodes[8].opType == "Greater");
+}
+
+static void kokoroIdTests() {
+    const char* cfgText = R"({"vocab":{" ":16,",":3,".":4,"ˈ":156,"O":31,"A":24,"ʧ":133,"ə":83,"ɹ":123,"l":54,"h":50,
+        "k":53,"z":68,"ɡ":92,"t":62,"ð":81,"ɛ":86,"ɪ":102,"s":61,"o":57,"a":43,"p":58,"u":63,"ʲ":146,"n":56,"i":51,
+        "d":46,"r":60,"v":64,"ʌ":138,"j":52,"ɑ":69,"e":47,"y":67,"m":55}})";
+    speech::PiperConfig cfg;
+    std::string err;
+    CHECK(speech::parsePiperConfig(cfgText, cfg, err) && cfg.kokoro && cfg.sampleRate == 24000 && cfg.hop == 600);
+    speech::Voice v;
+    const char* en = "Hello, the gate is closed.";
+    auto u = speech::plan(en, v);
+    auto toks = speech::ipaTokens(u, en);
+    std::vector<int> owner, partner;
+    std::vector<std::string> missing;
+    const auto ids = speech::kokoroIds(toks, u, cfg, &owner, &partner, &missing);
+    CHECK(ids.size() >= 3 && ids.front() == 0 && ids.back() == 0 && owner.front() == -1 && owner.back() == -1);
+    // "oʊ" in hello -> O (31) with its two tokens, "eɪ" in gate -> A (24).
+    int merged = 0;
+    bool hasO = false, hasA = false;
+    for (size_t i = 0; i < ids.size(); ++i) {
+        if (partner[i] >= 0) { ++merged; CHECK(partner[i] == owner[i] + 1); }
+        hasO |= ids[i] == 31;
+        hasA |= ids[i] == 24;
+    }
+    CHECK(merged >= 3 && hasO && hasA);
+    // Russian: ɵ / ɭ fall back to o / l when the vocab lacks them; nothing is reported missing.
+    const char* ru = "Идём, ёлка.";
+    u = speech::plan(ru, v);
+    toks = speech::ipaTokens(u, ru);
+    missing.clear();
+    const auto rids = speech::kokoroIds(toks, u, cfg, &owner, &partner, &missing);
+    CHECK(missing.empty());
+    CHECK(std::count(rids.begin(), rids.end(), 57) >= 2 && std::count(rids.begin(), rids.end(), 54) >= 1);
+}
+
+static void writeWav(const char* path, const std::vector<float>& pcm, int rate) {
+    std::ofstream f(path, std::ios::binary);
+    auto u32 = [&](uint32_t x) { f.write(reinterpret_cast<const char*>(&x), 4); };
+    auto u16 = [&](uint16_t x) { f.write(reinterpret_cast<const char*>(&x), 2); };
+    f.write("RIFF", 4); u32(uint32_t(36 + pcm.size() * 2)); f.write("WAVEfmt ", 8); u32(16); u16(1); u16(1);
+    u32(uint32_t(rate)); u32(uint32_t(rate * 2)); u16(2); u16(16); f.write("data", 4); u32(uint32_t(pcm.size() * 2));
+    for (float x : pcm) u16(uint16_t(int16_t(std::lround(std::clamp(x, -1.f, 1.f) * 32767.f))));
+}
+
+static void kokoroModelTest(const char* path, const char* stylePath) {
+    std::printf("kokoro voice: %s\n", path);
+    auto backend = makeNeuralSpeechBackend([](const std::string& p, std::string& out) {
+        out = slurp(p);
+        return !out.empty();
+    });
+    NeuralLineRequest r;
+    r.model = path;
+    r.style = stylePath;
+    const char* text = std::getenv("AIVERSE_KOKORO_TEXT");
+    r.text = text && *text ? text : "Здравствуй, путник. Дорога на север закрыта.";
+    speech::voicePreset("female", r.voice);
+    speech::SpeechAudio out;
+    std::string err;
+    const auto t0 = std::chrono::steady_clock::now();
+    CHECK(backend->render(r, out, err));
+    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (!err.empty()) std::printf("  error: %s\n", err.c_str());
+    CHECK(out.sampleRate == 24000 && out.seconds() > 1.0f && out.seconds() < 12.0f);
+    float peak = 0;
+    for (float x : out.pcm) peak = std::max(peak, std::fabs(x));
+    CHECK(std::fabs(peak - r.voice.volume) < 1e-3f);
+    bool inc = !out.utterance.words.empty();
+    for (size_t i = 1; i < out.utterance.words.size(); ++i) inc &= out.utterance.words[i].start >= out.utterance.words[i - 1].end - 1e-4f;
+    CHECK(inc && out.utterance.words.back().end <= out.seconds() + 1e-3f);
+    CHECK(!out.visemes.empty());
+    std::printf("  %.2f s of speech rendered in %.2f s\n", out.seconds(), secs);
+    for (const auto& w : out.utterance.words) std::printf("  %s %.2f-%.2f\n", w.text.c_str(), w.start, w.end);
+    if (const char* wav = std::getenv("AIVERSE_KOKORO_WAV"); wav && *wav) writeWav(wav, out.pcm, out.sampleRate);
+}
+
 static void realModelTest(const char* path) {
     std::printf("real voice: %s\n", path);
     auto backend = makeNeuralSpeechBackend([](const std::string& p, std::string& out) {
@@ -309,6 +414,12 @@ int main() {
     configTests();
     retimeTests();
     playerTests();
+    kokoroIdTests();
+    kokoroAngleTest();
+    if (const char* m = std::getenv("AIVERSE_KOKORO_MODEL"); m && *m) {
+        const char* st = std::getenv("AIVERSE_KOKORO_STYLE");
+        kokoroModelTest(m, st ? st : "");
+    } else std::printf("kokoro voice: skipped (set AIVERSE_KOKORO_MODEL and AIVERSE_KOKORO_STYLE)\n");
     if (const char* m = std::getenv("AIVERSE_PIPER_MODEL"); m && *m) realModelTest(m);
     else std::printf("real voice: skipped (set AIVERSE_PIPER_MODEL to a Piper .onnx)\n");
     std::printf("speech_neural: %d passed, %d failed\n", g_pass, g_fail);

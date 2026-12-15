@@ -138,7 +138,7 @@ std::shared_ptr<SpeechLine> SpeechPlayer::bakedLine(const SpeechVoiceDef& def, c
 std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     if (!j.isObject()) return "must be an object";
     static const char* kKeys[] = {"preset", "pitch", "pitchRange", "formantScale", "rate", "breathiness", "roughness", "tilt",
-                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang", "baked", "neural", "speaker"};
+                                  "volume", "whisper", "robot", "seed", "vary", "sound", "lang", "baked", "neural", "speaker", "style"};
     for (auto& [k, unused] : j.members())
         if (std::none_of(std::begin(kKeys), std::end(kKeys), [&](const char* x) { return k == x; })) return "unknown key '" + k + "'";
     if (j.has("preset") && !speech::voicePreset(j.getStr("preset"), out.voice)) return "unknown preset '" + j.getStr("preset") + "'";
@@ -156,6 +156,7 @@ std::string parseSpeechVoice(const Json& j, SpeechVoiceDef& out) {
     out.neural = j.getStr("neural", out.neural);
     if (!out.neural.empty() && out.neural.size() < 5) return "\"neural\" must name a .onnx model";
     if (j.has("speaker")) out.speaker = int(std::clamp<int64_t>(j.getInt("speaker", 0), 0, 1 << 20));
+    out.style = j.getStr("style", out.style);
     const std::string lang = j.getStr("lang", "auto");
     if (lang == "ru") out.lang = speech::Lang::Ru;
     else if (lang == "en") out.lang = speech::Lang::En;
@@ -231,6 +232,7 @@ SpeechPlayer::LineKey SpeechPlayer::lineKey(std::string_view voiceName, std::str
     if (!k.def.neural.empty()) {
         h = fnv(h, k.def.neural.data(), k.def.neural.size());
         h = fnv(h, &k.def.speaker, sizeof k.def.speaker);
+        if (!k.def.style.empty()) h = fnv(h, k.def.style.data(), k.def.style.size());
     }
     k.key = fnv(h, text.data(), text.size());
     return k;
@@ -301,6 +303,7 @@ static NeuralLineRequest neuralRequest(const SpeechVoiceDef& def, const speech::
     r.voice = v;
     r.lang = def.lang;
     r.speaker = def.speaker;
+    r.style = def.style;
     return r;
 }
 

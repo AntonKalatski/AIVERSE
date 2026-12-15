@@ -138,6 +138,7 @@ Json voiceJson(const audio::SpeechVoiceDef& d) {
     if (!d.baked.empty()) o.set("baked", Json::string(d.baked));
     if (!d.neural.empty()) o.set("neural", Json::string(d.neural));
     if (d.speaker) o.set("speaker", Json::number(int64_t(d.speaker)));
+    if (!d.style.empty()) o.set("style", Json::string(d.style));
     return o;
 }
 
@@ -201,7 +202,7 @@ void registerSpeechOps(Workspace& ws) {
         "VOCE speech voices of the open game (audio.json \"speech\" section, docs/speech.md): every voice with its resolved "
         "settings (preset applied), the presets, voice keys, the playback sound and line cache, and loader warnings. "
         "\"default\" always exists. Voices with \"baked\" play files made by speech_bake; \"neural\" voices run a Piper / VITS "
-        "model on the device (SYNAPSE).",
+        "or Kokoro model on the device (SYNAPSE).",
         R"({"properties":{},"additionalProperties":false})", [w](const Json&) {
             needProject(*w);
             bool existed = false;
@@ -222,7 +223,7 @@ void registerSpeechOps(Workspace& ws) {
             Json r = Json::object();
             r.set("voices", list);
             r.set("presets", presets);
-            r.set("keys", Json::parse(R"(["preset","pitch","pitchRange","formantScale","rate","breathiness","roughness","tilt","volume","whisper","robot","seed","vary","sound","lang","baked","neural","speaker"])"));
+            r.set("keys", Json::parse(R"(["preset","pitch","pitchRange","formantScale","rate","breathiness","roughness","tilt","volume","whisper","robot","seed","vary","sound","lang","baked","neural","speaker","style"])"));
             r.set("warnings", warn);
             r.set("audioJson", Json::fromBool(existed));
             r.set("summary", Json::string(std::to_string(list.size()) + " voice(s)"));
@@ -309,8 +310,8 @@ void registerSpeechOps(Workspace& ws) {
         "Add, replace or delete (voice: null) a VOCE voice in the open game's audio.json \"speech\".\"voices\". Keys: preset "
         "(male, female, child, elder, robot, giant, whisper), pitch (Hz), pitchRange, formantScale, rate, breathiness, "
         "roughness, tilt, volume, whisper, robot, seed, vary, sound, lang (ru, en, auto), baked (content folder of lines "
-        "made by speech_bake), neural (content path of a Piper .onnx with its .onnx.json next to it), speaker (multi-speaker "
-        "neural model). The engine's loader checks the result before it is written; the change is undoable.",
+        "made by speech_bake), neural (content path of a Piper or Kokoro .onnx with its .onnx.json next to it), speaker (multi-speaker "
+        "neural model), style (Kokoro: content path of the voice's style pack .bin). The engine's loader checks the result before it is written; the change is undoable.",
         R"({"properties":{"name":{"type":"string"},"voice":{"type":["object","null"]}},"required":["name","voice"],"additionalProperties":false})",
         [w](const Json& p) {
             needProject(*w);
