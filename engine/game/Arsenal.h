@@ -83,15 +83,14 @@ struct ArsenalHand {
     Real preciseRemaining{}; // shared hand cooldown, in unscaled weapon seconds
 };
 
+// A pickup on the map, a component on the pickup unit (ECS-only E2.4).
 struct ArsenalCrate {
-    Entity e = kNullEntity;
     uint16_t kind = 0;                             // index into ArsenalRules::pickups
     uint32_t respawnAt = 0;                        // taken: back at this tick (0: on the map; UINT32_MAX: gone for good)
 };
 
 struct ArsenalStore {
     std::vector<ArsenalHand> hands;                // by player slot (0 unused)
-    std::vector<ArsenalCrate> crates;              // ascending entity index
 };
 
 class Arsenal {

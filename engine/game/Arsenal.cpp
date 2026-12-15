@@ -25,10 +25,6 @@ int32_t ammoOf(const Json& j, const char* key, int32_t def, const std::string& w
     return int32_t(v);
 }
 Vec3 dirOf(int32_t angle) { return DirectControl::direction(angle); }
-ArsenalCrate* findCrate(ArsenalStore& st, Entity e) {
-    auto it = std::lower_bound(st.crates.begin(), st.crates.end(), e.index, [](const ArsenalCrate& c, uint32_t i) { return c.e.index < i; });
-    return it != st.crates.end() && it->e == e ? &*it : nullptr;
-}
 } // namespace
 
 // ================================================================= data
@@ -110,8 +106,7 @@ const ArsenalHand* Arsenal::hand(Simulation& sim, uint8_t player) const {
 }
 
 bool Arsenal::isCrate(Simulation& sim, Entity e) const {
-    auto* st = store(sim);
-    return st && findCrate(*st, e);
+    return store(sim) && sim.world().has<ArsenalCrate>(e);
 }
 
 void Arsenal::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
@@ -150,8 +145,10 @@ void Arsenal::hash(Simulation& sim, Hasher& h, bool includeCadence) const {
         h.u32(uint32_t(a.ammo.size())); for (int32_t n : a.ammo) h.i32(n);
         if (rules_.aimWindup) { h.u32(a.aimActive); h.u32(a.aimTrigger); h.u32(a.aimPending); h.i32(a.aimSlot); h.u32(a.aimUntil); }
     }
-    h.u32(uint32_t(st->crates.size()));
-    for (auto& c : st->crates) { h.u64(c.e.packed()); h.u32(c.kind); h.u32(c.respawnAt); }
+    const World& cw = sim.world();
+    const auto crates = entitiesByIndex<ArsenalCrate>(cw);
+    h.u32(uint32_t(crates.size()));
+    for (Entity e : crates) { const ArsenalCrate& c = *cw.tryGetConst<ArsenalCrate>(e); h.u64(e.packed()); h.u32(c.kind); h.u32(c.respawnAt); }
 }
 
 void Arsenal::io(Simulation& sim, Archive& a) {
@@ -176,10 +173,8 @@ void Arsenal::io(Simulation& sim, Archive& a) {
         a(hd.aimActive, hd.aimTrigger, hd.aimPending, hd.aimSlot, hd.aimUntil);
         if (storedFractional) { a(hd.preciseRemaining); if (hd.preciseRemaining < Real{}) { a.fail(); return; } }
     }
-    n = uint32_t(st->crates.size());
-    aiverse::io(a, n);
-    if (!a.writing()) { if (n > 1000000) { a.fail(); return; } st->crates.assign(n, {}); }
-    for (auto& c : st->crates) a(c.e, c.kind, c.respawnAt);
+    // crates: ArsenalCrate components (ECS-only E2.4), ascending entity index
+    ioByIndex<ArsenalCrate>(a, sim.world(), [&](ArsenalCrate& c) { a(c.kind, c.respawnAt); if (c.kind >= rules_.pickups.size()) a.fail(); });
 }
 
 // ================================================================= loadout and weapon choice
@@ -233,17 +228,15 @@ bool Arsenal::command(Simulation& sim, const Command& cmd) {
 
 void Arsenal::adoptCrates(Simulation& sim, ArsenalStore& st) {
     World& w = sim.world();
-    st.crates.erase(std::remove_if(st.crates.begin(), st.crates.end(), [&](const ArsenalCrate& c) { return !w.alive(c.e); }), st.crates.end());
+    (void)st;   // crates are components on the pickup units: they leave with them
     if (rules_.pickups.empty()) return;
-    std::vector<ArsenalCrate> fresh;
+    std::vector<std::pair<Entity, ArsenalCrate>> fresh;
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform&) {
         auto it = std::lower_bound(rules_.pickups.begin(), rules_.pickups.end(), u.type, [](const ArsenalPickupType& p, uint16_t t) { return p.type < t; });
-        if (it == rules_.pickups.end() || it->type != u.type || findCrate(st, e)) return;
-        fresh.push_back({e, uint16_t(it - rules_.pickups.begin()), 0});
+        if (it == rules_.pickups.end() || it->type != u.type || w.has<ArsenalCrate>(e)) return;
+        fresh.push_back({e, ArsenalCrate{uint16_t(it - rules_.pickups.begin()), 0}});
     });
-    if (fresh.empty()) return;
-    st.crates.insert(st.crates.end(), fresh.begin(), fresh.end());
-    std::sort(st.crates.begin(), st.crates.end(), [](const ArsenalCrate& a, const ArsenalCrate& b) { return a.e.index < b.e.index; });
+    for (auto& [e, c] : fresh) w.add<ArsenalCrate>(e, c);   // after the walk: adding may move the pool
 }
 
 bool Arsenal::take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player, const ArsenalPickupType& p) {
@@ -296,23 +289,23 @@ void Arsenal::crates(Simulation& sim, ArsenalStore& st) {
             for (auto& v : m_->driving()->rules().vehicles) if (v.type == w.get<Unit>(body).type) radius = fxMax(radius, v.length / 2);
         takers.push_back({uint8_t(pl), hero, w.get<Transform>(body).pos, radius});
     }
-    for (auto& c : st.crates) {
-        if (!w.alive(c.e)) continue;
-        Unit& cu = w.get<Unit>(c.e);
+    for (Entity ce : entitiesByIndex<ArsenalCrate>(w)) {   // ascending entity index, as the former list
+        ArsenalCrate& c = w.get<ArsenalCrate>(ce);
+        Unit& cu = w.get<Unit>(ce);
         if (c.respawnAt != 0) {
             if (c.respawnAt == UINT32_MAX || now < c.respawnAt) continue;
             c.respawnAt = 0;
             cu.flags = uint16_t(cu.flags & ~kUnitInCargo);
-            sim.emit({kEvSpawned, w.get<Owner>(c.e).player, c.e, kNullEntity, int64_t(cu.type), w.get<Transform>(c.e).pos});
+            sim.emit({kEvSpawned, w.get<Owner>(ce).player, ce, kNullEntity, int64_t(cu.type), w.get<Transform>(ce).pos});
         }
         const ArsenalPickupType& p = rules_.pickups[c.kind];
-        const Vec3 cp = w.get<Transform>(c.e).pos;
+        const Vec3 cp = w.get<Transform>(ce).pos;
         for (auto& t : takers) {
             if (dist2D(t.pos, cp) > t.radius + types[cu.type].radius + rules_.pickupReach) continue;
             if (!take(sim, st.hands[t.player], t.hero, t.player, p)) continue;
             cu.flags |= kUnitInCargo;   // off the map until it comes back
             c.respawnAt = p.respawnTicks > 0 ? now + p.respawnTicks : UINT32_MAX;
-            sim.emit({kEvItem, t.player, t.hero, c.e, int64_t(c.kind), cp});
+            sim.emit({kEvItem, t.player, t.hero, ce, int64_t(c.kind), cp});
             break;
         }
     }

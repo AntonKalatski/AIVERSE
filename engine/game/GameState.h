@@ -340,8 +340,9 @@ struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diploma
 inline constexpr size_t kSideComponentCount = 19;
 // Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
 // FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h),
-// ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h).
-inline constexpr size_t kModuleComponentCount = 9;
+// ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h),
+// ArsenalCrate (Arsenal.h).
+inline constexpr size_t kModuleComponentCount = 10;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

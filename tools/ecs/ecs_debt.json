@@ -101,9 +101,6 @@
  "engine/game/AIControllers.h": {
   "virtual_sim": 5
  },
- "engine/game/Arsenal.h": {
-  "entity_store": 1
- },
  "engine/game/GameCore.cpp": {
   "undeclared_system": 42
  },
@@ -253,9 +250,6 @@
  },
  "engine/world/MorphEcs.h": {
   "undeclared_system": 1
- },
- "engine/world/PhysisNatureFallHost.h": {
-  "entity_store": 1
  },
  "engine/world/PhysisPlanetSnowContacts.h": {
   "undeclared_system": 1

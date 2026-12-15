@@ -118,9 +118,10 @@ static void nativeWindCausesRealTreeFall(bool cow) {
     auto sim=makeCombined(cow);
     World& ecs=sim->world();
     const auto* hostState=ecs.resourceConst<host::NatureFallHostState>();
-    require(hostState && hostState->bindings.size()==1,
+    Entity tree=kNullEntity;
+    ecs.eachExistingConst<host::NatureFallPlant>([&](Entity e,const host::NatureFallPlant&){tree=e;});
+    require(hostState && ecs.countExisting<host::NatureFallPlant>()==1,
             "wind fixture missing stable root binding");
-    const Entity tree=Entity::fromPacked(hostState->bindings[0].entityPacked);
     ecs.get<pn::NatureFractureOutboxComponent>(tree) =
         pn::NatureFractureOutboxComponent{};
 

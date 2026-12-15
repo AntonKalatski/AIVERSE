@@ -10,8 +10,8 @@ not the authoritative deterministic World simulation.
 
 Implementation lives in `engine/world/`:
 - `PhysisNatureFallHost.h`: optional persistent ECS `NatureFallHostState`,
-  schema `world.physis_nature_fall` v1, stable entity-generation -> plant
-  binding, exact event ledger/tombstones, bounded cleanup.
+  schema `world.physis_nature_fall` v2; the entity -> plant binding is the
+  persistent component `NatureFallPlant` (`world.physis_nature_fall_plant`), exact event ledger/tombstones, bounded cleanup.
 - `PhysisTerraWeaveFallBridge.h`: canonical Terra rooted-plant event mapping,
   transactional stage + outbox ACK + `rooted.fallen` mutation, explicit
   repair/replant, Box3D reconciliation, optional float pose checkpoint.

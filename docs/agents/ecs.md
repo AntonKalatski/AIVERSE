@@ -368,3 +368,9 @@ bearer}` on the unit, `EnvState::units` (by entity index with a generation check
 on the unit (it dies with the unit, so the generation check is gone). Raid and progression hash / save walk
 `entitiesByPacked<T>`, the blizzard `ioByIndex<EnvBlizzard>`. Look up with `world.tryGet<ProgUnit>(e)`.
 `kModuleComponentCount` = 9.
+
+## ECS-only migration E2.4: arsenal crates and nature-fall plant bindings are components (2026-12-15)
+`ArsenalStore::crates` → `ArsenalCrate{kind, respawnAt}` on the pickup unit (save `ioByIndex`, hash per entity
+index). `NatureFallHostState::bindings` → persistent component `NatureFallPlant` ("world.physis_nature_fall_plant"
+v1; resource "world.physis_nature_fall" is v2 without the bindings); a load validator rejects one plant bound to two
+entities. Look up with `natureFallPlantOf(world, e)`. `kModuleComponentCount` = 10.
