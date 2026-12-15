@@ -361,3 +361,10 @@ component, never a "sorted by entity" vector in a store.
 `EncounterStore::bosses/adds/mobs` (sorted by packed handle) → `EncBossState`, `EncAdd{boss, phase, wave}`,
 `EncMobState` components on the units, without the mirrored `entity` field; the store keeps casts and the schedule.
 Ticks, hash and save walk them with `entitiesByPacked<T>(w)` (the former order). `kModuleComponentCount` = 6.
+
+## ECS-only migration E2.3: raid interactions, progression units and blizzard health are components (2026-12-15)
+`RaidStore::uses` → `RaidUse` on the interactable, `ProgressionStore::units` + `find()` → `ProgUnit{player, slot,
+bearer}` on the unit, `EnvState::units` (by entity index with a generation check) → `EnvBlizzard{blizzard, resist}`
+on the unit (it dies with the unit, so the generation check is gone). Raid and progression hash / save walk
+`entitiesByPacked<T>`, the blizzard `ioByIndex<EnvBlizzard>`. Look up with `world.tryGet<ProgUnit>(e)`.
+`kModuleComponentCount` = 9.

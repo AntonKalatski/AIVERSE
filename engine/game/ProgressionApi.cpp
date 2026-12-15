@@ -187,7 +187,7 @@ int pStat(lua_State* L, Vm& vm) {
 int pUnit(lua_State* L, Vm& vm) {
     Progression* pg = progOf(vm);
     Entity e;
-    const ProgUnit* pu = pg && argEntity(L, 1, e) ? pg->store(*vm.sim)->find(e) : nullptr;
+    const ProgUnit* pu = pg && argEntity(L, 1, e) ? (pg->store(*vm.sim) ? vm.sim->world().tryGet<ProgUnit>(e) : nullptr) : nullptr;
     if (!pu) { lua_pushnil(L); return 1; }
     lua_createtable(L, 0, 3);
     lua_pushinteger(L, pu->player); lua_setfield(L, -2, "player");

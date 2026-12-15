@@ -65,8 +65,8 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
         w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) {
             if (u.hp <= Real{} || u.type >= R.interact.size() || !R.interact[u.type].on || !want(u.type)) return;
             const RaidInteractDef& d = R.interact[u.type];
-            auto it = std::find_if(st->uses.begin(), st->uses.end(), [&](const RaidUse& x) { return x.entity == e.packed(); });
-            if (it != st->uses.end() && ((d.uses > 0 && it->done >= d.uses) || sim.tick() < it->readyAt)) return;
+            const RaidUse* it = w.tryGetConst<RaidUse>(e);
+            if (it && ((d.uses > 0 && it->done >= d.uses) || sim.tick() < it->readyAt)) return;
             consider(t.pos, d.range + m.rules().types[u.type].radius - Real::fromRatio(1, 4));
         });
     };

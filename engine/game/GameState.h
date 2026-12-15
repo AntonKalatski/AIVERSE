@@ -339,8 +339,9 @@ struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diploma
 // DirectControlPilot (DirectControl.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
 inline constexpr size_t kSideComponentCount = 19;
 // Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
-// FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h).
-inline constexpr size_t kModuleComponentCount = 6;
+// FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h),
+// ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h).
+inline constexpr size_t kModuleComponentCount = 9;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

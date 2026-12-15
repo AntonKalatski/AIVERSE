@@ -367,9 +367,7 @@ void Raid::tickInteract(Simulation& sim) {
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) {
         if (u.type >= R_.interact.size() || !R_.interact[u.type].on || u.hp <= Real{}) return;
         const RaidInteractDef& d = R_.interact[u.type];
-        const uint64_t key = e.packed();
-        auto it = std::lower_bound(st.uses.begin(), st.uses.end(), key, [](const RaidUse& a, uint64_t k) { return a.entity < k; });
-        RaidUse* use = it != st.uses.end() && it->entity == key ? &*it : nullptr;
+        RaidUse* use = w.tryGet<RaidUse>(e);
         if (use && d.uses > 0 && use->done >= d.uses) return;   // spent (kept: consume false)
         users.clear();
         const Real reach = d.range + rules.types[u.type].radius;
@@ -385,11 +383,7 @@ void Raid::tickInteract(Simulation& sim) {
             }
             return;
         }
-        if (!use) {
-            RaidUse nu;
-            nu.entity = key;
-            use = &*st.uses.insert(it, nu);
-        }
+        if (!use) use = &w.add<RaidUse>(e);
         if (now < use->readyAt) return;
         // the current user keeps it while in range; else the lowest slot
         auto cur = std::find_if(users.begin(), users.end(), [&](auto& x) { return x.first == use->user; });
@@ -423,16 +417,14 @@ void Raid::tickInteract(Simulation& sim) {
             args.set("target", Json::number(int64_t(d.e.packed())));
             m_->scripts()->callAction(sim, def.fn, args, d.user, d.by, d.pos, "raid");
         }
-        const RaidStore& s2 = *store(sim);
-        auto it = std::lower_bound(s2.uses.begin(), s2.uses.end(), d.e.packed(), [](const RaidUse& a, uint64_t k) { return a.entity < k; });
-        if (def.consume && def.uses > 0 && it != s2.uses.end() && it->done >= def.uses && w.alive(d.e)) {
+        const RaidUse* it = w.tryGetConst<RaidUse>(d.e);
+        if (def.consume && def.uses > 0 && it && it->done >= def.uses && w.alive(d.e)) {
             Unit& u = w.get<Unit>(d.e);
             u.hp = Real{};
             u.flags |= kUnitSilent;
         }
     }
-    // forget objects that are gone
-    st.uses.erase(std::remove_if(st.uses.begin(), st.uses.end(), [&](const RaidUse& x) { return !w.alive(Entity::fromPacked(x.entity)); }), st.uses.end());
+    // objects that are gone took their RaidUse with them
 }
 
 int Raid::spawnLoot(Simulation& sim, int table, Vec3 at, uint8_t player) {
@@ -742,8 +734,10 @@ void Raid::hash(Simulation& sim, Hasher& h) const {
     for (auto& p : st->points) { h.u32(p.phase); h.u32(p.until); h.fx(p.fill); h.i32(p.used); h.u32(p.caller); h.fx(p.x); h.fx(p.z); }
     h.u32(uint32_t(st->channels.size()));
     for (auto& c : st->channels) { h.u32(c.player); h.u32(c.point); h.fx(c.progress); }
-    h.u32(uint32_t(st->uses.size()));
-    for (auto& u : st->uses) { h.u64(u.entity); h.u32(u.user); h.fx(u.progress); h.i32(u.done); h.u32(u.readyAt); }
+    const World& cw = sim.world();
+    const auto uses = entitiesByPacked<RaidUse>(cw);
+    h.u32(uint32_t(uses.size()));
+    for (Entity e : uses) { const RaidUse& u = *cw.tryGetConst<RaidUse>(e); h.u64(e.packed()); h.u32(u.user); h.fx(u.progress); h.i32(u.done); h.u32(u.readyAt); }
     for (auto& p : sidesWith<RaidPlayer>(static_cast<const World&>(sim.world()))) {
         h.u32(p.slot); h.u32(p.status); h.u32(p.endTick); h.i32(p.point); h.i32(p.kills); h.fx(p.hpSum);
         for (auto& [it, n] : p.secured) { h.u32(it); h.i32(n); }
@@ -777,9 +771,22 @@ void Raid::io(Simulation& sim, Archive& a) {
     uint32_t nc = a.count(st->channels.size(), 4);
     if (!a.writing()) st->channels.assign(nc, {});
     for (auto& c : st->channels) a(c.player, c.point, c.progress);
-    uint32_t nu = a.count(st->uses.size(), 8);
-    if (!a.writing()) st->uses.assign(nu, {});
-    for (auto& u : st->uses) a(u.entity, u.user, u.progress, u.done, u.readyAt);
+    {   // interactables touched: RaidUse components (ECS-only E2.3), packed-handle order as the former sorted list
+        const auto uses = entitiesByPacked<RaidUse>(w);
+        const uint32_t nu = a.count(uses.size(), 8);
+        if (a.writing()) {
+            for (Entity e : uses) { uint64_t key = e.packed(); RaidUse& u = w.get<RaidUse>(e); a(key, u.user, u.progress, u.done, u.readyAt); }
+        } else {
+            for (Entity e : uses) w.remove<RaidUse>(e);
+            for (uint32_t i = 0; i < nu && a.ok(); ++i) {
+                uint64_t key = 0; RaidUse u;
+                a(key, u.user, u.progress, u.done, u.readyAt);
+                const Entity e = Entity::fromPacked(key);
+                if (!a.ok() || !w.alive(e) || w.has<RaidUse>(e)) { a.fail(); return; }
+                w.add<RaidUse>(e, u);
+            }
+        }
+    }
     const size_t raiders = sidesWith<RaidPlayer>(w).size();
     uint32_t nl = a.count(raiders, 4);
     if (!a.writing() && (nl != raiders || (!receipts.empty() && receipts.size() != raiders))) { a.fail(); return; }

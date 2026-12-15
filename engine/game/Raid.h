@@ -44,8 +44,7 @@ struct RaidPointState {
     Real x{}, z{};               // current centre (follow points move with the caller's raider)
 };
 struct RaidChannel { uint8_t player = 0; uint16_t point = 0; Real progress{}; };
-struct RaidUse {                  // an interactable that was touched
-    uint64_t entity = 0;          // packed handle (sorted)
+struct RaidUse {                  // an interactable that was touched: a component on it (ECS-only E2.3)
     uint8_t user = 0;
     Real progress{};
     int done = 0;                 // completions
@@ -76,7 +75,6 @@ struct RaidStore {
     int winnerTeam = -1;
     std::vector<RaidPointState> points;
     std::vector<RaidChannel> channels;   // sorted by (player, point)
-    std::vector<RaidUse> uses;           // sorted by entity
     uint64_t matchId = 0;                // seed + map identity (receipt operation ids)
 };
 

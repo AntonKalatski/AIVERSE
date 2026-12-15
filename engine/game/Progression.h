@@ -34,8 +34,8 @@ enum class ProgOfferEv : uint8_t { Opened = 0, Rerolled = 1, Closed = 2, Empty =
 // kEvProgOrb value >> 40
 enum class ProgOrbEv : uint8_t { Spawned = 0, Collected = 1, Expired = 2, Merged = 3 };
 
+// A unit in the progression (ECS-only E2.3): a component on the hero / ally unit.
 struct ProgUnit {
-    uint64_t entity = 0;          // packed handle (sorted)
     uint8_t player = 0;
     int8_t slot = 0;              // deck slot (0 = hero)
     uint8_t bearer = 0;           // kProgBearerHero / kProgBearerAlly
@@ -50,11 +50,8 @@ struct ProgressionStore {
     lib::mechanics::PerkState perks;
     lib::mechanics::PickupState pickups;
     lib::mechanics::SummonState summons;
-    std::vector<ProgUnit> units;              // sorted by entity
     // per side: SideProgression components on the seat entities (ECS-only E1.5)
     std::vector<lib::mechanics::OrbSpawn> orbQueue;   // orbs to drop on the next step (Lua spawn_orb)
-    const ProgUnit* find(Entity e) const;
-    ProgUnit* find(Entity e) { return const_cast<ProgUnit*>(static_cast<const ProgressionStore*>(this)->find(e)); }
 };
 
 class Progression {

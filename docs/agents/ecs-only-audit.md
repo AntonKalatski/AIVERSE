@@ -171,6 +171,7 @@
 | E1.7 | `DirectControlPilot` (управление героем) — компонент на местах; общий проход по всем сторонам `allSides<T>`. E1 закрыт. Стратегический слой (`Strategic::treasury_`) — в E3, `TriggerState` fired/edge — в E5, Commerce — в E2. |
 | E2.1 | `FieldOpsStore` selfDestruct/stocks/runs → компоненты `FieldSelfDestruct`, `FieldStockpile`, `FieldAttackRun`; порядок по индексу сущности через `entitiesByIndex<T>`, поток сохранения `ioByIndex<T>`. Долг check_ecs 392 → 389. |
 | E2.2 | `EncounterStore` bosses/adds/mobs → компоненты `EncBossState`, `EncAdd`, `EncMobState` (без зеркального поля entity); порядок по упакованному дескриптору `entitiesByPacked<T>`. Долг 389 → 386. |
-| E2.3–E2.4, E3–E9 | не начаты |
+| E2.3 | `RaidStore::uses`, `ProgressionStore::units`, `EnvState::units` → компоненты `RaidUse`, `ProgUnit`, `EnvBlizzard`. Долг 386 → 383. |
+| E2.4–E2.5, E3–E9 | не начаты (E2.4: трафик, арсенал, падение природы; E2.5: обзор, торговля, очки режимов) |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

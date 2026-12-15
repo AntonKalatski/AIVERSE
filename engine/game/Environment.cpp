@@ -302,9 +302,9 @@ void Environment::units(Simulation& sim, EnvState& st) {
     World& w = sim.world();
     const Real delta = (st.blizzardState == 0 ? sim.dt() : Real{}) / W.blizzardKillSpeed;
     for (Entity e : units_(sim)) {
-        if (st.units.size() <= e.index) st.units.resize(e.index + 1);
-        EnvUnit& eu = st.units[e.index];
-        if (!eu.init || eu.gen != e.gen) { eu = EnvUnit{}; eu.gen = e.gen; eu.init = true; eu.resist = range(sim, W.blizzardResistMin, W.blizzardResistMax); }
+        EnvBlizzard* found = w.tryGet<EnvBlizzard>(e);
+        if (!found) { found = &w.add<EnvBlizzard>(e); found->resist = range(sim, W.blizzardResistMin, W.blizzardResistMax); }
+        EnvBlizzard& eu = *found;
         if (delta <= Real{} || !w.has<LaneWalker>(e)) continue;   // only units on the way between buildings freeze
         eu.blizzard -= delta / fxMax(eu.resist, Real::fromRatio(1, 100));
         if (eu.blizzard <= Real{}) kill(sim, st, e, true);
@@ -387,8 +387,9 @@ void Environment::speed(Simulation& sim, Entity e, Real& add, Real& mul) const {
     const bool air = t.layer & kLayerAir;
     const Real one = Real::fromInt(1);
     // blizzard health: lerp(blizzardSpeed * speed, speed, health)
-    if (def_.weather.blizzard && e.index < st->units.size() && st->units[e.index].init && st->units[e.index].gen == e.gen) {
-        const Real hb = fxClamp(st->units[e.index].blizzard, Real{}, one);
+    const EnvBlizzard* bz = def_.weather.blizzard ? w.tryGetConst<EnvBlizzard>(e) : nullptr;
+    if (bz) {
+        const Real hb = fxClamp(bz->blizzard, Real{}, one);
         mul *= def_.weather.blizzardSpeed + (one - def_.weather.blizzardSpeed) * hb;
     }
     // zones (ground only): speed / slowdown; water zones dry out with the puddles (summer rain)
@@ -430,13 +431,13 @@ void Environment::hash(Simulation& sim, Hasher& h) const {
     h.fx(st->puddles); h.fx(st->rainTimer); h.fx(st->snowTimer); h.fx(st->blizzardTimer); h.fx(st->lightningTimer); h.fx(st->lightningKill);
     h.v3(st->windForce); h.fx(st->windBlow); h.fx(st->windIdle); h.i32(st->windDir);
     for (auto& a : st->autos) { h.fx(a.timer); h.u32(uint32_t(a.moving.size())); for (auto& mv : a.moving) h.fx(mv.dist); }
-    for (auto& u : st->units) h.fx(u.blizzard);
+    const World& cw = sim.world();
+    for (Entity e : entitiesByIndex<EnvBlizzard>(cw)) { const EnvBlizzard& u = *cw.tryGetConst<EnvBlizzard>(e); h.u32(e.index); h.fx(u.blizzard); }
 }
 
 // save io of the environment state (found by ADL from Archive)
 static void io(Archive& a, EnvAuto::Moving& x) { a(x.area, x.dist); }
 static void io(Archive& a, EnvAuto& x) { a(x.timer, x.late, x.moving); }
-static void io(Archive& a, EnvUnit& x) { a(x.gen, x.blizzard, x.resist, x.init); }
 void Environment::io(Simulation& sim, Archive& a) {
     EnvState* st = state(sim);
     if (!st) return;
@@ -444,8 +445,10 @@ void Environment::io(Simulation& sim, Archive& a) {
       st->lightningTimer, st->lightningKill, st->lightningPos, st->windForce, st->windBlow, st->windIdle, st->windDir, st->windVisual);
     // fog-seen cells are SideFogSeen components (ECS-only E1.5); the stream keeps the former slot-ordered list
     auto fogSeen = gatherSides(sim.world(), &SideFogSeen::cells);
-    a(st->autos, st->units, st->weatherKilled, fogSeen);
+    a(st->autos, st->weatherKilled, fogSeen);
     if (!a.writing() && a.ok() && !scatterSides(sim.world(), std::move(fogSeen), &SideFogSeen::cells)) a.fail();
+    // blizzard health: EnvBlizzard components (ECS-only E2.3), ascending entity index
+    if (a.ok()) ioByIndex<EnvBlizzard>(a, sim.world(), [&](EnvBlizzard& b) { a(b.blizzard, b.resist); });
 }
 
 // ================================================================= fog of war
