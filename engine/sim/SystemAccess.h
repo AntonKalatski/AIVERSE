@@ -61,7 +61,7 @@ struct SystemAccess {
     std::vector<AccessId> resourceReads, resourceWrites;
     bool structural = false;
     bool orderedSideEffects = false;
-    std::string stageName;
+    std::string stageName = {};   // default initializer: aggregate inits without a stage stay clean under -Wmissing-field-initializers (clang)
 
     static SystemAccess named(std::string n) { SystemAccess a; a.name = std::move(n); return a; }
     template <class... T> SystemAccess& read() { (add(reads, accessId<T>()), ...); return *this; }

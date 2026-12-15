@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "system-access-stage-default",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/sim/SystemAccess.h",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "SystemAccess::stageName, the last field of the aggregate, gets a default member initializer (std::string stageName = {};). Clang does not report -Wmissing-field-initializers for a field with a default member initializer, so the ECS tests that aggregate-initialize SystemAccess without a stage name build again under -Werror. The value of every existing initialization is unchanged (empty string).",
+      "evidence": [
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One field initializer in the existing declared-access header. No test edits, no new owner or API.",
+      "evidence": [
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "SystemAccess keeps its fields, order and meaning; only the default of stageName is spelled out.",
+      "evidence": [
+        "engine/sim/SystemAccess.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No runtime change: the field was already value-initialized to an empty string.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux CI x64 clang and arm64 gcc: the eight ECS tests build and pass; x64 gcc: four of them build and pass; Windows, macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No runtime change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "The test is the build: eight existing ECS tests failed to compile with -Werror on main (clang and gcc); with the fix Linux CI x64 clang and arm64 gcc build and pass all eight.",
+      "evidence": [
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, build evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The reason for the initializer is commented at the field and recorded in the handoff.",
+      "evidence": [
+        "engine/sim/SystemAccess.h",
+        "docs/agent-handoffs/system-access-stage-default-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes a build warning without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

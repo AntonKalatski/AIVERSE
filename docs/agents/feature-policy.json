@@ -20,6 +20,7 @@
     "splat-spz-empty-array-memcpy": {"requires": [], "roadmap": {"system": "render", "id": "splat-spz-empty-array-memcpy"}, "api_paths": []},
     "client-splats-unused-field": {"requires": [], "roadmap": {"system": "render", "id": "client-splats-unused-field"}, "api_paths": []},
     "splat-lod-clamp-small-chunk": {"requires": [], "roadmap": {"system": "render", "id": "splat-lod-clamp-small-chunk"}, "api_paths": []},
+    "system-access-stage-default": {"requires": [], "roadmap": {"system": "ecs", "id": "system-access-stage-default"}, "api_paths": []},
     "player-mods": {"requires": [], "roadmap": {"system": "gameplay", "id": "player-mods"}, "api_paths": ["engine/mods/Mods.h", "engine/mods/Ed25519.h"]},
     "voice-chat": {"requires": [], "roadmap": {"system": "network", "id": "voice-chat"}, "api_paths": []},
     "neural-inference": {"requires": [], "roadmap": {"system": "ecs", "id": "neural-inference"}, "api_paths": []},

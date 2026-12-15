@@ -3350,6 +3350,16 @@
           "titleEn": "Native API and Lua v2 on components",
           "text": "Нативные модули игр и Lua работают с компонентами и запросами к миру, без доступа к игровому ядру. Модули старого API движок отказывается загружать и объясняет почему.",
           "textEn": "Native game modules and Lua work with components and world queries, without access to the game core. The engine refuses modules built for the old API and says why."
+        },
+        {
+          "id": "system-access-stage-default",
+          "status": "in-progress",
+          "date": "2026-12-15",
+          "target": null,
+          "title": "ECS: поле stageName в SystemAccess с инициализатором по умолчанию, тесты ECS снова собираются в clang",
+          "titleEn": "ECS: SystemAccess::stageName has a default initializer, so the ECS tests build with clang again",
+          "text": "Поле stageName добавлено в конец SystemAccess без инициализатора по умолчанию. Тесты ECS, которые инициализируют SystemAccess агрегатно без этого поля, не собирались в clang с -Werror (missing-field-initializers). Теперь у поля есть инициализатор по умолчанию, и все прежние агрегатные инициализации допустимы без правок тестов.",
+          "textEn": "The stageName field was added at the end of SystemAccess without a default initializer. ECS tests that aggregate-initialize SystemAccess without that field failed to build with clang and -Werror (missing-field-initializers). The field now has a default initializer, so every existing aggregate initialization stays valid without test edits."
         }
       ],
       "group": "simulation"
