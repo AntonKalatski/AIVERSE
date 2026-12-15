@@ -182,6 +182,7 @@ cosmetic debris never enters the hash.
   - Debris fixes found on the Mac video: a resting body woke up only on its own contacts, so one resting on a body
     that split on impact hung in the air (now the bodies above a body that breaks up wake, spreading up the pile);
     two bodies at exactly the same coordinate were both pushed up every tick and flew off (tie now broken by index,
-    CPU and GPU twin). Demo checksum 8328821942650806159 (330 ticks).
+    CPU and GPU twin). Frame demo uses 3 Voronoi sites per split: with 5 the 4096-chunk budget ran out mid-collapse
+    and unsplit slabs stacked 5-7 storeys high (Mac video); with 3 the heap is ~2 storeys. Checksum 17540257671741035078.
   - Native/MCP/skill: `applySettingsJson` (Asset.h) for `Settings`/`DebrisSettings`, MCP `destruction_preview`
     `"settings"`, skill `skills/world/aiverse-shatter/SKILL.md`.

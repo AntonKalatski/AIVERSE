@@ -408,9 +408,10 @@ Built buildFrameBuilding() {
                     {sx[i + 1], y1, sz[j + 1]}, 300, 140, Region::Slab, f);
     }
     finishTower(b, true);
-    // Collapsing chunks break into Voronoi pieces (splitOnDetach): fewer sites per chunk keep the whole building
-    // inside the chunk budget.
-    if (b.asset.runtime) b.asset.runtime->pieces = std::uint32_t(kFrame["pieces"].toDouble(5));
+    // Falling chunks break into Voronoi pieces on impact. Three sites per split keep the whole building inside the
+    // 4096-chunk budget: with five the budget ran out mid-collapse, the big slabs stopped splitting and stacked into
+    // a heap half as tall as the house.
+    if (b.asset.runtime) b.asset.runtime->pieces = std::uint32_t(kFrame["pieces"].toDouble(3));
     return b;
 }
 
