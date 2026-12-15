@@ -274,3 +274,59 @@ record implementation delivery. No engine version bump, save changes or release 
 New tests and current builds NOT RUN before integration at the user's request. Previous devlog
 evidence covers the earlier captures only. Next run focused native, Python, survey and Studio
 checks on main and confirm the Site workflow. Real devices beyond the local Mac need separate evidence.
+
+### Post-integration measurements · 2026-12-15
+
+Tested main 0ee2c24be5003ba17ea2dcb32eafd90d72688f5e (feature 3da9af3f171d981e83031809af22b2fd88b4bb30).
+The delivery above remains the pre-integration record. The following measurements were taken after the squash.
+No engine version or release tag changed.
+
+- macOS arm64, Metal. Debug and Release PULSE targets, client, MCP and native Studio.
+  `ctest --test-dir "$BUILD_ROOT/mac" --output-on-failure --no-tests=error -R '^pulse_'`
+  and `bash ./run-tests.sh --no-build --build-dir "$BUILD_ROOT/focused" --filter '^pulse_'` passed 10/10 and 8/8 respectively. A premature standalone session launch while the linker was active
+  exited 137. The completed binary passed the same invocation with lane 02 and the CTest suite.
+  The focused replay including Python and the Studio session is in docs/evidence/pulse-main-500.json.
+- Studio production web build, 517 web tests passed, 76 tool checks passed and one skipped.
+  Chromium in English and Russian used actual query output through an isolated test transport.
+  Verified timeline selection, changed-capture rejection, the four-run experiment and the map survey.
+  The timeline and experiment media reuse the earlier Metal recordings. The map survey is from the new client.
+- Followed docs/pulse.md with skirmish, device mac-metal, bounds 9 9 44 40, four lanes and defaults.
+  Two independent surveys produced 1,200 flight frames each, all with GPU samples. The regression command
+  matched camera, ticks, events and settings across the two runs with no unavailable metrics or threshold violations.
+  A concurrent build makes these unsuitable as a device baseline. On lane 02, tick 66, frame 228 took
+  8.441 ms then 28.349 ms. The second sample spent 1.494 ms inside the client, 0.024 ms ending the frame
+  and 26.831 ms until the next callback. Metal measured 1.568 ms in parallel. No streaming stall was recorded.
+  At cell size 16 the 253 peers had a median 7.076 ms outside the client.
+  The Studio screenshot uses cell size 8 (67 peers, median 7.057 ms). A platform trace would be needed
+  to attribute the pause. The comparison uses p95 and does not flag an isolated peak as a sustained regression.
+- Requested 2,250 frames with threshold zero, GPU timing enabled and the camera moving over the same map.
+  Session history covered 2,221 measured frames after startup, with 37 footprint samples beginning at frame 31.
+  The ring retained 1,801 detailed frames with matching GPU samples, displayed in 120 intervals.
+  This checks eviction and aggregate retention. It does not establish long-duration memory stability.
+- Ran the documented macOS overhead command after the build. Median callback window times for
+  off/on/on/off were 1.246, 1.366, 1.643 and 1.992 ms. Paired changes (+0.120 and -0.349 ms)
+  disagree in sign. Repeat changes (+0.746 and +0.277 ms) prevent a reliable cost estimate.
+  The command measures the callback only. No fixed overhead guarantee follows from this sample.
+- After the build repeated the same two four-lane surveys. All route fingerprints matched.
+  Frame 228 in lane 02 took 8.606 and 8.464 ms. None of the 2,400 measured frames exceeded
+  16.67 ms (peaks 9.169 and 10.451 ms). The CLI reported no regressions or missing metrics.
+  This does not isolate a cause for the original spike.
+- Verified the seven PULSE tools in the MCP registry. On all four lanes of the second survey,
+  pulse_survey_report, pulse_summary and pulse_frame matched capture digests and worst-frame observations.
+- Site workflow 49543692649 published main. After Pages propagation, four 5.0.0 PULSE rows were visible
+  on the Russian and English release pages. Also verified the Russian guide, roadmap and agents page.
+  The Studio panel relies on a local host and is illustrated with real captures instead of a browser game demo.
+- CI 49543692613 was cancelled as main advanced. PULSE comparison was skipped on run 49543988284.
+  There is no approved local device baseline. Do not treat the trial runs as CI approval.
+  Remaining coverage includes the full Mac quick suite and physical devices beyond this Mac.
+  Next, provision an approved baseline on a trusted runner and repeat the documented surveys per device.
+
+### Studio media and verification follow-up
+
+Stage a24370cd356fc300817ed447f3e337d36b8e986b updated docs/devlog/entries/2026-12-15-agents-pulse-studio.json,
+docs/devlog/media/2026-12-15-agents-pulse-studio/03.png through 06.png, docs/devlog/live/site.json and
+docs/devlog/live/entries/2026-12-15.json. The site check reported 286 entries and zero errors.
+The evidence replay at this stage used the binaries built from 0ee2c24be5 above, the same PULSE sources
+and test scripts, and both saved pairs of local surveys. It did not rebuild the intervening unrelated changes.
+See docs/features/pulse.json, docs/evidence/pulse-main-500.json and docs/evidence/pulse-main-500.log.txt.
+Next verify the refreshed screenshots after Pages publication.

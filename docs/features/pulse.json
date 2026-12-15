@@ -60,12 +60,18 @@
     "docs/devlog/media/2026-12-15-agents-pulse-route/02.jpg",
     "docs/devlog/media/2026-12-15-agents-pulse-studio/01.png",
     "docs/devlog/media/2026-12-15-agents-pulse-studio/02.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/03.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/04.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/05.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/06.png",
     "docs/devlog/media/2026-12-15-agents-pulse/01.jpg",
     "docs/devlog/systems.json",
     "docs/evidence/pulse-5-investigation.json",
     "docs/evidence/pulse-5-investigation.log.txt",
     "docs/evidence/pulse-capture-analysis.json",
     "docs/evidence/pulse-capture-analysis.log.txt",
+    "docs/evidence/pulse-main-500.json",
+    "docs/evidence/pulse-main-500.log.txt",
     "docs/evidence/pulse-metal-host.json",
     "docs/evidence/pulse-metal-host.log.txt",
     "docs/evidence/pulse-release-plan-500.json",
@@ -105,11 +111,11 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Client, MCP and Studio Release builds on macOS, with a recorded camera survey and long capture on Metal.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md",
-        "docs/evidence/pulse-release-plan-500.json"
+        "docs/evidence/pulse-main-500.json"
       ]
     },
     "architecture": {
@@ -121,36 +127,37 @@
       ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Debug and Release tests for the recorder, client adapter and camera route. Recorder dump and query pipeline exercised with MCP.",
       "evidence": [
-        "docs/evidence/pulse-release-plan-500.json",
-        "tests/pulse/route.cpp"
+        "docs/evidence/pulse-main-500.json",
+        "tests/pulse/route.cpp",
+        "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Catalog check passed. Followed the documented survey, comparison and frame inspection steps on real captures.",
       "evidence": [
         "skills/verification/aiverse-pulse/SKILL.md",
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Registry audit and real server calls for all four survey lanes. The report, capture and frame identifiers matched the source data.",
       "evidence": [
-        "docs/evidence/pulse-release-plan-500.json",
+        "docs/evidence/pulse-main-500.json",
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Native PULSE session and production web build. Chromium inspected real reports through a test transport in English and Russian. See the integration handoff for scope.",
       "evidence": [
         "docs/agent-handoffs/pulse-studio.md",
         "docs/agent-handoffs/pulse-integration.md",
-        "docs/evidence/pulse-release-plan-500.json"
+        "docs/evidence/pulse-main-500.json"
       ]
     },
     "inspector": {
@@ -159,11 +166,12 @@
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Local JSONL and report snapshots read back via CLI, MCP and Studio. Hash mismatch and stale project checks exercised. No save format changes.",
       "evidence": [
-        "docs/evidence/pulse-release-plan-500.json",
-        "docs/agent-handoffs/pulse-route.md"
+        "docs/evidence/pulse-main-500.json",
+        "docs/agent-handoffs/pulse-route.md",
+        "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "graphs": {
@@ -172,15 +180,15 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Measured the retained window and four ABBA callback runs on Metal. Pair signs differed. No precise recording cost could be established.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "note": "Recorded on macOS arm64 with Metal and inspected in Chromium. Other device and backend combinations have no acceptance run.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md"
       ]
@@ -201,18 +209,18 @@
       ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Ran the documented four-lane survey and overhead commands with the skirmish project.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md",
         "docs/pulse.md"
       ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Focused native tests, Python suites, read-only MCP pipeline and native Studio session. Full Mac quick suite not run.",
       "evidence": [
-        "docs/evidence/pulse-release-plan-500.json",
+        "docs/evidence/pulse-main-500.json",
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
@@ -225,17 +233,18 @@
       ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Checked the site build and opened the published PULSE guide and 5.0.0 roadmap on GitHub Pages.",
       "evidence": [
         "docs/pulse.md",
         "docs/ru/pulse.md",
-        "site/docs.json"
+        "site/docs.json",
+        "docs/agent-handoffs/pulse-integration.md"
       ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "status": "pass",
+      "note": "Site workflow published the implementation from main. All four 5.0.0 entries verified on the public release page. Studio uses local capture files and requires host access.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md",
         "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
@@ -264,5 +273,7 @@
       "studio.ops"
     ]
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/pulse-main-500.json"
+  ]
 }
