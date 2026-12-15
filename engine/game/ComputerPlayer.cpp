@@ -36,7 +36,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     auto* m=&module;
     auto* pi = sim.player(player_);
     if (!pi || !pi->alive || sim.result() != 0 || sim.tick() < next_) return;
-    applyRulesConfig(*m);   // before the interval: map players[i].ai may set thinkTicks (same after a load)
+    applyRulesConfig(sim, *m);   // before the interval: map players[i].ai may set thinkTicks (same after a load)
     uint32_t think = cfg_.thinkTicks;
     if (raidActive(sim.world()))   // a raid hero dodges: it re-steers every few ticks
         if (const DirectControlRules* td = directControlRules(sim.world()); td && directControlHeroOf(sim, player_).valid()) think = std::min<uint32_t>(think, 3);

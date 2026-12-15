@@ -59,6 +59,18 @@ struct VisionCache;   // Vision.cpp
 struct MatchOutcome { int result = 0; uint32_t tick = 0; std::vector<uint8_t> blob; };
 
 class Progression;   // Progression.h (rules "progression")
+// Authored triggers and areas of the match (read-only after setup): world resource TriggersConfig. GameCore keeps a
+// pointer to the same object for its Lua bridge; systems read triggerSet(world).
+struct TriggersConfig { std::shared_ptr<const TriggerSet> set; };
+const TriggerSet& triggerSet(const World& w);
+// Match modes of this match (read-only after setup, Modes.cpp): world resource ModesConfig, read with modesRules(world).
+struct ModesConfig { std::shared_ptr<const ModesRules> rules; };
+const ModesRules& modesRules(const World& w);
+// Map players[i].ai by seat slot (immutable map data): world resource, never hashed or saved (setup rebuilds it).
+struct AIPlayersConfig { std::vector<AIPlayerRules> bySlot; };
+const AIPlayerRules* aiPlayerRules(const Simulation& sim, uint8_t slot);
+// Derived vision cache of the vision system (Vision.cpp): world resource, never hashed or saved.
+struct VisionScratch { std::shared_ptr<VisionCache> cache; };
 // Working buffers of the GameCore systems: the world resource CoreScratch (derived, never hashed or saved).
 struct CoreScratch {
     struct SlotClaim { uint64_t target = 0; int slot = 0; uint64_t claimer = 0; };
@@ -143,7 +155,7 @@ public:
     void environmentDamage(Simulation& sim, Entity target, Real amount, Entity source) override;
     Real environmentWaterDepth(Simulation& sim, Real x, Real z) override;
     // ---- match modes (Modes.cpp): the effective modes of this match (rules + matchMode preset + map)
-    const ModesRules& modes() const { return modes_; }
+    const ModesRules& modes() const { return *modes_; }
     bool modeZone(Simulation& sim, uint8_t player, ModeRect& out) const;   // battle-royal zone of a player (false: none)
     int64_t matchStat(Simulation& sim, uint8_t player, MatchStat key) const;
     int modeLevel(Simulation& sim, uint8_t player, int16_t res) const;     // level index of a resource with levels (-1)
@@ -151,8 +163,7 @@ public:
 
     const Rules& rules() const override { return *rules_; }
     // map players[i].ai of slot p (preset / knobs for ComputerPlayer), nullptr when out of range
-    const AIPlayerRules* aiPlayer(uint8_t p) const { return p < aiPlayers_.size() ? &aiPlayers_[p] : nullptr; }
-    const TriggerSet& triggers() const { return triggers_; }
+    const TriggerSet& triggers() const { return *triggers_; }
     ScriptEngine* scripts() const override { return script_.get(); }   // the Lua VM (standard library + game scripts)
     const NativeModules& native() const { return native_; }
     NativeModules& native() { return native_; }   // LivePatch Stage 35: offerCode (desktop Debug hot reload)   // native modules of this game (hooks: docs/native-modules.md)
@@ -437,7 +448,7 @@ public:
 
 private:
     std::shared_ptr<HostSystems> systems_;   // whole-match systems chosen by data (HostSystems.h)
-    ModesRules modes_;               // match modes of this match (read-only after setup, Modes.cpp)
+    std::shared_ptr<const ModesRules> modes_ = std::make_shared<ModesRules>();   // = world resource ModesConfig (Modes.cpp)
     // gameplay time scale (trigger variable "gameplay_scale"): whether this tick runs the gameplay
     // systems; recomputed from the (hashed, saved) variables at the start of every tick
     bool gameplayRun_ = true;
@@ -464,7 +475,6 @@ private:
     void visionSphereFast(Simulation& sim);
     void visionFlatRef(Simulation& sim);
     void visionSphereRef(Simulation& sim);
-    std::shared_ptr<VisionCache> vcache_;   // derived, never state (see Vision.cpp)
     bool visionRef_ = false;
     void sysTransit(Simulation& sim);
     void applyTransit(Simulation& sim, const Command& cmd);
@@ -610,8 +620,7 @@ private:
     // rules.json of this match, read-only after setup; the same object is the world resource RulesConfig (gameRules(w)).
     // Setup alone edits it before the first tick; live rules tuning swaps in a new copy (LiveEdits.cpp).
     std::shared_ptr<Rules> rules_ = std::make_shared<Rules>();
-    std::vector<AIPlayerRules> aiPlayers_;   // by slot, from map players[i].ai (setup)
-    TriggerSet triggers_;
+    std::shared_ptr<const TriggerSet> triggers_ = std::make_shared<TriggerSet>();   // = world resource TriggersConfig
     void assaultOriginals(Simulation& sim, Entity unit, Entity structure);   // gains for units lost in an assault
     void captureOriginals(Simulation& sim, Entity structure, uint8_t from, uint8_t to);
     void flushDeathSpawns(Simulation& sim);

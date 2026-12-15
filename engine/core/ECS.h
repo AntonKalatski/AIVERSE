@@ -18,6 +18,8 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <thread>
+#include <typeinfo>
 #include <stdexcept>
 #include <type_traits>
 
@@ -254,14 +256,26 @@ private:
     std::vector<std::shared_ptr<std::vector<T>>> pages_;
 };
 
-// Mutable World API access recorded while a Simulation audits declared system access (SystemAccess.h). It sees
-// every non-const World call (add/remove/get/tryGet/each/eachExisting/resource<T>()); direct Pool access and
-// const reads are not seen. Owner thread only: parallel lanes must not run while an audit is attached.
+// World API access recorded while a Simulation audits system access (SystemAccess.h). components / resources:
+// every non-const World call (add/remove/get/tryGet/each/eachExisting/resource<T>()). reads / resourceReads: const
+// reads (has/tryGetConst/eachExistingConst/countExisting/resourceConst). structural: create/destroy/add/remove.
+// Direct Pool access is not seen. names: type ids -> typeid names, filled only while an audit is attached.
+// Only the thread that attached the audit (owner) records: access from worker lanes is not seen.
 struct WorldAccessAudit {
-    std::vector<uint32_t> components, resources;   // type ids, unsorted, may repeat
-    void noteComponent(uint32_t id){ if(components.empty()||components.back()!=id)components.push_back(id); }
-    void noteResource(uint32_t id){ if(resources.empty()||resources.back()!=id)resources.push_back(id); }
-    void clear(){ components.clear(); resources.clear(); }
+    std::vector<uint32_t> components, resources;            // type ids, unsorted, may repeat
+    std::vector<uint32_t> reads, resourceReads;             // const reads, unsorted, may repeat
+    bool structural = false;
+    std::map<uint32_t, const char*> names;
+    std::thread::id owner = std::this_thread::get_id();
+    bool onOwner() const { return std::this_thread::get_id() == owner; }
+    static void push(std::vector<uint32_t>& v, uint32_t id){ if(v.empty()||v.back()!=id)v.push_back(id); }
+    void noteComponent(uint32_t id){ if(onOwner())push(components,id); }
+    void noteResource(uint32_t id){ if(onOwner())push(resources,id); }
+    void noteRead(uint32_t id){ if(onOwner())push(reads,id); }
+    void noteResourceRead(uint32_t id){ if(onOwner())push(resourceReads,id); }
+    void noteStructural(){ if(onOwner())structural=true; }
+    void noteName(uint32_t id, const char* name){ if(onOwner())names.try_emplace(id,name); }
+    void clear(){ components.clear(); resources.clear(); reads.clear(); resourceReads.clear(); structural=false; }
 };
 
 class World {
@@ -309,7 +323,7 @@ public:
     }
     bool cowSnapshotsEnabled() const {return cowSnapshots_;}
     // Attach (or detach with nullptr) a mutable-access recorder. Diagnostics only: no effect on state or hashes.
-    void setAccessAudit(WorldAccessAudit* audit){accessAudit_=audit;}
+    void setAccessAudit(WorldAccessAudit* audit){accessAudit_=audit;if(audit)audit->owner=std::this_thread::get_id();}
     WorldAccessAudit* accessAudit() const {return accessAudit_;}
 
     void copyFrom(const World& o) {
@@ -346,6 +360,7 @@ public:
         trackedChanges_.try_emplace(detail::componentTypeId<T>());
     }
     template<class T> void notifyComponentChange(Entity e) {
+        if(accessAudit_)accessAudit_->noteName(detail::componentTypeId<T>(),typeid(T).name());
         recordComponentChange(detail::componentTypeId<T>(),e);
     }
     // Worker-owned journals: no World mutation until the scheduler barrier.
@@ -399,6 +414,7 @@ public:
     }
 
     Entity create() {
+        if (accessAudit_) accessAudit_->noteStructural();
         if (!free_.empty()) {
             uint32_t idx = free_.back(); free_.pop_back();
             alive_[idx] = 1;
@@ -413,6 +429,7 @@ public:
 
     void destroy(Entity e) {
         if (!alive(e)) return;
+        if (accessAudit_) accessAudit_->noteStructural();
         for(const auto& [id,changes]:trackedChanges_) {
             if(id<pools_.size() && pools_[id] && pools_[id]->has(e.index))
                 recordComponentChange(id,e);
@@ -427,7 +444,7 @@ public:
         ++gens_[e.index];
         free_.push_back(e.index);
     }
-    void destroyLater(Entity e) { pendingDestroy_.push_back(e); }
+    void destroyLater(Entity e) { if (accessAudit_) accessAudit_->noteStructural(); pendingDestroy_.push_back(e); }
     void flush() {
         for (size_t i = 0; i < pendingDestroy_.size(); ++i) destroy(pendingDestroy_[i]);
         pendingDestroy_.clear();
@@ -435,10 +452,16 @@ public:
 
     template <class T, class... Args> T& add(Entity e, Args&&... args) {
         assert(alive(e));
+        if (accessAudit_) accessAudit_->noteStructural();
         notifyComponentChange<T>(e);
         return pool<T>().emplace(e, std::forward<Args>(args)...);
     }
-    template <class T> void remove(Entity e) { if (has<T>(e)) { notifyComponentChange<T>(e); pool<T>().remove(e.index); } }
+    template <class T> void remove(Entity e) {
+        if (!has<T>(e)) return;
+        if (accessAudit_) accessAudit_->noteStructural();
+        notifyComponentChange<T>(e);
+        pool<T>().remove(e.index);
+    }
     template <class T> bool has(Entity e) const {
         auto* p = poolIfExists<T>();
         return alive(e) && p && p->has(e.index);
@@ -564,6 +587,7 @@ public:
     // Singleton "resources" (game config, map graph, etc.) stored outside the ECS pools.
     template <class T, class... Args> T& setResource(Args&&... args) {
         uint32_t id = detail::componentTypeId<T>();
+        if (accessAudit_) { accessAudit_->noteResource(id); accessAudit_->noteName(id, typeid(T).name()); }
         if (id >= resources_.size()) { resources_.resize(id + 1); resourceOps_.resize(id + 1); }
         resources_[id] = std::make_shared<T>(std::forward<Args>(args)...);
         resourceOps_[id] = {
@@ -574,19 +598,21 @@ public:
     template <class T> T* resource() {
         uint32_t id = detail::componentTypeId<T>();
         if(id>=resources_.size() || !resources_[id])return nullptr;
-        if(accessAudit_)accessAudit_->noteResource(id);
+        if(accessAudit_){accessAudit_->noteResource(id);accessAudit_->noteName(id,typeid(T).name());}
         if(cowSnapshots_ && (resources_[id].use_count() != 1))
             resources_[id]=resourceOps_[id].make(resources_[id].get());
         return static_cast<T*>(resources_[id].get());
     }
     template <class T> const T* resourceConst() const {
         uint32_t id=detail::componentTypeId<T>();
+        if(accessAudit_){accessAudit_->noteResourceRead(id);accessAudit_->noteName(id,typeid(T).name());}
         return id<resources_.size()&&resources_[id]
             ? static_cast<const T*>(resources_[id].get()):nullptr;
     }
 
     template<class T> void eraseResource() {
         uint32_t id=detail::componentTypeId<T>();
+        if(accessAudit_){accessAudit_->noteResource(id);accessAudit_->noteName(id,typeid(T).name());}
         if(id<resources_.size())resources_[id].reset();
     }
     // Save states (Simulation::serialize): the entity allocator, restored exactly so ids and recycling match.
@@ -651,6 +677,7 @@ public:
 private:
     template <class T> const Pool<T>* poolIfExists() const {
         uint32_t id = detail::componentTypeId<T>();
+        if (accessAudit_) { accessAudit_->noteRead(id); accessAudit_->noteName(id, typeid(T).name()); }
         return id < pools_.size() && pools_[id] ? static_cast<const Pool<T>*>(pools_[id].get()) : nullptr;
     }
     template <class T> Pool<T>* poolIfExists() {

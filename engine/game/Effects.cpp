@@ -81,8 +81,8 @@ bool GameCore::filterOk(Simulation& sim, const TargetFilter& f, Entity e, uint8_
     }
     if (rules_->advancedEffects && !self && !t.structure && (statusFlags(sim, e) & kStSkillImmune)) return false;   // ignoreSkillUnitsFilter
     if (!f.area.empty()) {
-        int a = triggers_.findArea(f.area);
-        if (a < 0 || !triggers_.areas[size_t(a)].contains(w.get<Transform>(e).pos)) return false;
+        int a = triggers_->findArea(f.area);
+        if (a < 0 || !triggers_->areas[size_t(a)].contains(w.get<Transform>(e).pos)) return false;
     }
     return true;
 }

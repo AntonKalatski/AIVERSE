@@ -261,6 +261,10 @@
    "area": "apps/client",
    "summary": ""
   },
+  "AIVERSE_ECS_ACCESS_DISCOVERY": {
+   "area": "engine/sim",
+   "summary": "tools: file to append each system's real ECS reads/writes to (tools/ecs/declare_access.py)"
+  },
   "AIVERSE_EDITOR_EAGER_MODELS": {
    "area": "apps/editor",
    "summary": ""

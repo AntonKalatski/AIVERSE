@@ -463,10 +463,11 @@ bool GameOverlays::gather(const OverlayDef& d, size_t di, bool screenPass) {
         float r[4] = {d.rect[0], d.rect[1], d.rect[2], d.rect[3]};
         if (!d.areaName.empty()) {
             bool found = false;
-            if (GameCore* m = moduleOf(ctx_.sim)) {
-                int ai = m->triggers().findArea(d.areaName);
+            if (moduleOf(ctx_.sim)) {
+                const TriggerSet& ts = triggerSet(ctx_.sim->world());
+                int ai = ts.findArea(d.areaName);
                 if (ai >= 0) {
-                    const TrigArea& a = m->triggers().areas[size_t(ai)];
+                    const TrigArea& a = ts.areas[size_t(ai)];
                     r[0] = float(a.x.toDouble()); r[1] = float(a.z.toDouble()); r[2] = float(a.w.toDouble()); r[3] = float(a.h.toDouble());
                     found = true;
                 }

@@ -1,0 +1,371 @@
+// SystemAccess declarations of GameCore's tick systems (ECS-only E3.9). Generated from measured access
+// (AIVERSE_ECS_ACCESS_DISCOVERY over aiverse_tests + CTest, tools/ecs/declare_access.py), then reviewed; the access
+// audit (Simulation::setAccessAudit) reports any write outside these sets. Every GameCore system emits events or
+// commands whose order matters (triggers, scripts and replays see them), so all are marked hasOrderedEffects().
+// A system that changes what it touches updates its entry here; rerun the discovery to regenerate.
+#include "Internal.h"
+#include "Arsenal.h"
+#include "CampaignFight.h"
+#include "Career.h"
+#include "Commerce.h"
+#include "DirectControl.h"
+#include "Driving.h"
+#include "Encounters.h"
+#include "Environment.h"
+#include "FieldOps.h"
+#include "GridFields.h"
+#include "Mech.h"
+#include "ModesData.h"
+#include "Progression.h"
+#include "Prompts.h"
+#include "Raid.h"
+#include "RaidData.h"
+#include "Script.h"
+#include "Sensors.h"
+#include "ServiceState.h"
+#include "Traffic.h"
+#include "engine/sim/CommonComponents.h"
+#include "engine/vehicles/VehicleRace.h"
+#include "engine/vehicles/Vehicles.h"
+#include <map>
+#include <stdexcept>
+#include <string>
+
+namespace aiverse::game {
+
+SystemAccess coreSystemAccess(const std::string& name) {
+    using Make = SystemAccess (*)();
+    static const std::map<std::string, Make> table = {
+        {"gameplayClock", [] {
+            return SystemAccess::named("gameplayClock")
+                .readResource<ProgressionConfig>()
+                .writeResource<GameState, ProgressionStore>()
+                .hasOrderedEffects();
+        }},
+        {"economy", [] {
+            return SystemAccess::named("economy")
+                .write<Buffs, Capture, Hero, Inventory, Owner, PlayerEconomy, Production, SideRoomCells, SideTerritory, Statuses, Transform, Transport, Unit>()
+                .readResource<EncounterConfig, FieldOpsRules, NeutralSideOf<SideTerritory>, ProgressionConfig, SideRoster>()
+                .writeResource<FieldOpsStore, GameState, NeutralSide, NeutralSideOf<SideRoomCells>>()
+                .hasOrderedEffects();
+        }},
+        {"fields", [] {
+            return SystemAccess::named("fields")
+                .write<Transform, Unit>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"production", [] {
+            return SystemAccess::named("production")
+                .read<Garrison>()
+                .write<AbilityState, Buffs, Cargo, Carrier, ClaimState, Combat, Footprint, Hero, Mobile, Needs, Orders, Owner, PlayerEconomy, PlayerInfo, Production, RallyPath, Shield, Squad, Statuses, Transform, Unit>()
+                .readResource<DirectControlConfig, DrivingConfig, EncounterConfig, FieldOpsRules, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"construction", [] {
+            return SystemAccess::named("construction")
+                .write<Construction, Footprint, Inventory, Orders, Owner, PlayerEconomy, Transform, Unit>()
+                .readResource<SideRoster>()
+                .writeResource<GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"settlers", [] {
+            return SystemAccess::named("settlers")
+                .read<Construction>()
+                .write<Buffs, Carrier, Footprint, Inventory, Mobile, Orders, Owner, PlayerEconomy, ResourceStock, Transform, Unit, Workshop>()
+                .readResource<EncounterConfig, ProgressionConfig, SideRoster>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"lanes", [] {
+            return SystemAccess::named("lanes")
+                .read<LaneWalker>()
+                .write<Footprint, Garrison, Transform>()
+                .readResource<RoutesConfig>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"garrison", [] {
+            return SystemAccess::named("garrison")
+                .write<Buffs, Footprint, Garrison, GroupTag, LaneWalker, Mobile, ModePointStats, Orders, Owner, PlayerEconomy, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, NeutralSideOf<SideMatch>, ProgressionConfig, RoutesConfig, SideRoster>()
+                .writeResource<GameState, NativeStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"waves", [] {
+            return SystemAccess::named("waves")
+                .write<Buffs, Combat, Footprint, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Statuses, Transform, Unit>()
+                .readResource<PlayerRoster, SideRoster>()
+                .writeResource<GameState, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"neutrals", [] {
+            return SystemAccess::named("neutrals")
+                .write<Buffs, Combat, Guard, Mobile, Owner, Transform, Unit>()
+                .readResource<EncounterConfig, ProgressionConfig, SideRoster>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"dungeon", [] {
+            return SystemAccess::named("dungeon")
+                .write<Advancer, AutoTrainState, Buffs, CampaignFight, ClaimState, Combat, Footprint, Mobile, Needs, Orders, Owner, PlayerEconomy, PlayerInfo, PortalState, Possessed, Production, SideAbilities, SidePossessed, SideRoomCells, SideTerritory, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, NeutralSideOf<SideAbilities>, NeutralSideOf<SidePossessed>, NeutralSideOf<SideRoomCells>, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, NeutralSideOf<SideTerritory>>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"orders", [] {
+            return SystemAccess::named("orders")
+                .read<EnvBlizzard, SideFogMemory>()
+                .write<AbilityState, Ammo, Area, Boarded, Buffs, Cargo, Carrier, Channel, Combat, Construction, Extractor, Footprint, Garrison, Hero, Inventory, ItemBag, LaneWalker, Merging, Mobile, Morale, Needs, Orders, Owner, PlayerEconomy, PlayerInfo, Production, ProgUnit, Projectile, Pulled, ResourceStock, Shield, SideTerritory, SideVision, Statuses, Trader, Transform, Transport, Unit, Veteran, Workshop>()
+                .readResource<EncounterConfig, EnvironmentConfig, FieldOpsRules, GridFieldsConfig, NeutralSideOf<SideFogMemory>, NeutralSideOf<SideVision>, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<CoreScratch, EnvState, GameState, NativeStore, NeutralSide, NeutralSideOf<SideTerritory>, ProgressionStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"mech", [] {
+            return SystemAccess::named("mech")
+                .write<Altitude, Ammo, Belt, Boarded, BridgeLaid, Buffs, Combat, Crafter, Footprint, Formation, GrowState, ItemBag, Mobile, Morale, Orders, Owner, PlayerEconomy, PlayerInfo, Retreating, SideVision, Stance, Statuses, Suppression, Transform, Transport, TurnBudget, Turret, Unit, Veteran>()
+                .readResource<EncounterConfig, NeutralSideOf<SideVision>, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"abilities", [] {
+            return SystemAccess::named("abilities")
+                .read<FieldStockpile, Retreating>()
+                .write<AbilityState, Buffs, Combat, Hero, Orders, Owner, PlayerEconomy, PlayerInfo, Production, Statuses, Summon, Transform, Unit>()
+                .readResource<EncounterConfig, FieldOpsRules, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<FieldOpsStore, GameState>()
+                .hasOrderedEffects();
+        }},
+        {"effects", [] {
+            return SystemAccess::named("effects")
+                .write<Area, Buffs, Channel, Footprint, Garrison, GroupTag, Hero, LaneWalker, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Production, ProgUnit, Pulled, SideAbilities, Statuses, Summon, Transfer, Transform, Unit>()
+                .readResource<EncounterConfig, NeutralSideOf<SideAbilities>, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, ProgressionStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"originals", [] {
+            return SystemAccess::named("originals")
+                .write<Buffs, Combat, Eater, Guard, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Shield, SideTerritory, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, NeutralSideOf<SideTerritory>>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"fidelity", [] {
+            return SystemAccess::named("fidelity")
+                .write<Buffs, Combat, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Statuses, TeleportBack, Transform, TrapState, Unit, Weathering>()
+                .readResource<EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"targeting", [] {
+            return SystemAccess::named("targeting")
+                .read<Possessed, Retreating>()
+                .write<Boarded, Buffs, CampaignFight, Combat, Guard, Hero, ItemBag, Mobile, Morale, Orders, Owner, PlayerEconomy, PlayerInfo, Projectile, SideVision, Stance, Statuses, Suppression, Transform, Unit, Veteran>()
+                .readResource<EncounterConfig, NeutralSideOf<SideVision>, PlayerRoster, ProgressionConfig, SensorRules, SideRoster>()
+                .writeResource<GameState, SensorContacts>()
+                .hasOrderedEffects();
+        }},
+        {"fieldops", [] {
+            return SystemAccess::named("fieldops")
+                .read<Construction>()
+                .write<Buffs, Combat, FieldAttackRun, FieldSelfDestruct, FieldStockpile, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Projectile, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, FieldOpsRules, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<FieldOpsStore, GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"weapon.cadence", [] {
+            return SystemAccess::named("weapon.cadence")
+                .write<Buffs, Combat, Hero, ItemBag, Morale, Owner, PlayerEconomy, ProgUnit, Statuses, Suppression, Transform, Unit, Veteran>()
+                .readResource<EncounterConfig, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, NeutralSide, ProgressionStore>()
+                .hasOrderedEffects();
+        }},
+        {"movement", [] {
+            return SystemAccess::named("movement")
+                .read<EncBossState, LaneWalker, Retreating, ServiceHold, Transport>()
+                .write<AbilityState, ArsenalCrate, Buffs, CampaignFight, Combat, CrossingWait, CustodyCar, DirectControlPilot, Footprint, Formation, Hero, InCustody, ItemBag, Mobile, Morale, Orders, Owner, PlayerEconomy, PlayerInfo, Possessed, ProgUnit, Projectile, ServiceCrew, ServicePassenger, SideVision, StandIn, Statuses, Suppression, TrafficCar, TrafficPerson, Transform, TurnBudget, Unit, Veteran, vehicles::VehicleDrive, vehicles::VehicleOccupant>()
+                .readResource<ArsenalRules, DirectControlConfig, DrivingConfig, EncounterConfig, EnvironmentConfig, FieldOpsRules, GridFieldsConfig, NeutralSideOf<SideVision>, PlayerRoster, ProgressionConfig, SideRoster, TrafficConfig>()
+                .writeResource<ArsenalStore, DirectControlStore, DrivingDecks, EncounterStore, GameState, GridFieldStore, NeutralSide, NeutralSideOf<DirectControlPilot>, ProgressionStore, ServiceLedger, TrafficStore, vehicles::RaceState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"transit", [] {
+            return SystemAccess::named("transit")
+                .write<Owner, Transform, Transit, Unit>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"weapons", [] {
+            return SystemAccess::named("weapons")
+                .read<EncBossState, Possessed, Retreating>()
+                .write<Ammo, Buffs, CampaignFight, Combat, Eater, Footprint, Guard, Hero, ItemBag, Mobile, Morale, Orders, Owner, PlayerEconomy, PlayerInfo, ProgUnit, Projectile, Shield, Stance, Statuses, Suppression, Transform, TurnBudget, Turret, Unit, Veteran>()
+                .readResource<EncounterConfig, PlayerRoster, ProgressionConfig, SensorRules, SideRoster>()
+                .writeResource<EncounterStore, GameState, NeutralSide, ProgressionStore, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"projectiles", [] {
+            return SystemAccess::named("projectiles")
+                .read<Retreating>()
+                .write<Buffs, Garrison, Mobile, Owner, PlayerEconomy, PlayerInfo, ProgUnit, Projectile, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, NeutralSide, ProgressionStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"encounters", [] {
+            return SystemAccess::named("encounters")
+                .write<Buffs, Combat, EncAdd, EncBossState, EncMobState, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Statuses, Transform, Unit>()
+                .readResource<DirectControlConfig, EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<EncPreferred, EncounterStore, GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"commerce", [] {
+            return SystemAccess::named("commerce")
+                .write<DirectControlPilot, PlayerEconomy, Transform>()
+                .readResource<CommerceRules, DirectControlConfig, NeutralSideOf<DirectControlPilot>, SideRoster>()
+                .writeResource<CommerceStore, DirectControlStore>()
+                .hasOrderedEffects();
+        }},
+        {"raid", [] {
+            return SystemAccess::named("raid")
+                .write<ItemBag, Owner, PlayerInfo, RaidPlayer, RaidUse, Transform, Unit>()
+                .readResource<PlayerRoster, RaidRules, SideRoster>()
+                .writeResource<GameState, RaidStore, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"progression", [] {
+            return SystemAccess::named("progression")
+                .write<Buffs, Combat, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, ProgUnit, SideProgression, Statuses, Transform, Unit>()
+                .readResource<DirectControlConfig, EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, NeutralSideOf<SideProgression>, ProgressionStore, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"environment", [] {
+            return SystemAccess::named("environment")
+                .read<LaneWalker>()
+                .write<Buffs, EnvBlizzard, Garrison, Owner, Statuses, Transform, Unit>()
+                .readResource<EnvironmentConfig, GridFieldsConfig, RoutesConfig>()
+                .writeResource<EnvState, GameState>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"death", [] {
+            return SystemAccess::named("death")
+                .read<TrafficCar>()
+                .write<Area, Boarded, BridgeLaid, Buffs, Combat, Footprint, Hero, ItemBag, Mobile, Morale, Orders, Owner, PlayerEconomy, PlayerInfo, Projectile, ResourceStock, Statuses, Transform, Transport, Unit, Veteran>()
+                .readResource<ArsenalRules, EncounterConfig, PlayerRoster, ProgressionConfig, SideRoster, TrafficConfig>()
+                .writeResource<CoreScratch, GameState, NativeStore, NeutralSide, TrafficStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"capture", [] {
+            return SystemAccess::named("capture")
+                .read<Mobile>()
+                .write<Capture, Owner, PlayerInfo, Production, Transform, Unit>()
+                .readResource<PlayerRoster>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"creep", [] {
+            return SystemAccess::named("creep")
+                .write<Transform, Unit>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"gridfields", [] {
+            return SystemAccess::named("gridfields")
+                .write<Buffs, Owner, PlayerEconomy, Statuses, Transform, Unit>()
+                .readResource<EncounterConfig, GridFieldsConfig, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, GridFieldStore, NeutralSide>()
+                .hasOrderedEffects();
+        }},
+        {"vision", [] {
+            return SystemAccess::named("vision")
+                .write<Area, Buffs, Footprint, Hero, ItemBag, Morale, Owner, PlayerEconomy, PlayerInfo, SideFogMemory, SideVisibleCells, SideVision, Statuses, Suppression, Transform, Unit, Veteran>()
+                .readResource<EncounterConfig, GridFieldsConfig, NeutralSideOf<SideVision>, PlayerRoster, ProgressionConfig, SideRoster>()
+                .writeResource<GameState, GridFieldStore, NeutralSideOf<SideFogMemory>, NeutralSideOf<SideVisibleCells>, VisionScratch>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"environment3", [] {
+            return SystemAccess::named("environment3")
+                .write<Garrison, Owner, SideFogSeen, SideVisibleCells, SideVision, Transform>()
+                .readResource<EnvironmentConfig, NeutralSideOf<SideFogSeen>, NeutralSideOf<SideVisibleCells>, NeutralSideOf<SideVision>, SideRoster>()
+                .writeResource<EnvState, GameState>()
+                .hasOrderedEffects();
+        }},
+        {"modes", [] {
+            return SystemAccess::named("modes")
+                .read<Garrison>()
+                .write<Footprint, Owner, PlayerEconomy, PlayerInfo, SideMatch, Transform, Unit>()
+                .readResource<NeutralSideOf<SideMatch>, PlayerRoster, RoutesConfig, SideRoster>()
+                .writeResource<GameState, NeutralSide>()
+                .hasOrderedEffects();
+        }},
+        {"victory", [] {
+            return SystemAccess::named("victory")
+                .write<Owner, PlayerInfo, SideTerritory, Unit>()
+                .readResource<NeutralSideOf<SideTerritory>, PlayerRoster, RaidRules, SideRoster>()
+                .writeResource<GameState, RaidStore, ScriptStore>()
+                .hasOrderedEffects();
+        }},
+        {"triggers", [] {
+            return SystemAccess::named("triggers")
+                .write<Buffs, Owner, PlayerEconomy, PlayerInfo, SideAbilities, Transform, Unit>()
+                .readResource<NeutralSideOf<SideAbilities>, PlayerRoster, SideRoster>()
+                .writeResource<GameState, ScriptStore>()
+                .hasOrderedEffects();
+        }},
+        {"scripts", [] {
+            return SystemAccess::named("scripts")
+                .read<ResourceStock, Retreating>()
+                .write<AbilityState, Buffs, Cargo, Combat, Mobile, Orders, Owner, PlayerEconomy, PlayerInfo, Production, RaidPlayer, ScriptData, ScriptStats, SideCareer, SidePrompt, SideTerritory, Stance, Statuses, Transform, Unit>()
+                .readResource<CareerRules, CommerceRules, DirectControlConfig, DrivingConfig, EncounterConfig, FieldOpsRules, GridFieldsConfig, NeutralSideOf<SideCareer>, NeutralSideOf<SidePrompt>, PlayerRoster, ProgressionConfig, RaidRules, SideRoster>()
+                .writeResource<CommerceStore, GameState, GridFieldStore, NeutralSide, NeutralSideOf<SideTerritory>, ProgressionStore, PromptStore, RaidStore, ScriptStore>()
+                .changesStructure()
+                .hasOrderedEffects();
+        }},
+        {"matchstats", [] {
+            return SystemAccess::named("matchstats")
+                .read<Garrison>()
+                .write<Owner, PlayerInfo, SideMatch, Unit>()
+                .readResource<NeutralSideOf<SideMatch>, PlayerRoster, SideRoster>()
+                .writeResource<GameState>()
+                .hasOrderedEffects();
+        }},
+        {"traffic", [] {
+            return SystemAccess::named("traffic")
+                .readResource<TrafficConfig>()
+                .writeResource<TrafficStore>()
+                .hasOrderedEffects();
+        }},
+        {"outcome", [] {
+            return SystemAccess::named("outcome")
+                .write<Owner, PlayerInfo, Unit>()
+                .readResource<PlayerRoster, RaidRules>()
+                .writeResource<GameState, MatchOutcome>()
+                .hasOrderedEffects();
+        }},
+    };
+    const auto it = table.find(name);
+    if (it == table.end()) throw std::logic_error("GameCore system without an access declaration: " + name);
+    return it->second();
+}
+
+} // namespace aiverse::game

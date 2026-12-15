@@ -95,7 +95,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
                 if (!(ut.layer & h.layers) || (h.tags && !(ut.tags & h.tags))) continue;
                 bool in = false;
                 if (h.field >= 0) in = g.fieldRes[ci] == h.field && g.fieldAmt[ci] > Real{};
-                else { int a = triggers_.findArea(h.area); in = a >= 0 && triggers_.areas[size_t(a)].contains(t.pos); }
+                else { int a = triggers_->findArea(h.area); in = a >= 0 && triggers_->areas[size_t(a)].contains(t.pos); }
                 if (in) hits.push_back({e, &h});
             }
         });

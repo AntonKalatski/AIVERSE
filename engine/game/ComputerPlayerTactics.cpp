@@ -41,7 +41,7 @@ Real bestRange(const UnitType& t) {
 } // namespace
 
 
-void ComputerPlayer::applyRulesConfig(GameCore& m) {
+void ComputerPlayer::applyRulesConfig(Simulation& sim, GameCore& m) {
     if (configured_) return;
     configured_ = true;
     const AIRules& a = m.rules().ai;
@@ -70,7 +70,7 @@ void ComputerPlayer::applyRulesConfig(GameCore& m) {
     if (a.escalateSeconds >= 0) cfg_.escalateSeconds = uint32_t(a.escalateSeconds);
     if (a.terrain >= 0) cfg_.terrain = a.terrain != 0;
     // map players[i].ai (immutable map data, re-applied identically after a load): preset, then the slot's own keys
-    if (const AIPlayerRules* s = m.aiPlayer(player_); s && s->set) {
+    if (const AIPlayerRules* s = aiPlayerRules(sim, player_); s && s->set) {
         if (!s->preset.empty()) applyAIPreset(cfg_, s->preset);
         const AIRules& k = s->knobs;
         if (k.workersPerBase >= 0) cfg_.workersPerBase = k.workersPerBase;

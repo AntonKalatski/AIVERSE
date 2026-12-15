@@ -454,3 +454,19 @@ The strategic campaign (`Strategic.h`) is its own World: provinces, armies and f
 (`CampaignProvince` / `CampaignArmy` / `CampaignFaction`), campaign data is the `CampaignState` resource, and the
 former `StrategicGame` methods are free `campaign*` functions; campaign JSON and checksum unchanged.
 
+
+## ECS-only migration E3.9: access discovery, GameCore systems declared (2026-12-15)
+`Simulation::setAccessDiscovery(true)` (or `AIVERSE_ECS_ACCESS_DISCOVERY=<file>` for every Simulation in a process)
+records per system name what it really touched, declared or not: `discoveredAccess()` gives reads, writes, resource
+reads/writes and `structural` (create/destroy/add/remove). `WorldAccessAudit` now also sees const reads
+(`has`/`tryGetConst`/`eachExistingConst`/`countExisting`/`resourceConst`), structural calls, `setResource` /
+`eraseResource`, and keeps typeid names while attached. `tools/ecs/declare_access.py <file> --undeclared` merges the
+file and prints the `SystemAccess` builder per system; review it against the code (rare branches the runs missed) and
+keep the access audit on in a test. A mutable call that only reads (`resource<T>()`, `get<T>()`, `each<T>()`) counts
+as a write: switch it to the const API to declare it as a read. CTest `ecs_system_access` covers discovery.
+
+## ECS-only migration E3.10: triggers, modes, AI seat rules, vision cache leave GameCore (2026-12-15)
+World resources: `TriggersConfig` (`triggerSet(w)`), `ModesConfig` (`modesRules(w)`), `AIPlayersConfig`
+(`aiPlayerRules(sim, slot)`), `VisionScratch` (derived, never hashed or saved). Read-only config is shared with
+GameCore's Lua bridge through one `shared_ptr`. New per-seat data that is not saved goes in a resource: every
+component pool must be listed in the save's pool lists (`Save.cpp`). Handoff `docs/agent-handoffs/ecs-only-migration-e3-10.md`.

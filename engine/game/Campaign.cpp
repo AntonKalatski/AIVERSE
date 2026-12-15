@@ -30,7 +30,7 @@ void GameCore::campaignAction(Simulation& sim, const TrigAction& a, const std::v
         break;
     case TrigAction::Camera: {
         Vec3 p = a.hasAt ? a.at : at;
-        if (a.area >= 0) { const TrigArea& ar = triggers_.areas[size_t(a.area)]; p = {ar.x + ar.w / 2, Real{}, ar.z + ar.h / 2}; }
+        if (a.area >= 0) { const TrigArea& ar = triggers_->areas[size_t(a.area)]; p = {ar.x + ar.w / 2, Real{}, ar.z + ar.h / 2}; }
         int64_t ms = (a.duration * 1000).floorInt();
         sim.emit({kEvCamera, who, kNullEntity, kNullEntity, std::min<int64_t>(ms, 0x7FFFFFFF) | (a.flag ? (int64_t(1) << 31) : 0), p});
         break;

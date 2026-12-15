@@ -3095,7 +3095,7 @@ TEST(ai_map_player_presets) {   // map players[i].ai: per-slot preset + knobs (s
     auto [base, baseAi] = play(map, 2400);
     auto [rush, rushAi] = play(rushMap, 2400);
     auto [rush2, rush2Ai] = play(rushMap, 2400);
-    CHECK(mod(*rush).aiPlayer(1) && mod(*rush).aiPlayer(1)->preset == "rush" && !mod(*base).aiPlayer(1)->set);
+    CHECK(game::aiPlayerRules(*rush, 1) && game::aiPlayerRules(*rush, 1)->preset == "rush" && !game::aiPlayerRules(*base, 1)->set);
     CHECK(rush->checksum() == rush2->checksum());
     CHECK(rush->checksum() != base->checksum());
     std::string bytes; std::vector<std::string> botStates;

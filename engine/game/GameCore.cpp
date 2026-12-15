@@ -25,6 +25,21 @@
 
 namespace aiverse::game {
 
+const TriggerSet& triggerSet(const World& w) {
+    static const TriggerSet kNone;
+    const auto* c = w.resourceConst<TriggersConfig>();
+    return c && c->set ? *c->set : kNone;
+}
+const ModesRules& modesRules(const World& w) {
+    static const ModesRules kNone;
+    const auto* c = w.resourceConst<ModesConfig>();
+    return c && c->rules ? *c->rules : kNone;
+}
+const AIPlayerRules* aiPlayerRules(const Simulation& sim, uint8_t slot) {
+    const auto* c = sim.world().resourceConst<AIPlayersConfig>();
+    return c && slot < c->bySlot.size() ? &c->bySlot[slot] : nullptr;
+}
+
 using namespace detail;
 
 // ================================================================= setup
@@ -59,7 +74,12 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     // Planetary regions are opt-in native ECS state, not Studio preview data.
     terraweave::caverns::registerPlanetCaveMap(sim,
         mapIn[terraweave::caverns::kPlanetCaveMapKey],state(sim).surface);
-    loadTriggers(*rules_, rulesJson, mapIn, triggers_);
+    {
+        auto ts = std::make_shared<TriggerSet>();
+        loadTriggers(*rules_, rulesJson, mapIn, *ts);
+        triggers_ = ts;
+        sim.world().setResource<TriggersConfig>(TriggersConfig{triggers_});
+    }
     mechSetup(sim, mapIn);   // agent-mech
     setupRaid(sim, *this, mapIn);   // extraction raids (rules "raid"); nothing without them
     modesSetup(sim, rulesJson, mapIn);   // match modes (Modes.cpp; before the scripts read the victory rules)
@@ -86,30 +106,30 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     script_->load(sim, rulesJson, mapIn);
 
     // System order is part of the rules: changing it changes outcomes (and replays).
-    sim.addSystem("economy", [this](Simulation& s) { sysEconomy(s); });
-    sim.addSystem("fields", [this](Simulation& s) { sysFields(s); });
-    sim.addSystem("production", [this](Simulation& s) { sysProduction(s); });
-    sim.addSystem("construction", [this](Simulation& s) { sysConstruction(s); });
-    if (rules_->settlers) sim.addSystem("settlers", [this](Simulation& s) { sysSettlers(s); });
-    if (rules_->lanes.enabled) sim.addSystem("lanes", [this](Simulation& s) { sysLanes(s); });
-    sim.addSystem("garrison", [this](Simulation& s) { sysGarrison(s); });
-    sim.addSystem("waves", [this](Simulation& s) { script_->callStd(s, StdFn::Waves); });   // lua/waves.lua
-    sim.addSystem("neutrals", [this](Simulation& s) { sysNeutrals(s); });
-    if (rules_->dungeon) sim.addSystem("dungeon", [this](Simulation& s) { sysDungeon(s); }); // only for games that use it
-    sim.addSystem("orders", [this](Simulation& s) { sysOrders(s); });
-    sim.addSystem("mech", [this](Simulation& s) { if (mechOn(s)) sysMech(s); });   // agent-mech
-    sim.addSystem("abilities", [this](Simulation& s) { sysAbilities(s); });
-    if (rules_->advancedEffects) sim.addSystem("effects", [this](Simulation& s) { sysEffects(s); });
-    if (rules_->originals) sim.addSystem("originals", [this](Simulation& s) { sysOriginals(s); }); // Originals.cpp
-    if (rules_->fidelity) sim.addSystem("fidelity", [this](Simulation& s) { sysFidelity(s); });    // Fidelity.cpp
-    sim.addSystem("targeting", [this](Simulation& s) { sysTargeting(s); });
-    if (fieldOpsRules(sim.world())) sim.addSystem("fieldops", [this](Simulation& s) { tickFieldOps(s, *this); });   // FieldOps.cpp (games with field operations only)
+    sim.addSystem(coreSystemAccess("economy"), [this](Simulation& s) { sysEconomy(s); });
+    sim.addSystem(coreSystemAccess("fields"), [this](Simulation& s) { sysFields(s); });
+    sim.addSystem(coreSystemAccess("production"), [this](Simulation& s) { sysProduction(s); });
+    sim.addSystem(coreSystemAccess("construction"), [this](Simulation& s) { sysConstruction(s); });
+    if (rules_->settlers) sim.addSystem(coreSystemAccess("settlers"), [this](Simulation& s) { sysSettlers(s); });
+    if (rules_->lanes.enabled) sim.addSystem(coreSystemAccess("lanes"), [this](Simulation& s) { sysLanes(s); });
+    sim.addSystem(coreSystemAccess("garrison"), [this](Simulation& s) { sysGarrison(s); });
+    sim.addSystem(coreSystemAccess("waves"), [this](Simulation& s) { script_->callStd(s, StdFn::Waves); });   // lua/waves.lua
+    sim.addSystem(coreSystemAccess("neutrals"), [this](Simulation& s) { sysNeutrals(s); });
+    if (rules_->dungeon) sim.addSystem(coreSystemAccess("dungeon"), [this](Simulation& s) { sysDungeon(s); }); // only for games that use it
+    sim.addSystem(coreSystemAccess("orders"), [this](Simulation& s) { sysOrders(s); });
+    sim.addSystem(coreSystemAccess("mech"), [this](Simulation& s) { if (mechOn(s)) sysMech(s); });   // agent-mech
+    sim.addSystem(coreSystemAccess("abilities"), [this](Simulation& s) { sysAbilities(s); });
+    if (rules_->advancedEffects) sim.addSystem(coreSystemAccess("effects"), [this](Simulation& s) { sysEffects(s); });
+    if (rules_->originals) sim.addSystem(coreSystemAccess("originals"), [this](Simulation& s) { sysOriginals(s); }); // Originals.cpp
+    if (rules_->fidelity) sim.addSystem(coreSystemAccess("fidelity"), [this](Simulation& s) { sysFidelity(s); });    // Fidelity.cpp
+    sim.addSystem(coreSystemAccess("targeting"), [this](Simulation& s) { sysTargeting(s); });
+    if (fieldOpsRules(sim.world())) sim.addSystem(coreSystemAccess("fieldops"), [this](Simulation& s) { tickFieldOps(s, *this); });   // FieldOps.cpp (games with field operations only)
     // Fractional cadence advances once before either movement/free-fire or
     // targeted weapons can consume it. Legacy slots retain their old update order.
     bool preciseWeapons = false;
     for (const auto& type : rules_->types)
         for (const auto& weapon : type.weapons) preciseWeapons |= weapon.preciseCooldown;
-    if (preciseWeapons) sim.addSystem("weapon.cadence", [this](Simulation& s) {
+    if (preciseWeapons) sim.addSystem(coreSystemAccess("weapon.cadence"), [this](Simulation& s) {
         s.world().each<Combat, Unit>([&](Entity e, Combat& combat, Unit& unit) {
             const auto& weapons = rules_->types[unit.type].weapons;
             const Real elapsed = s.dt() * fxMax(stat(s, e, Stat::AttackSpeed), Real::fromRatio(1, 10));
@@ -132,31 +152,31 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
             }
         });
     });
-    sim.addSystem("movement", [this](Simulation& s) { sysMovement(s); });
-    if (state(sim).surface) sim.addSystem("transit", [this](Simulation& s) { sysTransit(s); });
-    sim.addSystem("weapons", [this](Simulation& s) { sysWeapons(s); });
-    sim.addSystem("projectiles", [this](Simulation& s) { sysProjectiles(s); });
-    if (encounterConfig(sim.world())) sim.addSystem("encounters", [this](Simulation& s) { tickEncounters(s, *this); });   // Encounters.cpp: bosses, mobs, telegraph strikes
-    if (commerceRules(sim.world())) sim.addSystem("commerce", [this](Simulation& s) { tickCommerce(s, *this); });   // Commerce.cpp: days and weeks
-    if (raidActive(sim.world())) sim.addSystem("raid", [this](Simulation& s) { tickRaid(s, *this); });   // Raid.cpp: sees raiders at 0 hp
-    if (progressionConfig(sim.world())) sim.addSystem("progression", [this](Simulation& s) { tickProgression(s, *this); });   // Progression.cpp: kills at 0 hp -> xp orbs
-    if (environmentDef(sim.world())) sim.addSystem("environment", [this](Simulation& s) { tickEnvironment(s, *this); });   // Environment.cpp (games with an environment only)
-    sim.addSystem("death", [this](Simulation& s) { sysDeath(s); });
-    sim.addSystem("capture", [this](Simulation& s) { sysCapture(s); });
-    sim.addSystem("creep", [this](Simulation& s) { sysCreep(s); });
-    if (gridFieldsData(sim.world())) sim.addSystem("gridfields", [this](Simulation& s) { tickGridFields(s, *this); });   // GridFields.cpp
-    sim.addSystem("vision", [this](Simulation& s) { sysVision(s); });
-    if (const EnvDef* ed = environmentDef(sim.world()); ed && envHasFog(*ed)) sim.addSystem("environment3", [this](Simulation& s) { tickEnvironmentFog(s, *this); });   // fog without memory / start reveal (Environment.cpp)
-    if (modes_.any) sim.addSystem("modes", [this](Simulation& s) { sysModes(s); });   // Modes.cpp: match modes decide before victory
-    sim.addSystem("victory", [this](Simulation& s) { script_->callStd(s, StdFn::Victory); });   // lua/victory.lua
-    sim.addSystem("triggers", [this](Simulation& s) {   // last: sees every event of the tick (lua/triggers.lua)
-        if (!triggers_.defs.empty()) script_->callStd(s, StdFn::Triggers);
+    sim.addSystem(coreSystemAccess("movement"), [this](Simulation& s) { sysMovement(s); });
+    if (state(sim).surface) sim.addSystem(coreSystemAccess("transit"), [this](Simulation& s) { sysTransit(s); });
+    sim.addSystem(coreSystemAccess("weapons"), [this](Simulation& s) { sysWeapons(s); });
+    sim.addSystem(coreSystemAccess("projectiles"), [this](Simulation& s) { sysProjectiles(s); });
+    if (encounterConfig(sim.world())) sim.addSystem(coreSystemAccess("encounters"), [this](Simulation& s) { tickEncounters(s, *this); });   // Encounters.cpp: bosses, mobs, telegraph strikes
+    if (commerceRules(sim.world())) sim.addSystem(coreSystemAccess("commerce"), [this](Simulation& s) { tickCommerce(s, *this); });   // Commerce.cpp: days and weeks
+    if (raidActive(sim.world())) sim.addSystem(coreSystemAccess("raid"), [this](Simulation& s) { tickRaid(s, *this); });   // Raid.cpp: sees raiders at 0 hp
+    if (progressionConfig(sim.world())) sim.addSystem(coreSystemAccess("progression"), [this](Simulation& s) { tickProgression(s, *this); });   // Progression.cpp: kills at 0 hp -> xp orbs
+    if (environmentDef(sim.world())) sim.addSystem(coreSystemAccess("environment"), [this](Simulation& s) { tickEnvironment(s, *this); });   // Environment.cpp (games with an environment only)
+    sim.addSystem(coreSystemAccess("death"), [this](Simulation& s) { sysDeath(s); });
+    sim.addSystem(coreSystemAccess("capture"), [this](Simulation& s) { sysCapture(s); });
+    sim.addSystem(coreSystemAccess("creep"), [this](Simulation& s) { sysCreep(s); });
+    if (gridFieldsData(sim.world())) sim.addSystem(coreSystemAccess("gridfields"), [this](Simulation& s) { tickGridFields(s, *this); });   // GridFields.cpp
+    sim.addSystem(coreSystemAccess("vision"), [this](Simulation& s) { sysVision(s); });
+    if (const EnvDef* ed = environmentDef(sim.world()); ed && envHasFog(*ed)) sim.addSystem(coreSystemAccess("environment3"), [this](Simulation& s) { tickEnvironmentFog(s, *this); });   // fog without memory / start reveal (Environment.cpp)
+    if (modes_->any) sim.addSystem(coreSystemAccess("modes"), [this](Simulation& s) { sysModes(s); });   // Modes.cpp: match modes decide before victory
+    sim.addSystem(coreSystemAccess("victory"), [this](Simulation& s) { script_->callStd(s, StdFn::Victory); });   // lua/victory.lua
+    sim.addSystem(coreSystemAccess("triggers"), [this](Simulation& s) {   // last: sees every event of the tick (lua/triggers.lua)
+        if (!triggers_->defs.empty()) script_->callStd(s, StdFn::Triggers);
     });
-    if (script_->hasUserScripts()) sim.addSystem("scripts", [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
-    if (modes_.any && modes_.stats) sim.addSystem("matchstats", [this](Simulation& s) { sysMatchStats(s); });   // last: every event of the tick
-    if (trafficData(sim.world())) sim.addSystem("traffic", [](Simulation& s) { tickTrafficCollect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
+    if (script_->hasUserScripts()) sim.addSystem(coreSystemAccess("scripts"), [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
+    if (modes_->any && modes_->stats) sim.addSystem(coreSystemAccess("matchstats"), [this](Simulation& s) { sysMatchStats(s); });   // last: every event of the tick
+    if (trafficData(sim.world())) sim.addSystem(coreSystemAccess("traffic"), [](Simulation& s) { tickTrafficCollect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
     sim.world().setResource<MatchOutcome>();
-    sim.addSystem("outcome", [this](Simulation& s) { freezeOutcome(s); });   // last: the result of the whole tick
+    sim.addSystem(coreSystemAccess("outcome"), [this](Simulation& s) { freezeOutcome(s); });   // last: the result of the whole tick
     // Gameplay time scale (tutorial windows that freeze or slow the battle): with the trigger
     // variable "gameplay_scale" in [0, 1) the gameplay systems run on that share of the ticks; commands, vision,
     // victory, triggers, scripts and the outcome keep running. Without the variable nothing changes.
@@ -164,7 +184,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
         if (n == "vision" || n == "victory" || n == "triggers" || n == "scripts" || n == "matchstats" || n == "outcome") return f;
         return [this, f = std::move(f)](Simulation& s) { if (gameplayRun_) f(s); };
     });
-    sim.insertSystem(0, "gameplayClock", [this](Simulation& s) { gameplayClock(s); });
+    sim.insertSystem(0, coreSystemAccess("gameplayClock"), [this](Simulation& s) { gameplayClock(s); });
     sysCreep(sim);
     sysEconomy(sim); // initial supply/tech counts
     // big maps: build the hierarchical pathing graph now (it is derived data, so this only moves the cost
@@ -445,7 +465,8 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
         }
         w.setResource<SideRoster>(std::move(sides));
     }
-    aiPlayers_.assign(np + 1, {});   // map players[i].ai (immutable; not simulation state)
+    AIPlayersConfig& ai = w.setResource<AIPlayersConfig>();   // map players[i].ai (immutable; not simulation state)
+    ai.bySlot.assign(np + 1, {});
     for (size_t p = 0; p <= np; ++p) {
         auto& e = sideEconomy(w, p);
         const size_t nr = rules_->resources.size();
@@ -465,7 +486,7 @@ void GameCore::setupMap(Simulation& sim, const Json& map) {
             }
             e.faction = pj.getStr("faction", rules_->factions.empty() ? "" : rules_->factions[0].id);
             if (pj.getBool("waves", false)) gs.wavePlayers.push_back(uint8_t(p));
-            if (pj.has("ai")) aiPlayers_[p] = parseAIPlayerRules(pj["ai"], "map players[" + std::to_string(p - 1) + "].ai");
+            if (pj.has("ai")) ai.bySlot[p] = parseAIPlayerRules(pj["ai"], "map players[" + std::to_string(p - 1) + "].ai");
         }
         recomputeMods(sim, uint8_t(p));
     }
@@ -1884,7 +1905,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.fidelity");
     if (rules_->fidelity) hashFidelity(sim, h);
     h.section("game.modes");
-    if (modes_.any) hashModes(sim, h);   // match modes only (Modes.cpp)
+    if (modes_->any) hashModes(sim, h);   // match modes only (Modes.cpp)
     h.section("game.lanes");
     if (rules_->lanes.enabled) {
         h.u32(gs.laneSignature); h.u32(uint32_t(gs.lanes.size()));

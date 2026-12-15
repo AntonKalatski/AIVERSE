@@ -142,7 +142,7 @@ Json evalCheck(Run& r, const Json& c) {
 
 void collectEvents(Run& r, const std::vector<int>& logTypes, bool logAll, int64_t maxLog) {
     GameState& gs = r.mod->state(*r.sim);
-    const TriggerSet& ts = r.mod->triggers();
+    const TriggerSet& ts = game::triggerSet(r.sim->world());
     for (auto& ev : r.sim->events()) {
         const char* name = simEventName(ev.type);
         r.eventCounts[name]++;

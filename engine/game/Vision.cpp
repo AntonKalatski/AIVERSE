@@ -227,8 +227,10 @@ void GameCore::visionFlatFast(Simulation& sim) {
         }
     };
     const bool losAll = los || rules_->fog.lineOfSight || (gridFieldsData(sim.world()) && gridFieldsData(sim.world())->blocksVision);   // grid fields can block sight
-    if (!vcache_) vcache_ = std::make_shared<VisionCache>();
-    VisionCache& vc = *vcache_;
+    VisionScratch* scratch = sim.world().resource<VisionScratch>();
+    if (!scratch) scratch = &sim.world().setResource<VisionScratch>();
+    if (!scratch->cache) scratch->cache = std::make_shared<VisionCache>();
+    VisionCache& vc = *scratch->cache;
     const int e2 = rules_->fog.ellipse * rules_->fog.ellipse;
     vc.e2 = e2;
     std::vector<int64_t>& base = gs.visionBase;
@@ -430,8 +432,10 @@ void GameCore::visionSphereFast(Simulation& sim) {
         }
     };
     const bool los = (g.hf && rules_->heights.blockVision) || rules_->fog.lineOfSight;
-    if (!vcache_) vcache_ = std::make_shared<VisionCache>();
-    VisionCache& vc = *vcache_;
+    VisionScratch* scratch = sim.world().resource<VisionScratch>();
+    if (!scratch) scratch = &sim.world().setResource<VisionScratch>();
+    if (!scratch->cache) scratch->cache = std::make_shared<VisionCache>();
+    VisionCache& vc = *scratch->cache;
     const Real rock = rules_->fog.rockHeight;
     const bool useDig = los && rock > Real{};
     const bool fresh = gs.visionToken == 0 || gs.visionToken != vc.token || !vc.sphere || vc.W != g.w || vc.H != g.h ||

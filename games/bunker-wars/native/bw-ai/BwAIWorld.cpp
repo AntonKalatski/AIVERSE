@@ -438,13 +438,13 @@ std::string fill(std::string s, int player) {
 Real BwAI::Ctx::kothScore(uint8_t player) {
     GameState& gs = m.state(sim);
     const uint8_t team = world().players[player].team;
-    if (m.modes().koh && team < gs.modes.kohScore.size()) return gs.modes.kohScore[team];
+    if (aiverse::game::modesRules(sim.world()).koh && team < gs.modes.kohScore.size()) return gs.modes.kohScore[team];
     auto it = gs.trig.vars.find(fill(cfg.kothScoreVar, player));
     if (it != gs.trig.vars.end()) return it->second;
     return team < gs.score.size() ? gs.score[team] : Real{};
 }
 Real BwAI::Ctx::kothMax() {   // MapHeader.kingOfTheHillFFAScore
-    if (m.modes().koh) return m.modes().kohScore;
+    if (aiverse::game::modesRules(sim.world()).koh) return aiverse::game::modesRules(sim.world()).kohScore;
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.kothMaxVar);
     return it != gs.trig.vars.end() ? it->second : Real::fromInt(300);

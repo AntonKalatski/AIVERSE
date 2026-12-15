@@ -57,16 +57,18 @@ void zoneAt(const ModesRules& m, ZoneState& z, Real t) {
 void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& map) {
     std::string preset;
     const Json eff = effectiveModes(rulesJson, map, &preset);
-    modes_ = parseModes(*rules_, eff);
-    modes_.any = modes_.any || rules_->modes.any;
+    auto parsed = std::make_shared<ModesRules>(parseModes(*rules_, eff));
+    parsed->any = parsed->any || rules_->modes.any;
+    modes_ = parsed;
+    sim.world().setResource<ModesConfig>(ModesConfig{modes_});
     GameState& gs = state(sim);
     if (!preset.empty() && !map.has("victory"))
         if (const Json& v = rulesJson["matchModes"][preset]["victory"]; !v.isNull()) gs.victory = loadVictory(v, gs.victory);
-    if (!modes_.any) return;
+    if (!parsed->any) return;
     World& w = sim.world();
     ModesState& ms = gs.modes;
     const size_t np = sideEconomySlots(w);
-    ms.timeLeft = modes_.timeSeconds;
+    ms.timeLeft = parsed->timeSeconds;
 
     // ---- mode points: map entities / types with "modePoint"
     // a name or a list of names (a point can be both a domination and a king of the hill point): a mask, 1 | 2
@@ -99,16 +101,16 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
         if (!rules_->types[u.type].structure) return;
         uint8_t k = typeKind[u.type];
         for (auto& mk : marked) if (mk.type == u.type && dist2D(mk.pos, tr.pos) < Real::fromRatio(1, 2)) k = mk.kind;
-        if ((k & 1) && modes_.domination) found.push_back({e, 1});
-        else if ((k & 2) && modes_.koh) found.push_back({e, 2});
+        if ((k & 1) && parsed->domination) found.push_back({e, 1});
+        else if ((k & 2) && parsed->koh) found.push_back({e, 2});
     });
     for (auto& [e, k] : found) {
-        const uint16_t to = k == 1 ? modes_.domType : modes_.kohType;
+        const uint16_t to = k == 1 ? parsed->domType : parsed->kohType;
         if (to != 0xFFFF) changeUnitType(*this, sim, e, to);
-        const int garrison = k == 1 ? modes_.domGarrison : modes_.kohGarrison;
+        const int garrison = k == 1 ? parsed->domGarrison : parsed->kohGarrison;
         if (auto* g = w.tryGet<Garrison>(e); g && garrison >= 0) g->count = garrison;
         ModePoint p; p.e = e; p.kind = k; p.lastOwner = w.get<Owner>(e).player;
-        if (!neutralOwner(p.lastOwner)) p.hold = modes_.domHold;   // the first owner set on load starts the timer
+        if (!neutralOwner(p.lastOwner)) p.hold = parsed->domHold;   // the first owner set on load starts the timer
         ms.points.push_back(p);
     }
 
@@ -118,21 +120,21 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     for (auto& p : sim.players()) { maxTeam = std::max(maxTeam, int(p.team)); ++teamSize[p.team]; }
     bool coop = false;
     for (int t = 0; t <= maxTeam; ++t) coop = coop || teamSize[size_t(t)] > 1;
-    ms.kohScore.assign(size_t(maxTeam) + 1, coop ? modes_.kohTeamScore : modes_.kohScore);
+    ms.kohScore.assign(size_t(maxTeam) + 1, coop ? parsed->kohTeamScore : parsed->kohScore);
     ms.kohAlarmed.assign(size_t(maxTeam) + 1, 0);
 
     // ---- zones: each player's chain starts at the start rect holding its first structure
     assignSides<SideMatch>(w, SideMatch{});   // per-side mode state on the seat entities (ECS-only E1.6)
-    if (modes_.zones)
+    if (parsed->zones)
         for (size_t p = 1; p < np; ++p) {
             bool done = false;
             w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
                 if (done || o.player != p || !rules_->types[u.type].structure) return;
                 done = true;
-                for (size_t i = 0; i < modes_.zoneStart.size(); ++i)
-                    if (inRect(modes_.zoneStart[i].rect, tr.pos)) {
+                for (size_t i = 0; i < parsed->zoneStart.size(); ++i)
+                    if (inRect(parsed->zoneStart[i].rect, tr.pos)) {
                         ZoneState& z = sideOf<SideMatch>(w, p).zone;
-                        z.on = true; z.start = int(i); z.rect = modes_.zoneStart[i].rect;
+                        z.on = true; z.start = int(i); z.rect = parsed->zoneStart[i].rect;
                         break;
                     }
             });
@@ -142,21 +144,21 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     for (auto& id : map["ruleSets"].items()) {
         const Json& rs = rulesJson["ruleSets"][id.str()];
         if (!rs.isArray()) throw std::runtime_error("map ruleSets: unknown rule set '" + id.str() + "'");
-        for (auto& r : parseTimedRules(*rules_, "ruleSets." + id.str(), rs)) modes_.timedRules.push_back(std::move(r));
+        for (auto& r : parseTimedRules(*rules_, "ruleSets." + id.str(), rs)) parsed->timedRules.push_back(std::move(r));
     }
     // ---- sudden death custom configs: one rule set for everyone, slots shifted on zone maps
-    if (!modes_.sdRuleSets.empty()) {
-        ms.sdRuleSet = int(sim.rng().below(uint32_t(modes_.sdRuleSets.size())));
-        const Real shift = modes_.zones ? modes_.zoneSdDelay : Real{};
-        for (TimedRule r : modes_.sdRuleSets[size_t(ms.sdRuleSet)]) {
+    if (!parsed->sdRuleSets.empty()) {
+        ms.sdRuleSet = int(sim.rng().below(uint32_t(parsed->sdRuleSets.size())));
+        const Real shift = parsed->zones ? parsed->zoneSdDelay : Real{};
+        for (TimedRule r : parsed->sdRuleSets[size_t(ms.sdRuleSet)]) {
             for (auto& s : r.slots) if (s.checkTime) { s.from += shift; s.to += shift; }
-            modes_.timedRules.push_back(std::move(r));
+            parsed->timedRules.push_back(std::move(r));
         }
     }
-    for (size_t p = 0; p < np; ++p) sideOf<SideMatch>(w, p).ruleOn.assign(modes_.timedRules.size(), 0);
+    for (size_t p = 0; p < np; ++p) sideOf<SideMatch>(w, p).ruleOn.assign(parsed->timedRules.size(), 0);
 
     // ---- resource levels, statistics, outcomes
-    const size_t nl = modes_.levels.size();
+    const size_t nl = parsed->levels.size();
     for (size_t p = 0; p < np; ++p) {
         SideMatch& sm = sideOf<SideMatch>(w, p);
         sm.level.assign(nl, -1);
@@ -166,7 +168,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     }
     for (size_t l = 0; l < nl; ++l)
         for (size_t p = 0; p < np; ++p) {
-            sideOf<SideMatch>(w, p).lastStock[l] = sideEconomy(w, p).stock[size_t(modes_.levels[l].res)];
+            sideOf<SideMatch>(w, p).lastStock[l] = sideEconomy(w, p).stock[size_t(parsed->levels[l].res)];
             sideOf<SideMatch>(w, p).level[l] = int16_t(modeLevel(sim, uint8_t(p), int16_t(l)));
         }
     for (size_t p = 0; p < np; ++p) {
@@ -181,7 +183,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
 
 double GameCore::speedScale(Simulation& sim) {
     if (systems_) return 1.0;
-    if (!modes_.any) return 1.0;
+    if (!modes_->any) return 1.0;
     auto* gs = sim.world().resource<GameState>();
     return gs ? gs->modes.speed.toDouble() : 1.0;
 }
@@ -189,7 +191,7 @@ double GameCore::speedScale(Simulation& sim) {
 bool GameCore::modeZone(Simulation& sim, uint8_t player, ModeRect& out) const {
     auto* gs = sim.world().resource<GameState>();
     const World& w = sim.world();
-    if (!gs || !modes_.zones || player >= sideCount<SideMatch>(w) || !sideOf<SideMatch>(w, player).zone.on) return false;
+    if (!gs || !modes_->zones || player >= sideCount<SideMatch>(w) || !sideOf<SideMatch>(w, player).zone.on) return false;
     out = sideOf<SideMatch>(w, player).zone.rect;
     return true;
 }
@@ -204,8 +206,8 @@ int64_t GameCore::matchStat(Simulation& sim, uint8_t player, MatchStat key) cons
 // level index of `player` in levels entry `l`: the last level reached, -1 below the first
 int GameCore::modeLevel(Simulation& sim, uint8_t player, int16_t l) const {
     auto* gs = sim.world().resource<GameState>();
-    if (!gs || l < 0 || size_t(l) >= modes_.levels.size() || player >= sideEconomySlots(sim.world())) return -1;
-    const ResourceLevels& rl = modes_.levels[size_t(l)];
+    if (!gs || l < 0 || size_t(l) >= modes_->levels.size() || player >= sideEconomySlots(sim.world())) return -1;
+    const ResourceLevels& rl = modes_->levels[size_t(l)];
     const Real v = sideEconomy(sim.world(), player).stock[size_t(rl.res)];
     int idx = -1;
     for (size_t i = 0; i < rl.levels.size(); ++i) { if (v < rl.levels[i].at) break; idx = int(i); }
@@ -215,10 +217,10 @@ int GameCore::modeLevel(Simulation& sim, uint8_t player, int16_t l) const {
 // stat mods of the player's current levels
 Real GameCore::modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const {
     Real add{};
-    for (size_t l = 0; l < modes_.levels.size(); ++l) {
+    for (size_t l = 0; l < modes_->levels.size(); ++l) {
         int lv = modeLevel(sim, player, int16_t(l));
         if (lv < 0) continue;
-        const LevelDef& d = modes_.levels[l].levels[size_t(lv)];
+        const LevelDef& d = modes_->levels[l].levels[size_t(lv)];
         for (size_t k = 0; k < d.modStat.size(); ++k) {
             if (Stat(d.modStat[k]) != s || (d.modTags[k] && !(rules_->types[type].tags & d.modTags[k]))) continue;
             add += d.modAdd[k];
@@ -234,7 +236,7 @@ void GameCore::sysModes(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     ModesState& ms = gs.modes;
-    const ModesRules& M = modes_;
+    const ModesRules& M = *modes_;
     const Real dt = sim.dt();
     const size_t np = sideEconomySlots(w);
     ms.realTime += dt / fxMax(ms.speed, Real::fromRatio(1, 100));   // one tick lasts 1 / speed real ticks
@@ -616,7 +618,7 @@ void GameCore::sysMatchStats(Simulation& sim) {
         if (!ok(o.player) || u.hp <= Real{}) return;
         const UnitType& t = rules_->types[u.type];
         if (!t.structure) { if (!(u.flags & kUnitOffMap)) ++units[o.player]; return; }
-        if (modes_.garrisonPoints ? w.has<Garrison>(e) : t.countsForVictory) ++points[o.player];
+        if (modes_->garrisonPoints ? w.has<Garrison>(e) : t.countsForVictory) ++points[o.player];
     });
     for (size_t p = 1; p < np; ++p) {
         auto& s = sideOf<SideMatch>(w, p).stats;
@@ -624,7 +626,7 @@ void GameCore::sysMatchStats(Simulation& sim) {
         s[kMsPoints] = points[p];
         s[kMsMaxPoints] = std::max(s[kMsMaxPoints], points[p]);
         const size_t t = size_t(teamOf(sim, uint8_t(p)));
-        if (modes_.koh && t < ms.kohScore.size()) s[kMsModeScore] = q16(ms.kohScore[t]);
+        if (modes_->koh && t < ms.kohScore.size()) s[kMsModeScore] = q16(ms.kohScore[t]);
     }
 }
 
@@ -660,7 +662,7 @@ void io(Archive& a, ModePoint& p) { a(p.e, p.kind, p.lastOwner, p.hold); }
 void io(Archive& a, ZoneState& z) { a(z.start, z.cur, z.rect, z.on); }
 
 bool ioModesState(GameCore& m, Simulation& sim, Archive& a) {
-    if (!m.modes_.any) return true;   // games without modes keep their save format
+    if (!m.modes_->any) return true;   // games without modes keep their save format
     ModesState& s = m.state(sim).modes;
     World& w = sim.world();
     // Per-side state is SideMatch components (ECS-only E1.6); the stream keeps the former layouts:

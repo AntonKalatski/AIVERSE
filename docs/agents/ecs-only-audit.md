@@ -181,6 +181,8 @@
 | E3.4 | Объекты `Arsenal`, `FieldOps`, `Raid` из GameCore → ресурсы `ArsenalRules` / `FieldOpsRules` / `RaidRules` + свободные функции; виртуальные `GameHost::arsenal()/fieldOps()/raid()` удалены (35 → 32). Формат сохранений и хэш не изменены. |
 | E3.5 | Объекты `Progression`, `Encounters`, `Environment`, `GridFields`, `Traffic`, `Driving`, `DirectControl` из GameCore → ресурсы `*Config` (тяжёлые данные за `shared_ptr`) + свободные функции; виртуальные `GameHost` удалены (32 → 25). Формат сохранений и хэш не изменены. |
 | E3.6 | Данные мира с GameCore → ресурсы: маршруты и экран (`RoutesConfig`), расставленные сущности карты (`MapPlacement`, `mapPlaced(w)`), рабочие буферы систем (`CoreScratch`), правила матча (`RulesConfig`, `gameRules(w)`). Стратегическая кампания: провинции, армии и фракции — сущности своего World (`CampaignProvince/Army/Faction`, ресурс `CampaignState`), методы `StrategicGame` → свободные `campaign*`. Формат сохранений, JSON кампании и хэш не изменены. |
+| E3.9 | Обнаружение доступа (`Simulation::setAccessDiscovery`, `AIVERSE_ECS_ACCESS_DISCOVERY`, `tools/ecs/declare_access.py`): что каждая система реально читает и пишет. Все 42 системы GameCore объявляют `SystemAccess` (`GameCoreAccess.cpp`); тест аудита по всем шаблонам игр. Долг ECS 364 → 322. |
+| E3.10 | Триггеры (`TriggersConfig`, `triggerSet(w)`), режимы матча (`ModesConfig`, `modesRules(w)`), правила ИИ по местам (`AIPlayersConfig`, `aiPlayerRules(sim, slot)`) и кэш видимости (`VisionScratch`) — ресурсы мира; у GameCore не осталось своих данных матча. |
 | E3.5–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

@@ -403,6 +403,12 @@ public:
     bool accessAudit() const { return accessAuditOn_; }
     const std::vector<SystemAccessViolation>& accessViolations() const { return accessViolations_; }
     void clearAccessViolations() { accessViolations_.clear(); }
+    // Access discovery (tools; never changes the simulation): while on, step() records the World access of every
+    // system, declared or not, by system name. AIVERSE_ECS_ACCESS_DISCOVERY=<file> turns it on for every Simulation
+    // and appends one JSON line per system to <file> when the Simulation ends (tools/ecs/declare_access.py).
+    void setAccessDiscovery(bool on) { accessDiscovery_.on = on; }
+    bool accessDiscovery() const { return accessDiscovery_.on; }
+    const std::map<std::string, DiscoveredAccess>& discoveredAccess() const { return accessDiscovery_.systems; }
     // Replaces every system's function by wrap(name, fn) (e.g. a gate that skips gameplay systems).
     template <class F> void wrapSystems(F&& wrap) { invalidateProfileWindow(); for (auto& s : systems_) s.fn = wrap(s.name, std::move(s.fn)); }
     // Profiling (tools only, never affects the simulation): with a clock set, step() adds each system's
@@ -478,6 +484,25 @@ private:
     std::vector<System> systems_;
     bool accessAuditOn_ = false;
     WorldAccessAudit accessAuditScratch_;
+    struct AccessDiscoveryLog {
+        bool on = false;
+        std::string file;   // AIVERSE_ECS_ACCESS_DISCOVERY: written by the destructor
+        std::map<std::string, DiscoveredAccess> systems;
+        std::map<AccessId, const char*> names;
+        AccessDiscoveryLog();
+        AccessDiscoveryLog(AccessDiscoveryLog&& o) noexcept
+            : on(o.on), file(std::move(o.file)), systems(std::move(o.systems)), names(std::move(o.names)) { o.file.clear(); }
+        AccessDiscoveryLog& operator=(AccessDiscoveryLog&& o) noexcept {
+            if (this != &o) { flush(); on = o.on; file = std::move(o.file); systems = std::move(o.systems);
+                              names = std::move(o.names); o.file.clear(); }
+            return *this;
+        }
+        AccessDiscoveryLog(const AccessDiscoveryLog&) = delete;
+        AccessDiscoveryLog& operator=(const AccessDiscoveryLog&) = delete;
+        ~AccessDiscoveryLog() { flush(); }
+        void flush();
+    };
+    AccessDiscoveryLog accessDiscovery_;
     std::vector<SystemAccessViolation> accessViolations_;
     std::vector<SystemFn> stateRestoredHooks_;
     std::vector<SystemFn> setupCompletedHooks_;

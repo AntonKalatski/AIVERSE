@@ -96,6 +96,17 @@ inline bool accessConflicts(const SystemAccess& a, const SystemAccess& b) {
            accessIntersects(a.resourceReads, b.resourceWrites) || accessIntersects(a.resourceWrites, b.resourceWrites);
 }
 
+// Access discovery (Simulation::setAccessDiscovery): what one system really touched over the ticks it ran, declared
+// or not. Feeds tools/ecs/declare_access.py, which writes the SystemAccess declaration of undeclared systems.
+// writes: components reached through a mutable World call (a mutable get that only reads still counts as a write);
+// resourceWrites: resource<T>() / setResource / eraseResource; reads / resourceReads: const reads only.
+struct DiscoveredAccess {
+    std::vector<AccessId> reads, writes, resourceReads, resourceWrites;
+    bool structural = false;
+    bool declared = false;
+    uint64_t runs = 0;
+};
+
 // One access-audit finding: a declared system changed a component or resource it did not declare as written.
 struct SystemAccessViolation {
     std::string system;

@@ -1207,3 +1207,40 @@ TEST(mech_space_flight) {
     CHECK(hpOf(*sim, fr) < Real::fromInt(500));
     CHECK(mechRoundTrip(*sim, rules, map, 40));
 }
+
+// ECS-only E3.9: every GameCore system declares its access (engine/game/GameCoreAccess.cpp). Bot matches on every
+// shipped template with the access audit on must stay inside those declarations.
+TEST(gamecore_systems_stay_inside_declared_access) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> games;
+    for (const auto& dir : fs::directory_iterator(AIVERSE_TEMPLATES_DIR))
+        if (fs::exists(dir.path() / "rules.json") && fs::is_directory(dir.path() / "maps")) games.push_back(dir.path());
+    std::sort(games.begin(), games.end());
+    CHECK(games.size() >= 10);
+    size_t played = 0, violations = 0;
+    for (const auto& game : games) {
+        std::vector<fs::path> maps;
+        for (const auto& m : fs::directory_iterator(game / "maps"))
+            if (m.path().extension() == ".json") maps.push_back(m.path());
+        if (maps.empty()) continue;
+        std::sort(maps.begin(), maps.end());
+        SimConfig cfg; cfg.seed = 7;
+        auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+        sim->setAccessAudit(true);
+        try {
+            sim->setup(readComposedJson((game / "rules.json").string(), fileReader()), Json::parseFile(maps.front().string()));
+        } catch (const std::exception&) { continue; }   // templates that need host data are covered by their own tests
+        if (sim->declaredSystemCount() == 0) continue;   // a host game without GameCore's tick (voxel_sandbox)
+        std::vector<game::ComputerPlayer> bots;
+        for (auto& p : sim->players()) bots.emplace_back(p.slot, 7);
+        for (int t = 0; t < 400 && sim->result() == 0; ++t) { for (auto& b : bots) b.update(*sim); sim->step(); }
+        ++played;
+        for (const auto& v : sim->accessViolations()) {
+            if (++violations <= 12)
+                std::fprintf(stderr, "  %s: %s undeclared %s%s\n", game.filename().string().c_str(), v.system.c_str(),
+                             v.resource ? "resource " : "", v.typeName().c_str());
+        }
+    }
+    CHECK(played >= 10);
+    CHECK(violations == 0);
+}
