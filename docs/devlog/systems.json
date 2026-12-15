@@ -3087,6 +3087,26 @@
           "date": "2026-12-15"
         },
         {
+          "id": "liqua-flip-apic",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "LIQUA: FLIP/APIC — частицы плюс сетка",
+          "titleEn": "LIQUA: FLIP/APIC — particles plus a grid",
+          "text": "Второй решатель объёмной воды: частицы переносят воду, а давление считается на сетке, поэтому вода не сжимается и не пружинит, а на тот же объём нужно меньше частиц. Как в киношных симуляциях. GPU-двойник, детерминированный и float режимы, те же сцены, MCP и Studio, что у LIQUA.",
+          "textEn": "A second volumetric water solver: particles carry the water and pressure is solved on a grid, so water does not compress or bounce and the same volume needs fewer particles, as in film simulations. GPU twin, deterministic and float modes, the same scenes, MCP and Studio as LIQUA.",
+          "displaySystem": "liqua"
+        },
+        {
+          "id": "liqua-shallow-water",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Динамическая вода на поле высот (мелкая вода)",
+          "titleEn": "Dynamic heightfield water (shallow water)",
+          "text": "Вода как сетка высот и скоростей, которая течёт по рельефу: озёра, затопления, прорыв дамбы, реки, которые меняют уровень. Очень дешёвая, поэтому считает воду на всю карту; частицы LIQUA остаются там, где вода летит или льётся, и передают объём в поле и обратно. GPU-двойник, детерминированный режим для lockstep.",
+          "textEn": "Water as a grid of heights and velocities that flows over the terrain: lakes, floods, dam breaks, rivers whose level changes. Very cheap, so it covers the whole map; LIQUA particles stay where water flies or pours and hand volume to the field and back. GPU twin, deterministic mode for lockstep.",
+          "displaySystem": "liqua"
+        },
+        {
           "id": "liqua-heatpass-unused-pi",
           "status": "done",
           "date": "2026-12-13",
