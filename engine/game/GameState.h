@@ -152,6 +152,15 @@ template <class T> std::vector<Entity> entitiesByIndex(const World& w) {
     return out;
 }
 
+// Entities that have T in packed-handle order (generation, then index): the order of the former store vectors
+// sorted by packed handle (encounters).
+template <class T> std::vector<Entity> entitiesByPacked(const World& w) {
+    std::vector<Entity> out;
+    w.eachExistingConst<T>([&](Entity e, const T&) { out.push_back(e); });
+    std::sort(out.begin(), out.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+    return out;
+}
+
 // Save stream of the T components in entity index order: count, then (entity, fields) per entity; the layout of the
 // former sorted store vectors. Loading replaces every T. fields(T&) reads / writes the members with the archive.
 template <class T, class ArchiveT, class Fn> void ioByIndex(ArchiveT& a, World& w, Fn&& fields) {
@@ -255,6 +264,7 @@ using aiverse::sideIf;
 using aiverse::sidesWith;
 using aiverse::allSides;
 using aiverse::entitiesByIndex;
+using aiverse::entitiesByPacked;
 using aiverse::ioByIndex;
 
 struct WaveDef {
@@ -329,8 +339,8 @@ struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diploma
 // DirectControlPilot (DirectControl.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
 inline constexpr size_t kSideComponentCount = 19;
 // Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
-// FieldStockpile, FieldAttackRun (FieldOps.h).
-inline constexpr size_t kModuleComponentCount = 3;
+// FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h).
+inline constexpr size_t kModuleComponentCount = 6;
 
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)

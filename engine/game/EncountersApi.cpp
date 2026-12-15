@@ -23,7 +23,7 @@ int eBoss(lua_State* L, Vm& vm) {
     Encounters* en = encOf(vm);
     Entity e;
     if (!argEntity(L, 1, e)) return fail(vm, "unit expected");
-    const EncBossState* b = en ? en->store(*vm.sim)->boss(e.packed()) : nullptr;
+    const EncBossState* b = en && en->store(*vm.sim) ? static_cast<const World&>(vm.sim->world()).tryGetConst<EncBossState>(e) : nullptr;
     if (!b) { lua_pushnil(L); return 1; }
     lua_newtable(L);
     lua_pushinteger(L, int64_t(b->brain.phase)); lua_setfield(L, -2, "phase");
@@ -40,7 +40,9 @@ int eBosses(lua_State* L, Vm& vm) {
     lua_newtable(L);
     if (!en) return 1;
     int n = 0;
-    for (auto& b : en->store(*vm.sim)->bosses) if (!b.defeated) { pushEntity(L, Entity::fromPacked(b.entity)); lua_rawseti(L, -2, ++n); }
+    if (!en->store(*vm.sim)) return 1;
+    const World& w = vm.sim->world();
+    for (Entity e : entitiesByPacked<EncBossState>(w)) if (!w.tryGetConst<EncBossState>(e)->defeated) { pushEntity(L, e); lua_rawseti(L, -2, ++n); }
     return 1;
 }
 // encounters.mob(unit) -> mode string | nil
@@ -48,7 +50,7 @@ int eMob(lua_State* L, Vm& vm) {
     Encounters* en = encOf(vm);
     Entity e;
     if (!argEntity(L, 1, e)) return fail(vm, "unit expected");
-    const EncMobState* m = en ? en->store(*vm.sim)->mob(e.packed()) : nullptr;
+    const EncMobState* m = en && en->store(*vm.sim) ? static_cast<const World&>(vm.sim->world()).tryGetConst<EncMobState>(e) : nullptr;
     if (!m) { lua_pushnil(L); return 1; }
     lua_pushstring(L, kMobMode[std::min<int>(4, int(m->brain.mode))]);
     return 1;

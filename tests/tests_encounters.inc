@@ -132,7 +132,7 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     CHECK(dummy.valid() && golem.valid());
     std::vector<SimEvent> started;
     CHECK(countEvents(*sim, 0.2, game::kEvBossEngaged) == 1);
-    const game::EncBossState* b = encStore(*sim).boss(golem.packed());
+    const game::EncBossState* b = sim->world().tryGetConst<game::EncBossState>(golem);
     CHECK(b && b->engaged && b->target == dummy.packed() && b->brain.phase == 0);
     // phase 1: walks in, telegraphs slams / swipes that hit the dummy (8 tiles apart: slam range first)
     CHECK(countEvents(*sim, 6, game::kEvTelegraphStart, &started) >= 2);
@@ -143,13 +143,13 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     std::vector<SimEvent> phases;
     countEvents(*sim, 0.2, game::kEvBossPhase, &phases);
     CHECK(phases.size() == 1 && phases[0].value == 1 && phases[0].a == golem);
-    b = encStore(*sim).boss(golem.packed());
+    b = sim->world().tryGetConst<game::EncBossState>(golem);
     CHECK(b->brain.phase == 1 && b->damageMilli == 1500 && b->speedMilli == 1200);
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Real::fromRatio(24, 10));
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Real::fromRatio(3, 2));   // weapon hits scale too (#443)
     CHECK(mod(*sim).stat(*sim, dummy, game::Stat::Damage) == Real::fromInt(1));
     run(*sim, 0.6);
-    CHECK(countType(*sim, "crawler", 2) == 3 && encStore(*sim).adds.size() == 3 && encStore(*sim).mobs.size() == 3);
+    CHECK(countType(*sim, "crawler", 2) == 3 && sim->world().countExisting<game::EncAdd>() == 3 && sim->world().countExisting<game::EncMobState>() == 3);
     run(*sim, 5.2);
     CHECK(countType(*sim, "crawler", 2) == 4);   // next wave: 1 more (maxAlive 4)
     // phase 3, then death: defeated event, brain stops
@@ -159,7 +159,7 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     CHECK(phases.size() == 1 && phases[0].value == 2);
     sim->world().get<game::Unit>(golem).hp = Real{};
     CHECK(countEvents(*sim, 0.2, game::kEvBossDefeated) == 1);
-    CHECK(!encStore(*sim).boss(golem.packed()));
+    CHECK(!sim->world().tryGetConst<game::EncBossState>(golem));
 }
 
 // "weaponDamage": false keeps phase / enrage damage on the telegraphed attacks only (weapon hits unchanged).
@@ -175,7 +175,7 @@ TEST(encounters_boss_weapon_damage_opt_out) {
     run(*sim, 0.2);
     sim->world().get<game::Unit>(golem).hp = Real::fromInt(1100);
     run(*sim, 0.2);
-    const game::EncBossState* b = encStore(*sim).boss(golem.packed());
+    const game::EncBossState* b = sim->world().tryGetConst<game::EncBossState>(golem);
     CHECK(b && b->damageMilli == 1500);
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Real::fromInt(1));
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Real::fromRatio(24, 10));
@@ -233,7 +233,7 @@ TEST(encounters_boss_immunity_on_a_monster_boss) {
     auto* en = mod(*sim).encounters();
     const Entity hero = findType(*sim, "mage", 1), golem = findType(*sim, "golem", 2);
     run(*sim, 0.1);
-    CHECK(encStore(*sim).boss(golem.packed()));
+    CHECK(sim->world().tryGetConst<game::EncBossState>(golem));
     CHECK(en->cast(*sim, hero, en->rules().findAttack("slam"), sim->world().get<Transform>(golem).pos, golem));
     run(*sim, 0.8);
     CHECK(!hasStatus(*sim, golem, "stunned") && hasStatus(*sim, golem, "burning"));
@@ -244,7 +244,7 @@ TEST(encounters_mobs_wander_hunt_flee) {
     const Entity crawler = findType(*sim, "crawler", 2), dummy = findType(*sim, "dummy", 1);
     const Vec3 home = sim->world().get<Transform>(crawler).pos;
     run(*sim, 3);
-    const game::EncMobState* ms = encStore(*sim).mob(crawler.packed());
+    const game::EncMobState* ms = sim->world().tryGetConst<game::EncMobState>(crawler);
     CHECK(ms && (ms->brain.mode == game::lg::MobMode::Wander || ms->brain.mode == game::lg::MobMode::Idle));
     Real moved{};
     for (int i = 0; i < 40; ++i) { run(*sim, 0.25); moved = fxMax(moved, encDist(sim->world().get<Transform>(crawler).pos, home)); }
@@ -254,20 +254,20 @@ TEST(encounters_mobs_wander_hunt_flee) {
     sim->world().get<Transform>(dummy).pos = {cp.x + Real::fromInt(4), Real{}, cp.z};
     std::vector<SimEvent> bites;
     countEvents(*sim, 4, game::kEvTelegraphStrike, &bites);
-    ms = encStore(*sim).mob(crawler.packed());
+    ms = sim->world().tryGetConst<game::EncMobState>(crawler);
     CHECK(ms && ms->brain.mode == game::lg::MobMode::Hunt && ms->brain.target == int64_t(dummy.packed()) + 1);
     CHECK(!bites.empty() && bites[0].b == dummy);
     // low hp: flee away from the threat
     sim->world().get<game::Unit>(crawler).hp = Real::fromInt(10);
     const Real d0 = encDist(sim->world().get<Transform>(crawler).pos, sim->world().get<Transform>(dummy).pos);
     run(*sim, 1.0);
-    ms = encStore(*sim).mob(crawler.packed());
+    ms = sim->world().tryGetConst<game::EncMobState>(crawler);
     CHECK(ms && ms->brain.mode == game::lg::MobMode::Flee);
     CHECK(encDist(sim->world().get<Transform>(crawler).pos, sim->world().get<Transform>(dummy).pos) > d0);
     // monsters only: the same crawler of a normal player gets no brain
     auto plain = makeSimJson(kEncRules, encMap(R"({"type":"crawler","owner":2,"pos":[6.5,6.5]})", false));
     run(*plain, 1);
-    CHECK(encStore(*plain).mobs.empty());
+    CHECK(plain->world().countExisting<game::EncMobState>() == 0);
 }
 
 TEST(encounters_schedule_personal_boss_and_wave_gate) {
@@ -286,7 +286,7 @@ TEST(encounters_schedule_personal_boss_and_wave_gate) {
     CHECK(sim->world().alive(boss) && sim->world().get<Owner>(boss).player == 2);
     const Real d = encDist(sim->world().get<Transform>(boss).pos, sim->world().get<Transform>(findType(*sim, "hero", 1)).pos);
     CHECK(d >= Real::fromInt(5) && d <= Real::fromInt(9));
-    const game::EncBossState* b = encStore(*sim).boss(boss.packed());
+    const game::EncBossState* b = sim->world().tryGetConst<game::EncBossState>(boss);
     CHECK(b && b->participant == 1 && b->window == 1);
     CHECK(!en->wavesAllowed(*sim, 1));   // pauseWaves while the personal boss lives
     sim->world().get<game::Unit>(boss).hp = Real{};
@@ -314,14 +314,14 @@ TEST(encounters_determinism_save_and_rollback) {
     play(*s1, 600, &c1);
     play(*s2, 600, &c2);
     CHECK(c1 == c2);
-    CHECK(!encStore(*s1).adds.empty() || countType(*s1, "crawler", 2) > 0);
+    CHECK(s1->world().countExisting<game::EncAdd>() > 0 || countType(*s1, "crawler", 2) > 0);
     // save: a loaded copy plays on bit-identically (casts, brains, adds, mobs survive)
     std::string save = s1->serialize();
     auto s3 = makeSimJson(kEncRules, map, 5);
     std::string err;
     CHECK(s3->deserialize(save, &err));
     CHECK(s3->checksum() == s1->checksum());
-    CHECK(encStore(*s3).bosses.size() == encStore(*s1).bosses.size() && encStore(*s3).casts.size() == encStore(*s1).casts.size()
+    CHECK(s3->world().countExisting<game::EncBossState>() == s1->world().countExisting<game::EncBossState>() && encStore(*s3).casts.size() == encStore(*s1).casts.size()
           && encStore(*s3).nextCast == encStore(*s1).nextCast);
     run(*s1, 2); run(*s3, 2);
     CHECK(s3->checksum() == s1->checksum());
@@ -372,7 +372,7 @@ TEST(encounters_hostile_creeps_are_monsters) {
     const Entity golem = findType(*sim, "golem", 255), crawler = findType(*sim, "crawler", 255), dummy = findType(*sim, "dummy", 1);
     CHECK(mod(*sim).encounters()->monsterPlayer(255) && !mod(*sim).encounters()->monsterPlayer(2));
     run(*sim, 0.1);
-    CHECK(encStore(*sim).boss(golem.packed()) && encStore(*sim).mob(crawler.packed()));
+    CHECK(sim->world().tryGetConst<game::EncBossState>(golem) && sim->world().tryGetConst<game::EncMobState>(crawler));
     run(*sim, 6);
     CHECK(sim->world().get<game::Unit>(dummy).hp < Real::fromInt(100000));
     CHECK(!sim->world().alive(crawler) || sim->world().get<game::Unit>(crawler).hp == Real::fromInt(80));
@@ -429,14 +429,14 @@ TEST(encounters_mobs_prefer_tagged_targets_unless_bitten) {
     CHECK(en->rules().mobs[0].preferTags == mod(*sim).rules().tagMask("defended"));
     const Entity crawler = findType(*sim, "crawler", 2), dummy = findType(*sim, "dummy", 1), cargo = findType(*sim, "cargo", 1);
     run(*sim, 2.0);
-    const game::EncMobState* ms = encStore(*sim).mob(crawler.packed());
+    const game::EncMobState* ms = sim->world().tryGetConst<game::EncMobState>(crawler);
     CHECK(ms && ms->brain.mode == game::lg::MobMode::Hunt && ms->brain.target == int64_t(cargo.packed()) + 1);
     CHECK(sim->world().get<Transform>(crawler).pos.x > Real::fromInt(14));   // walked past the dummy (4 cells away)
     // a hostile in bite reach comes first
     const Vec3 cp = sim->world().get<Transform>(crawler).pos;
     sim->world().get<Transform>(dummy).pos = {cp.x + Real::fromRatio(9, 10), Real{}, cp.z};
     run(*sim, 0.5);
-    ms = encStore(*sim).mob(crawler.packed());
+    ms = sim->world().tryGetConst<game::EncMobState>(crawler);
     CHECK(ms && ms->brain.target == int64_t(dummy.packed()) + 1);
     // unknown tag: a readable error
     std::string bad = rules;

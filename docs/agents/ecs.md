@@ -356,3 +356,8 @@ Hash and save keep the slot order. `kSideComponentCount` = 19. E1 is complete; t
 `entitiesByIndex<T>(w)` (entity index order = the old sorted order) and `ioByIndex<T>(a, w, fields)` (GameState.h).
 `Save.cpp kModulePoolList` counts module per-unit pools (`kModuleComponentCount`). New per-unit module state: a
 component, never a "sorted by entity" vector in a store.
+
+## ECS-only migration E2.2: encounter bosses, adds and mobs are components (2026-12-15)
+`EncounterStore::bosses/adds/mobs` (sorted by packed handle) → `EncBossState`, `EncAdd{boss, phase, wave}`,
+`EncMobState` components on the units, without the mirrored `entity` field; the store keeps casts and the schedule.
+Ticks, hash and save walk them with `entitiesByPacked<T>(w)` (the former order). `kModuleComponentCount` = 6.

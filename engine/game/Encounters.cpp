@@ -50,14 +50,6 @@ Vec2 forwardOf(Real turns) { return {fxSinTurns(turns), fxCosTurns(turns)}; }
 Real yawOf(Vec3 facing) { return (facing.x == Real{} && facing.z == Real{}) ? Real{} : fxAtan2Turns(facing.x, facing.z); }
 int64_t idOf(Entity e) { return int64_t(e.packed()) + 1; }
 Entity entityOf(int64_t id) { return id > 0 ? Entity::fromPacked(uint64_t(id - 1)) : kNullEntity; }
-template <class T> T* findSorted(std::vector<T>& v, uint64_t e) {
-    auto it = std::lower_bound(v.begin(), v.end(), e, [](const T& a, uint64_t k) { return a.entity < k; });
-    return it != v.end() && it->entity == e ? &*it : nullptr;
-}
-template <class T> T& insertSorted(std::vector<T>& v, T x) {
-    auto it = std::lower_bound(v.begin(), v.end(), x.entity, [](const T& a, uint64_t k) { return a.entity < k; });
-    return *v.insert(it, std::move(x));
-}
 bool liveUnit(World& w, Entity e) {
     if (!w.alive(e)) return false;
     auto* u = w.tryGet<Unit>(e);
@@ -69,21 +61,36 @@ Real areaExtent(const lg::TelegraphDef& d) {
 }
 
 // ---- persistence of the store (save + hash use the same bytes)
-void ioStore(Archive& a, EncounterStore& s) {
+// The boss / add / mob components in packed-handle order (the former sorted store lists): count, then the packed
+// entity and the fields of each. Loading replaces all of them.
+template <class T, class Fn> void ioUnits(Archive& a, World& w, Fn&& fields) {
+    if (a.writing()) {
+        const auto list = entitiesByPacked<T>(w);
+        uint32_t n = uint32_t(list.size());
+        a(n);
+        for (Entity e : list) { uint64_t key = e.packed(); a(key); fields(w.get<T>(e)); }
+        return;
+    }
+    for (Entity e : entitiesByPacked<T>(w)) w.remove<T>(e);
+    uint32_t n = 0;
+    a(n);
+    for (uint32_t i = 0; i < n && a.ok(); ++i) {
+        uint64_t key = 0;
+        a(key);
+        T c{};
+        fields(c);
+        const Entity e = Entity::fromPacked(key);
+        if (!a.ok() || !w.alive(e) || w.has<T>(e)) { a.fail(); return; }
+        w.add<T>(e, std::move(c));
+    }
+}
+
+void ioStore(Archive& a, World& w, EncounterStore& s) {
     using lg::io;
-    uint32_t n = uint32_t(s.bosses.size());
-    a(n);
-    if (!a.writing()) s.bosses.resize(n);
-    for (auto& b : s.bosses) { a(b.entity); io(a, b.brain); a(b.target, b.participant, b.window, b.engaged, b.defeated, b.damageMilli, b.speedMilli, b.goal); }
-    n = uint32_t(s.adds.size());
-    a(n);
-    if (!a.writing()) s.adds.resize(n);
-    for (auto& x : s.adds) a(x.entity, x.boss, x.phase, x.wave);
-    n = uint32_t(s.mobs.size());
-    a(n);
-    if (!a.writing()) s.mobs.resize(n);
-    for (auto& m : s.mobs) { a(m.entity); io(a, m.brain); a(m.priority, m.home, m.goal, m.order, m.readyAt); }
-    n = uint32_t(s.casts.size());
+    ioUnits<EncBossState>(a, w, [&](EncBossState& b) { io(a, b.brain); a(b.target, b.participant, b.window, b.engaged, b.defeated, b.damageMilli, b.speedMilli, b.goal); });
+    ioUnits<EncAdd>(a, w, [&](EncAdd& x) { a(x.boss, x.phase, x.wave); });
+    ioUnits<EncMobState>(a, w, [&](EncMobState& m) { io(a, m.brain); a(m.priority, m.home, m.goal, m.order, m.readyAt); });
+    uint32_t n = uint32_t(s.casts.size());
     a(n);
     if (!a.writing()) s.casts.resize(n);
     for (auto& c : s.casts) { io(a, c.t); a(c.caster, c.owner, c.attack, c.damageMilli); }
@@ -93,8 +100,6 @@ void ioStore(Archive& a, EncounterStore& s) {
 
 } // namespace
 
-EncBossState* EncounterStore::boss(uint64_t e) { return findSorted(bosses, e); }
-EncMobState* EncounterStore::mob(uint64_t e) { return findSorted(mobs, e); }
 
 // ================================================================= data
 
@@ -444,27 +449,27 @@ void Encounters::hash(Simulation& sim, Hasher& h) const {
     if (!st) return;
     std::string bytes;
     Archive a(&bytes);
-    ioStore(a, *st);   // writing never changes the store
+    ioStore(a, sim.world(), *st);   // writing never changes the store
     h.str(bytes);
 }
 
 void Encounters::io(Simulation& sim, Archive& a) {
     EncounterStore* st = store(sim);
     if (!st) return;
-    ioStore(a, *st);
+    ioStore(a, sim.world(), *st);
 }
 
 Real Encounters::speedMul(Simulation& sim, Entity e) const {
     EncounterStore* st = store(sim);
     if (!st) return kOne;
-    const EncBossState* b = st->boss(e.packed());
+    const EncBossState* b = sim.world().tryGetConst<EncBossState>(e);
     return b && b->speedMilli != 1000 ? Real::fromRatio(b->speedMilli, 1000) : kOne;
 }
 
 Real Encounters::damageMul(Simulation& sim, Entity e) const {
     EncounterStore* st = store(sim);
     if (!st) return Real::fromInt(1);
-    const EncBossState* b = st->boss(e.packed());
+    const EncBossState* b = sim.world().tryGetConst<EncBossState>(e);
     if (!b || b->damageMilli == 1000) return Real::fromInt(1);
     const auto* u = sim.world().tryGet<Unit>(e);
     if (!u || u->type >= R_.bossOfType.size() || R_.bossOfType[u->type] < 0) return Real::fromInt(1);
@@ -591,24 +596,23 @@ void Encounters::tick(Simulation& sim) {
         });
     }
     tickSchedule(sim, *st);
-    for (size_t i = 0; i < st->bosses.size(); ++i) tickBoss(sim, *st, st->bosses[i]);
+    for (Entity e : entitiesByPacked<EncBossState>(sim.world()))
+        if (auto* b = sim.world().tryGet<EncBossState>(e)) tickBoss(sim, *st, e, *b);
     const uint32_t tick = sim.tick();
-    for (size_t i = 0; i < st->mobs.size(); ++i) {
-        EncMobState& ms = st->mobs[i];
-        const Entity e = Entity::fromPacked(ms.entity);
-        if (!liveUnit(sim.world(), e)) continue;
+    for (Entity e : entitiesByPacked<EncMobState>(sim.world())) {
+        if (!liveUnit(sim.world(), e) || !sim.world().has<EncMobState>(e)) continue;
         const int16_t k = R_.mobOfType[sim.world().get<Unit>(e).type];
         if (k < 0) continue;
         const EncMobDef& d = R_.mobs[size_t(k)];
         if ((tick + e.index) % d.think != 0) continue;
-        tickMob(sim, *st, ms, d);
+        tickMob(sim, *st, e, sim.world().get<EncMobState>(e), d);
     }
     tickCasts(sim, *st);
     // forget the dead (adds: also those that left), keep the order
     World& w = sim.world();
-    std::erase_if(st->bosses, [&](const EncBossState& b) { return !w.alive(Entity::fromPacked(b.entity)) || (b.defeated && !liveUnit(w, Entity::fromPacked(b.entity))); });
-    std::erase_if(st->mobs, [&](const EncMobState& m) { return !liveUnit(w, Entity::fromPacked(m.entity)); });
-    std::erase_if(st->adds, [&](const EncAdd& a) { return !liveUnit(w, Entity::fromPacked(a.entity)); });
+    for (Entity e : entitiesByPacked<EncBossState>(w)) if (w.get<EncBossState>(e).defeated && !liveUnit(w, e)) w.remove<EncBossState>(e);
+    for (Entity e : entitiesByPacked<EncMobState>(w)) if (!liveUnit(w, e)) w.remove<EncMobState>(e);
+    for (Entity e : entitiesByPacked<EncAdd>(w)) if (!liveUnit(w, e)) w.remove<EncAdd>(e);
 }
 
 void Encounters::discover(Simulation& sim, EncounterStore& st) {
@@ -622,12 +626,12 @@ void Encounters::discover(Simulation& sim, EncounterStore& st) {
     for (Entity e : found) {
         const uint16_t type = w.get<Unit>(e).type;
         if (R_.bossOfType[type] >= 0) {
-            if (st.boss(e.packed())) continue;
-            EncBossState b; b.entity = e.packed(); b.brain.boss = int64_t(type) + 1;
-            insertSorted(st.bosses, std::move(b));
-        } else if (!st.mob(e.packed())) {
-            EncMobState m; m.entity = e.packed(); m.home = w.get<Transform>(e).pos;
-            insertSorted(st.mobs, std::move(m));
+            if (w.has<EncBossState>(e)) continue;
+            EncBossState b; b.brain.boss = int64_t(type) + 1;
+            w.add<EncBossState>(e, std::move(b));
+        } else if (!w.has<EncMobState>(e)) {
+            EncMobState m; m.home = w.get<Transform>(e).pos;
+            w.add<EncMobState>(e, std::move(m));
         }
     }
 }
@@ -671,15 +675,15 @@ void Encounters::tickSchedule(Simulation& sim, EncounterStore& st) {
         const Entity e = m_->spawn(sim, type, monsters_.empty() ? kHostileNeutral : monsters_[0], spot);
         if (!e.valid()) continue;
         lg::markBossSpawned(st.schedule, ev.window, ev.participant, idOf(e), sim.tick());
-        EncBossState b; b.entity = e.packed(); b.brain.boss = ev.boss; b.participant = who; b.window = ev.window;
-        insertSorted(st.bosses, std::move(b));
+        EncBossState b; b.brain.boss = ev.boss; b.participant = who; b.window = ev.window;
+        w.add<EncBossState>(e, std::move(b));
         sim.emit({kEvBossWindow, who, e, anchor, wi | int64_t(1) << 16, spot});
     }
 }
 
-void Encounters::spawnAdds(Simulation& sim, EncounterStore& st, EncBossState& b, const lg::BossEvent& ev) {
+void Encounters::spawnAdds(Simulation& sim, EncounterStore& st, Entity boss, EncBossState& b, const lg::BossEvent& ev) {
     World& w = sim.world();
-    const Entity boss = Entity::fromPacked(b.entity);
+    (void)st;
     const Vec3 at = w.get<Transform>(boss).pos;
     const uint8_t owner = w.get<Owner>(boss).player;
     const uint16_t type = uint16_t(ev.unit - 1);
@@ -700,19 +704,18 @@ void Encounters::spawnAdds(Simulation& sim, EncounterStore& st, EncBossState& b,
         const Entity e = m_->spawn(sim, type, owner, p);
         if (!e.valid()) continue;
         ++made;
-        EncAdd a; a.entity = e.packed(); a.boss = b.entity; a.phase = b.brain.phase; a.wave = uint32_t(ev.value);
-        insertSorted(st.adds, a);
-        if (R_.mobOfType[type] >= 0 && monsterPlayer(owner) && !st.mob(e.packed())) {
-            EncMobState m; m.entity = e.packed(); m.home = p;
-            insertSorted(st.mobs, std::move(m));
+        EncAdd a; a.boss = boss.packed(); a.phase = b.brain.phase; a.wave = uint32_t(ev.value);
+        w.add<EncAdd>(e, a);
+        if (R_.mobOfType[type] >= 0 && monsterPlayer(owner) && !w.has<EncMobState>(e)) {
+            EncMobState m; m.home = p;
+            w.add<EncMobState>(e, std::move(m));
         }
     }
     if (made) sim.emit({kEvBossAdds, owner, boss, kNullEntity, int64_t(type) | int64_t(made) << 16, at});
 }
 
-void Encounters::tickBoss(Simulation& sim, EncounterStore& st, EncBossState& b) {
+void Encounters::tickBoss(Simulation& sim, EncounterStore& st, Entity e, EncBossState& b) {
     World& w = sim.world();
-    const Entity e = Entity::fromPacked(b.entity);
     const Unit* initial = w.tryGetConst<Unit>(e);
     if (b.defeated || !initial) return;
     const uint16_t type = initial->type;
@@ -740,12 +743,15 @@ void Encounters::tickBoss(Simulation& sim, EncounterStore& st, EncBossState& b) 
     uint64_t castTarget = 0;
     const uint32_t flags = m_->statusFlags(sim, e);
     const bool stunned = (flags & kStStun) != 0;
-    const bool busy = castBusy(st, b.entity, tick, &locked, &castTarget) || stunned;
+    const bool busy = castBusy(st, e.packed(), tick, &locked, &castTarget) || stunned;
     const lg::BossDef& bd = R_.bossSet.at(b.brain.boss);
     std::vector<uint32_t> alive;
     if (b.brain.initialized && b.brain.phase < bd.phases.size()) {
         alive.assign(bd.phases[b.brain.phase].adds.size(), 0);
-        for (auto& a : st.adds) if (a.boss == b.entity && a.phase == b.brain.phase && a.wave < alive.size() && liveUnit(w, Entity::fromPacked(a.entity))) ++alive[a.wave];
+        for (Entity ae : entitiesByPacked<EncAdd>(w)) {
+            const EncAdd& a = w.get<EncAdd>(ae);
+            if (a.boss == e.packed() && a.phase == b.brain.phase && a.wave < alive.size() && liveUnit(w, ae)) ++alive[a.wave];
+        }
     }
     lg::BossInput in;
     in.maxHp = std::max<int64_t>(1, q16(m_->stat(sim, e, Stat::MaxHp)));
@@ -764,7 +770,7 @@ void Encounters::tickBoss(Simulation& sim, EncounterStore& st, EncBossState& b) 
         case lg::BossEventKind::PhaseEntered: sim.emit({kEvBossPhase, owner, e, tgt, ev.value - 1, pos}); break;
         case lg::BossEventKind::Enraged: sim.emit({kEvBossEnraged, owner, e, tgt, int64_t(type), pos}); break;
         case lg::BossEventKind::Attack: cast(sim, e, int(ev.value - 1), tpos, tgt, step->damageMilli); break;
-        case lg::BossEventKind::SpawnAdds: spawnAdds(sim, st, b, ev); break;
+        case lg::BossEventKind::SpawnAdds: spawnAdds(sim, st, e, b, ev); break;
         case lg::BossEventKind::Defeated: {
             b.defeated = true;
             if (b.window) lg::markBossDefeated(R_.schedule, st.schedule, idOf(e), tick);
@@ -812,9 +818,8 @@ void Encounters::order(Simulation& sim, Entity e, EncMobState& ms, uint8_t kind,
     ms.goal = goal;
 }
 
-void Encounters::tickMob(Simulation& sim, EncounterStore& st, EncMobState& ms, const EncMobDef& d) {
+void Encounters::tickMob(Simulation& sim, EncounterStore& st, Entity e, EncMobState& ms, const EncMobDef& d) {
     World& w = sim.world();
-    const Entity e = Entity::fromPacked(ms.entity);
     Unit& u = w.get<Unit>(e);
     const UnitType& t = m_->rules().types[u.type];
     const Vec3 pos = w.get<Transform>(e).pos;
@@ -823,15 +828,12 @@ void Encounters::tickMob(Simulation& sim, EncounterStore& st, EncMobState& ms, c
     auto& gs = m_->state(sim);
     bool locked = false;
     uint64_t committed = 0;
-    const bool busy = castBusy(st, ms.entity, tick, &locked, &committed);
+    const bool busy = castBusy(st, e.packed(), tick, &locked, &committed);
     const uint32_t flags = m_->statusFlags(sim, e);
     // priority: the participant hero of the personal boss whose add this is
     ms.priority = 0;
-    for (auto& a : st.adds)
-        if (a.entity == ms.entity) {
-            if (const EncBossState* b = st.boss(a.boss); b && b->participant) { Entity h = anchorOf(sim, b->participant); if (h.valid()) ms.priority = h.packed(); }
-            break;
-        }
+    if (const EncAdd* a = w.tryGetConst<EncAdd>(e))
+        if (const EncBossState* b = w.tryGetConst<EncBossState>(Entity::fromPacked(a->boss)); b && b->participant) { Entity h = anchorOf(sim, b->participant); if (h.valid()) ms.priority = h.packed(); }
     lg::MobSelf self;
     self.id = idOf(e);
     self.position = pos.xz();
@@ -987,7 +989,7 @@ void Encounters::tickCasts(Simulation& sim, EncounterStore& st) {
             if (dmg > Real{}) m_->dealDamage(sim, te, dmg, at.damageType, alive ? ce : kNullEntity, c.owner);
             sim.emit({kEvTelegraphStrike, c.owner, ce, te, int64_t(c.attack) | (dmg.floorInt() << 16), tp});
             if (!w.alive(te) || at.statuses.empty()) continue;
-            const EncBossState* tb = st.boss(te.packed());
+            const EncBossState* tb = w.tryGetConst<EncBossState>(te);
             const EncBossDef* tdef = nullptr;
             if (tb) if (int16_t k = R_.bossOfType[w.get<Unit>(te).type]; k >= 0) tdef = &R_.bosses[size_t(k)];
             EffectCtx ctx; ctx.caster = alive ? ce : kNullEntity; ctx.owner = c.owner; ctx.target = te; ctx.point = tp; ctx.origin = origin;

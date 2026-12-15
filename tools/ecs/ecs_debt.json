@@ -104,9 +104,6 @@
  "engine/game/Arsenal.h": {
   "entity_store": 1
  },
- "engine/game/Encounters.h": {
-  "entity_store": 3
- },
  "engine/game/Environment.h": {
   "entity_store": 1
  },

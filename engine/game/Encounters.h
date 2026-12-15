@@ -84,8 +84,8 @@ struct EncounterRules {
 };
 
 // ---- state (world resource)
+// Per unit (ECS-only E2.2): EncBossState / EncAdd / EncMobState are components on the boss, add and mob units.
 struct EncBossState {
-    uint64_t entity = 0;                  // packed handle (sorted)
     lg::BossState brain;
     uint64_t target = 0;                  // packed (0: none)
     uint8_t participant = 0;              // personal boss of this player (schedule); 0: none
@@ -94,9 +94,8 @@ struct EncBossState {
     int64_t damageMilli = 1000, speedMilli = 1000;   // current phase / enrage multipliers
     Vec3 goal{};                          // last move goal given
 };
-struct EncAdd { uint64_t entity = 0, boss = 0; uint32_t phase = 0, wave = 0; };
+struct EncAdd { uint64_t boss = 0; uint32_t phase = 0, wave = 0; };   // boss: packed handle
 struct EncMobState {
-    uint64_t entity = 0;                  // packed handle (sorted)
     lg::MobState brain;
     uint64_t priority = 0;                // preferred target (a personal boss's participant hero)
     Vec3 home{}, goal{};
@@ -111,14 +110,9 @@ struct EncCast {
     int64_t damageMilli = 1000;
 };
 struct EncounterStore {
-    std::vector<EncBossState> bosses;     // sorted by entity
-    std::vector<EncAdd> adds;             // sorted by entity
-    std::vector<EncMobState> mobs;        // sorted by entity
     std::vector<EncCast> casts;           // ascending instance id
     int64_t nextCast = 1;
     lg::ScheduleState schedule;
-    EncBossState* boss(uint64_t e);
-    EncMobState* mob(uint64_t e);
 };
 
 class Encounters {
@@ -159,10 +153,10 @@ public:
 private:
     void discover(Simulation& sim, EncounterStore& st);
     void tickSchedule(Simulation& sim, EncounterStore& st);
-    void tickBoss(Simulation& sim, EncounterStore& st, EncBossState& b);
-    void tickMob(Simulation& sim, EncounterStore& st, EncMobState& m, const EncMobDef& d);
+    void tickBoss(Simulation& sim, EncounterStore& st, Entity e, EncBossState& b);
+    void tickMob(Simulation& sim, EncounterStore& st, Entity e, EncMobState& m, const EncMobDef& d);
     void tickCasts(Simulation& sim, EncounterStore& st);
-    void spawnAdds(Simulation& sim, EncounterStore& st, EncBossState& b, const lg::BossEvent& ev);
+    void spawnAdds(Simulation& sim, EncounterStore& st, Entity boss, EncBossState& b, const lg::BossEvent& ev);
     Entity anchorOf(Simulation& sim, uint8_t player) const;   // participant's hero / first unit
     Entity nearestHostile(Simulation& sim, Entity self, Real range) const;
     bool castBusy(const EncounterStore& st, uint64_t caster, uint32_t tick, bool* locked, uint64_t* target) const;
