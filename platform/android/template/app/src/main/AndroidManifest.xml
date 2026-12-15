@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Haptic feedback (engine/platform/Haptics.h). A normal permission: granted at install, no prompt. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- phone AR (aiversebuild --ar / game.json "xr.ar") -->
+    <!-- phone AR (aiversebuild option "ar" / game.json "xr.ar") -->
 @AR_MANIFEST_ROOT@    <!-- native plugins (aiversebuild) -->
 @PLUGIN_MANIFEST_ROOT@    <application
         android:label="@APP_NAME@"
