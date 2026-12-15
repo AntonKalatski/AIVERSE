@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "web-webgl2-single-sample-canvas",
+  "owner": "render",
+  "changed_paths": [
+    "engine/platform/web/PlatformWeb.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "createWebGLContext in PlatformWeb.cpp asks for a single-sample WebGL2 canvas (antialias EM_FALSE instead of EM_TRUE). Renderer3D::render draws the scene into the PRISMA scene target whenever post-processing is active, so the 4x MSAA canvas only held the final composite and UI and smoothed no 3D edge.",
+      "evidence": [
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One context attribute in the existing web platform layer; the web backbuffer now matches native (Android EGL config without EGL_SAMPLES, D3D swapchain SampleDesc.Count 1) and the WebGPU canvas. No new owner or dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The change is inside the web platform host (createWebGLContext, also used by the WebGPU-to-WebGL2 fallback); the platform API in Platform.h is unchanged.",
+      "evidence": [
+        "engine/platform/Platform.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Builds of this commit (CI web build, with and without the change), skirmish map=0&spectate, ABBA x2: iPhone 8 (Apple A11 GPU) 35.3 to 43.3 fps (+22.7%, frames over 20 ms 89% to 16%); iPad (Apple A16 GPU) 55.5 to 56.7 fps, frames over 20 ms 21.6% to 1.8%; Lenovo Tab M10 (PowerVR GE8320) 18.85 to 20.5 fps (+8.8%); Galaxy S7 (Mali-T880 MP12) and Galaxy J5 (Mali-T830 MP1) same (CPU-bound).",
+      "evidence": [
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web only. Builds of this commit run on iPhone 8, iPad, Lenovo Tab M10, Galaxy S7 and Galaxy J5; CI web build and Chromium smoke passed with the ClientSplats fix merged. macOS and iOS native are not affected (web-only file) and not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs in the web platform layer, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No automated test checks the canvas sample count. Device measurements and MSAA on/off screenshots (same stair-stepped 3D edges on Galaxy S7 and Lenovo Tab M10) are recorded in the handoff; the CI web build and Chromium smoke passed (with the ClientSplats fix merged).",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No user document describes the WebGL2 canvas sample count; the reason is in a code comment next to the attribute and in the handoff.",
+      "evidence": [
+        "engine/platform/web/PlatformWeb.cpp",
+        "docs/agent-handoffs/web-webgl2-single-sample-canvas-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes an internal context attribute without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

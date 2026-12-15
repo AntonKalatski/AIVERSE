@@ -7631,6 +7631,16 @@
           "titleEn": "Falling back to WebGL2 aborts the WGSL pack download",
           "text": "Страница, которая просит WebGPU, качает shaders.wgslpack параллельно с запросом адаптера. Если адаптера нет, он отклонён политикой устройств или устройство не создалось, страница уходит на WebGL2, но загрузка пака (757 КБ на сборке skirmish) продолжалась и копировалась в кучу wasm. Теперь запрос прерывается сразу при отказе от WebGPU. Выигрыш только в трафике и памяти: на Galaxy J5 и Lenovo Tab M10 время старта не изменилось.",
           "textEn": "A page that asks for WebGPU downloads shaders.wgslpack in parallel with the adapter request. With no adapter, an adapter declined by the device policy or a failed device request the page falls back to WebGL2, but the pack download (757 KB on the skirmish build) kept running and was copied into the wasm heap. The request is now aborted as soon as the page gives up on WebGPU. The gain is traffic and memory only: on a Galaxy J5 and a Lenovo Tab M10 startup time did not change."
+        },
+        {
+          "id": "web-webgl2-single-sample-canvas",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "Холст WebGL2 без MSAA, как на нативе и в WebGPU",
+          "titleEn": "Single-sample WebGL2 canvas, as on native and WebGPU",
+          "text": "Веб-клиент просил у WebGL2 холст с 4x MSAA, но при включённой постобработке PRISMA сцена рисуется в собственную цель без MSAA, так что сглаживание доставалось только итоговой картинке и UI, а края 3D оставались ступенчатыми. Теперь холст однократной выборки, как бэкбуферы Android и Windows и холст WebGPU. На Lenovo Tab M10 (PowerVR GE8320) skirmish идёт на 7,5% быстрее (19,45 → 20,9 кадра/с); на Galaxy S7 и J5 без изменений, на iPad реже кадры дольше 20 мс. Проекты без постобработки теряют MSAA в вебе, как и на нативе.",
+          "textEn": "The web client asked WebGL2 for a 4x MSAA canvas, but with PRISMA post-processing active the scene is drawn into its own single-sample target, so the MSAA only covered the final composite and UI while 3D edges stayed stair-stepped. The canvas is now single-sample, like the Android and Windows backbuffers and the WebGPU canvas. On a Lenovo Tab M10 (PowerVR GE8320) skirmish runs 7.5% faster (19.45 to 20.9 fps); a Galaxy S7 and J5 are unchanged, and an iPad has fewer frames over 20 ms. Projects with no active post-processing lose MSAA on the web, as on native."
         }
       ],
       "core": true,
