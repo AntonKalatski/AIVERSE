@@ -1,0 +1,26 @@
+FUR 256x256, 1024 tufts, build 63 ms, GLB 1145760 bytes
+PC bear 112640 surface triangles, additional 140700/35154/0, 484024 vertices
+Bear 36030 surface triangles, additional 24213/6048/0, GLB 11621032 bytes
+FUR checks passed: 227309
+Mobile GLB unchanged and desktop export repeatable
+✓ built in 3.44s
+COAT_SHADOW triangles=2 rays=30 blocked=5
+COAT_SHADOW triangles=1 rays=30 blocked=0
+COAT_SHADOW triangles=2 rays=30 blocked=0
+1/7 Test #411: modeling_mesh_ops ................   Passed    6.20 sec
+2/7 Test #191: render_cpu_textured_model ........   Passed    3.85 sec
+3/7 Test #464: compute_twin_catalog .............   Passed    1.08 sec
+4/7 Test #417: modeling_fur .....................   Passed   11.21 sec
+5/7 Test  #69: macro_screen .....................   Passed    0.68 sec
+6/7 Test #429: modeling_fur_mcp .................   Passed    2.21 sec
+7/7 Test  #63: gltf_shadow_diffusion ............   Passed    2.41 sec
+100% tests passed, 0 tests failed out of 7
+PASS: all selected test stages
+781: FUR GPU 90112 texels, max absolute error 4.20362e-05
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Validated 330 skills, 25 intents and isolated library mappings
+0 error(s), 0 warning(s)
+compute_twin_catalog: OK, 173 algorithms (55 bit-exact, 54 tolerance/conservative, 64 exempt), 39 support headers
+[macro-raster] PASS 65x67 native/2x/4x/budget-2x/budget-native, max byte error 1
+236 entries, 0 errors

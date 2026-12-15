@@ -1583,6 +1583,11 @@
       "roadmap": {"system": "studio", "id": "modeling-joints"},
       "api_paths": ["libraries/include/aiverselib/modeling/Joints.h", "libraries/include/aiverselib/modeling/JointSweep.h", "libraries/include/aiverselib/modeling/GpuJointSweep.h", "engine/physics/JointJson.h"]
     },
+    "modeling-fur": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-fur"},
+      "api_paths": ["libraries/include/aiverselib/modeling/Fur.h", "libraries/include/aiverselib/modeling/GpuFur.h"]
+    },
     "modeling-sculpt": {
       "requires": ["modeling-library"],
       "roadmap": {"system": "studio", "id": "modeling-sculpt"},

@@ -148,6 +148,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("modeling.outline_triangulate", "modeling", "libraries/modeling/Outline.cpp", "", Exempt) \
     X("modeling.curves", "modeling", "libraries/modeling/Curves.cpp", "", Exempt) \
     X("modeling.edges", "modeling", "libraries/modeling/Edges.cpp", "", Exempt) \
+    X("modeling.fur", "modeling", "libraries/include/aiverselib/modeling/Fur.h", "libraries/include/aiverselib/modeling/GpuFur.h", Tolerance) \
     X("modeling.generator_layout", "modeling", "libraries/modeling/Generators.cpp", "", Exempt) \
     X("modeling.generator_mesh", "modeling", "libraries/include/aiverselib/modeling/Generators.h", "libraries/include/aiverselib/modeling/GpuGenerators.h", Tolerance) \
     X("world.terrain_sculpt", "world", "engine/world/TerrainBrush.h", "engine/world/GpuTerrainBrush.h", Tolerance) \

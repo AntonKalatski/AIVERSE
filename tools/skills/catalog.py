@@ -293,7 +293,7 @@ WORKFLOW_ALIASES={
  'aiverse-script-hud':'hud panel counter label binding entity action худ панел счётчик подпис кнопк',
  'aiverse-controls':'gamepad controller joystick swipe region controls геймпад джойстик свайп управлен',
  'aiverse-editor-extension':'editor window html5 studio dock panel lua hierarchy inspector details редактор окно иерарх инспектор preview viewport preview3d independent offscreen picking native camera sdk MCP session превью вьюпорт независимая камера выбор объект',
- 'aiverse-modeling':'modeling mesh model rig weights animation lod моделирован меш модел риг анимац',
+ 'aiverse-modeling':'modeling mesh model rig weights animation lod fur шерсть мех моделирован меш модел риг анимац',
  'aiverse-bunkerwars-skills':'bunker wars mushroom energy skills converter бункер скилл энерг конвертер',
  'aiverse-flow-economy-warfare':'total annihilation ta flow radar sonar jammer stealth submarine reclaim repair assist patrol nuke anti-nuke stockpile intercept wind tidal geothermal bomber self-destruct hpi радар сонар глушилк стелс подлодк разбор ремонт помощь патрул ядерк противоракет накоплен перехват ветер прилив геотерм бомбардировщ самоуничтож',
  'aiverse-voxel-game':'minecraft voxel block sandbox survival craft mining майнкрафт воксел блок песочниц выживан крафт шахт',

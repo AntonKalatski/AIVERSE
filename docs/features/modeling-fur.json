@@ -1,0 +1,312 @@
+{
+  "schema": 1,
+  "id": "modeling-fur",
+  "owner": "studio",
+  "changed_paths": [
+    ".gitattributes",
+    ".github/workflows/web-terrain-shader-storage.yml",
+    "CMakeLists.txt",
+    "apps/modelview/main.cpp",
+    "apps/studio-web/src/panels/ModelingFur.tsx",
+    "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+    "docs/agent-handoffs/modeling-fur-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-13-studio-fur.json",
+    "docs/devlog/live/entries/2026-12-13.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-android.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-base.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-control.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-metal.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-mobile.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-native.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-portrait.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-profile.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-shoulder.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear-straight.png",
+    "docs/devlog/media/2026-12-13-studio-fur/bear.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/modeling-fur-bear-android.log.txt",
+    "docs/evidence/modeling-fur-bear-mac.json",
+    "docs/evidence/modeling-fur-bear-mac.log.txt",
+    "docs/evidence/modeling-fur-coat-detail-mac.json",
+    "docs/evidence/modeling-fur-coat-detail-mac.log.txt",
+    "docs/evidence/modeling-fur-coat-loft-mac.json",
+    "docs/evidence/modeling-fur-coat-loft-mac.log.txt",
+    "docs/evidence/modeling-fur-curved-locks-mac.json",
+    "docs/evidence/modeling-fur-curved-locks-mac.log.txt",
+    "docs/evidence/modeling-fur-ear-sculpt-mac.json",
+    "docs/evidence/modeling-fur-ear-sculpt-mac.log.txt",
+    "docs/evidence/modeling-fur-flank-mac.json",
+    "docs/evidence/modeling-fur-flank-mac.log.txt",
+    "docs/evidence/modeling-fur-guard-mac.json",
+    "docs/evidence/modeling-fur-guard-mac.log.txt",
+    "docs/evidence/modeling-fur-integration-mac.json",
+    "docs/evidence/modeling-fur-integration-mac.log.txt",
+    "docs/evidence/modeling-fur-locks-mac.json",
+    "docs/evidence/modeling-fur-locks-mac.log.txt",
+    "docs/evidence/modeling-fur-lod-android.log.txt",
+    "docs/evidence/modeling-fur-lod-mac.json",
+    "docs/evidence/modeling-fur-lod-mac.log.txt",
+    "docs/evidence/modeling-fur-mac-ci-parity.json",
+    "docs/evidence/modeling-fur-mac-ci-parity.log.txt",
+    "docs/evidence/modeling-fur-mac-nav-studio.json",
+    "docs/evidence/modeling-fur-mac-nav-studio.log.txt",
+    "docs/evidence/modeling-fur-mac-quick-arm64.json",
+    "docs/evidence/modeling-fur-mac-quick-arm64.log.txt",
+    "docs/evidence/modeling-fur-mac.json",
+    "docs/evidence/modeling-fur-mac.log.txt",
+    "docs/evidence/modeling-fur-muzzle-locks-mac.json",
+    "docs/evidence/modeling-fur-muzzle-locks-mac.log.txt",
+    "docs/evidence/modeling-fur-muzzle-mac.json",
+    "docs/evidence/modeling-fur-muzzle-mac.log.txt",
+    "docs/evidence/modeling-fur-nose-fit-mac.json",
+    "docs/evidence/modeling-fur-nose-fit-mac.log.txt",
+    "docs/evidence/modeling-fur-numeric-mac.json",
+    "docs/evidence/modeling-fur-numeric-mac.log.txt",
+    "docs/evidence/modeling-fur-occlusion-mac.json",
+    "docs/evidence/modeling-fur-occlusion-mac.log.txt",
+    "docs/evidence/modeling-fur-portrait-floor-mac.json",
+    "docs/evidence/modeling-fur-portrait-floor-mac.log.txt",
+    "docs/evidence/modeling-fur-shadow-mac.json",
+    "docs/evidence/modeling-fur-shadow-mac.log.txt",
+    "docs/evidence/modeling-fur-shoulder-mac.json",
+    "docs/evidence/modeling-fur-shoulder-mac.log.txt",
+    "docs/evidence/modeling-fur-shoulder-v69-mac.json",
+    "docs/evidence/modeling-fur-shoulder-v69-mac.log.txt",
+    "docs/evidence/modeling-fur-soft-mac.json",
+    "docs/evidence/modeling-fur-soft-mac.log.txt",
+    "docs/evidence/modeling-fur-split-tips-mac.json",
+    "docs/evidence/modeling-fur-split-tips-mac.log.txt",
+    "docs/evidence/modeling-fur-sync-mac.json",
+    "docs/evidence/modeling-fur-sync-mac.log.txt",
+    "docs/features/compute-profiler.json",
+    "docs/features/modeling-fur.json",
+    "docs/handoff/studio-html5/modeling-fur-bear.md",
+    "docs/handoff/studio-html5/modeling-fur.md",
+    "docs/handoffs/prisma-stage-modelview-fur.md",
+    "docs/modeling.md",
+    "docs/runtime-flags.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/render/HeadlessModelFrame.cpp",
+    "engine/render/HeadlessModelFrame.h",
+    "examples/modeling/fur-ball.json",
+    "examples/modeling/fur-bear-pc.json",
+    "examples/modeling/fur-bear.json",
+    "examples/modeling/fur.json",
+    "libraries/include/aiverselib/modeling/Fur.h",
+    "libraries/include/aiverselib/modeling/GpuFur.h",
+    "libraries/modeling/Document.cpp",
+    "libraries/modeling/Export.cpp",
+    "libraries/modeling/FurBuild.h",
+    "libraries/modeling/Geometry.cpp",
+    "libraries/modeling/MeshOps.cpp",
+    "libraries/modeling/TextureBake.cpp",
+    "skills/catalog.json",
+    "skills/visuals/aiverse-modeling/SKILL.md",
+    "tests/libraries/nav_sparse_anyangle.cpp",
+    "tests/modeling/fur.inc",
+    "tests/modeling/fur_frame.cpp",
+    "tests/modeling/fur_mcp.py",
+    "tests/modeling/texture_bake.cpp",
+    "tests/render/compute_gpu_modeling_bake_fixture.h",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Optional lockWidth uses the three existing tuft faces for a bent strip in LOD0. Bounded geometry setup reuses the shared GPU/CPU undercoat.",
+      "evidence": [
+        "libraries/modeling/MeshOps.cpp",
+        "libraries/modeling/TextureBake.cpp",
+        "tests/modeling/fur.inc",
+        "apps/modelview/main.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Authoring in the modeling library. Ordinary opaque meshes and materials at runtime. Shared compute source tested against the CPU.",
+      "evidence": [
+        "docs/compute-gpu.md",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Document FUR build and catalog accept lockWidth in metres from zero to hair length.",
+      "evidence": [
+        "libraries/include/aiverselib/modeling/Fur.h",
+        "libraries/include/aiverselib/modeling/GpuFur.h",
+        "libraries/modeling/Document.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Modeling skill describes lockWidth and inspection with side light.",
+      "evidence": [
+        "skills/visuals/aiverse-modeling/SKILL.md",
+        "skills/catalog.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Catalog, edit, undo, redo, reopen and GLB export exercised with lockWidth.",
+      "evidence": [
+        "tests/modeling/fur_mcp.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Mac WKWebView loaded the workbench and a native preview through studio.op. Verified editing with two nodes. Web suite 504 passed, five skipped. Studio Python 76 passed, one skipped.",
+      "evidence": [
+        "docs/evidence/modeling-fur-mac-nav-studio.json",
+        "apps/studio-web/src/panels/ModelingWorkbench.tsx",
+        "docs/handoff/studio-html5/modeling-fur.md",
+        "docs/evidence/modeling-fur-integration-mac.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Edited split tips, checked 288 triangles, switched nodes, remounted after undo and redo, and removed the coat through the real node inspector.",
+      "evidence": [
+        "docs/evidence/modeling-fur-mac-nav-studio.json",
+        "apps/studio-web/src/panels/ModelingFur.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Verified node round trip, undo, redo, revisions and GLB levels.",
+      "evidence": [
+        "tests/modeling/fur_mcp.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Rigid per-node material and mesh data. No graph operation or simulation state.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Adreno 610 standalone GLES comparison complete. Full runtime frame time, memory and overdraw counters pending.",
+      "evidence": [
+        "tests/modeling/fur.inc",
+        "docs/evidence/modeling-fur-bear-android.log.txt",
+        "docs/evidence/modeling-fur-lod-android.log.txt"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Mac CPU and Metal, Linux x64 and arm64 FUR and MCP tests, plus a separate Android GLES asset check. Dedicated Android engine, Vulkan and web runtime FUR tests remain pending.",
+      "evidence": [
+        "tests/render/compute_gpu_modeling_bake_fixture.h",
+        "docs/agent-handoffs/modeling-fur-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Existing modeling, generator and RHI support. No new runtime dependency.",
+      "evidence": [
+        "CMakeLists.txt",
+        "docs/compute-gpu.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "FUR builds, exports and renders with the native headless device.",
+      "evidence": [
+        "tests/modeling/fur_frame.cpp",
+        "tests/modeling/fur_mcp.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Compared the nose to v119 from below, in profile and in matched portraits. Captured full and surface-only casters plus straight-hair control. Mobile GLB matched v119.",
+      "evidence": [
+        "examples/modeling/fur.json",
+        "examples/modeling/fur-ball.json",
+        "examples/modeling/fur-bear.json",
+        "docs/devlog/media/2026-12-13-studio-fur/bear.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-base.png",
+        "examples/modeling/fur-bear-pc.json",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-portrait.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-mobile.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-native.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-metal.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-profile.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-control.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-straight.png",
+        "docs/devlog/media/2026-12-13-studio-fur/bear-shoulder.png"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac arm64 quick passed twice with 1000 passes, six skips and zero failures per run. See the dedicated report for the six focused tests and WebView controls.",
+      "evidence": [
+        "docs/evidence/modeling-fur-mac-quick-arm64.json",
+        "docs/evidence/modeling-fur-mac-ci-parity.json",
+        "docs/evidence/modeling-fur-mac-nav-studio.json",
+        "docs/evidence/modeling-fur-numeric-mac.json",
+        "docs/evidence/modeling-fur-sync-mac.json",
+        "docs/evidence/modeling-fur-integration-mac.json",
+        "docs/evidence/modeling-fur-nose-fit-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "PC nose fit and integration with the daily feed and Joints recorded with source commits, commands and remaining acceptance checks.",
+      "evidence": [
+        "docs/agent-handoffs/modeling-fur-initial.md",
+        "docs/handoff/studio-html5/modeling-fur.md",
+        "docs/handoff/studio-html5/modeling-fur-bear.md",
+        "docs/handoffs/prisma-stage-modelview-fur.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Modeling document fields, limits, GPU tolerance and mobile budgets.",
+      "evidence": [
+        "docs/modeling.md",
+        "docs/compute-gpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Local bilingual entry and real captures. Publication and browser demo pending.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-studio-fur.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-modeling"
+    ],
+    "mcp_tools": [
+      "modeling_catalog",
+      "modeling_create",
+      "modeling_edit",
+      "modeling_get",
+      "modeling_build",
+      "modeling_export",
+      "modeling_undo",
+      "modeling_redo"
+    ],
+    "studio_panels": [
+      "modeling"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/modeling-fur-mac-ci-parity.json",
+    "docs/evidence/modeling-fur-mac-quick-arm64.json"
+  ]
+}

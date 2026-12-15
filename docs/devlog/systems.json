@@ -5677,6 +5677,16 @@
           "titleEn": "HTML5 Studio only: the old editor goes",
           "text": "Когда все инструменты перенесены в HTML5 Studio, старый редактор на ImGui удаляется из движка.",
           "textEn": "Once every tool has moved to HTML5 Studio, the old ImGui editor is removed from the engine."
+        },
+        {
+          "id": "modeling-fur",
+          "status": "done",
+          "title": "FUR — шерсть на поверхности модели",
+          "titleEn": "FUR — coats on model surfaces",
+          "text": "Шерсть на поверхности модели в моделировании: редактирование по узлам, запечённый подшёрсток, LOD и пример бурого медведя для ПК и мобильных.",
+          "textEn": "Coats on model surfaces in modeling: per-node editing, a baked undercoat, LOD support and a brown bear sample for PC and mobile.",
+          "target": "4.2.0",
+          "date": "2026-12-15"
         }
       ],
       "enablesEn": [

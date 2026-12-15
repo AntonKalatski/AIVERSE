@@ -1,0 +1,11 @@
+{
+  "sha": "23ca045c2d63919e2d63f4e3cc3dcdcf10ab3093",
+  "argv": [
+    "sh",
+    "-ec",
+    "\nmkdir -p \"$T/proof\"\nAIVERSE_MODELING_DUMP_DIR=\"$T/proof\" \"$B/aiverse_modeling_texture_bake_tests\" --fur\ncmp \"$T/proof/BrownBearMobile.glb\" \"$D/v17/BrownBearMobile.glb\"\ncmp \"$T/proof/BrownBearPC.glb\" \"$T/Study94.glb\"\necho \"Mobile GLB unchanged and desktop export repeatable\"\n\"$B/aiverse_modeling_fur_frame\" --check-shadow\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(render_cpu_textured_model|gltf_shadow_diffusion|modeling_fur|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog|macro_screen)$\" >\"$T/cpu-proof.log\" 2>&1\ngrep -E \"Test +#.*Passed|tests passed|PASS: all\" \"$T/cpu-proof.log\"\nctest --test-dir \"$R\" -R \"^compute_gpu_metal$\" -V >\"$T/metal-proof.log\" 2>&1\ngrep \"FUR GPU 90112\" \"$T/metal-proof.log\"\ngrep \"tests passed\" \"$T/metal-proof.log\"\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-flank-mac.log.txt",
+  "sha256": "d15b1bed5e6afa04a23e451c84dcd7a31fc617e59f16fcbc75f107c181f55dfe"
+}

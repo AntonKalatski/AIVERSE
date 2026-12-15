@@ -142,7 +142,7 @@ Studio option or a command-line switch over a new environment variable, and give
 | `AIVERSE_MACRO_AUTO_DETAIL` | engine/render | `engine/render/Renderer3D.cpp` |  |
 | `AIVERSE_MACRO_GPU_ICB` | engine/render | `engine/render/Renderer3DModels.cpp` |  |
 | `AIVERSE_MACRO_LOCAL_TILES` | engine/render | `engine/render/GeometryClipmapMacroReplay.h`, `engine/render/Renderer3D.cpp` |  |
-| `AIVERSE_MACRO_SSAA` | engine/render | `engine/render/Prisma.cpp` |  |
+| `AIVERSE_MACRO_SSAA` | engine/render | `apps/modelview/main.cpp`, `engine/render/Prisma.cpp` |  |
 | `AIVERSE_MACRO_SURFACE_RAY` | engine/render | `engine/render/Renderer3D.cpp` |  |
 | `AIVERSE_MACRO_SURFACE_RAY_ADAPTIVE` | engine/render | `engine/render/Renderer3D.cpp` |  |
 | `AIVERSE_MACRO_SURFACE_RAY_HISTORY` | engine/render | `engine/render/Renderer3D.cpp` |  |

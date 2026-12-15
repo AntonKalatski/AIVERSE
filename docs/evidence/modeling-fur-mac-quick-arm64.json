@@ -1,0 +1,11 @@
+{
+  "sha": "a3a91500ef80aaa507a6ee1049f8d38b619af54a",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\nlog=\"$L/quick5.log\"\ngrep -Fq \"commit=$(git rev-parse --short HEAD) |\" \"$log\"\ngrep -q \"PASS: all selected test stages\" \"$log\"\ntest \"$(grep -c \"Test .* Passed \" \"$log\")\" = 1000\ntest \"$(grep -c \"Test .*\\*\\*\\*Skipped\" \"$log\")\" = 6\ngrep -E \"Test +#.*(nav_sparse_anyangle|studio_session |modeling_fur|modeling_mesh_ops|modeling_texture_bake|compute_(profile|policy|twin_catalog)|\\*\\*\\*Skipped)|tests passed,|PASS: all selected test stages\" \"$log\"\npython3 -B tools/flags/runtime_flags.py\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-mac-quick-arm64.log.txt",
+  "sha256": "aa93d90c58b78bbe65253bc9907596e9c37c9869771cdd8a7a479e118a92ebbd"
+}

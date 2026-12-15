@@ -47,8 +47,16 @@ static float3 decode(const BakeTexel &t, const BakeSample &s) {
 }
 static Json parse(const char *s) { return Json::parse(s); }
 
-int main() {
+#include <aiverselib/modeling/Fur.h>
+#include "fur.inc"
+
+int main(int argc, char** argv) {
     try {
+        if (argc == 2 && std::string(argv[1]) == "--fur") {
+            testFur();
+            std::cout << "FUR checks passed: " << checks << "\n";
+            return 0;
+        }
         // 1. Kernels: normals of a fine sphere baked onto points of a coarse one, decoded through the target frame.
         {
             const Mesh high = geometry(parse(R"({"kind":"sphere","radius":0.5,"segments":96,"rings":48,"modifiers":[{"kind":"weld"}]})"));

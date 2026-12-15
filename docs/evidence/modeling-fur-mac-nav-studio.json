@@ -1,0 +1,11 @@
+{
+  "sha": "38b435b805d7b6c16fe3cc139efd314033e3c379",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\nctest --test-dir \"$B\" -C Debug -R \"^(modeling_fur|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog|compute_profile|compute_policy)$\" --no-tests=error --output-on-failure >\"$L/fur-targets4.log\" 2>&1\ngrep -E \"Passed|100% tests passed\" \"$L/fur-targets4.log\"\n\"$B/aiverse_modeling_fur_frame\" --check-shadow\npython3 -B tools/mcp/audit_registry.py \"$B/aiversemcp\" --engine . --feature-manifest docs/features/modeling-fur.json > \"$L/mcp4.log\" 2>&1\ngrep -E \"^(PASS tools/list|FEATURE)\" \"$L/mcp4.log\"\npython3 -B tools/skills/catalog.py check\npython3 -B tools/skills/audit.py --strict\npython3 -B tools/compute/check_twin_catalog.py\npython3 -B tools/site/build.py check\npython3 -B -m unittest discover -s tools/studio -p \"test_*.py\" > \"$L/studio-record4.log\" 2>&1\ngrep -E \"^(Ran|OK)\" \"$L/studio-record4.log\"\n(cd apps/studio-web && npm run test:web) > \"$L/web-record4.log\" 2>&1\nawk \"/^\u2139 pass / {p+=\\$3} /^\u2139 skipped / {s+=\\$3} END {print \\\"Studio web passed\\\",p,\\\"skipped\\\",s;exit(p==0)}\" \"$L/web-record4.log\"\ngrep -q \"100% tests passed, 0 tests failed out of 5\" \"$L/nav4.log\"\ngrep -E \"Test +#.*Passed\" \"$L/nav4.log\"\ngrep -q \"nav sparse any-angle PASS\" \"$L/arm-nav.log\"\ngrep -E \"^(searches:|links:|budget:|big Theta|nav sparse any-angle PASS)\" \"$L/arm-nav.log\"\ngrep -qx \"PASS\" \"$L/coat-qa/out.log\"\necho \"Mac WKWebView ModelingWorkbench via studio.op\"\ncat \"$L/coat-qa/out.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-mac-nav-studio.log.txt",
+  "sha256": "98f2b1feae82afa0552b4bd3ca408cd2ebd73dcdd787e86cc27ae86d2bca81df"
+}

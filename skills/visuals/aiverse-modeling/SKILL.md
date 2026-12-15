@@ -11,6 +11,35 @@ Use when a game needs simple models or motions made inside the engine. Importing
 Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/modeling`, header `<aiverselib/modeling/Modeling.h>`). Game builds consume ordinary GLB models and
 `view.animationGraph`; authoring data never becomes simulation state.
 
+For fur on an opaque rigid mesh, inspect `modeling_catalog.fur` and the UVs first. Read the
+document with `modeling_get`, put the full node including `fur` through revision-checked
+`modeling_edit`, and compare `tufts:0` with sparse tufts using `modeling_build` and
+`modeling_export`. Start from `examples/modeling/fur.json` or `examples/modeling/fur-ball.json`.
+Compare `examples/modeling/fur-bear.json` with `examples/modeling/fur-bear-pc.json` for PC LOD0.
+If long blades sparkle try `softness:0.9` (0–1, default 0). Check native output before
+trying the optional PRISMA preview in `docs/modeling.md`. For larger locks try
+`clump:0.8` on long blades and reduce repeats across growth. Try `occlusion:0.7` (0–1, default 0)
+to shade gaps in the baked long coat. Share this setting across patches. To lift
+longer blades above the surface, try `guard:0.3` (0–1, default 0). Reduce it if
+the silhouette looks spiky. The short style ignores guard. For a full-detail long coat try
+`lockWidth:0.004` in metres (0 to length, default 0). This groups some of
+the fine hairs into bent strips beyond the mid LOD prefix. Compare with
+zero on the same patch under grazing light. For longer, fuller groups
+set `splitTips:true` with positive `lockWidth`. Each curved lock then
+has three ends and costs four more LOD0 triangles at the same vertex
+count. Check `modeling_build.fur` and both lower LODs. Reduce width if the tips
+look like spikes. Inspect the result
+with side lighting and without tufts. For real sun shadows inspect the rigid GLB with
+`--shadows high --detail-shadows` in ModelView. Try `fur.shadowDiffusion:0.003`
+(metres, 0–1, default 0) to soften the received shadow without changing
+the geometry or the shared maps. Check both sides using `--sun-dir x,y,z`. Use a single
+`exposure` (−2 to 2 EV, default 0) across the coat to preserve tile sharing and
+paint the lighter muzzle in vertex colour. Check the vertex colors, normals
+and UVs across region boundaries. Use signed fade to darken one end of the growth span.
+Use `modeling_undo` or `modeling_redo` with the latest revision to compare changes.
+Align flow with the groom, vary length with signed taper and use relief 0 for a single color map.
+Check silhouette and LODs in the runtime. Never infer Android speed from a desktop capture.
+
 1. Documents: `modeling_create`, `modeling_list`, `modeling_get`, `modeling_edit`, `modeling_duplicate`,
    `modeling_apply`, `modeling_build`, `modeling_lod`, `modeling_export`; node graphs `modeling_graph_import`,
    `modeling_graph_set`, `modeling_graph_publish`; catalog `modeling_catalog`; Lua `modeling_script`; live on a paused

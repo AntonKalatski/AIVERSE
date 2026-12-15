@@ -1,0 +1,11 @@
+{
+  "sha": "9f3c05e9034467a2e6d3083d34427ea7d0916d36",
+  "argv": [
+    "sh",
+    "-ec",
+    "\n\"$B/aiverse_modeling_texture_bake_tests\" --fur\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(modeling_fur|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog)$\" > \"$BUILD_ROOT/verified-cpu.log\" 2>&1\ngrep -E \"Test +#.*Passed|tests passed|PASS: all\" \"$BUILD_ROOT/verified-cpu.log\"\nctest --test-dir \"$BUILD_ROOT/metal-release\" -R \"^compute_gpu_metal$\" -V >\"$BUILD_ROOT/verified-metal.log\" 2>&1\ngrep \"FUR GPU 69632\" \"$BUILD_ROOT/verified-metal.log\"\ngrep \"tests passed\" \"$BUILD_ROOT/verified-metal.log\"\npython3 -B tools/skills/catalog.py check\npython3 -B tests/skills/audit_test.py\npython3 -B tools/compute/check_twin_catalog.py .\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-mac.log.txt",
+  "sha256": "0a7e76613931acb7057b5e0e3219078d17a317afc7751da50d70699fda8e483e"
+}

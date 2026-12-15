@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "materials": [{"id":"sable","color":[0.86,0.75,0.66],"roughness":0.86}],
+  "nodes": [{
+    "id":"coat","material":"sable","rotation":[0.025,0,0,0.999687],
+    "geometry":{"kind":"lathe","segments":80,"modifiers":[{"kind":"displace","frequency":14,"amplitude":0.007,"octaves":2,"seed":9}],"profile":{"type":"catmullRom","samples":4,
+      "points":[[0,-0.5],[0.19134,-0.46194],[0.35355,-0.35355],[0.46194,-0.19134],[0.5,0],[0.46194,0.19134],[0.35355,0.35355],[0.19134,0.46194],[0,0.5]]}},
+    "fur":{"style":"natural","size":512,"columns":198,"rows":20,"flow":"-u","repeat":1.55,"along":2.35,
+           "seed":19,"density":0.96,"comb":0.1,"variation":0.98,"tufts":2048,
+           "length":0.053,"taper":0.12,"lay":0.65,"radius":0.0012}
+  }]
+}

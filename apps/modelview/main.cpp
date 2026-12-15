@@ -5,7 +5,7 @@
 //   aiverse_modelview a.glb b.gltf@Walk c.obj [--clip Walk] [--time 0.4] [--variant winter] [--baked]
 //                 [--team 0.9,0.2,0.2] [--quality low|medium|high] [--height 1.5] [--native] [--distance 6]
 //                 [--yaw 20] [--pitch 30] [--spacing 2.2]
-//                 [--lod-report] [--no-lod] [--lod-fade 0.15] [--shadows off|low|medium|high]
+//                 [--lod-report] [--no-lod] [--lod-fade 0.15] [--shadows off|low|medium|high] [--detail-shadows] [--sun-dir x,y,z]
 //   file@Clip plays that clip on that instance. Keys: Space next clip, Q quality, V variant,
 //   P pause, T team colour; drag to orbit, wheel to zoom. AIVERSE_SCREENSHOT works as in the client.
 //
@@ -17,6 +17,7 @@
 #include "../../engine/render/ImGuiLayer.h"
 #include "../../engine/render/ModelMerge.h"
 #include "../../engine/render/Renderer3D.h"
+#include "../../engine/render/Prisma.h"
 #include "../../engine/render/ModelAssetProvider.h"
 #include "../../engine/render/FailedModelUpload.h"
 #include "../../engine/view/View.h"
@@ -35,6 +36,7 @@
 #include <cmath>
 #include <filesystem>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -108,8 +110,11 @@ struct Viewer {
     std::vector<std::pair<std::string, std::string>> files;   // path, clip
     std::string clipAll, variantName;
     bool lodReport = false, noLod = false;
+    std::unique_ptr<Prisma> rasterPreview;
     float lodFadeWidth=.15f;
     ShadowQuality shadowQuality=ShadowQuality::High;
+    bool detailShadows=false;
+    float3 sunDirection{};
     bool native = false;
     bool keepGround = false; // --keep-ground: anchor model y=0 to viewer ground (sub-grade footings plunge below y=0)
     bool showGround = true;  // [G] toggle ground plane visibility
@@ -197,7 +202,25 @@ struct Viewer {
             merge=false;
             baked=false;
         }
+        if (detailShadows && (files.size()!=1 || !gameDir.empty() || !sceneRoot.empty() ||
+                              attachmentPreview || !facialRigFile.empty() || shadowQuality!=ShadowQuality::High))
+            throw std::invalid_argument("--detail-shadows requires a single static model with High shadows");
         r3d.init(d);
+        if (length(sunDirection)>0.f) r3d.lighting.sunDir=sunDirection;
+        // Share the runtime's opt-in HDR sampling contract. Keep the HUD and
+        // input coordinates at output size even when the scene is supersampled.
+        if (macro::rasterSamplingRateFromString(std::getenv("AIVERSE_MACRO_SSAA")) > 1) {
+            rasterPreview = std::make_unique<Prisma>();
+            if (rasterPreview->init(d)) {
+                PrismaSettings settings;
+                settings.hdr = HdrMode::On;
+                rasterPreview->setQuality(PrismaQuality::High);
+                rasterPreview->setSettings(settings);
+            } else {
+                rasterPreview->shutdown();
+                rasterPreview.reset();
+            }
+        }
         r3d.setProfiling(lodReport);
         r3d.setModelLodEnabled(!noLod);
         r3d.setShadowQuality(shadowQuality);
@@ -352,6 +375,22 @@ struct Viewer {
             std::error_code ec;
             facialStamp=std::filesystem::last_write_time(facialRigFile,ec);
             facialStampValid=!ec;
+        }
+        if (detailShadows) {
+            // Static asset inspection only. The viewer placement is translation
+            // and positive uniform scale, so the two corners bound every caster.
+            const auto& item = inst.at(0);
+            if (!item.model || !item.model->clips.empty() || !item.model->skins.empty())
+                throw std::invalid_argument("--detail-shadows needs a loaded rigid, unanimated model");
+            const auto lo=item.fix.transformPoint(item.model->boundsMin);
+            const auto hi=item.fix.transformPoint(item.model->boundsMax);
+            r3d.setShadowBounds(lo,hi);
+            // The projected silhouette fits the same light-space XY, but the
+            // ground beneath it can lie beyond the last caster in depth.
+            const float up=normalize(r3d.lighting.sunDir).y;
+            const float reach=showGround && up>0.f ? std::max(0.f,hi.y)/up : 0.f;
+            if (!r3d.setShadowPrecision(.065f,.12f,.12f+reach,.8f,5.f) || !r3d.setShadowMapSize(4096))
+                throw std::runtime_error("detail shadow map unavailable");
         }
         if(attachmentPreview)rebuildAttachments();
         for (auto& l : log) std::printf("%s\n", l.c_str());
@@ -931,7 +970,11 @@ struct Viewer {
             cam.zNear = 0.5f;
         }
         gfx::TextureHandle portrait = gallery ? gallery->portrait(time) : gfx::TextureHandle{}; // before the scene pass
-        r3d.beginScene(cam, d.framebufferWidth(), d.framebufferHeight());
+        const int width = d.framebufferWidth(), height = d.framebufferHeight();
+        const auto size = rasterPreview ? rasterPreview->renderSizeForOutput(width, height)
+                                        : std::pair{width, height};
+        auto* post = rasterPreview && rasterPreview->macroRasterSamplingActive() ? rasterPreview.get() : nullptr;
+        r3d.beginScene(cam, post ? size.first : width, post ? size.second : height);
         // All graphics-visible borrowed models must stay pinned until
         // Renderer3D::render, not just until View::submitOne returns.
         attachmentView.beginPreparedFrame();
@@ -1068,7 +1111,8 @@ struct Viewer {
         }
         gfx::PassDesc pass;
         pass.clearColor[0] = 0.55f; pass.clearColor[1] = 0.66f; pass.clearColor[2] = 0.78f;
-        r3d.render(pass);
+        r3d.render(pass, post);
+        if (post) r3d.resolvePrisma();
         if(scenePreview)scenePreview->finishRender();
         // All submitted GPU input has now been synchronously encoded;
         // ModelResourceCache retains ownership for actual GPU completion.
@@ -1423,7 +1467,16 @@ struct Viewer {
         if (gallery) gallery->shutdown(*dev);
         dev->destroyBuffer(ground.vb); dev->destroyBuffer(ground.ib);
         gui.shutdown();
+        if (lodReport && detailShadows)
+            std::printf("SHADOW_REPORT size=%d texel_mm=%.4f\n",r3d.shadowMapSize(),1000.f*r3d.shadowWorldTexelMetres());
         if(lodReport){const auto& p=r3d.profile();std::printf("LOD_REPORT nodes=%u transitions=%u mainTriangles=%u shadowTriangles=%u\n",p.lodNodes,p.lodTransitionNodes,p.triangles[1],p.triangles[0]);}
+        if (rasterPreview) {
+            const auto& stats = rasterPreview->stats();
+            if (lodReport) std::printf("RASTER_REPORT rate=%u resolved=%d\n",
+                stats.macroRasterSamplesPerAxis, int(stats.macroRasterResolved));
+            rasterPreview->shutdown();
+            rasterPreview.reset();
+        }
         r3d.shutdown();
     }
 };
@@ -1506,6 +1559,18 @@ int aiverseMain(int argc, char** argv) {
         else if (a == "--lod-report") v.lodReport = true;
         else if (a == "--no-lod") v.noLod = true;
         else if (a == "--lod-fade") v.lodFadeWidth = std::stof(next());
+        else if (a == "--detail-shadows") v.detailShadows=true;
+        else if (a == "--sun-dir") {
+            const auto s=next();
+            float3 dir{};
+            char extra;
+            if (std::sscanf(s.c_str(),"%f,%f,%f%c",&dir.x,&dir.y,&dir.z,&extra)!=3 ||
+                !std::isfinite(length(dir)) || length(dir)<1e-5f) {
+                std::fprintf(stderr,"--sun-dir expects a finite nonzero x,y,z vector\n");
+                return 2;
+            }
+            v.sunDirection=normalize(dir);
+        }
         else if (a == "--shadows") {
             auto q=next();v.shadowQuality=q=="off"?ShadowQuality::Off:q=="low"?ShadowQuality::Low:q=="medium"?ShadowQuality::Medium:ShadowQuality::High;
         }
