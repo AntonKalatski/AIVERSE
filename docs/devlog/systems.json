@@ -5796,6 +5796,51 @@
           "textEn": "Memory tracking, device profiling and regression isolation in CI."
         },
         {
+          "id": "pulse-sources",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "PULSE. Поиск дорогих систем ECS, вызовов Lua и ресурсов",
+          "titleEn": "PULSE. Find costly ECS systems, Lua calls and resources",
+          "text": "Разбор медленного кадра до системы, обработчика или загрузки ресурса.",
+          "textEn": "Drill down from a slow frame to a system, callback or resource load."
+        },
+        {
+          "id": "pulse-stalls",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "PULSE. Редкие задержки и ожидания между кадрами",
+          "titleEn": "PULSE. Isolated stalls and waits between frames",
+          "text": "Сопоставление скачков с работой платформы и GPU. Проверка повторяемости на одном участке.",
+          "textEn": "Relate spikes to platform work and GPU timings. Check whether they recur in the same area."
+        },
+        {
+          "id": "pulse-overlay",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "PULSE. Тепловая карта в Studio",
+          "titleEn": "PULSE. Studio heat map",
+          "text": "Задержки поверх карты проекта с переходом к конкретному кадру.",
+          "textEn": "See delays over the project map and inspect a specific frame."
+        },
+        {
+          "id": "pulse-replay",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "PULSE. Воспроизведение задержки и проверка исправления",
+          "titleEn": "PULSE. Reproduce a stall and check a fix",
+          "text": "Агент повторяет сценарий, сверяет события и сравнивает две сборки.",
+          "textEn": "Repeat a scenario, check events and compare two builds."
+        },
+        {
+          "id": "pulse-recovery",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "PULSE. Восстановление записи после сбоя",
+          "titleEn": "PULSE. Capture recovery after a crash",
+          "text": "Сохранение недавних кадров при аварийном завершении игры.",
+          "textEn": "Recover recent frames after an abnormal game exit."
+        },
+        {
           "id": "native-simulation-checks",
           "status": "done",
           "title": "Диагностика C++-модулей перед проверкой симуляции",

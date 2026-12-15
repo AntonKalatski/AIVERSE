@@ -342,3 +342,11 @@ Site feed and check passed (286 entries, no errors). Replayed the focused tests 
 survey comparisons with the existing binaries from 0ee2c24be5. See docs/features/pulse.json and
 docs/evidence/pulse-target-420.json with its log. Platform coverage remains open.
 Next verify the public release card and both guide headings after deployment.
+
+### 5.0.0 roadmap · 2026-12-15
+
+3944db289702dccf17b7fd937442975811d9974f adds five in-progress PULSE items to
+docs/devlog/systems.json and regenerates docs/devlog/live/site.json. The four delivered
+items continue to target 4.2.0. Site feed and check passed (286 entries, zero errors).
+This is a plan only. No engine changes or platform claims. Implementation and test
+records belong to the separate 5.0.0 development branch until the release line moves.
