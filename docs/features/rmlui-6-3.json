@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "id": "rmlui-6-3",
+  "owner": "ui",
+  "changed_paths": [
+    "third_party/rmlui",
+    "third_party/notices.json",
+    "docs/third-party-notices.md",
+    "tests/notices/notices_test.py",
+    "CMakeLists.txt",
+    "engine/ui/UiFont.cpp",
+    "engine/ui/UiInternal.h",
+    "tests/ui_viewport.cpp",
+    "tests/ui_touch_scroll.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Vendored RmlUi swapped from 6.1 to 6.3 (same subset). Kept local changes re-applied on 6.3: text-only Lua loading, HTML-like style attribute replacement (extended to the custom properties and var() shorthands 6.3 adds), empty Lua style value removes the property. The #371 / #573 backports and the robin_hood <cstdint> include are part of 6.3 and dropped.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Third-party update; engine/ui keeps owning fonts (stb_truetype) and touch scrolling (InputFlow context UI.TouchScroll). RmlUi's own touch path (Context::ProcessTouch*) stays unused, so one gesture has one owner.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No AIVERSE API change. UiFontEngine implements the new FontEngineInterface::LoadFontFace(file, family, style, weight) overload, so RCSS @font-face works with the engine font engine.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Library update; no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Library update; no new MCP surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Library update; no new Studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Library update; no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Library update; no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No measurements taken. RmlUi 6.3 adds a box-shadow cache; layouts may change (scroll area of scroll containers, dp-scaled form controls), not checked visually.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC built and tested locally. Linux CI: clang ASan+UBSan and gcc -Werror full builds, UI/RmlUi ctest 31 of 31 each; MinGW full build and aiverse_tests under Wine pass; web build and smoke pass (wasm +0.33 %). macOS, iOS and Android not run. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Same dependency, new version (RmlUi 6.3, MIT). 6.3 removed per-file license headers; the root LICENSE.txt covers all files, third_party/notices.json updated.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "RmlUi documents belong to the game UI, not the headless simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Library update; no new example surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Windows MSVC Debug, local: ui_sprites and aiverse_ui_viewport_tests pass (output in the handoff); ui_constructor_review and ui_sprites_mcp were not run (their tools were not built, neither links RmlUi). tests/notices/notices_test.py runs on POSIX only; its inventory check was replayed on Windows and passes. New checks: a style attribute drops the custom properties and var() shorthands it no longer lists; a caught touch fling stays caught. No recorded test report under docs/evidence; Linux CI: clang ASan+UBSan and gcc run the 31 UI/RmlUi ctests, all pass; MinGW builds and aiverse_tests pass under Wine; the web build passes the smoke test. Merged tree (main 4688a4fa + PR, Linux clang Release): aiverse_ui_viewport_tests, aiverse_ui_sprite_tests and tests/notices/notices_test.py pass.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md",
+        "docs/agent-handoffs/rmlui-6-3-landing.md",
+        "docs/evidence/rmlui-6-3-linux-merged.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Branch commits, changed paths, test runs and open checks are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "third_party/rmlui/README-vendor.txt lists every kept local change; docs/third-party-notices.md updated.",
+      "evidence": [
+        "docs/agent-handoffs/rmlui-6-3-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Library update; no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/rmlui-6-3-linux-merged.json"
+  ]
+}

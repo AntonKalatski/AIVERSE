@@ -3694,7 +3694,7 @@ file(GLOB AIVERSE_RMLUI_SRC CONFIGURE_DEPENDS
     third_party/rmlui/Source/Core/Layout/*.cpp third_party/rmlui/Source/Debugger/*.cpp)
 add_library(aiverse_rmlui STATIC ${AIVERSE_RMLUI_SRC})
 target_include_directories(aiverse_rmlui PUBLIC third_party/rmlui/Include)
-target_compile_definitions(aiverse_rmlui PUBLIC RMLUI_STATIC_LIB PRIVATE RMLUI_VERSION="6.1")
+target_compile_definitions(aiverse_rmlui PUBLIC RMLUI_STATIC_LIB PRIVATE RMLUI_VERSION="6.3")
 if(NOT MSVC)
     target_compile_options(aiverse_rmlui PRIVATE -w)
 endif()

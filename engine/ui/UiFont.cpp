@@ -225,13 +225,18 @@ bool UiFontEngine::addFont(std::string data, const std::string& family, Rml::Sty
     return true;
 }
 
-bool UiFontEngine::LoadFontFace(const Rml::String& file_name, int, bool, Rml::Style::FontWeight weight) {
+bool UiFontEngine::LoadFontFace(const Rml::String& file_name, int face_index, bool fallback_face, Rml::Style::FontWeight weight) {
+    return LoadFontFace(file_name, face_index, "", Rml::Style::FontStyle::Normal, weight, fallback_face);
+}
+
+bool UiFontEngine::LoadFontFace(const Rml::String& file_name, int, const Rml::String& family, Rml::Style::FontStyle style,
+                                Rml::Style::FontWeight weight, bool) {
     std::string data;
     if (!Rml::GetFileInterface()->LoadFile(file_name, data) || data.empty()) {
         Rml::Log::Message(Rml::Log::LT_ERROR, "ui font: cannot read '%s'", file_name.c_str());
         return false;
     }
-    return addFont(std::move(data), "", Rml::Style::FontStyle::Normal, weight);
+    return addFont(std::move(data), family, style, weight);
 }
 
 bool UiFontEngine::LoadFontFace(Rml::Span<const Rml::byte> data, int, const Rml::String& family, Rml::Style::FontStyle style,

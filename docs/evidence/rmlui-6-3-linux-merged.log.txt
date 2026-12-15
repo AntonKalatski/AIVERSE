@@ -1,0 +1,72 @@
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] Could not load texture: none.png
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#toast < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#toast < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#toast < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#alert < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element h1#title < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span < button#play < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#reader-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element button#reader-on < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element span#vol-label < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#toast < body < #root#main
+[ui warning] No font face defined. Missing 'font-family' property. On element div#alert < body < #root#main
+screen reader: 0 failures
+touch scroll: 0 failures
+embedded UI: 0 failures
+frame transparent=0 resize, UVs, coverage, one cached draw PASS
+frame transparent=1 resize, UVs, coverage, one cached draw PASS
+button transparent=0 resize, UVs, coverage, one cached draw PASS
+candy 1x: 19 RmlUi decorator draws
+candy 2x: 19 RmlUi decorator draws
+pixel 1x: 19 RmlUi decorator draws
+pixel 2x: 19 RmlUi decorator draws
+relic 1x: 19 RmlUi decorator draws
+relic 2x: 19 RmlUi decorator draws
+neon 1x: 19 RmlUi decorator draws
+neon 2x: 19 RmlUi decorator draws
+Auto: 9 distinct alpha masks at one accent, exact seed replay and scale stability
+auto expanded: 59 distinct RmlUi draws, basic cells preserved
+candy expanded: 59 distinct RmlUi draws, basic cells preserved
+neon expanded: 59 distinct RmlUi draws, basic cells preserved
+relic expanded: 59 distinct RmlUi draws, basic cells preserved
+pixel expanded: 59 distinct RmlUi draws, basic cells preserved
+modern expanded: 59 distinct RmlUi draws, basic cells preserved
+flat expanded: 59 distinct RmlUi draws, basic cells preserved
+illustrated expanded: 59 distinct RmlUi draws, basic cells preserved
+100 unique designs, gallery matches atlas across 20 families
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 7.718s
+
+OK

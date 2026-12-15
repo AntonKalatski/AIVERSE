@@ -1,0 +1,11 @@
+{
+  "sha": "6f95db6e9c33838b6dce562b054b3cab9846a099",
+  "argv": [
+    "sh",
+    "-c",
+    "ninja -C ../build-ui aiverse_ui_viewport_tests aiverse_ui_sprite_tests >/dev/null && ../build-ui/aiverse_ui_viewport_tests && ../build-ui/aiverse_ui_sprite_tests && python3 tests/notices/notices_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/rmlui-6-3-linux-merged.log.txt",
+  "sha256": "c8cec34d48cc8b205a13eef02791a1c748c5674630b6bfc2cbaab2edf1ce494a"
+}

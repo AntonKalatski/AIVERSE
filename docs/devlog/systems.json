@@ -4605,9 +4605,19 @@
           "displaySystem": "localization"
         },
         {
+          "id": "rmlui-6-3",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "5.0.0",
+          "title": "Интерфейс игры на RmlUi 6.3",
+          "titleEn": "Game UI on RmlUi 6.3",
+          "text": "Встроенная копия RmlUi обновлена с 6.1 до 6.3: CSS-переменные и пользовательские свойства, правило @font-face, плейсхолдер в полях ввода, улучшенная прокрутка и навигация, исправления для санитайзеров. Сохранены свои изменения: шрифты через stb_truetype, Lua-скрипты только в текстовом виде, атрибут style заменяет прежний, как в HTML (теперь и для переменных), пустое значение стиля из Lua удаляет свойство. Две ранее перенесённые правки (#371, #573) уже есть в 6.3. Прокрутка пальцем с инерцией остаётся своей: собственная обработка касаний RmlUi не включается, поэтому один жест не прокручивает список дважды.",
+          "textEn": "The vendored RmlUi is updated from 6.1 to 6.3: CSS variables and custom properties, the @font-face rule, input placeholders, better scrolling and navigation, sanitizer fixes. Local changes are kept: stb_truetype fonts, text-only Lua scripts, a style attribute replaces the previous one as in HTML (now also for variables), an empty Lua style value removes the property. The two earlier backports (#371, #573) are part of 6.3. Finger scrolling with inertia stays our own: RmlUi's touch handling is never fed, so one gesture never scrolls a list twice."
+        },
+        {
           "id": "rmlui-scroll-destruction",
-          "status": "in-progress",
-          "date": "2026-12-13",
+          "status": "done",
+          "date": "2026-12-15",
           "target": "4.2.0",
           "title": "Уничтожение прокручиваемого элемента интерфейса без неопределённого поведения",
           "titleEn": "Destroying a scrolling UI element without undefined behavior",

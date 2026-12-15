@@ -167,81 +167,11 @@
       "sha256": "4fc604a2472ab472f15bb7c265925cbf471bfefceecb790f185669d703a46a92"
     },
     {
-      "name": "rmlui/Include/RmlUi/Config/Config.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Config/Config.h",
-      "offset": 0,
-      "length": 1352,
-      "sha256": "7cd882259b43868c89aab1eeb535552b6abafb9a52a1aed415dacff60487549c"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/Animation.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/Animation.h",
-      "offset": 0,
-      "length": 1268,
-      "sha256": "2a5f7fdc30d2ff69b1e5cd703441e78dda35435016b3969435e8215a7abcfdbe"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/ComputedValues.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/ComputedValues.h",
-      "offset": 0,
-      "length": 1289,
-      "sha256": "ca189e6d2dde3884af465336aa9a368edf41cef3718948c44f3f705b2a379ae7"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/FontEngineInterface.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/FontEngineInterface.h",
-      "offset": 0,
-      "length": 1292,
-      "sha256": "f8d352d95cfb50dc8f3573604e0f1281a0f08f6f7198a6633b26a9edbdc5b7a1"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/Matrix4.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/Matrix4.h",
-      "offset": 0,
-      "length": 1329,
-      "sha256": "3ec51061ffe01f2ea2098ff0464202403818ea41c0dc765307d59a331338359a"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/NumericValue.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/NumericValue.h",
-      "offset": 0,
-      "length": 1347,
-      "sha256": "dd88b9afe82e5c5c407f4daa710173bafd598dd7fe9238b9c6713a5d861a77ff"
-    },
-    {
-      "name": "rmlui/Include/RmlUi/Core/RenderBox.h (embedded notice)",
-      "path": "third_party/rmlui/Include/RmlUi/Core/RenderBox.h",
-      "offset": 0,
-      "length": 1352,
-      "sha256": "ca79b42dd0a2b706efbd0be5a62ca4aa28545f4ec2423ac44dd92c9edf765b4c"
-    },
-    {
-      "name": "rmlui/Source/Core/ControlledLifetimeResource.h (embedded notice)",
-      "path": "third_party/rmlui/Source/Core/ControlledLifetimeResource.h",
-      "offset": 0,
-      "length": 1289,
-      "sha256": "60a11246815b6162dd03e7ae80c9056dd5fc39b7a05827163edce49c011f5792"
-    },
-    {
-      "name": "rmlui/Source/Core/ElementAnimation.cpp (embedded notice)",
-      "path": "third_party/rmlui/Source/Core/ElementAnimation.cpp",
-      "offset": 0,
-      "length": 1334,
-      "sha256": "311f14391603f9427c1e5a76bd7f16bc65844a9adbc1f246a19e2e8fa07e0273"
-    },
-    {
-      "name": "rmlui/Source/Core/Spritesheet.cpp (embedded notice)",
-      "path": "third_party/rmlui/Source/Core/Spritesheet.cpp",
-      "offset": 0,
-      "length": 1334,
-      "sha256": "03414dba07e84b73dc53b5c51891089e9b8ed07f10e5505e9e9d55e6b1b09eb4"
-    },
-    {
       "name": "rmlui/Source/Debugger/FontSource.h (embedded notice)",
       "path": "third_party/rmlui/Source/Debugger/FontSource.h",
-      "offset": 1427,
+      "offset": 14,
       "length": 4922,
-      "sha256": "155208332ebf98dc0d91c4f3c8892f6bba35781741bd23c62b860c611a91e628"
+      "sha256": "57dac9d8ab9c23e187c33fa28f7d649094a926f3034ca299d9ffc5c079d54af9"
     },
     {
       "name": "vorbis/src/vorbis/lpc.c (embedded notice)",

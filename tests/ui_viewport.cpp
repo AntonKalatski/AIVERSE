@@ -119,6 +119,17 @@ int main() {
             check(el->GetLocalProperty(Rml::PropertyId::Opacity)==nullptr,"removing the style attribute drops its properties");
         }
     }
+    // RmlUi 6.3: a style attribute can also set custom properties and var() shorthands; a new one drops those too
+    if(auto* vd=ui.context()->LoadDocumentFromMemory(
+           R"(<rml><head><style>#v{display:block;width:var(--w,10px);height:10px;}</style></head><body><div id="v"/></body></rml>)","style-vars")){
+        vd->Show(); auto* v=vd->GetElementById("v");
+        v->SetAttribute("style","--w: 40px; margin: var(--m, 4px);"); ui.update();
+        const bool set=v->GetBox().GetSize().x==40 && v->GetBox().GetEdge(Rml::BoxArea::Margin,Rml::BoxEdge::Left)==4;
+        v->SetAttribute("style","opacity: 1;"); ui.update();
+        check(set && v->GetBox().GetSize().x==10 && v->GetBox().GetEdge(Rml::BoxArea::Margin,Rml::BoxEdge::Left)==0,
+              "style attribute drops custom properties and var() shorthands it no longer lists");
+        vd->Close(); ui.update();
+    } else check(false,"style-vars document");
     check(testScreenReader(ui)==0,"screen reader");
     ui.setViewport(800,600,1); ui.update();
     check(testTouchScroll(ui)==0,"touch scrolling");
