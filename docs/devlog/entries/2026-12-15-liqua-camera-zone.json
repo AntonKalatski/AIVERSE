@@ -20,7 +20,7 @@
   "limits": "Metal на зоне ещё не запускался. Вода в зоне пока стоячая: течение тела NEREID в частицы не переносится. Внутри зоны вода чуть темнее меша.",
   "limitsEn": "Metal has not run the zone yet. Water in the zone is still for now: the NEREID body's flow is not carried into the particles. Inside the zone the water is slightly darker than the mesh.",
   "branch": "claude/project-thread-tf8bqe",
-  "commit": "",
+  "commit": "18136f6b",
   "author": "liqua",
   "media": [
     {
