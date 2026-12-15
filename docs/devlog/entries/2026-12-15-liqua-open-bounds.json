@@ -22,7 +22,7 @@
   "limits": "Metal на этой правке ещё не запускался. Начало координат объёма не переносится за жидкостью (хватает примерно на 87 км при h = 0,35 м); неподвижные частицы не усыпляются.",
   "limitsEn": "Metal has not run this change yet. The volume's origin does not follow the liquid (enough for about 87 km at h = 0.35 m); still particles are not put to sleep.",
   "branch": "claude/project-thread-tf8bqe",
-  "commit": "",
+  "commit": "c083c38e",
   "author": "liqua",
   "media": [
     {
