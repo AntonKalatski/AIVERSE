@@ -76,6 +76,8 @@
     "docs/evidence/pulse-metal-host.log.txt",
     "docs/evidence/pulse-release-plan-500.json",
     "docs/evidence/pulse-release-plan-500.log.txt",
+    "docs/evidence/pulse-target-420.json",
+    "docs/evidence/pulse-target-420.log.txt",
     "docs/features/pulse.json",
     "docs/handoff/studio-html5/pulse-profiler.md",
     "docs/pulse.md",
@@ -115,7 +117,7 @@
       "note": "Client, MCP and Studio Release builds on macOS, with a recorded camera survey and long capture on Metal.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md",
-        "docs/evidence/pulse-main-500.json"
+        "docs/evidence/pulse-target-420.json"
       ]
     },
     "architecture": {
@@ -130,7 +132,7 @@
       "status": "pass",
       "note": "Debug and Release tests for the recorder, client adapter and camera route. Recorder dump and query pipeline exercised with MCP.",
       "evidence": [
-        "docs/evidence/pulse-main-500.json",
+        "docs/evidence/pulse-target-420.json",
         "tests/pulse/route.cpp",
         "docs/agent-handoffs/pulse-integration.md"
       ]
@@ -147,7 +149,7 @@
       "status": "pass",
       "note": "Registry audit and real server calls for all four survey lanes. The report, capture and frame identifiers matched the source data.",
       "evidence": [
-        "docs/evidence/pulse-main-500.json",
+        "docs/evidence/pulse-target-420.json",
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
@@ -157,7 +159,7 @@
       "evidence": [
         "docs/agent-handoffs/pulse-studio.md",
         "docs/agent-handoffs/pulse-integration.md",
-        "docs/evidence/pulse-main-500.json"
+        "docs/evidence/pulse-target-420.json"
       ]
     },
     "inspector": {
@@ -169,7 +171,7 @@
       "status": "pass",
       "note": "Local JSONL and report snapshots read back via CLI, MCP and Studio. Hash mismatch and stale project checks exercised. No save format changes.",
       "evidence": [
-        "docs/evidence/pulse-main-500.json",
+        "docs/evidence/pulse-target-420.json",
         "docs/agent-handoffs/pulse-route.md",
         "docs/agent-handoffs/pulse-integration.md"
       ]
@@ -220,7 +222,7 @@
       "status": "pass",
       "note": "Focused native tests, Python suites, read-only MCP pipeline and native Studio session. Full Mac quick suite not run.",
       "evidence": [
-        "docs/evidence/pulse-main-500.json",
+        "docs/evidence/pulse-target-420.json",
         "docs/agent-handoffs/pulse-integration.md"
       ]
     },
@@ -234,7 +236,7 @@
     },
     "documentation": {
       "status": "pass",
-      "note": "Checked the site build and opened the published PULSE guide and 5.0.0 roadmap on GitHub Pages.",
+      "note": "Both guides match the 4.2.0 release plan. The generated feed changes only the four PULSE targets. Site check passed.",
       "evidence": [
         "docs/pulse.md",
         "docs/ru/pulse.md",
@@ -244,7 +246,7 @@
     },
     "publishing": {
       "status": "pass",
-      "note": "Site workflow published the implementation from main. All four 5.0.0 entries verified on the public release page. Studio uses local capture files and requires host access.",
+      "note": "Published from main. The four PULSE roadmap entries target the upcoming 4.2.0 release. Studio reads local captures through the host.",
       "evidence": [
         "docs/agent-handoffs/pulse-integration.md",
         "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
@@ -274,6 +276,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/pulse-main-500.json"
+    "docs/evidence/pulse-target-420.json"
   ]
 }

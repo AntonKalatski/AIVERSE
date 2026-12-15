@@ -1,4 +1,4 @@
-# PULSE · frame investigations for 5.0.0
+# PULSE · frame investigations for 4.2.0
 
 PULSE records a local window of game frames and ranks observed camera positions, viewing directions and events by
 the time spent over budget. Start with the worst frame, inspect its scopes, and test a hypothesis by repeating the

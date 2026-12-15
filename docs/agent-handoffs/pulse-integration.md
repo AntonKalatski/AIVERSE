@@ -330,3 +330,15 @@ The evidence replay at this stage used the binaries built from 0ee2c24be5 above,
 and test scripts, and both saved pairs of local surveys. It did not rebuild the intervening unrelated changes.
 See docs/features/pulse.json, docs/evidence/pulse-main-500.json and docs/evidence/pulse-main-500.log.txt.
 Next verify the refreshed screenshots after Pages publication.
+
+### Release target correction · 2026-12-15
+
+Stage 5a91169a32096c10557cb18c062fe14418108188 supersedes the earlier 5.0.0 plan.
+Release notes for 4.2.0 should include PULSE local capture, camera surveys, slow-frame
+diagnostics in Studio and MCP, and regression comparisons. No save format, API or tag changes.
+Only the four agents roadmap targets changed in docs/devlog/systems.json and docs/devlog/live/site.json.
+Both guides (docs/pulse.md and docs/ru/pulse.md) match the next release in docs/devlog/releases.json.
+Site feed and check passed (286 entries, no errors). Replayed the focused tests and both saved
+survey comparisons with the existing binaries from 0ee2c24be5. See docs/features/pulse.json and
+docs/evidence/pulse-target-420.json with its log. Platform coverage remains open.
+Next verify the public release card and both guide headings after deployment.
