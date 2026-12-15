@@ -282,6 +282,11 @@ void finishTower(Built& b, bool shared) {
             std::int32_t bottom = 0;
             ds::quantize(bounds(R[i].lo, R[i].hi).min.y, bottom);
             g.height.push_back(std::uint32_t(std::int64_t(bottom) + ds::kMaxQuantized));
+            const auto bb = bounds(R[i].lo, R[i].hi);
+            std::array<std::int32_t, 6> q{};
+            ds::quantize(bb.min.x, q[0]), ds::quantize(bb.min.y, q[1]), ds::quantize(bb.min.z, q[2]);
+            ds::quantize(bb.max.x, q[3]), ds::quantize(bb.max.y, q[4]), ds::quantize(bb.max.z, q[5]);
+            g.box.push_back(q);
         }
         std::sort(next[i].begin(), next[i].end());
         g.adjacency.insert(g.adjacency.end(), next[i].begin(), next[i].end());
@@ -290,12 +295,18 @@ void finishTower(Built& b, bool shared) {
     // Shared load (frame building): every support carries its share of what rests on it, so a column under the
     // middle of the slabs is far stronger than a corner one, and the joints are sized to the weight they hold.
     const auto solved = ds::loadPathsReference(g, shared);
+    const auto bend = ds::bendingStress(g, solved);  // the engine adds the same bending (Settings::bendingLoad)
+    auto supports = [&](std::size_t c, std::size_t s) {
+        return ds::supports(g, solved, std::uint32_t(s), std::uint32_t(c));
+    };
     const double basePerM2 = 900, safety = 1.7;
     for (const auto& [i, j, area] : touch) {
         double load = 0;
         if (shared) {
             load = double(ds::loadShare(g, solved, std::uint32_t(i), std::uint32_t(j))) +
                    double(ds::loadShare(g, solved, std::uint32_t(j), std::uint32_t(i)));
+            if (supports(i, j)) load += bend[i];
+            if (supports(j, i)) load += bend[j];
         } else {
             if (solved.parent[i] == j) load = solved.load[i];
             if (solved.parent[j] == i) load = solved.load[j];
@@ -314,6 +325,74 @@ void finishTower(Built& b, bool shared) {
         b.asset.bonds.push_back({int(i), int(j), std::max<std::int64_t>(1, std::llround(area * base + load * factor))});
     }
     for (std::size_t i = 0; i < n; ++i) R[i].load = solved.load[i];
+    // Debug: AIVERSE_SHATTER_ANALYZE=<region id>[,id...] removes those regions and replays the load rule statically
+    // (what loadStage would sever, round by round) and prints what falls.
+    if (const char* kill = std::getenv("AIVERSE_SHATTER_ANALYZE"); kill && shared) {
+        std::vector<bool> gone(n, false);
+        for (std::string rest = kill; !rest.empty();) {
+            const auto cut = rest.find(',');
+            const std::string id = rest.substr(0, cut);
+            for (std::size_t i = 0; i < n; ++i) gone[i] = gone[i] || R[i].id == id;
+            rest = cut == std::string::npos ? "" : rest.substr(cut + 1);
+        }
+        std::vector<std::int64_t> strength;
+        for (const auto& bd : b.asset.bonds) strength.push_back(bd.strength);
+        std::vector<bool> cut(touch.size(), false);
+        for (int round = 0; round < 64; ++round) {
+            ds::LoadGraph h;
+            std::vector<std::vector<std::uint32_t>> nb(n);
+            for (std::size_t e = 0; e < touch.size(); ++e) {
+                const auto [i, j, a] = touch[e];
+                if (cut[e] || gone[i] || gone[j]) continue;
+                nb[i].push_back(std::uint32_t(j)), nb[j].push_back(std::uint32_t(i));
+            }
+            h.offsets.push_back(0);
+            for (std::size_t i = 0; i < n; ++i) {
+                h.mass.push_back(gone[i] ? 1 : g.mass[i]);
+                h.anchor.push_back(g.anchor[i]);
+                h.height.push_back(g.height[i]);
+                h.box.push_back(g.box[i]);
+                std::sort(nb[i].begin(), nb[i].end());
+                h.adjacency.insert(h.adjacency.end(), nb[i].begin(), nb[i].end());
+                h.offsets.push_back(std::uint32_t(h.adjacency.size()));
+            }
+            const auto s2 = ds::loadPathsReference(h, true);
+            const auto b2 = ds::bendingStress(h, s2);
+            int severed = 0, fallen = 0;
+            std::vector<double> stress(touch.size(), 0);
+            double worst = 0;
+            for (int pass = 0; pass < 2; ++pass)
+            for (std::size_t e = 0; e < touch.size(); ++e) {
+                const auto [i, j, a] = touch[e];
+                if (cut[e] || gone[i] || gone[j]) continue;
+                const bool fi = s2.level[i] == ds::kNone, fj = s2.level[j] == ds::kNone;
+                double st = 0;
+                const auto sup = [&](std::size_t c, std::size_t sp) {
+                    return ds::supports(h, s2, std::uint32_t(sp), std::uint32_t(c));
+                };
+                if (sup(i, j)) st += ds::loadShare(h, s2, std::uint32_t(i), std::uint32_t(j)) + double(b2[i]);
+                if (sup(j, i)) st += ds::loadShare(h, s2, std::uint32_t(j), std::uint32_t(i)) + double(b2[j]);
+                if (pass == 0) {
+                    stress[e] = st;
+                    if (st > double(strength[e])) worst = std::max(worst, st / double(strength[e]));
+                    continue;
+                }
+                if (fi != fj || (st > double(strength[e]) && 2 * st / double(strength[e]) >= worst)) {
+                    cut[e] = true, ++severed;
+                    if (fi == fj) std::printf("  r%d %s-%s %.0f/%lld\n", round, R[i].id.c_str(), R[j].id.c_str(), st, (long long)strength[e]);
+                }
+            }
+            for (std::size_t i = 0; i < n; ++i) fallen += !gone[i] && s2.level[i] == ds::kNone;
+            std::printf("round %d severed %d unsupported %d\n", round, severed, fallen);
+            if (!severed) {
+                for (std::size_t i = 0; i < n; ++i)
+                    if (!gone[i] && s2.level[i] == ds::kNone) std::printf("%s ", R[i].id.c_str());
+                std::printf("\n");
+                break;
+            }
+        }
+        std::exit(0);
+    }
     for (std::size_t i = 0; i < n; ++i) {
         ds::AssetChunk c;
         c.id = c.node = R[i].id;
@@ -784,7 +863,7 @@ int main(int argc, char** argv) {
     auto sim = std::make_unique<Simulation>(SimConfig{1, 30, 0, false}, std::make_unique<Host>());
     sim->setup(Json::object(), Json::object());
     auto& w = sim->world();
-    if (kFrame.isObject()) w.get<ds::Settings>(ds::root(w)).sharedLoad = true;  // same rule finishTower sized the bonds with
+    if (kFrame.isObject()) w.get<ds::Settings>(ds::root(w)).sharedLoad = w.get<ds::Settings>(ds::root(w)).bendingLoad = true;  // same rule finishTower sized the bonds with
     {
         auto& d = w.get<ds::DebrisSettings>(ds::root(w));
         d.tickRate = 30;
@@ -839,6 +918,13 @@ int main(int argc, char** argv) {
         // Left to right, a burst at each column until it is cut through: the bays give one after another.
         std::sort(xs.begin(), xs.end());
         const int burst = int(kFrame["burst"].toDouble(4));
+        // "shootColumns": [i, ...] picks columns from that left-to-right list (default: all of them).
+        if (kFrame["shootColumns"].isArray()) {
+            std::vector<float> pick;
+            for (const auto& v : kFrame["shootColumns"].items())
+                if (const auto i = std::size_t(v.toDouble()); i < xs.size()) pick.push_back(xs[i]);
+            xs = pick;
+        }
         for (float x : xs)
             for (int k = 0; k < burst; ++k) targets.push_back({x, .8f + float((k * 5) % 4) * .35f, fz});
     } else
@@ -877,7 +963,7 @@ int main(int argc, char** argv) {
     for (int f = 0; f < frames; ++f) {
         const int t = int(sim->tick());
         // 1. The player: aim at the next target, fire every few ticks until the tower comes down, then look up.
-        const bool firing = collapseTick < 0 || t < collapseTick + 12;
+        const bool firing = next < targets.size();  // the whole aim script, also after a partial collapse
         if (firing && next < targets.size()) aimAt(targets[next], aimYaw, aimPitch);
         else if (collapseTick >= 0) aimAt({cx + sx, std::max(2.5f, 10.f - float(t - collapseTick) * .05f), front - 4.5f}, aimYaw, aimPitch);
         const float follow = firing ? .45f : .06f;
@@ -912,6 +998,7 @@ int main(int argc, char** argv) {
         // 2. Demo rule: a falling body that lands on a standing chunk (the car, a slab, a wall) crushes what it hits
         // (mass x speed). This is what turns a local failure into a progressive collapse.
         std::vector<std::pair<world::Bounds, double>> impacts;
+        std::vector<std::pair<Entity, double>> hits;  // frame building: the chunk under the body takes it alone
         w.eachExistingConst<ds::DebrisBody>([&](Entity e, const ds::DebrisBody& b) {
             const auto box = ds::debrisBox(b);
             const render::float3 c{float((box.min.x + box.max.x).toDouble() / 2), float((box.min.y + box.max.y).toDouble() / 2),
@@ -921,16 +1008,22 @@ int main(int argc, char** argv) {
             lastCentre[e.packed()] = c;
             if (vy > -4 || crushed.count(e.packed())) return;
             bool near = false;
+            Entity under{};
             w.eachExistingConst<ds::Chunk>([&](Entity ce, const ds::Chunk& cc) {
                 if (near || !standing(w, ce)) return;
                 const auto& cb = cc.box;
-                near = box.min.x < cb.max.x && box.max.x > cb.min.x && box.min.z < cb.max.z && box.max.z > cb.min.z &&
+                // only what lies under the body's centre: a slab sliding down past the neighbouring bay grazes it
+                const Real mx = (box.min.x + box.max.x) / Real::fromInt(2), mz = (box.min.z + box.max.z) / Real::fromInt(2);
+                near = mx > cb.min.x && mx < cb.max.x && mz > cb.min.z && mz < cb.max.z &&
                        box.min.y < cb.max.y + metres(.35) && box.max.y > cb.min.y;
+                if (near) under = ce;
             });
             if (!near) return;
             crushed.insert(e.packed());
-            impacts.emplace_back(box, double(b.mass) * -vy);
+            if (kFrame.isObject()) hits.emplace_back(under, double(b.mass) * -vy);
+            else impacts.emplace_back(box, double(b.mass) * -vy);
         });
+        for (const auto& [target, energy] : hits) ds::applyDamage(w, {key++, target, std::int64_t(std::min(4000.0, energy * .25))});
         for (const auto& [box, energy] : impacts) {
             const Vec3 at{(box.min.x + box.max.x) / Real::fromInt(2), box.min.y, (box.min.z + box.max.z) / Real::fromInt(2)};
             const double r = std::max((box.max.x - box.min.x).toDouble(), (box.max.z - box.min.z).toDouble()) * .6 + .4;

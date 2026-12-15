@@ -3,7 +3,7 @@
 as glTF + procedural PBR textures + a renderbench recipe (engine renderer: PBR, sun shadows, dynamic GI, physical
 sky, PRISMA). Everything is procedural (numpy + Pillow); no downloaded assets.
 
-Usage: python3 shatter_street.py <output-folder> [--shatter]
+Usage: python3 shatter_street.py <output-folder> [--shatter] [--frame] [--shoot 3 | --shoot 2,3,4]
 Writes street.gltf, street.bin, textures/*.png and scene.json. With --shatter the hero building and the first car are
 left out of street.gltf: the building's solids go to hero_solids.json, the placement for the SHATTER simulation to
 layout.json and the shared materials to materials.json (tools/renderbench/shatter_collapse.py builds the animated
@@ -22,6 +22,8 @@ from PIL import Image
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 SHATTER = "--shatter" in sys.argv[2:]
 FRAME = "--frame" in sys.argv[2:]  # hero building as a column frame with an open ground floor
+# --shoot 3 or --shoot 2,3,4: front columns (left to right, from 0) the player cuts in the frame demo
+SHOOT = next(([int(v) for v in sys.argv[i + 1].split(",")] for i, a in enumerate(sys.argv) if a == "--shoot" and i + 1 < len(sys.argv)), None)
 CAPTURE = None  # list of (key, lo, hi, tile) while the destructible building is generated
 TEX = OUT / "textures"
 RNG = np.random.default_rng(20261214)
@@ -818,9 +820,14 @@ LAYOUT = {"building": {"x0": -9, "x1": 9, "z0": -12, "z1": 0, "plinth": 0.45, "g
           "car": {"x": 2.64, "z": 5.3, "length": 4.4, "width": 2.75, "height": 1.32},
           "carModel": {"path": "car.glb", "translation": CAR_AT, "yawDegrees": 90}}
 if FRAME:
-    LAYOUT["frame"] = {"columns": frame_columns(-9, 9, -12, 0, 6), "slabX": [-6, -3, 0, 3, 6], "slabZ": [-6], "openGround": True}
+    # 6 Voronoi pieces per split, a burst of 8 shots per column; "shootColumns": [i, ...] (front columns left to
+    # right) picks which columns the player cuts (default all): one column drops only the bay over it.
+    LAYOUT["frame"] = {"columns": frame_columns(-9, 9, -12, 0, 6), "slabX": [-6, -3, 0, 3, 6], "slabZ": [-6], "openGround": True,
+                       "pieces": 6, "burst": 8}
+    if SHOOT is not None:
+        LAYOUT["frame"]["shootColumns"] = SHOOT
     # Coherent fall: little scatter and spin, so the frame pancakes floor by floor instead of bursting into panels.
-    LAYOUT["debris"] = {"scatter": 0.5, "tumble": 128, "splitOnImpact": 3, "maxBodies": 4096}
+    LAYOUT["debris"] = {"scatter": 0.5, "tumble": 128, "splitOnImpact": 3, "maxBodies": 16384}
 
 CAMERAS = [
     {"name": "Street", "eye": [-7.0, 1.7, 15.8], "target": [0.5, 10.5, -3.0], "fovYDegrees": 72},

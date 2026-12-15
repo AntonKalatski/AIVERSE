@@ -26,6 +26,9 @@
 //      static box; pushes are the largest per axis and sign. A body approaching along that axis takes the mean
 //      velocity of a moving partner, or bounces (bounce / 256, tangential friction / 256) off a resting one or a box;
 //      each contact halves the spin like the ground. Contacts read the phase-1 state of everyone (Jacobi).
+//      Overhang: on top of a box or resting body whose footprint does not reach under the body's centre (x or z),
+//      the body is not supported there: it gets at least kDebrisSlide ticks of gravity of speed away from that box
+//      on that axis and a tipping spin of kDebrisTip, so a slab on the ledge of a neighbouring column slides off.
 //   3. apply (debrisApply): pos += push, velocity and spin from phase 2; a body pushed up by a resting body or a box
 //      whose speed is below restSpeed rests (vel = sub = spin = 0).
 // Ghosts (flag 4): a body born inside another box (irregular pieces have overlapping boxes) ignores every contact and
@@ -46,8 +49,10 @@ namespace aiverse::destruction {
 inline constexpr std::int32_t kMaxDebrisSpeed = 1 << 22;   // 64 m per tick
 inline constexpr std::int32_t kMaxDebrisGround = 1 << 29;  // |groundY| in Q8
 inline constexpr std::int32_t kMaxDebrisHalf = 1 << 24;    // half extent in Q8 (65 km)
-inline constexpr std::uint32_t kMaxDebrisBodies = 4096;
+inline constexpr std::uint32_t kMaxDebrisBodies = 16384;
 inline constexpr std::int32_t kDebrisResting = 1, kDebrisExpired = 2, kDebrisGhost = 4;
+inline constexpr std::int32_t kDebrisSlide = 4;  // overhang: slide-off speed, ticks of gravity
+inline constexpr std::int32_t kDebrisTip = 512;  // overhang: tipping spin, Q14 rad per tick
 
 struct alignas(16) DebrisState {
     std::array<std::int32_t, 4> pos{};   // x, y, z (Q8), flags in w (resting 1, expired 2, ghost 4)
@@ -287,7 +292,11 @@ inline DebrisContact debrisContact(std::uint32_t i, std::span<const DebrisState>
         if (sign > 0) up[best] = std::max(up[best], push);
         else down[best] = std::max(down[best], push);
         c.push[3] |= 1;
-        if (!moving && best == 1 && sign > 0) c.push[3] |= 2;
+        // On top of a box or a resting body whose footprint does not reach under the body's centre (a slab whose
+        // edge still lies on the column next to the lost one): no rest there, it slides off that side and tips.
+        const bool overhang = !moving && best == 1 && sign > 0 &&
+                              (std::abs(s.pos[0] - pos[0]) > ext[0] || std::abs(s.pos[2] - pos[2]) > ext[2]);
+        if (!moving && best == 1 && sign > 0 && !overhang) c.push[3] |= 2;
         if ((c.vel[best] - vel[best]) * sign < 0) {
             if (moving) {
                 c.vel[best] = (c.vel[best] + vel[best]) / 2;
@@ -298,6 +307,16 @@ inline DebrisContact debrisContact(std::uint32_t i, std::span<const DebrisState>
             }
         }
         for (int a = 0; a < 3; ++a) c.spin[a] = (c.spin[a] * p.motion[3]) / 512;
+        if (overhang)
+            for (int a = 0; a < 3; a += 2) {
+                const std::int32_t d = s.pos[a] - pos[a];
+                if (std::abs(d) <= ext[a]) continue;
+                const std::int32_t slide = p.motion[0] * kDebrisSlide;
+                c.vel[a] = d > 0 ? std::max(c.vel[a], slide) : std::min(c.vel[a], -slide);
+                // tip down on the overhanging side: about -z for +x, about +x for +z
+                if (a == 0) c.spin[2] = d > 0 ? -kDebrisTip : kDebrisTip;
+                else c.spin[0] = d > 0 ? kDebrisTip : -kDebrisTip;
+            }
     }
     for (int a = 0; a < 3; ++a) c.push[a] = up[a] - down[a];
     return c;

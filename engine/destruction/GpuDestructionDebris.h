@@ -127,7 +127,8 @@ inline constexpr char kContact[] = R"S(
             int amount=moving?(depth+1)/2:depth;
             if(sgn>0)up[best]=max(up[best],amount);else down[best]=max(down[best],amount);
             push.w|=1;
-            if(!moving&&best==1&&sgn>0)push.w|=2;
+            bool overhang=!moving&&best==1&&sgn>0&&(abs(pos.x-op.x)>oe.x||abs(pos.z-op.z)>oe.z);
+            if(!moving&&best==1&&sgn>0&&!overhang)push.w|=2;
             if((vel[best]-ov[best])*sgn<0){
                 if(moving){vel[best]=(vel[best]+ov[best])/2;}
                 else{
@@ -136,6 +137,12 @@ inline constexpr char kContact[] = R"S(
                 }
             }
             spin.xyz=(spin.xyz*p.motion.w)/512;
+            if(overhang){
+                int slide=p.motion.x*4;
+                int dx=pos.x-op.x,dz=pos.z-op.z;
+                if(abs(dx)>oe.x){vel.x=dx>0?max(vel.x,slide):min(vel.x,-slide);spin.z=dx>0?-512:512;}
+                if(abs(dz)>oe.z){vel.z=dz>0?max(vel.z,slide):min(vel.z,-slide);spin.x=dz>0?512:-512;}
+            }
         }
         push.xyz=up-down;
     }

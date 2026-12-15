@@ -35,7 +35,9 @@ cosmetic debris never enters the hash.
 | Asset parse/instantiate (`Asset.h`), export (`libraries/modeling/Destruction.cpp`) | D2 | exempt: I/O and authoring, once per object/asset | — |
 | Support graph cascade (`FractureEcs.h`, `GraphSupportCache`), unchanged | existing | supported set = `level != kNone` of the load-paths twin | bit for bit |
 | Area damage falloff (`Load.h` `areaDamageReference`) | D3 | `GpuDestructionLoad.h`, catalog `destruction.area_damage` | bit for bit in both modes (Q8 integer kernel) |
-| Load paths + island labelling (`Load.h` `loadPathsReference`; D9 shared load, gravity heights) | D3, D9 | `GpuDestructionLoad.h`, catalog `destruction.load_paths` | bit for bit in both modes (integer BFS + atomic sums) |
+| Load paths + island labelling (`Load.h` `loadPathsReference`; D9 shared load, gravity heights; D10 longest support chains) | D3, D9, D10 | `GpuDestructionLoad.h` (`Bfs`, `Parent`, `AccumulateShared`), catalog `destruction.load_paths` | bit for bit in both modes (integer BFS + atomic sums) |
+| Bending from off-centre loads (`Load.h` `bendingStress`) | D10 | `GpuDestructionLoad.h` pass `Bend` (64-bit products/sums/divisions in two 32-bit words) | bit for bit in both modes |
+| Sever rounds within a tick (`Destruction.h` `loadStage`: worst overloaded joints first, solve again) | D10 | exempt: control loop around the twinned load kernels, runs only when the structure changed | — |
 | Deterministic debris tick (`Debris.h` `debrisTickReference`: integrate with rotation, contacts, apply) | D4, contacts 2026-12-14 | `GpuDestructionDebris.h` (three kernels), catalog `destruction.debris` | bit for bit in both modes (int32 kinematics, Q14 quaternions, bitwise isqrt) |
 | Debris islands, spawn/expiry (`Destruction.h` `debrisStage`) | D4 | exempt: bookkeeping, part of `destruction.core` | — |
 | Adapters: PHYSIS outbox delivery, StructureDestruction/BuildingDestruction import, breakables (`Adapters.h`, `aiverselib/mechanics/BreakablesShatter.h`) | D7 | exempt: I/O and control glue, once per event / import | — |
@@ -186,3 +188,35 @@ cosmetic debris never enters the hash.
     and unsplit slabs stacked 5-7 storeys high (Mac video); with 3 the heap is ~2 storeys. Checksum 17540257671741035078.
   - Native/MCP/skill: `applySettingsJson` (Asset.h) for `Settings`/`DebrisSettings`, MCP `destruction_preview`
     `"settings"`, skill `skills/world/aiverse-shatter/SKILL.md`.
+
+- **D10 A lost column drops only its bay (2026-12-15, user: "Где вороной? Почему снова здание все падает кубами?
+  Почему из-за одной колонны падает все здание?")**. Causes found with the demo's static replay
+  (`AIVERSE_SHATTER_ANALYZE=<region id>[,...]` on `aiverse_shatter_building_demo --layout`): (1) a slab that lost a
+  column still stood on the far column as a cantilever (supports are topological, no moment); (2) columns of the
+  storey above "stood" on infill panels of the same height, so a lost bay hung its whole column on the walls of
+  the neighbouring bays; (3) all overloaded bonds of a tick were cut at once, so the load of a slab whose own joints
+  were about to give was first passed on to the next columns and cut those too; (4) a shot column split into pieces
+  whose top stub was in the same breadth-first layer as the slab over it, so it was not counted as a support;
+  (5) falling debris hit neighbouring columns with area damage (demo crush rule); (6) detached slabs stayed on the
+  0.3 m ledge of the column next to the lost one (debris contact rested on it).
+  - Supports strictly from below (`canSupport`: `height[j] < height[i]`); with heights the level is the longest
+    support chain and every supported neighbour below is a support (`supports()`); GPU: `Bfs` raises levels (reads
+    L or L+1), `Parent` pass picks the lowest support.
+  - Bending (`Settings::bendingLoad`, needs `sharedLoad`; JSON `"bendingLoad"`): a chunk's load acts at its load centre
+    (own mass at the box centre, each share of a chunk on it at the middle of their contact patch); when that centre
+    is outside the hull of the support patches (16 plan directions, <= 2 % short), the moment load x distance is carried
+    by the support joints over the chunk's height: share + M / (k h) per support bond. Boxes come with the load graph.
+  - `loadStage` severs per round only joints with stress/strength >= half of the worst ratio and solves again (<= 64
+    rounds per tick): the weak joint next to a lost support gives first.
+  - Debris overhang: a body on top of a box or resting body whose footprint does not reach under its centre gets a
+    slide-off speed (4 ticks of gravity) and a tipping spin instead of resting (CPU and GPU twin `kContact`).
+  - Budgets raised: FRACTURE `kMaxMembers` 4096 -> 16384, `kMaxBonds` 16384 -> 65536 (split parents still count),
+    `kMaxDebrisBodies` 4096 -> 16384 (three columns hit 4096 and the late slabs could not split; 450 ticks take 27 s on CPU);
+    frame demo now 6 Voronoi pieces per split, burst of 8 shots per column, `"shootColumns": [i...]` picks columns,
+    falling debris crushes only the chunk under its centre (frame layout). One column (index 3): the bay above it
+    (column chain, infill on both sides, two slab cells per storey) falls and breaks into ~2600 pieces, the rest of
+    the building stands (424 of 618 chunks stand after three columns; 369 after all seven front columns: the front
+    bays peel off, the back half stands on the interior columns).
+  - Tests: `destruction_load` (longest chains with a stub, bending on a diagonal slab, a bay over a lost column with
+    and without bending), `destruction_debris` (overhang slides off a post, a centred slab rests); Vulkan and GLES
+    twins bit-exact incl. the new `Bend` pass (lavapipe / llvmpipe).

@@ -182,7 +182,13 @@ int aiverseMain(int argc,char** argv) {
                 return;
             }
             bench.walkEvent(e);bench.streaming.event(e);};
-        cb.shutdown=[&]{if(splash.active)splash.boot.shutdown();if(!webFinished)bench.shutdown(*device);};
+        cb.shutdown=[&]{if(splash.active)splash.boot.shutdown();if(!webFinished)bench.shutdown(*device);
+#if defined(__APPLE__)
+            // macOS ends the process inside [NSApp terminate:] (exit code 0) and never returns from run(): report a
+            // failed run here, after the clean shutdown, so scripts see it.
+            if(bench.failed){std::fflush(nullptr);std::exit(1);}
+#endif
+        };
         const int platformResult=aiverse::platform::run(c,cb);
         return platformResult!=0?platformResult:(bench.failed?1:0);
     }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}

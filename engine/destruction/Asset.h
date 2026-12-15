@@ -239,7 +239,7 @@ inline Entity instantiate(World& world, const Asset& asset, Vec3 offset, DebrisM
 }
 
 // World-wide SHATTER settings as JSON (MCP destruction_preview "settings", demos, tools):
-// {"loadPaths", "sharedLoad", "debris": {"brittle", "scatter" m/s, "tumble" Q8, "topple" Q14, "splitOnDetach",
+// {"loadPaths", "sharedLoad", "bendingLoad", "debris": {"brittle", "scatter" m/s, "tumble" Q8, "topple" Q14, "splitOnDetach",
 // "splitOnImpact" m/s, "maxBodies", "lifetime" ticks}}. Unknown keys are refused; values are range-checked.
 inline bool applySettingsJson(World& world, const Json& j, std::string* error = nullptr) {
     auto fail = [&](const std::string& why) {
@@ -253,6 +253,7 @@ inline bool applySettingsJson(World& world, const Json& j, std::string* error = 
     for (const auto& [k, v] : j.members()) {
         if (k == "loadPaths") s.loadPaths = v.boolean(s.loadPaths);
         else if (k == "sharedLoad") s.sharedLoad = v.boolean(s.sharedLoad);
+        else if (k == "bendingLoad") s.bendingLoad = v.boolean(s.bendingLoad);
         else if (k != "debris") return fail("unknown settings key: " + k);
     }
     const Json& dj = j["debris"];

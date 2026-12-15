@@ -98,6 +98,7 @@ struct Settings {
     bool loadPaths = true;    // D3: bonds break when the weight they carry exceeds their remaining strength
     bool loadPending = true;  // structure changed: solve load paths on the next tick
     bool sharedLoad = false;  // weight split over all supports, supports only from below (Load.h), not one parent
+    bool bendingLoad = false; // with sharedLoad: off-centre loads add bending to the support joints (Load.h)
 };
 struct Root {};  // marks the singleton entity
 
@@ -125,7 +126,7 @@ inline void io(Archive& a, DamageInbox& v) {
 }
 inline void io(Archive& a, DirtyRegion& v) { a(v.tick, v.any, v.box.min, v.box.max); }
 inline void io(Archive& a, Settings& v) {
-    a(v.maxChunks, v.loadPaths, v.loadPending, v.sharedLoad);
+    a(v.maxChunks, v.loadPaths, v.loadPending, v.sharedLoad, v.bendingLoad);
     if (!a.writing() && (v.maxChunks == 0 || v.maxChunks > fracture::kMaxMembers)) a.fail();
 }
 inline void io(Archive&, Root&) {}
@@ -668,7 +669,7 @@ struct LoadInput {
     std::vector<Entity> chunks;
     LoadGraph graph;
 };
-inline bool buildLoadInput(const World& world, LoadInput& out, bool gravity = false) {
+inline bool buildLoadInput(const World& world, LoadInput& out, bool gravity = false, bool bending = false) {
     LoadInput in;
     world.eachExistingConst<Chunk>([&](Entity e, const Chunk& c) {
         const auto* m = world.alive(e) ? world.tryGetConst<fracture::Member>(e) : nullptr;
@@ -697,6 +698,13 @@ inline bool buildLoadInput(const World& world, LoadInput& out, bool gravity = fa
             if (!quantize(c->box.min.y, bottom)) return false;
             in.graph.height.push_back(static_cast<std::uint32_t>(static_cast<std::int64_t>(bottom) + kMaxQuantized));
         }
+        if (bending) {  // boxes for the load centres (Load.h bendingStress); a chunk too large drops bending
+            std::array<std::int32_t, 6> q{};
+            if (!quantize(c->box.min.x, q[0]) || !quantize(c->box.min.y, q[1]) || !quantize(c->box.min.z, q[2]) ||
+                !quantize(c->box.max.x, q[3]) || !quantize(c->box.max.y, q[4]) || !quantize(c->box.max.z, q[5]))
+                return false;
+            in.graph.box.push_back(q);
+        }
         auto& v = next[i];
         std::sort(v.begin(), v.end());
         v.erase(std::unique(v.begin(), v.end()), v.end());
@@ -717,52 +725,74 @@ inline void loadStage(World& world, std::uint32_t tick) {
     const auto* settings = read.tryGetConst<Settings>(r);
     if (!settings->loadPaths || (!settings->loadPending && !read.tryGetConst<DirtyRegion>(r)->any)) return;
     world.get<Settings>(r).loadPending = false;
-    LoadInput in;
     const bool shared = settings->sharedLoad;
-    if (!buildLoadInput(read, in, shared)) return;
-    const auto solved = loadPathsReference(in.graph, shared);
-    // (child, support) -> carrying bond, with the load it carries. Tree mode: the parent takes the whole load of
-    // the child; shared mode: every support takes its share (loadShare).
-    std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<Entity, std::uint32_t>> carrier;
-    for (std::uint32_t i = 0; i < in.graph.size(); ++i) {
-        if (solved.parent[i] == kNone) continue;
-        if (!shared) {
-            carrier[{in.chunks[i].packed(), in.chunks[solved.parent[i]].packed()}] = {kNullEntity, solved.load[i]};
-            continue;
+    const bool bending = shared && settings->bendingLoad;
+    // Rounds within the tick: solve, then sever the overloaded bonds. Tree mode keeps the single round. Shared mode
+    // severs only the worst overloaded joints of a round (stress / strength at least half of the worst ratio) and
+    // solves again: the weak joint next to a lost support gives first, so the load it would have passed on never
+    // reaches the far columns (a bay falls, its neighbours stand). At most kLoadRounds rounds per tick.
+    for (std::uint32_t round = 0; round < (shared ? kLoadRounds : 1u); ++round) {
+        LoadInput in;
+        if (!buildLoadInput(read, in, shared, bending)) return;
+        if (bending && !validLoadGraph(in.graph)) in.graph.box.clear();  // over the extent cap: shares only
+        const auto solved = loadPathsReference(in.graph, shared);
+        const auto bend = bendingStress(in.graph, solved);  // zeros without boxes
+        // (child, support) -> carrying bond, with the load it carries. Tree mode: the parent takes the whole load
+        // of the child; shared mode: every support takes its share (loadShare) plus the child's bending.
+        std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<Entity, std::uint32_t>> carrier;
+        for (std::uint32_t i = 0; i < in.graph.size(); ++i) {
+            if (solved.parent[i] == kNone) continue;
+            if (!shared) {
+                carrier[{in.chunks[i].packed(), in.chunks[solved.parent[i]].packed()}] = {kNullEntity, solved.load[i]};
+                continue;
+            }
+            for (std::uint32_t k = in.graph.offsets[i]; k < in.graph.offsets[i + 1]; ++k) {
+                const std::uint32_t j = in.graph.adjacency[k];
+                if (!supports(in.graph, solved, j, i)) continue;
+                const std::uint64_t stress = std::uint64_t(loadShare(in.graph, solved, i, j)) + bend[i];
+                carrier[{in.chunks[i].packed(), in.chunks[j].packed()}] = {kNullEntity, std::uint32_t(std::min<std::uint64_t>(stress, 0xffffffffu))};
+            }
         }
-        for (std::uint32_t k = in.graph.offsets[i]; k < in.graph.offsets[i + 1]; ++k) {
-            const std::uint32_t j = in.graph.adjacency[k];
-            const std::uint32_t share = loadShare(in.graph, solved, i, j);
-            if (solved.level[j] + 1 == solved.level[i] && canSupport(in.graph, j, i)) carrier[{in.chunks[i].packed(), in.chunks[j].packed()}] = {kNullEntity, share};
+        // Gravity: a chunk with no support from below that still hangs on bonds to supported chunks (a slab from
+        // the column above it, a floor cantilevered from its neighbour) tears them: columns and joints carry no
+        // tension.
+        std::vector<Entity> sever;
+        std::map<std::uint64_t, std::uint32_t> at;
+        if (shared)
+            for (std::uint32_t i = 0; i < in.graph.size(); ++i) at.emplace(in.chunks[i].packed(), i);
+        read.eachExistingConst<fracture::Bond>([&](Entity e, const fracture::Bond& b) {
+            if (!read.alive(e) || !fracture::validBond(b)) return;
+            if (shared) {
+                const auto x = at.find(b.first.packed()), y = at.find(b.second.packed());
+                if (x != at.end() && y != at.end() && (solved.level[x->second] == kNone) != (solved.level[y->second] == kNone))
+                    sever.push_back(e);
+            }
+            for (const auto& key : {std::pair{b.first.packed(), b.second.packed()}, std::pair{b.second.packed(), b.first.packed()}}) {
+                auto it = carrier.find(key);
+                if (it != carrier.end() && (!it->second.first.valid() || e.packed() < it->second.first.packed())) it->second.first = e;
+            }
+        });
+        // Overload ratio in Q16 (stress < 2^32, so the shift stays in 64 bits).
+        std::vector<std::pair<Entity, std::uint64_t>> over;
+        std::uint64_t worst = 0;
+        for (const auto& [key, c] : carrier) {
+            const auto* b = read.tryGetConst<fracture::Bond>(c.first);
+            if (!b) continue;
+            const std::int64_t left = b->strength - b->damage;
+            if (static_cast<std::int64_t>(c.second) <= left) continue;
+            const std::uint64_t ratio = (std::uint64_t(c.second) << 16) / std::uint64_t(std::max<std::int64_t>(1, left));
+            over.emplace_back(c.first, ratio);
+            worst = std::max(worst, ratio);
         }
-    }
-    // Gravity: a chunk with no support from below that still hangs on bonds to supported chunks (a slab from the
-    // column above it, a floor cantilevered from its neighbour) tears them: columns and joints carry no tension.
-    std::vector<Entity> sever;
-    std::map<std::uint64_t, std::uint32_t> at;
-    if (shared)
-        for (std::uint32_t i = 0; i < in.graph.size(); ++i) at.emplace(in.chunks[i].packed(), i);
-    read.eachExistingConst<fracture::Bond>([&](Entity e, const fracture::Bond& b) {
-        if (!read.alive(e) || !fracture::validBond(b)) return;
-        if (shared) {
-            const auto x = at.find(b.first.packed()), y = at.find(b.second.packed());
-            if (x != at.end() && y != at.end() && (solved.level[x->second] == kNone) != (solved.level[y->second] == kNone))
-                sever.push_back(e);
+        for (const auto& [e, ratio] : over)
+            if (!shared || 2 * ratio >= worst) sever.push_back(e);
+        if (sever.empty()) break;
+        std::sort(sever.begin(), sever.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+        sever.erase(std::unique(sever.begin(), sever.end()), sever.end());
+        for (const Entity e : sever) {
+            auto& b = world.get<fracture::Bond>(e);
+            b.damage = b.strength;
         }
-        for (const auto& key : {std::pair{b.first.packed(), b.second.packed()}, std::pair{b.second.packed(), b.first.packed()}}) {
-            auto it = carrier.find(key);
-            if (it != carrier.end() && (!it->second.first.valid() || e.packed() < it->second.first.packed())) it->second.first = e;
-        }
-    });
-    for (const auto& [key, c] : carrier) {
-        const auto* b = read.tryGetConst<fracture::Bond>(c.first);
-        if (b && static_cast<std::int64_t>(c.second) > b->strength - b->damage) sever.push_back(c.first);
-    }
-    std::sort(sever.begin(), sever.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
-    sever.erase(std::unique(sever.begin(), sever.end()), sever.end());
-    for (const Entity e : sever) {
-        auto& b = world.get<fracture::Bond>(e);
-        b.damage = b.strength;
     }
 }
 

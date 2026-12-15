@@ -246,6 +246,28 @@ static void contacts() {
     ps.limits[2] = 1;
     for (int t = 0; t < 120; ++t) ds::debrisTickReference(side, sideSpin, statics, ps);
     AIVERSE_TEST_CHECK(side[0].pos[1] < 0 && !(side[0].pos[3] & ds::kDebrisResting));
+    // Overhang: a long slab lands with one end on a narrow post (the column next to the lost one); its centre is
+    // beyond the post, so it does not rest there: it slides off that side, tips, and falls past the post.
+    std::vector<ds::DebrisState> over(1);
+    std::vector<ds::DebrisSpin> overSpin(1);
+    over[0].pos = {768, 768, 0, 0};
+    over[0].half = {768, 64, 256, 0};  // 6 m x 0.5 m x 2 m, centre 3 m right of the post's middle
+    std::vector<ds::DebrisStatic> post(1);
+    post[0].half = {64, 640, 64, 0};  // 1 x 5 x 1 m post, top at 2.5 m
+    auto po = params(40, -2560, 0, 200, 300, 1000, 1);
+    po.limits[3] = 1;
+    int t0 = 0;
+    for (; t0 < 600 && !(over[0].pos[3] & ds::kDebrisResting); ++t0) ds::debrisTickReference(over, overSpin, post, po);
+    AIVERSE_TEST_CHECK(over[0].pos[1] < -640 && over[0].pos[0] > 768);  // ended below the post, pushed away from it
+    // The same slab centred over a broad block rests on it.
+    std::vector<ds::DebrisState> on(1);
+    std::vector<ds::DebrisSpin> onSpin(1);
+    on[0].pos = {0, 768, 0, 0};
+    on[0].half = {768, 64, 256, 0};
+    std::vector<ds::DebrisStatic> block(1);
+    block[0].half = {256, 640, 256, 0};
+    for (int t = 0; t < 600 && !(on[0].pos[3] & ds::kDebrisResting); ++t) ds::debrisTickReference(on, onSpin, block, po);
+    AIVERSE_TEST_CHECK((on[0].pos[3] & ds::kDebrisResting) && std::abs(on[0].pos[1] - (640 + 64)) <= 16);
     // A ghost (born inside a box) falls through it untouched and turns solid once it is free.
     std::vector<ds::DebrisState> g(1);
     std::vector<ds::DebrisSpin> gSpin(1);

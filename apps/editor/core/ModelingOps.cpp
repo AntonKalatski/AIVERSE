@@ -932,7 +932,8 @@ void registerModelingOps(Workspace &ws) {
         "{at:[x,y,z], radius, amount}] one per tick, then ticks (1..2000, default 60). Returns every chunk's state "
         "(standing/broken/fallen/dormant) and box, runtime split pieces, debris bodies and a state checksum. "
         "Optional runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace} overrides the asset's. Optional settings "
-        "{loadPaths, sharedLoad (weight shared over all supports, supports only from below), debris {brittle, scatter m/s, "
+        "{loadPaths, sharedLoad (weight shared over all supports, supports only from below), bendingLoad (off-centre loads "
+        "bend the support joints: a slab left on one edge tears), debris {brittle, scatter m/s, "
         "tumble Q8, topple Q14, splitOnDetach, splitOnImpact m/s (falls whole, breaks into Voronoi pieces on landing), "
         "maxBodies, lifetime}}.",
         [loadDestruction](const Json &p) {

@@ -91,7 +91,7 @@ def main():
         # World settings (SHATTER D9): shared gravity load, fall whole and break into Voronoi pieces on landing.
         tuned = checked(project, "destruction_preview", {
             "name": "a", "ticks": 60, "shots": [{"chunk": root_id, "amount": 1000000}],
-            "settings": {"sharedLoad": True, "debris": {"brittle": True, "splitOnImpact": 2, "tumble": 128}}})
+            "settings": {"sharedLoad": True, "bendingLoad": True, "debris": {"brittle": True, "splitOnImpact": 2, "tumble": 128}}})
         assert tuned["checksum"] != first["checksum"], tuned
         assert run(project, "destruction_preview", {"name": "a", "settings": {"debris": {"tumble": 99999}}}).get("error")
         assert run(project, "destruction_preview", {"name": "a", "settings": {"nope": 1}}).get("error")

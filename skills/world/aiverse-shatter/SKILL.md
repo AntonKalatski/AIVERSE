@@ -25,7 +25,7 @@ breakables, `engine/destruction/Adapters.h` imports them into SHATTER.
 - Shards for rendering: `engine/destruction/Shards.h` (exact convex pieces, interior faces, UVs).
 - Network: `engine/destruction/Net.h` (lockstep damage commands, server view/diff). Float mode: Box3D bodies via
   `engine/physics/DestructionDebris.h` (`DebrisSettings::external`).
-- GPU twins (bit-exact): `GpuDestructionLoad.h` (area damage, load paths incl. shared load),
+- GPU twins (bit-exact): `GpuDestructionLoad.h` (area damage, load paths incl. shared load and bending),
   `GpuDestructionDebris.h` (debris tick), runtime split kernel.
 
 ## Realistic buildings (columns, load, collapse)
@@ -34,20 +34,23 @@ breakables, `engine/destruction/Adapters.h` imports them into SHATTER.
 2. `Settings::sharedLoad = true`: each chunk's weight is shared over all its supports and supports act only from
    below (a slab never hangs from the column above). Columns then carry different loads by place (corner < edge <
    interior, less on upper storeys). A chunk left without support from below tears its bonds and falls.
+   Add `Settings::bendingLoad = true` (JSON `"bendingLoad": true`): a slab held only at one edge (its column gone,
+   the column above still standing on that corner) carries the moment in its joints and tears, so the bay over a
+   lost column falls and the neighbouring bays stand. Overloaded joints give worst-first within the tick.
 3. Size bond strength from the intact load: `loadPathsReference(graph, true)` + `loadShare(graph, result, i, j)`;
-   strength = area x base + share x safety. Give columns a larger reserve (x2.5) than slab joints (x1.3) so a bay
+   strength = area x base + (share + bending) x safety, bending from `bendingStress(graph, result)` (graph boxes in Q8). Give columns a larger reserve (x2.5) than slab joints (x1.3) so a bay
    drops when its column goes but the rest stands. See `examples/destruction/building_demo.cpp` (frame layout).
 4. Debris: `brittle = true` (one body per chunk) and `splitOnImpact` (m/s, e.g. 3): the storeys above fall as they
    stood and break into Voronoi pieces where they land; `splitOnDetach` breaks a chunk as soon as it loses support.
    `scatter` (m/s), `tumble` (Q8) and `topple` (Q14 rad/tick) shape the heap.
-5. Budgets: 4096 chunks (split parents stay as entities), 16384 bonds, `maxBodies` up to 4096. Fewer `pieces` per
-   split keep a whole building inside them.
+5. Budgets: 16384 chunks (split parents stay as entities), 65536 bonds, 4096 standing chunks in the load solve,
+   `maxBodies` up to 4096. 6 `pieces` per split fit a 600-chunk building.
 
 ## Agent workflow (MCP / modeling CLI)
 1. `destruction_bake {"name", "node", ...}` — fracture a modeled object into `models/<name>.destruction.json`.
 2. `destruction_inspect {"name"}` — chunks, bonds, anchors, warnings.
 3. `destruction_preview {"name", "shots": [{chunk, amount} | {at:[x,y,z], radius, amount}], "ticks",
-   "runtimeFracture": {...}, "settings": {"sharedLoad": true, "debris": {"brittle": true, "splitOnImpact": 3}}}`
+   "runtimeFracture": {...}, "settings": {"sharedLoad": true, "bendingLoad": true, "debris": {"brittle": true, "splitOnImpact": 3}}}`
    — headless run with the game's tick: chunk states, split pieces, debris bodies, checksum. Adjust and repeat.
 
 ## Determinism and checks
