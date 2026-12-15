@@ -3,6 +3,17 @@
   "speech": {
     "cache": 32,
     "voices": {
+      "neural_ru": {
+        "baked": "speech/neural_ru",
+        "preset": "male",
+        "pitch": 105,
+        "lang": "ru"
+      },
+      "neural_en": {
+        "baked": "speech/neural_en",
+        "preset": "female",
+        "lang": "en"
+      },
       "narrator": {
         "preset": "male",
         "lang": "auto"

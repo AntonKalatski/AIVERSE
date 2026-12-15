@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-15-voce-demo-neural",
+  "date": "2026-12-15",
+  "system": "audio",
+  "title": "Демо VOCE говорит нейроголосом",
+  "titleEn": "The VOCE demo speaks with a neural voice",
+  "summary": "В браузерном демо голос по умолчанию теперь нейросетевой: реплики заранее озвучены голосами Piper, а губы и подсветка слов идут по записи.",
+  "summaryEn": "The browser demo's default voice is now neural: its lines are voiced ahead with Piper voices, and lips and word highlights follow the recording.",
+  "body": [
+    "Встроенный формантный синтез звучит механически, поэтому демо открывается с голосом neural. Русские реплики озвучены голосом Piper denis (данные CC0), английские голосом ljspeech (общественное достояние). Озвучка лежит в демо как запечённые реплики: tools/speech/bake_lines.py озвучивает строки из audio/speech_lines.json, а движок раскладывает по записи рот, время слов и караоке-субтитр.",
+    "Остальные голоса остались формантными и синтезируются прямо в браузере, их можно сравнить переключателем."
+  ],
+  "bodyEn": [
+    "The built-in formant synthesis sounds mechanical, so the demo opens with the neural voice. Russian lines are voiced by the Piper denis voice (CC0 data), English ones by ljspeech (public domain). The audio ships with the demo as baked lines: tools/speech/bake_lines.py voices the lines from audio/speech_lines.json, and the engine lays the mouth, word times and karaoke caption along the recording.",
+    "The other voices stay formant and are synthesized right in the browser, so the switch lets you compare."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка демо (Emscripten, 12,7 МБ) проверена в Chromium: после Speak звук доходит до выхода браузера (пик 0,7), рот открывается, в субтитре подсвечивается произносимое слово; первый кадр карты за 13,3 с при первом заходе и 7,9 с при повторном на программном рендере SwiftShader. Все 7 реплик запечены, у модели denis и ljspeech сверены sha256.",
+  "verifiedEn": "The demo's web build (Emscripten, 12.7 MB) was checked in Chromium: after Speak the sound reaches the browser output (peak 0.7), the mouth opens and the caption lights the spoken word; first map frame in 13.3 s cold and 7.9 s on a repeat visit with the SwiftShader software renderer. All 7 lines are baked; the denis and ljspeech models were checked by sha256.",
+  "limits": "Нейроголос в демо работает только на заранее озвученных строках; скорость и сид персонажа на него не влияют. Своего текста демо нейроголосом не прочитает. Телефоны и Safari не проверялись.",
+  "limitsEn": "The demo's neural voice covers only the pre-voiced lines; speed and character seed do not change it, and it cannot read new text. Phones and Safari were not checked.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-voce-demo-neural/web-demo-neural.jpg",
+      "caption": "Демо в браузере: голос neural говорит «путник», слово подсвечено, рот открыт.",
+      "captionEn": "The demo in the browser: the neural voice says «путник», the word is lit and the mouth is open."
+    }
+  ],
+  "links": [
+    {
+      "title": "Демо: говорящее лицо",
+      "href": "https://chromealex.github.io/AIVERSE/demos/voce-speech/?map=0"
+    },
+    {
+      "title": "Голоса и внешние модели",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio"
+}

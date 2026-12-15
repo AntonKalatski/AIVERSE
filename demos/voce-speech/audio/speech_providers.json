@@ -1,0 +1,28 @@
+{
+  "voices": {
+    "neural_ru": {
+      "command": [
+        "python3",
+        "-m",
+        "piper",
+        "-m",
+        "voices/ru_RU-denis-medium.onnx",
+        "-f",
+        "{out}"
+      ],
+      "stdin": "{text}"
+    },
+    "neural_en": {
+      "command": [
+        "python3",
+        "-m",
+        "piper",
+        "-m",
+        "voices/en_US-ljspeech-medium.onnx",
+        "-f",
+        "{out}"
+      ],
+      "stdin": "{text}"
+    }
+  }
+}
