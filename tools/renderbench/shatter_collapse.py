@@ -13,8 +13,9 @@ breaks into its own shards), and the car's triangles clipped to the car's cells.
 animated by the simulation (translation and rotation per tick, scale 0 before it exists and after it breaks).
 
 Usage: python3 shatter_collapse.py <dir>
-Writes collapse_building.gltf/.bin, collapse_car.glb, tour.json (first-person camera from the export) and
-scene_collapse.json (scene.json plus the two animated models).
+Writes collapse_building.gltf/.bin (more models collapse_building_2.gltf ... when the building is over the GI
+chunk cap of 1M triangles per model), collapse_car.glb, tour.json (first-person camera from the export) and
+scene_collapse.json (scene.json plus the animated models).
 
 GPU-TWIN: exempt - offline content tool; the simulation it replays runs the twinned SHATTER kernels.
 """
@@ -628,30 +629,55 @@ def animate(g, node_of, vis, pose, fps):
     return {"name": "collapse", "samplers": samplers, "channels": channels}
 
 
+# renderbench builds one GI chunk per model and refuses a chunk over 1M triangles
+# (engine/render/GiChunkedGeometry.h): the building is written as several models below that.
+GI_CHUNK_TRIANGLES = 900_000
+
+
 def write_building(ex, building, vis, pose, mats):
-    g = Gltf()
-    node_of = {}
+    """Writes collapse_building.gltf (+ collapse_building_2.gltf, ... when over GI_CHUNK_TRIANGLES); returns
+    (pieces, triangles, model file names)."""
     index = mats["index"]
+    parts, current, count = [], [], 0
     for pid, sink in building.items():
-        prims = []
-        for key, (p, n, uv) in sink.parts.items():
-            prims.append((index[key], np.concatenate(p), np.concatenate(n), np.concatenate(uv)))
-        m = g.mesh(pid, prims)
-        if m is None:
-            continue
-        g.nodes.append({"name": "piece_" + pid, "mesh": m})
-        node_of[pid] = len(g.nodes) - 1
-    anim = animate(g, node_of, vis, pose, ex["tickRate"])
-    (DIR / "collapse_building.bin").write_bytes(bytes(g.blob))
-    gltf = {"asset": {"version": "2.0", "generator": "AIVERSE tools/renderbench/shatter_collapse.py"},
-            "extensionsUsed": ["KHR_materials_emissive_strength"],
-            "scene": 0, "scenes": [{"nodes": list(range(len(g.nodes)))}], "nodes": g.nodes, "meshes": g.meshes,
-            "materials": mats["materials"], "images": [{"uri": u} for u in mats["images"]], "textures": mats["textures"],
-            "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
-            "animations": [anim],
-            "buffers": [{"uri": "collapse_building.bin", "byteLength": len(g.blob)}], "bufferViews": g.views, "accessors": g.accessors}
-    (DIR / "collapse_building.gltf").write_text(json.dumps(gltf))
-    return len(node_of), sum(len(np.concatenate(v[0])) // 3 for s in building.values() for v in s.parts.values())
+        prims = [(index[key], np.concatenate(p), np.concatenate(n), np.concatenate(uv)) for key, (p, n, uv) in sink.parts.items()]
+        tris = sum(len(pr[1]) // 3 for pr in prims)
+        if current and count + tris > GI_CHUNK_TRIANGLES:
+            parts.append(current)
+            current, count = [], 0
+        current.append((pid, prims))
+        count += tris
+    if current:
+        parts.append(current)
+    names, pieces, total = [], 0, 0
+    for k, part in enumerate(parts):
+        stem = "collapse_building" if k == 0 else f"collapse_building_{k + 1}"
+        g = Gltf()
+        node_of = {}
+        for pid, prims in part:
+            m = g.mesh(pid, prims)
+            if m is None:
+                continue
+            g.nodes.append({"name": "piece_" + pid, "mesh": m})
+            node_of[pid] = len(g.nodes) - 1
+            total += sum(len(pr[1]) // 3 for pr in prims)
+        anim = animate(g, node_of, vis, pose, ex["tickRate"])
+        (DIR / f"{stem}.bin").write_bytes(bytes(g.blob))
+        gltf = {"asset": {"version": "2.0", "generator": "AIVERSE tools/renderbench/shatter_collapse.py"},
+                "extensionsUsed": ["KHR_materials_emissive_strength"],
+                "scene": 0, "scenes": [{"nodes": list(range(len(g.nodes)))}], "nodes": g.nodes, "meshes": g.meshes,
+                "materials": mats["materials"], "images": [{"uri": u} for u in mats["images"]], "textures": mats["textures"],
+                "samplers": [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}],
+                "animations": [anim],
+                "buffers": [{"uri": f"{stem}.bin", "byteLength": len(g.blob)}], "bufferViews": g.views, "accessors": g.accessors}
+        (DIR / f"{stem}.gltf").write_text(json.dumps(gltf))
+        names.append(f"{stem}.gltf")
+        pieces += len(node_of)
+    for stale in DIR.glob("collapse_building_*.gltf"):
+        if stale.name not in names:
+            stale.unlink()
+            stale.with_suffix(".bin").unlink(missing_ok=True)
+    return pieces, total, names
 
 
 def write_car(ex, cars, vis, pose, src_js, src_bin):
@@ -722,15 +748,14 @@ def main():
     car, src_js, src_bin = car_triangles(layout)
     building, cars = build_pieces(ex, owned, riders, car)
     vis, pose = tracks(ex)
-    nb, tris = write_building(ex, building, vis, pose, mats)
+    nb, tris, building_models = write_building(ex, building, vis, pose, mats)
     nc = write_car(ex, cars, vis, pose, src_js, src_bin)
     write_tour(ex)
     scene = json.loads((DIR / "scene.json").read_text())
-    scene["models"] = list(scene.get("models", [])) + [
-        {"path": "collapse_building.gltf", "animation": "collapse_building.gltf"},
+    scene["models"] = list(scene.get("models", [])) + [{"path": m, "animation": m} for m in building_models] + [
         {"path": "collapse_car.glb", "animation": "collapse_car.glb"}]
     (DIR / "scene_collapse.json").write_text(json.dumps(scene, indent=2))
-    print(f"shatter collapse: {nb} building pieces ({tris} triangles), {nc} car pieces, {len(ex['frames'])} ticks -> {DIR}")
+    print(f"shatter collapse: {nb} building pieces ({tris} triangles in {len(building_models)} models), {nc} car pieces, {len(ex['frames'])} ticks -> {DIR}")
 
 
 if __name__ == "__main__":
