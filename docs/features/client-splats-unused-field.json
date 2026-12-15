@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "client-splats-unused-field",
+  "owner": "render",
+  "changed_paths": [
+    "apps/client/ClientSplats.h",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ClientSplats::auditReported_ is marked [[maybe_unused]]. ClientSplats::runSystem reads and writes it only inside #if !defined(NDEBUG), so clang Release builds with -Werror stopped on -Wunused-private-field (seen in the Emscripten web build of aiverse_client on main 7d8b7b3cdd).",
+      "evidence": [
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One attribute on an existing private field; the debug access audit and its NDEBUG guard are unchanged. No new owner or dependency.",
+      "evidence": [
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The change is a private field of the client splat host; the public splat API in engine/render/splat is unchanged.",
+      "evidence": [
+        "engine/render/splat/SplatCloud.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "No generated code changes: [[maybe_unused]] only silences the warning; the field and its debug-only use are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Clang Release builds are affected. CI web (Emscripten Release -Werror) build + Chromium smoke and linux-clang build of aiverse_client passed (fork runs 49395647779, 49395653009). macOS and iOS (also clang, likely the same warning in Release) not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction is in the client app, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No automated test beyond the -Werror build itself. The CI web and linux-clang builds of aiverse_client passed (fork run 49395647779).",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "No user document describes this field; the reason is in a code comment next to it and in the handoff.",
+      "evidence": [
+        "apps/client/ClientSplats.h",
+        "docs/agent-handoffs/client-splats-unused-field-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction is a compiler attribute without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -7641,6 +7641,17 @@
           "titleEn": "Single-sample WebGL2 canvas, as on native and WebGPU",
           "text": "Веб-клиент просил у WebGL2 холст с 4x MSAA, но при включённой постобработке PRISMA сцена рисуется в собственную цель без MSAA, так что сглаживание доставалось только итоговой картинке и UI, а края 3D оставались ступенчатыми. Теперь холст однократной выборки, как бэкбуферы Android и Windows и холст WebGPU. На Lenovo Tab M10 (PowerVR GE8320) skirmish идёт на 7,5% быстрее (19,45 → 20,9 кадра/с); на Galaxy S7 и J5 без изменений, на iPad реже кадры дольше 20 мс. Проекты без постобработки теряют MSAA в вебе, как и на нативе.",
           "textEn": "The web client asked WebGL2 for a 4x MSAA canvas, but with PRISMA post-processing active the scene is drawn into its own single-sample target, so the MSAA only covered the final composite and UI while 3D edges stayed stair-stepped. The canvas is now single-sample, like the Android and Windows backbuffers and the WebGPU canvas. On a Lenovo Tab M10 (PowerVR GE8320) skirmish runs 7.5% faster (19.45 to 20.9 fps); a Galaxy S7 and J5 are unchanged, and an iPad has fewer frames over 20 ms. Projects with no active post-processing lose MSAA on the web, as on native."
+        },
+        {
+          "id": "client-splats-unused-field",
+          "displaySystem": "splats",
+          "status": "in-progress",
+          "date": "2026-12-14",
+          "target": null,
+          "title": "SPLAT: клиент снова собирается в Release на clang",
+          "titleEn": "SPLAT: the client builds again in clang Release",
+          "text": "Поле auditReported_ в ClientSplats используется только отладочной проверкой доступа, поэтому в Release-сборках clang с -Werror падал на -Wunused-private-field (веб-сборка клиента). Поле помечено [[maybe_unused]], поведение не меняется.",
+          "textEn": "The auditReported_ field in ClientSplats is used only by the debug access audit, so clang Release builds with -Werror stopped on -Wunused-private-field (the client web build). The field is marked [[maybe_unused]]; behaviour is unchanged."
         }
       ],
       "core": true,

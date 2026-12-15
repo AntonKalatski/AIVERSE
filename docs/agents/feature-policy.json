@@ -18,6 +18,7 @@
     "speech-synthesis": {"requires": [], "roadmap": {"system": "audio", "id": "speech-synthesis"}, "api_paths": ["engine/audio/speech/Speech.h"]},
     "gaussian-splat-scenes": {"requires": [], "roadmap": {"system": "render", "id": "gaussian-splat-scenes"}, "api_paths": ["engine/render/splat/SplatCloud.h", "engine/render/splat/SplatImport.h"]},
     "splat-spz-empty-array-memcpy": {"requires": [], "roadmap": {"system": "render", "id": "splat-spz-empty-array-memcpy"}, "api_paths": []},
+    "client-splats-unused-field": {"requires": [], "roadmap": {"system": "render", "id": "client-splats-unused-field"}, "api_paths": []},
     "player-mods": {"requires": [], "roadmap": {"system": "gameplay", "id": "player-mods"}, "api_paths": ["engine/mods/Mods.h", "engine/mods/Ed25519.h"]},
     "voice-chat": {"requires": [], "roadmap": {"system": "network", "id": "voice-chat"}, "api_paths": []},
     "neural-inference": {"requires": [], "roadmap": {"system": "ecs", "id": "neural-inference"}, "api_paths": []},
