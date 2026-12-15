@@ -9,7 +9,7 @@ namespace aiverse::game {
 void GameCore::notePointProduced(Simulation& sim, Entity e, int n) {
     if (!aiKind_ || !aiKind_->pointStats) return;   // only games whose controller asks for them keep (and hash) the counters
     ModesState& ms = state(sim).modes;
-    if (ms.stats.empty()) return;
+    if (sideCount<SideMatch>(sim.world()) == 0) return;
     if (ms.pointProduced.size() <= e.index) ms.pointProduced.resize(e.index + 1, 0);
     ms.pointProduced[e.index] += n;
 }

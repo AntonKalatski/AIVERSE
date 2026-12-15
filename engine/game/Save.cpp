@@ -279,7 +279,7 @@ using kPools = PoolList<Transform, Owner, Unit, Orders, Mobile, Combat, Cargo, P
 // module streams (E1.4).
 using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, SideFogMemory, SideAutoBuilt, SideTerritory,
                                SideRoomCells, SideHand, SidePossessed, SideAbilities, SideCareer, SidePrompt, RaidPlayer,
-                               SideFogSeen, SideDeck, SideAllyRequests, SideProgression>;
+                               SideFogSeen, SideDeck, SideAllyRequests, SideProgression, SideMatch>;
 constexpr size_t kSidePools = kSidePoolList::count;
 static_assert(kSidePools == kSideComponentCount);
 constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;

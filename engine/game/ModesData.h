@@ -92,6 +92,19 @@ enum MatchStat : uint8_t {
 struct ModePoint { Entity e; uint8_t kind = 0; /*1 domination, 2 king of the hill*/ uint8_t lastOwner = 0; Real hold{}; };
 struct ZoneState { int start = -1, cur = -1; ModeRect rect; bool on = false; };
 
+// Per-side match-mode state (ECS-only E1.6): a component on the seat entities while the rules have match modes, the
+// neutral side's in NeutralSideOf<SideMatch> (sideOf / sideCount, GameState.h).
+struct SideMatch {
+    ZoneState zone;
+    std::vector<uint8_t> ruleOn;          // [timed rule]: status applied
+    std::vector<int16_t> level;           // [levels entry]: current level index
+    std::vector<Real> decayTimer, lastStock;   // [levels entry]
+    std::vector<uint32_t> lastGain;       // [levels entry]
+    std::vector<int64_t> stats;           // [MatchStat]
+    std::vector<int32_t> abilityUses;     // [player ability]
+    int8_t outcome = 0;                   // 0 playing, 1 won, 2 lost, 3 draw
+};
+
 struct ModesState {
     Real realTime{};             // seconds of real (unscaled) match time: zones, sudden death, timed rules
     Real speed = Real::fromInt(1);   // current game speed (time limit steps x sudden death preview)
@@ -104,14 +117,7 @@ struct ModesState {
     std::vector<ModePoint> points;
     std::vector<Real> kohScore;  // per team
     std::vector<uint8_t> kohAlarmed;
-    std::vector<ZoneState> zone;  // per player slot
-    std::vector<uint8_t> ruleOn;  // [rule * players + slot]: timed rule status applied
-    std::vector<std::vector<int16_t>> level;   // [levels entry][slot]: current level index
-    std::vector<std::vector<Real>> decayTimer, lastStock;
-    std::vector<std::vector<uint32_t>> lastGain;
-    std::vector<std::vector<int64_t>> stats;   // [slot][MatchStat]
-    std::vector<std::vector<int32_t>> abilityUses;   // [slot][player ability]
-    std::vector<int8_t> outcome;  // per slot: 0 playing, 1 won, 2 lost, 3 draw
+    // per side: SideMatch components on the seat entities (ECS-only E1.6)
     // per garrison entity index
     std::vector<int64_t> pointProduced, pointKills;
 };

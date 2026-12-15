@@ -1116,15 +1116,17 @@ int gModes(lua_State* L, Vm& vm) {
     }
     lua_setfield(L, -2, "points");
     lua_newtable(L);
-    for (size_t j = 0; j < mr.levels.size() && j < ms.level.size(); ++j) {
+    const World& mw = vm.sim->world();
+    const size_t setLevels = sideCount<SideMatch>(mw) ? sideOf<SideMatch>(mw, 0).level.size() : 0;
+    for (size_t j = 0; j < mr.levels.size() && j < setLevels; ++j) {
         if (mr.levels[j].res < 0 || size_t(mr.levels[j].res) >= R.resources.size()) continue;
         lua_newtable(L);
-        for (size_t p = 0; p < ms.level[j].size(); ++p) { lua_pushinteger(L, ms.level[j][p]); lua_rawseti(L, -2, lua_Integer(p)); }
+        for (size_t p = 0; p < sideCount<SideMatch>(vm.sim->world()); ++p) { lua_pushinteger(L, sideOf<SideMatch>(vm.sim->world(), p).level[j]); lua_rawseti(L, -2, lua_Integer(p)); }
         lua_setfield(L, -2, R.resources[size_t(mr.levels[j].res)].id.c_str());
     }
     lua_setfield(L, -2, "levels");
     lua_newtable(L);
-    for (size_t p = 0; p < ms.outcome.size(); ++p) { lua_pushinteger(L, ms.outcome[p]); lua_rawseti(L, -2, lua_Integer(p)); }
+    for (size_t p = 0; p < sideCount<SideMatch>(vm.sim->world()); ++p) { lua_pushinteger(L, sideOf<SideMatch>(vm.sim->world(), p).outcome); lua_rawseti(L, -2, lua_Integer(p)); }
     lua_setfield(L, -2, "outcome");
     return 1;
 }

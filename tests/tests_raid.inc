@@ -94,7 +94,6 @@ TEST(raid_crate_loot_pickup_objective_and_death_drop) {
     int gems = 0;
     for (auto it : bag.items) gems += it == 0;
     CHECK(gems == 2);
-    auto& st = raidStore(*sim);
     CHECK(game::sideIf<game::RaidPlayer>(sim->world(), 1)->objDone[0] == 1);   // collect objective: carried counts
     // death: the bag drops (loseOnDeath "drop"), the player is out, the receipt lists the loss
     sim->world().get<game::Unit>(r1).hp = Real{};
@@ -211,7 +210,6 @@ TEST(raid_bot_steers_a_topdown_hero_to_extraction) {
     auto* td = mod(*sim).directControl();
     CHECK(td && td->active() && td->heroOf(*sim, 1).valid());
     runBots(*sim, 60);
-    auto& st = raidStore(*sim);
     CHECK(!raidPlayers(*sim).empty() && raidPlayers(*sim)[0]->status == uint8_t(game::RaidStatus::Extracted));
     // it walked (stick input), not teleported: the hero's pilot saw kCmdDirectControl commands
     CHECK(td->store(*sim)->pilots[1].inputTick > 0);

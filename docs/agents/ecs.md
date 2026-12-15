@@ -335,3 +335,10 @@ hashes keep their former layout. `Save.cpp kSidePoolList` lists SideCareer, Side
 → `SideAllyRequests{to}` (row of the old [a][b] matrix on side a), `ProgressionStore::magnet`/`kills` →
 `SideProgression` (Progression.h). The Mech, Environment and Progression save streams and hashes keep their former
 slot-ordered layout (`Save.cpp ioMech` takes the World for that). `kSideComponentCount` = 17.
+
+## ECS-only migration E1.6: match-mode state per side is a component (2026-12-15)
+`ModesState` per-slot lists (zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome)
+are one `SideMatch` component on the seat entities (ModesData.h), neutral side in `NeutralSideOf<SideMatch>`.
+Active when the rules have modes (`sideCount<SideMatch>` > 0; was `stats.empty()`). `ioModesState` and
+`hashModes` keep the former layouts ([slot], [rule * slots + slot], [levels entry][slot], [slot][stat]).
+`kSideComponentCount` = 18.
