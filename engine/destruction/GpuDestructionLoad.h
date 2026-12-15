@@ -7,7 +7,9 @@
 //   area:  one thread per chunk, loops the requests (<= 64), writes the saturating sum of hits.
 //   load:  init (level 0 for anchors, load = mass) -> one BFS pass per layer (a chunk without a level takes level L+1
 //          and the lowest neighbour at level L as parent; a counter records progress) -> one accumulation pass per
-//          layer, deepest first (atomicAdd of the chunk's load into its parent's).
+//          layer, deepest first (atomicAdd of the chunk's load into its parent's; shared load: split over all its
+//          supports, remainder to the lowest, the same integer expressions as loadPathsReference(g, true)); with
+//          heights a neighbour above the chunk is never its support (both BFS and shared accumulation).
 // Passes beyond the real depth change nothing, so `depth` may be any upper bound (the chunk count is always one).
 #include "engine/destruction/Load.h"
 #include "engine/gfx/MetalShaderSource.h"
@@ -37,7 +39,7 @@ struct GpuLoadBuffers {
 };
 
 namespace gpu_destruction_detail {
-enum class Pass : std::uint32_t { Area, Init, Bfs, Accumulate, Total };
+enum class Pass : std::uint32_t { Area, Init, Bfs, Accumulate, AccumulateShared, Total };
 inline constexpr char kAreaBody[] = R"S(
     if(i>=p.info.x)return;
     ivec4 lo=chunks[i*2u],hi=chunks[i*2u+1u];
@@ -75,6 +77,7 @@ inline constexpr char kBfsBody[] = R"S(
     uint base=p.info.w,L=p.info.z;
     for(uint k=graph[i];k<graph[i+1u];++k){
         uint j=graph[base+k];
+        if(p.info.y!=0u&&graph[base+graph[p.info.x]+j]>graph[base+graph[p.info.x]+i])continue;
         if(level[j]==L){parent[i]=j;level[i]=L+1u;COUNT();return;}
     }
 )S";
@@ -84,9 +87,29 @@ inline constexpr char kAccumulateBody[] = R"S(
     ADD_LOAD(parent[i],LOAD_OF(i));
 )S";
 
+// Shared load: the chunk's load split over every neighbour one layer closer (load / k each, remainder to the lowest).
+inline constexpr char kAccumulateSharedBody[] = R"S(
+    if(i>=p.info.x)return;
+    uint L=p.info.z;
+    if(level[i]!=L)return;
+    uint base=p.info.w,k=0u,hb=base+graph[p.info.x];
+    bool dir=p.info.y!=0u;
+    for(uint e=graph[i];e<graph[i+1u];++e){
+        uint j=graph[base+e];
+        if(level[j]+1u==L&&(!dir||graph[hb+j]<=graph[hb+i]))++k;
+    }
+    uint v=LOAD_OF(i),share=v/k,rest=v-share*k;
+    bool first=true;
+    for(uint e=graph[i];e<graph[i+1u];++e){
+        uint j=graph[base+e];
+        if(level[j]+1u==L&&(!dir||graph[hb+j]<=graph[hb+i])){ADD_LOAD(j,share+(first?rest:0u));first=false;}
+    }
+)S";
+
 inline std::string source(Pass pass, bool metal) {
     const char* body = pass == Pass::Area ? kAreaBody : pass == Pass::Init ? kInitBody : pass == Pass::Bfs ? kBfsBody
-                                                                                                         : kAccumulateBody;
+                       : pass == Pass::Accumulate                          ? kAccumulateBody
+                                                                           : kAccumulateSharedBody;
     std::string s;
     if (metal) {
         s = AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
@@ -107,6 +130,9 @@ kernel void cs_main()S");
             break;
         case Pass::Bfs:
             s += "device const uint* graph [[buffer(0)]],device uint* level [[buffer(1)]],device uint* parent [[buffer(2)]],device atomic_uint* counter [[buffer(3)]],";
+            break;
+        case Pass::AccumulateShared:
+            s += "device const uint* graph [[buffer(0)]],device const uint* level [[buffer(1)]],device atomic_uint* load [[buffer(2)]],";
             break;
         default:
             s += "device const uint* level [[buffer(0)]],device const uint* parent [[buffer(1)]],device atomic_uint* load [[buffer(2)]],";
@@ -132,6 +158,9 @@ layout(std140,binding=8) uniform DestructionUniforms { Params p; };
             break;
         case Pass::Bfs:
             s += "layout(std430,binding=0) readonly buffer G{uint graph[];};\nlayout(std430,binding=1) buffer V{uint level[];};\nlayout(std430,binding=2) buffer P{uint parent[];};\nlayout(std430,binding=3) buffer N{uint counter[];};\n";
+            break;
+        case Pass::AccumulateShared:
+            s += "layout(std430,binding=0) readonly buffer G{uint graph[];};\nlayout(std430,binding=1) readonly buffer V{uint level[];};\nlayout(std430,binding=2) buffer W{uint load[];};\n";
             break;
         default:
             s += "layout(std430,binding=0) readonly buffer V{uint level[];};\nlayout(std430,binding=1) readonly buffer P{uint parent[];};\nlayout(std430,binding=2) buffer W{uint load[];};\n";
@@ -178,7 +207,7 @@ public:
         if ((owner_ && owner_ != &d) || !supported(d)) return false;
         if (owner_ == &d && kernels_.back().valid()) return true;
         owner_ = &d;
-        constexpr std::uint32_t masks[] = {7u, 15u, 15u, 7u};
+        constexpr std::uint32_t masks[] = {7u, 15u, 15u, 7u, 7u};
         for (std::size_t i = 0; i < kernels_.size(); ++i) {
             const auto m = gpu_destruction_detail::source(Pass(i), true), g = gpu_destruction_detail::source(Pass(i), false);
             kernels_[i] = spatial::gpu_query_detail::createKernel(d, m.c_str(), g.c_str(), "SHATTER destruction load", masks[i]);
@@ -203,9 +232,10 @@ public:
         return encode(d, Pass::Area, {b.chunks, b.requests, b.hits}, p, chunkCount);
     }
     // Encodes init, `depth` BFS passes and `depth` accumulation passes (deepest first). `graph` holds the offsets
-    // (n + 1) followed by the adjacency of a valid LoadGraph; massAnchor[i] = mass | anchor << 31.
+    // (n + 1) followed by the adjacency of a valid LoadGraph; massAnchor[i] = mass | anchor << 31. With `directed`
+    // the heights (n) follow the adjacency and a chunk is supported only from below (LoadGraph::height).
     bool loadPaths(gfx::Device& d, const GpuLoadBuffers& b, std::uint32_t chunkCount, std::uint32_t adjacencyCount,
-                   std::uint32_t depth) {
+                   std::uint32_t depth, bool shared = false, bool directed = false) {
         using spatial::gpu_query_detail::bufferFits;
         if (!ready(d) || !chunkCount || chunkCount > kMaxLoadChunks || depth > chunkCount) return false;
         const gfx::BufferHandle all[] = {b.massAnchor, b.graph, b.level, b.parent, b.load, b.counter};
@@ -213,12 +243,12 @@ public:
             for (std::size_t j = 0; j < i; ++j)
                 if (all[i] == all[j]) return false;
         const std::size_t n = chunkCount;
-        if (!bufferFits(d, b.massAnchor, n * 4) || !bufferFits(d, b.graph, (n + 1 + adjacencyCount) * 4) ||
+        if (!bufferFits(d, b.massAnchor, n * 4) || !bufferFits(d, b.graph, (n + 1 + adjacencyCount + (directed ? n : 0)) * 4) ||
             !bufferFits(d, b.level, n * 4) || !bufferFits(d, b.parent, n * 4) || !bufferFits(d, b.load, n * 4) ||
             !bufferFits(d, b.counter, 4))
             return false;
         GpuDestructionParams p{};
-        p.info = {chunkCount, 0, 0, chunkCount + 1};
+        p.info = {chunkCount, directed ? 1u : 0u, 0, chunkCount + 1};
         if (!encode(d, Pass::Init, {b.massAnchor, b.level, b.parent, b.load}, p, chunkCount)) return false;
         for (std::uint32_t level = 0; level < depth; ++level) {
             p.info[2] = level;
@@ -226,7 +256,9 @@ public:
         }
         for (std::uint32_t level = depth; level >= 1; --level) {
             p.info[2] = level;
-            if (!encode(d, Pass::Accumulate, {b.level, b.parent, b.load}, p, chunkCount)) return false;
+            if (shared ? !encode(d, Pass::AccumulateShared, {b.graph, b.level, b.load}, p, chunkCount)
+                       : !encode(d, Pass::Accumulate, {b.level, b.parent, b.load}, p, chunkCount))
+                return false;
         }
         return true;
     }

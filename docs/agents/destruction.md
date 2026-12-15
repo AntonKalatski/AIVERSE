@@ -35,7 +35,7 @@ cosmetic debris never enters the hash.
 | Asset parse/instantiate (`Asset.h`), export (`libraries/modeling/Destruction.cpp`) | D2 | exempt: I/O and authoring, once per object/asset | — |
 | Support graph cascade (`FractureEcs.h`, `GraphSupportCache`), unchanged | existing | supported set = `level != kNone` of the load-paths twin | bit for bit |
 | Area damage falloff (`Load.h` `areaDamageReference`) | D3 | `GpuDestructionLoad.h`, catalog `destruction.area_damage` | bit for bit in both modes (Q8 integer kernel) |
-| Load paths + island labelling (`Load.h` `loadPathsReference`) | D3 | `GpuDestructionLoad.h`, catalog `destruction.load_paths` | bit for bit in both modes (integer BFS + atomic sums) |
+| Load paths + island labelling (`Load.h` `loadPathsReference`; D9 shared load, gravity heights) | D3, D9 | `GpuDestructionLoad.h`, catalog `destruction.load_paths` | bit for bit in both modes (integer BFS + atomic sums) |
 | Deterministic debris tick (`Debris.h` `debrisTickReference`: integrate with rotation, contacts, apply) | D4, contacts 2026-12-14 | `GpuDestructionDebris.h` (three kernels), catalog `destruction.debris` | bit for bit in both modes (int32 kinematics, Q14 quaternions, bitwise isqrt) |
 | Debris islands, spawn/expiry (`Destruction.h` `debrisStage`) | D4 | exempt: bookkeeping, part of `destruction.core` | — |
 | Adapters: PHYSIS outbox delivery, StructureDestruction/BuildingDestruction import, breakables (`Adapters.h`, `aiverselib/mechanics/BreakablesShatter.h`) | D7 | exempt: I/O and control glue, once per event / import | — |
@@ -44,6 +44,7 @@ cosmetic debris never enters the hash.
 | Box3D debris bridge, float mode (`engine/physics/DestructionDebris.h`) | D4 | exempt: I/O glue between owners; motion is Box3D's | — |
 | Runtime Voronoi split (`Split.h` `splitReference`: sample labelling + cell stats) | D5 | `GpuDestructionSplit.h`, catalog `destruction.runtime_split` | bit for bit in both modes (int32 distances, integer atomics) |
 | Split pieces from cells, inherited bonds (`Destruction.h` `runtimeSplit`) | D5 | exempt: bookkeeping, part of `destruction.core`, once per break | — |
+| Split on detach / on impact, piece bodies placed by the parent's pose, bond clean-up (`debrisStage` 1, 1b) | D9 | exempt: bookkeeping per break event; the split cells come from the twinned D5 kernel | — |
 | Shard geometry: exact convex pieces, interior faces, UV (`Shards.h`) | D6 | exempt: presentation, built once per split event, catalog `destruction.shards` | — |
 
 ## Stage log
@@ -159,3 +160,28 @@ cosmetic debris never enters the hash.
   floor after the front ground-floor columns are shot (collapse tick 104). renderbench on lavapipe: ~20 min per
   960x540 still with `--freeze-time`; the video (`--video DIR --tour tour.json --video-fps 30`) needs a GPU (Mac).
   GPU-TWIN: exempt for both tools (offline content; the replayed simulation runs the twinned kernels).
+
+- **D9 Realistic frame collapse (2026-12-15, user: "здание разваливается не по вороному, я просил сделать колонны";
+  "колонны должны держать конструкцию"; "нужна разная нагрузка для разных мест")**:
+  - Shared load (`Settings::sharedLoad`, `loadPathsReference(g, true)`, `loadShare`): a chunk's weight is split over
+    all its supports (load / k, remainder to the lowest) instead of one BFS parent; every (child, support) bond is
+    checked against its share. Gravity: with heights (quantized chunk bottoms) a neighbour above a chunk is never its
+    support (columns carry no tension), and in the tick a chunk left without support from below tears the bonds it
+    hangs on. GPU twin: new pass `AccumulateShared` plus the height test in `Bfs` (heights follow the adjacency in the
+    graph buffer, `info.y` = directed), Vulkan and GLES bit-exact on random graphs with and without heights.
+  - Debris: `DebrisSettings::splitOnDetach` (a detached chunk splits into its runtime Voronoi pieces at once) and
+    `splitOnImpact` (m/s: a one-chunk body that stops a fall this fast splits on the next tick; each piece becomes its
+    own body at the parent's pose and velocity plus seeded scatter/spin, the parent body expires). Brittle bodies,
+    pulverized chunks and split parents drop their bonds (they leaked before and filled the 16384 bond budget).
+  - Demo frame building: columns per storey (perimeter + interior), slab cells on every column line, infill only on
+    the slab below it (non-bearing), bonds sized by the shared load: column joints x2.5, slab joints 300/m² + x1.3,
+    infill 250/m² + x1.2. Loads: corner column 6.5k, edge 12k, interior 24k on the ground floor, falling with height.
+    Shots go column by column left to right; the building stands on the rest until the fourth, then the front bays
+    drop as a block and break on impact; with splitOnImpact the detached chunks fall without seeded spin/scatter so
+    the upper storeys come down as they stood and pancake (collapse tick 93, checksum 13055646878299434874, 330 ticks).
+  - Debris fixes found on the Mac video: a resting body woke up only on its own contacts, so one resting on a body
+    that split on impact hung in the air (now the bodies above a body that breaks up wake, spreading up the pile);
+    two bodies at exactly the same coordinate were both pushed up every tick and flew off (tie now broken by index,
+    CPU and GPU twin). Demo checksum 8328821942650806159 (330 ticks).
+  - Native/MCP/skill: `applySettingsJson` (Asset.h) for `Settings`/`DebrisSettings`, MCP `destruction_preview`
+    `"settings"`, skill `skills/world/aiverse-shatter/SKILL.md`.

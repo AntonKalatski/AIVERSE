@@ -931,7 +931,10 @@ void registerModelingOps(Workspace &ws) {
         "Simulate models/<name>.destruction.json headless with the game's SHATTER tick: shots [{chunk, amount} or "
         "{at:[x,y,z], radius, amount}] one per tick, then ticks (1..2000, default 60). Returns every chunk's state "
         "(standing/broken/fallen/dormant) and box, runtime split pieces, debris bodies and a state checksum. "
-        "Optional runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace} overrides the asset's.",
+        "Optional runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace} overrides the asset's. Optional settings "
+        "{loadPaths, sharedLoad (weight shared over all supports, supports only from below), debris {brittle, scatter m/s, "
+        "tumble Q8, topple Q14, splitOnDetach, splitOnImpact m/s (falls whole, breaks into Voronoi pieces on landing), "
+        "maxBodies, lifetime}}.",
         [loadDestruction](const Json &p) {
             auto asset = loadDestruction(p);
             if (p["runtimeFracture"].isObject()) {
@@ -961,7 +964,8 @@ void registerModelingOps(Workspace &ws) {
             try {
                 return destruction::previewAsset(asset, shots, static_cast<std::uint32_t>(p.getInt("ticks", 60)),
                                                  debris == "cosmetic" ? destruction::DebrisMode::Cosmetic
-                                                                      : destruction::DebrisMode::Gameplay);
+                                                                      : destruction::DebrisMode::Gameplay,
+                                                 p["settings"]);
             } catch (const std::invalid_argument &e) {
                 require(false, e.what());
             }

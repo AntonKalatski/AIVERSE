@@ -68,13 +68,16 @@ inline Json inspectAsset(const Asset& a) {
 }
 
 // Simulate `shots` then `ticks` more ticks (1..2000). Throws std::invalid_argument on bad input.
+// `settings` (optional object) goes through applySettingsJson before the asset is placed.
 inline Json previewAsset(const Asset& asset, const std::vector<PreviewShot>& shots, std::uint32_t ticks,
-                         DebrisMode debris = DebrisMode::Gameplay) {
+                         DebrisMode debris = DebrisMode::Gameplay, const Json& settings = Json()) {
     if (ticks < 1 || ticks > 2000 || shots.size() > 64) throw std::invalid_argument("ticks 1..2000, shots 0..64");
     auto sim = std::make_unique<Simulation>(SimConfig{1, 20, 0, false}, std::make_unique<preview_detail::Host>());
     sim->setup(Json::object(), Json::object());
     auto& w = sim->world();
     w.get<DebrisSettings>(root(w)).tickRate = 20;
+    std::string why;
+    if (!settings.isNull() && !applySettingsJson(w, settings, &why)) throw std::invalid_argument(why);
     std::vector<Entity> chunks;
     if (!instantiate(w, asset, {}, debris, &chunks).valid()) throw std::invalid_argument("asset does not fit the budgets");
     std::uint64_t key = 0;

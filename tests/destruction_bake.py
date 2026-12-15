@@ -88,6 +88,13 @@ def main():
         area = checked(project, "destruction_preview", {"name": "a", "ticks": 20,
                                                         "shots": [{"at": [0, 0.5, 0], "radius": 2, "amount": 1000000}]})
         assert {c["state"] for c in area["chunks"]} <= {"broken", "fallen", "standing"}
+        # World settings (SHATTER D9): shared gravity load, fall whole and break into Voronoi pieces on landing.
+        tuned = checked(project, "destruction_preview", {
+            "name": "a", "ticks": 60, "shots": [{"chunk": root_id, "amount": 1000000}],
+            "settings": {"sharedLoad": True, "debris": {"brittle": True, "splitOnImpact": 2, "tumble": 128}}})
+        assert tuned["checksum"] != first["checksum"], tuned
+        assert run(project, "destruction_preview", {"name": "a", "settings": {"debris": {"tumble": 99999}}}).get("error")
+        assert run(project, "destruction_preview", {"name": "a", "settings": {"nope": 1}}).get("error")
         assert run(project, "destruction_preview", {"name": "a", "ticks": 0}).get("error")
         assert run(project, "destruction_inspect", {"name": "missing"}).get("error")
     print("destruction_bake: PASS")

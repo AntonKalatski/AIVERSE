@@ -238,4 +238,53 @@ inline Entity instantiate(World& world, const Asset& asset, Vec3 offset, DebrisM
     return owner;
 }
 
+// World-wide SHATTER settings as JSON (MCP destruction_preview "settings", demos, tools):
+// {"loadPaths", "sharedLoad", "debris": {"brittle", "scatter" m/s, "tumble" Q8, "topple" Q14, "splitOnDetach",
+// "splitOnImpact" m/s, "maxBodies", "lifetime" ticks}}. Unknown keys are refused; values are range-checked.
+inline bool applySettingsJson(World& world, const Json& j, std::string* error = nullptr) {
+    auto fail = [&](const std::string& why) {
+        if (error) *error = why;
+        return false;
+    };
+    if (!j.isObject()) return fail("settings must be an object");
+    const Entity r = ensureRoot(world);
+    Settings s = *world.tryGetConst<Settings>(r);
+    DebrisSettings d = *world.tryGetConst<DebrisSettings>(r);
+    for (const auto& [k, v] : j.members()) {
+        if (k == "loadPaths") s.loadPaths = v.boolean(s.loadPaths);
+        else if (k == "sharedLoad") s.sharedLoad = v.boolean(s.sharedLoad);
+        else if (k != "debris") return fail("unknown settings key: " + k);
+    }
+    const Json& dj = j["debris"];
+    if (!dj.isNull()) {
+        if (!dj.isObject()) return fail("settings.debris must be an object");
+        for (const auto& [k, v] : dj.members()) {
+            const double x = v.toDouble(0);
+            if (k == "brittle") d.brittle = v.boolean(d.brittle);
+            else if (k == "splitOnDetach") d.splitOnDetach = v.boolean(d.splitOnDetach);
+            else if (k == "scatter" || k == "splitOnImpact") {
+                if (!(x >= 0 && x <= 64)) return fail(k + ": 0..64 m/s");
+                (k == "scatter" ? d.scatter : d.splitOnImpact) = Real::fromRatio(static_cast<std::int64_t>(x * 256 + .5), 256);
+            } else if (k == "tumble") {
+                if (!(x >= 0 && x <= 2048)) return fail("tumble: 0..2048 (Q8, 256 = 1x)");
+                d.tumble = static_cast<std::int32_t>(x);
+            } else if (k == "topple") {
+                if (!(x >= 0 && x <= kMaxDebrisSpin)) return fail("topple: 0.." + std::to_string(kMaxDebrisSpin) + " (Q14 rad/tick)");
+                d.topple = static_cast<std::int32_t>(x);
+            } else if (k == "maxBodies") {
+                if (!(x >= 1 && x <= double(kMaxDebrisBodies))) return fail("maxBodies: 1.." + std::to_string(kMaxDebrisBodies));
+                d.maxBodies = static_cast<std::uint32_t>(x);
+            } else if (k == "lifetime") {
+                if (!(x >= 0 && x <= 1e9)) return fail("lifetime: ticks >= 0");
+                d.lifetime = static_cast<std::uint32_t>(x);
+            } else
+                return fail("unknown settings.debris key: " + k);
+        }
+    }
+    world.get<Settings>(r) = s;
+    world.get<DebrisSettings>(r) = d;
+    world.get<Settings>(r).loadPending = true;
+    return true;
+}
+
 }  // namespace aiverse::destruction

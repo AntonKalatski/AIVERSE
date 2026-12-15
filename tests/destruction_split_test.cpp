@@ -261,6 +261,31 @@ static void assetAndPreview() {
         threw = true;
     }
     AIVERSE_TEST_CHECK(threw);
+    // World settings through JSON (MCP destruction_preview "settings"): applied, range-checked, unknown keys refused.
+    const Json settings = Json::parse(R"({"sharedLoad": true, "debris": {"brittle": true, "splitOnImpact": 3, "scatter": 0.5,
+                                          "tumble": 128, "topple": 1024, "maxBodies": 900}})");
+    const auto r3 = ds::previewAsset(a, {shot}, 30, ds::DebrisMode::Gameplay, settings);
+    AIVERSE_TEST_CHECK(r3.getStr("checksum") != r1.getStr("checksum"));
+    {
+        auto sim = std::make_unique<Simulation>(SimConfig{1, 20, 0, false}, std::make_unique<ds::preview_detail::Host>());
+        sim->setup(Json::object(), Json::object());
+        auto& w = sim->world();
+        AIVERSE_TEST_CHECK(ds::applySettingsJson(w, settings, &why));
+        const auto& d = *w.tryGetConst<ds::DebrisSettings>(ds::root(w));
+        AIVERSE_TEST_CHECK(w.tryGetConst<ds::Settings>(ds::root(w))->sharedLoad && d.brittle && d.maxBodies == 900 &&
+                           d.splitOnImpact == Real::fromInt(3) && d.scatter == Real::fromRatio(1, 2) && d.topple == 1024);
+        AIVERSE_TEST_CHECK(!ds::applySettingsJson(w, Json::parse(R"({"debris": {"tumble": 9999}})"), &why) &&
+                           why.find("tumble") != std::string::npos);
+        AIVERSE_TEST_CHECK(!ds::applySettingsJson(w, Json::parse(R"({"gravity": 1})"), &why) && why.find("gravity") != std::string::npos);
+        AIVERSE_TEST_CHECK(w.tryGetConst<ds::DebrisSettings>(ds::root(w))->tumble != 9999);  // refused: nothing changed
+    }
+    threw = false;
+    try {
+        ds::previewAsset(a, {shot}, 30, ds::DebrisMode::Gameplay, Json::parse(R"({"debris": {"splitOnImpact": -1}})"));
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    AIVERSE_TEST_CHECK(threw);
 }
 
 int main() {

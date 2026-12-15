@@ -74,6 +74,9 @@ struct Region {
     std::int64_t health = 100;
     double density = 100;  // load units per m^3 of its elements
     std::vector<Element> elements;
+    enum Kind { Any, Ground, Column, Infill, Slab };
+    int kind = Any, floor = -1;  // frame building: slab f is the floor of storey f
+    double load = 0;             // load carried in the intact building (authoring solve)
 };
 
 bool clipToBox(ds::ConvexShape& s, const V& lo, const V& hi) {
@@ -165,7 +168,8 @@ std::vector<Element> generatorElements(const Json& doc) {
     return out;
 }
 
-void finishTower(Built& b);
+Json kFrame, kDebris;  // --layout "frame" / "debris"
+void finishTower(Built& b, bool shared = false);
 Built buildBuilding() {
     Json params = Json::object();
     auto set = [&](const char* k, double v) { params.set(k, Json::number(v, 4)); };
@@ -234,7 +238,7 @@ Built buildBuilding() {
 
 // Bonds where regions share a face; strength = base per m^2 plus a safety factor on the load the bond carries in the
 // intact building (load paths solved once at authoring time, like a structural pre-check). Chunks and runtime fracture.
-void finishTower(Built& b) {
+void finishTower(Built& b, bool shared) {
     auto& R = b.regions;
     const std::size_t n = R.size();
     std::vector<std::tuple<std::size_t, std::size_t, double>> touch;
@@ -251,6 +255,14 @@ void finishTower(Built& b) {
             for (int a = 0; a < 3; ++a)
                 if (std::abs(ov[a]) >= 1e-6) ok = ok && ov[a] > .05, area *= ov[a];
             // Slabs overlap the wall ring vertically; they touch it across the inner wall face.
+            // Frame building: an infill panel is held by the slab under it, its own storey's panels and the columns
+            // beside it; it never carries the storey above (non-bearing), so the slab over it is not bonded to it.
+            if (ok && flat == 1 && (R[i].kind == Region::Infill || R[j].kind == Region::Infill)) {
+                const Region& p = R[i].kind == Region::Infill ? R[i] : R[j];
+                const Region& o = R[i].kind == Region::Infill ? R[j] : R[i];
+                if (o.kind == Region::Infill && o.floor != p.floor) ok = false;
+                if (o.kind == Region::Slab && o.floor != p.floor) ok = false;
+            }
             if (ok && flat == 1) touch.emplace_back(i, j, area);
         }
     ds::LoadGraph g;
@@ -266,18 +278,42 @@ void finishTower(Built& b) {
         if (R[i].anchored) mass[i] = 1;
         g.mass.push_back(mass[i]);
         g.anchor.push_back(R[i].anchored);
+        if (shared) {  // supports only from below, the same bottoms the engine quantizes (buildLoadInput)
+            std::int32_t bottom = 0;
+            ds::quantize(bounds(R[i].lo, R[i].hi).min.y, bottom);
+            g.height.push_back(std::uint32_t(std::int64_t(bottom) + ds::kMaxQuantized));
+        }
         std::sort(next[i].begin(), next[i].end());
         g.adjacency.insert(g.adjacency.end(), next[i].begin(), next[i].end());
         g.offsets.push_back(std::uint32_t(g.adjacency.size()));
     }
-    const auto solved = ds::loadPathsReference(g);
+    // Shared load (frame building): every support carries its share of what rests on it, so a column under the
+    // middle of the slabs is far stronger than a corner one, and the joints are sized to the weight they hold.
+    const auto solved = ds::loadPathsReference(g, shared);
     const double basePerM2 = 900, safety = 1.7;
     for (const auto& [i, j, area] : touch) {
         double load = 0;
-        if (solved.parent[i] == j) load = solved.load[i];
-        if (solved.parent[j] == i) load = solved.load[j];
-        b.asset.bonds.push_back({int(i), int(j), std::max<std::int64_t>(1, std::llround(area * basePerM2 + load * safety))});
+        if (shared) {
+            load = double(ds::loadShare(g, solved, std::uint32_t(i), std::uint32_t(j))) +
+                   double(ds::loadShare(g, solved, std::uint32_t(j), std::uint32_t(i)));
+        } else {
+            if (solved.parent[i] == j) load = solved.load[i];
+            if (solved.parent[j] == i) load = solved.load[j];
+        }
+        // Infill hangs on the frame: a light joint (mortar, ties), only what the panel itself needs.
+        const bool infill = R[i].kind == Region::Infill || R[j].kind == Region::Infill;
+        // Columns are designed with a larger reserve than the slab joints: when a column is lost, the slab over
+        // it shears off (partial collapse of that bay) before the neighbouring columns give.
+        const bool column = R[i].kind == Region::Column || R[j].kind == Region::Column;
+        const bool slabJoint = R[i].kind == Region::Slab && R[j].kind == Region::Slab;
+        // A slab joint is a short span: little reserve of its own, so a slab that lost its column cannot hang
+        // from its neighbours for long.
+        const double base = infill ? 250 : shared && slabJoint ? kFrame["slabJointPerM2"].toDouble(300) : basePerM2;
+        const double factor = infill ? 1.2 : !shared ? safety : column ? kFrame["columnSafety"].toDouble(2.5)
+                                                       : slabJoint ? kFrame["slabSafety"].toDouble(1.3) : safety;
+        b.asset.bonds.push_back({int(i), int(j), std::max<std::int64_t>(1, std::llround(area * base + load * factor))});
     }
+    for (std::size_t i = 0; i < n; ++i) R[i].load = solved.load[i];
     for (std::size_t i = 0; i < n; ++i) {
         ds::AssetChunk c;
         c.id = c.node = R[i].id;
@@ -299,48 +335,49 @@ void finishTower(Built& b) {
 
 // ---- a frame building (--layout "frame"): reinforced-concrete columns per floor carry the slabs; the walls are
 // non-bearing infill between the columns; the front of the ground floor can be open (columns only).
-Json kFrame, kDebris;
 Built buildFrameBuilding() {
     Built b;
     auto& R = b.regions;
     const double hw = kWidth / 2, hd = kDepth / 2, x0 = kCentreX - hw, x1 = kCentreX + hw, z0 = kCentreZ - hd, z1 = kCentreZ + hd;
     const double top = floorBase(kFloors), m = .4;  // margin outside the walls
     const bool openGround = kFrame["openGround"].boolean();
-    auto add = [&](std::string id, V lo, V hi, bool anchored, std::int64_t health, double density) {
-        Region r{std::move(id), lo, hi, anchored, health, density, {}};
+    auto add = [&](std::string id, V lo, V hi, std::int64_t health, double density, int kind, int floor) {
+        Region r{std::move(id), lo, hi, false, health, density, {}};
+        r.kind = kind, r.floor = floor;
         r.elements.push_back({ds::boxShape(lo, hi), pack(kConcrete), pack(kConcrete)});
         R.push_back(std::move(r));
     };
-    add("plinth", {x0 - m, 0, z0 - m}, {x1 + m, kPlinth, z1 + 1.2}, true, 100000000, 100);
+    add("plinth", {x0 - m, 0, z0 - m}, {x1 + m, kPlinth, z1 + 1.2}, 100000000, 100, Region::Ground, -1);
+    R.back().anchored = true;
     struct Rect { double lo[2], hi[2]; bool perimeter; };
     std::vector<Rect> cols;
     for (const auto& c : kFrame["columns"].items())
         cols.push_back({{c[0].toDouble(), c[1].toDouble()}, {c[2].toDouble(), c[3].toDouble()}, c[4].boolean()});
-    // Bands of the wall ring: front/back span the width (corners included), sides fit between them. Along a band the
-    // perimeter columns cut it into infill panels.
+    // Each storey between two slabs: columns (they carry the slabs) and infill panels in the wall ring between the
+    // perimeter columns (they only stand on the slab below and lean on the columns: non-bearing).
     struct Band { int axis; double a0, a1, d0, d1; const char* name; };  // axis: run along X (0) or Z (2)
     const Band bands[4] = {{0, x0 - m, x1 + m, z1 - kWall, z1 + m, "front"}, {0, x0 - m, x1 + m, z0 - m, z0 + kWall, "back"},
                            {2, z0 + kWall, z1 - kWall, x1 - kWall, x1 + m, "right"}, {2, z0 + kWall, z1 - kWall, x0 - m, x0 + kWall, "left"}};
     for (int f = 0; f < kFloors; ++f) {
-        const double fb = floorBase(f), ft = f + 1 == kFloors ? top + .8 : floorBase(f + 1);
+        const double fb = f == 0 ? kPlinth : floorBase(f) + .2, ft = floorBase(f + 1) - .2;
+        for (std::size_t i = 0; i < cols.size(); ++i) {
+            const auto& c = cols[i];
+            add("col" + std::to_string(i) + ".f" + std::to_string(f), {c.lo[0], fb, c.lo[1]}, {c.hi[0], ft, c.hi[1]}, 420, 240,
+                Region::Column, f);
+        }
+        if (f == 0 && openGround) {}  // the front of the ground floor stands on its columns only
         for (const auto& bd : bands) {
+            if (f == 0 && openGround && std::string(bd.name) == "front") continue;
             const int run = bd.axis == 0 ? 0 : 1, across = 1 - run;  // index into Rect lo/hi (x, z)
             std::vector<std::pair<double, double>> cuts;
-            for (std::size_t i = 0; i < cols.size(); ++i) {
-                const auto& c = cols[i];
+            for (const auto& c : cols) {
                 if (!c.perimeter || c.hi[across] <= bd.d0 + 1e-6 || c.lo[across] >= bd.d1 - 1e-6) continue;
                 if (c.hi[run] <= bd.a0 + 1e-6 || c.lo[run] >= bd.a1 - 1e-6) continue;
-                const double a = std::max(bd.a0, c.lo[run]), e = std::min(bd.a1, c.hi[run]);
-                cuts.emplace_back(a, e);
-                V lo{0, fb, 0}, hi{0, ft, 0};
-                lo[std::size_t(bd.axis)] = a, hi[std::size_t(bd.axis)] = e;
-                lo[std::size_t(2 - bd.axis)] = bd.d0, hi[std::size_t(2 - bd.axis)] = bd.d1;
-                add("col" + std::to_string(i) + ".f" + std::to_string(f), lo, hi, false, 420, 240);
+                cuts.emplace_back(std::max(bd.a0, c.lo[run]), std::min(bd.a1, c.hi[run]));
             }
             std::sort(cuts.begin(), cuts.end());
-            if (f == 0 && openGround && std::string(bd.name) == "front") continue;
-            double at = bd.a0;
             cuts.emplace_back(bd.a1, bd.a1);
+            double at = bd.a0;
             int k = 0;
             for (const auto& [a, e] : cuts) {
                 if (a - at > .05) {
@@ -350,33 +387,30 @@ Built buildFrameBuilding() {
                             V lo{0, fb + (ft - fb) * row / kRows, 0}, hi{0, fb + (ft - fb) * (row + 1) / kRows, 0};
                             lo[std::size_t(bd.axis)] = at + (a - at) * p / pieces, hi[std::size_t(bd.axis)] = at + (a - at) * (p + 1) / pieces;
                             lo[std::size_t(2 - bd.axis)] = bd.d0, hi[std::size_t(2 - bd.axis)] = bd.d1;
-                            add("f" + std::to_string(f) + "r" + std::to_string(row) + "." + bd.name + std::to_string(k++), lo, hi, false, 90, 55);
+                            add("f" + std::to_string(f) + "r" + std::to_string(row) + "." + bd.name + std::to_string(k++), lo, hi, 90, 55,
+                                Region::Infill, f);
                         }
                 }
                 at = std::max(at, e);
             }
         }
-        // Interior columns between the slabs.
-        for (std::size_t i = 0; i < cols.size(); ++i) {
-            const auto& c = cols[i];
-            if (c.perimeter) continue;
-            add("col" + std::to_string(i) + ".f" + std::to_string(f), {c.lo[0], f == 0 ? kPlinth : fb + .2, c.lo[1]},
-                {c.hi[0], floorBase(f + 1) - .2, c.hi[1]}, false, 420, 240);
-        }
     }
-    // Slabs: cells between the slab lines (interior column centre lines), inside the wall ring.
-    std::vector<double> sx{x0 + kWall}, sz{z0 + kWall};
+    // Slabs with their edge beams: cells between the slab lines over the whole footprint, the wall ring included.
+    std::vector<double> sx{x0 - m}, sz{z0 - m};
     for (const auto& v : kFrame["slabX"].items()) sx.push_back(v.toDouble());
     for (const auto& v : kFrame["slabZ"].items()) sz.push_back(v.toDouble());
-    sx.push_back(x1 - kWall), sz.push_back(z1 - kWall);
+    sx.push_back(x1 + m), sz.push_back(z1 + m);
     for (int f = 1; f <= kFloors; ++f) {
         const double y = floorBase(f), y0 = y - .2, y1 = f == kFloors ? y + .3 : y + .2;
         for (std::size_t i = 0; i + 1 < sx.size(); ++i)
             for (std::size_t j = 0; j + 1 < sz.size(); ++j)
-                add("slab" + std::to_string(f) + "." + std::to_string(i) + "." + std::to_string(j), {sx[i], y0, sz[j]}, {sx[i + 1], y1, sz[j + 1]},
-                    false, 300, 140);
+                add("slab" + std::to_string(f) + "." + std::to_string(i) + "." + std::to_string(j), {sx[i], y0, sz[j]},
+                    {sx[i + 1], y1, sz[j + 1]}, 300, 140, Region::Slab, f);
     }
-    finishTower(b);
+    finishTower(b, true);
+    // Collapsing chunks break into Voronoi pieces (splitOnDetach): fewer sites per chunk keep the whole building
+    // inside the chunk budget.
+    if (b.asset.runtime) b.asset.runtime->pieces = std::uint32_t(kFrame["pieces"].toDouble(5));
     return b;
 }
 
@@ -749,6 +783,7 @@ int main(int argc, char** argv) {
     auto sim = std::make_unique<Simulation>(SimConfig{1, 30, 0, false}, std::make_unique<Host>());
     sim->setup(Json::object(), Json::object());
     auto& w = sim->world();
+    if (kFrame.isObject()) w.get<ds::Settings>(ds::root(w)).sharedLoad = true;  // same rule finishTower sized the bonds with
     {
         auto& d = w.get<ds::DebrisSettings>(ds::root(w));
         d.tickRate = 30;
@@ -759,11 +794,14 @@ int main(int argc, char** argv) {
         d.scatter = Real::fromInt(3);
         d.tumble = 768;
         d.topple = 1024;
-        if (kDebris.isObject()) {  // --layout "debris": {"scatter": m/s, "tumble": Q8, "topple": Q14, "brittle": bool}
-            if (kDebris.has("scatter")) d.scatter = Real::fromRatio(std::llround(kDebris["scatter"].toDouble() * 256), 256);
-            if (kDebris.has("tumble")) d.tumble = std::int32_t(kDebris["tumble"].toDouble());
-            if (kDebris.has("topple")) d.topple = std::int32_t(kDebris["topple"].toDouble());
-            if (kDebris.has("brittle")) d.brittle = kDebris["brittle"].boolean(true);
+        if (kDebris.isObject()) {  // --layout "debris": the engine's settings JSON (applySettingsJson)
+            Json settings = Json::object();
+            settings.set("debris", kDebris);
+            std::string why;
+            if (!ds::applySettingsJson(w, settings, &why)) {
+                std::fprintf(stderr, "layout debris: %s\n", why.c_str());
+                return 2;
+            }
         }
     }
     Scene scene;
@@ -797,9 +835,11 @@ int main(int argc, char** argv) {
         std::vector<float> xs;
         for (const auto& c : kFrame["columns"].items())
             if (c[4].boolean() && c[3].toDouble() > front - .5) xs.push_back(float((c[0].toDouble() + c[2].toDouble()) / 2));
-        std::sort(xs.begin(), xs.end(), [&](float a, float b) { return std::abs(a - cx) < std::abs(b - cx); });
-        for (int round = 0; round < 4; ++round)
-            for (float x : xs) targets.push_back({x, 1.2f + float(round % 3) * .6f, fz});
+        // Left to right, a burst at each column until it is cut through: the bays give one after another.
+        std::sort(xs.begin(), xs.end());
+        const int burst = int(kFrame["burst"].toDouble(4));
+        for (float x : xs)
+            for (int k = 0; k < burst; ++k) targets.push_back({x, .8f + float((k * 5) % 4) * .35f, fz});
     } else
     for (int round = 0; round < 6; ++round)
         for (float x : {.8f, 1.9f, -.6f, -1.9f, 3.6f, 5.0f})
@@ -985,6 +1025,7 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < scene.regions.size(); ++i) {
             const auto& r = scene.regions[i];
             ex << (i ? ",\n" : "") << "{\"id\":\"" << r.id << "\",\"car\":" << (i >= tower.regions.size() ? "true" : "false")
+           << ",\"kind\":" << r.kind << ",\"load\":" << num(r.load)
                << ",\"lo\":[" << num(r.lo[0]) << "," << num(r.lo[1]) << "," << num(r.lo[2]) << "],\"hi\":[" << num(r.hi[0]) << ","
                << num(r.hi[1]) << "," << num(r.hi[2]) << "]}";
         }

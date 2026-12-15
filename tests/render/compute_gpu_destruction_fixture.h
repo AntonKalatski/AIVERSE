@@ -94,14 +94,17 @@ inline destruction::LoadGraph destructionGraph(std::uint32_t n, std::uint32_t de
     }
     return g;
 }
-inline void runDestructionLoad(gfx::Device& d, destruction::GpuDestructionLoad& k, const destruction::LoadGraph& g, bool exactDepth) {
+inline void runDestructionLoad(gfx::Device& d, destruction::GpuDestructionLoad& k, const destruction::LoadGraph& g, bool exactDepth,
+                               bool shared = false) {
     using namespace destruction;
     destructionRequire(validLoadGraph(g), "valid test graph", d);
-    const auto expected = loadPathsReference(g);
+    const auto expected = loadPathsReference(g, shared);
     const std::uint32_t n = g.size();
     std::vector<std::uint32_t> massAnchor(n), graph(g.offsets);
     for (std::uint32_t i = 0; i < n; ++i) massAnchor[i] = g.mass[i] | (g.anchor[i] << 31);
     graph.insert(graph.end(), g.adjacency.begin(), g.adjacency.end());
+    graph.insert(graph.end(), g.height.begin(), g.height.end());
+    const bool directed = !g.height.empty();
     const std::uint32_t zero = 0;
     d.beginFrame(8, 8);
     GpuLoadBuffers b{destructionBuffer(d, std::size_t(n) * 4, massAnchor.data()), destructionBuffer(d, graph.size() * 4, graph.data()),
@@ -109,7 +112,7 @@ inline void runDestructionLoad(gfx::Device& d, destruction::GpuDestructionLoad& 
                      destructionBuffer(d, std::size_t(n) * 4), destructionBuffer(d, 4, &zero)};
     const std::uint32_t depth = exactDepth ? expected.depth : n;  // any upper bound gives the same result
     destructionRequire(!k.loadPaths(d, b, n, std::uint32_t(g.adjacency.size()), n + 1), "reject depth above count", d);
-    destructionRequire(k.loadPaths(d, b, n, std::uint32_t(g.adjacency.size()), depth), "encode load paths", d);
+    destructionRequire(k.loadPaths(d, b, n, std::uint32_t(g.adjacency.size()), depth, shared, directed), "encode load paths", d);
     d.endFrame();
     destructionRequire(d.waitForSubmittedGpuWork() && d.gpuHealthy(), "GPU completion", d);
     std::vector<std::uint32_t> level(n), parent(n), load(n), counter(1);
@@ -279,6 +282,18 @@ inline void runDestruction(gfx::Device& d) {
     runDestructionLoad(d, k, destructionGraph(1000, 3, 4, 5), true);
     runDestructionLoad(d, k, destructionGraph(4096, 3, 16, 9), true);
     runDestructionLoad(d, k, destructionGraph(500, 1, 0, 13), true);  // anchors only from the random 1/97 draw
+    runDestructionLoad(d, k, destructionGraph(64, 2, 1, 3), false, true);  // shared load: every support takes its share
+    runDestructionLoad(d, k, destructionGraph(1000, 3, 4, 5), true, true);
+    runDestructionLoad(d, k, destructionGraph(4096, 3, 16, 9), true, true);
+    for (const auto [n, seed] : {std::pair{64u, 21u}, std::pair{1000u, 23u}, std::pair{4096u, 29u}}) {
+        auto g = destructionGraph(n, 3, 4, seed);
+        std::uint32_t s = seed;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            s = s * 1664525u + 1013904223u;
+            g.height.push_back((1u << 30) + (s >> 24) % 9u * 256u);  // nine storeys: ties within a storey
+        }
+        runDestructionLoad(d, k, g, true, true);
+    }
     k.shutdown(d);
     destruction::GpuDestructionDebris debris;
     if (!destruction::GpuDestructionDebris::supported(d)) {

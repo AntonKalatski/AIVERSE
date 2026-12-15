@@ -142,13 +142,16 @@
       ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "skills/world/aiverse-shatter/SKILL.md (API, realistic buildings: shared load, columns, splitOnImpact; MCP workflow), indexed in skills/catalog.json; catalog check passes.",
+      "evidence": [
+        "skills/world/aiverse-shatter/SKILL.md",
+        "skills/catalog.json"
+      ]
     },
     "mcp": {
       "status": "not_run",
-      "note": "destruction_bake, destruction_inspect, destruction_preview registered in ModelingOps (shared by MCP, CLI, Studio) and exercised through the CLI (tests/destruction_bake.py); built aiversemcp registry audit not run.",
+      "note": "destruction_bake, destruction_inspect, destruction_preview registered in ModelingOps (shared by MCP, CLI, Studio) and exercised through the CLI (tests/destruction_bake.py); built aiversemcp registry audit not run. D9: destruction_preview takes \"settings\" (applySettingsJson: sharedLoad, debris brittle/scatter/tumble/topple/splitOnDetach/splitOnImpact/maxBodies/lifetime), covered by tests/destruction_bake.py and destruction_split_test.",
       "evidence": [
         "apps/editor/core/ModelingOps.cpp",
         "tests/destruction_bake.py"
@@ -240,7 +243,9 @@
     }
   },
   "integrations": {
-    "skills": [],
+    "skills": [
+      "aiverse-shatter"
+    ],
     "mcp_tools": [
       "destruction_bake",
       "destruction_inspect",

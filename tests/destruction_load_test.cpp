@@ -66,6 +66,36 @@ static void kernels() {
     d.adjacency = {1, 2, 0, 3, 0, 3, 1, 2};
     r = ds::loadPathsReference(d);
     AIVERSE_TEST_CHECK(r.parent[3] == 1 && r.load[1] == 6 && r.load[2] == 1 && r.load[0] == 8);
+    // Shared load on the diamond: chunk 3 (mass 5) rests on 1 and 2 -> 3 to the lower support (remainder), 2 to the other.
+    r = ds::loadPathsReference(d, true);
+    AIVERSE_TEST_CHECK(r.parent[3] == 1 && r.load[1] == 4 && r.load[2] == 3 && r.load[0] == 8);
+    AIVERSE_TEST_CHECK(ds::loadShare(d, r, 3, 1) == 3 && ds::loadShare(d, r, 3, 2) == 2 && ds::loadShare(d, r, 3, 0) == 0);
+    // A slab (mass 400) on four columns (mass 10, each on its own anchored footing): a quarter on each column.
+    ds::LoadGraph slab;
+    slab.mass = {1, 1, 1, 1, 10, 10, 10, 10, 400};
+    slab.anchor = {1, 1, 1, 1, 0, 0, 0, 0, 0};
+    slab.offsets = {0, 1, 2, 3, 4, 6, 8, 10, 12, 16};
+    slab.adjacency = {4, 5, 6, 7, 0, 8, 1, 8, 2, 8, 3, 8, 4, 5, 6, 7};
+    AIVERSE_TEST_CHECK(ds::validLoadGraph(slab));
+    r = ds::loadPathsReference(slab, true);
+    for (std::uint32_t c = 4; c < 8; ++c) AIVERSE_TEST_CHECK(r.load[c] == 110 && ds::loadShare(slab, r, 8, c) == 100);
+    const auto tree = ds::loadPathsReference(slab);
+    AIVERSE_TEST_CHECK(tree.load[4] == 410 && tree.load[5] == 10);  // the tree sends the whole slab down one column
+    // Gravity: a slab between a column below (footing 0) and a column above it. The upper column stands on the
+    // slab; the slab never hangs from it, so with the lower column gone the slab has no support at all.
+    ds::LoadGraph gv;
+    gv.mass = {1, 10, 100, 10};  // footing, column, slab, upper column
+    gv.anchor = {1, 0, 0, 0};
+    gv.offsets = {0, 1, 3, 5, 6};
+    gv.adjacency = {1, 0, 2, 1, 3, 2};
+    gv.height = {0, 1, 5, 6};
+    AIVERSE_TEST_CHECK(ds::validLoadGraph(gv));
+    r = ds::loadPathsReference(gv, true);
+    AIVERSE_TEST_CHECK(r.load[1] == 120 && r.load[2] == 110 && r.level[3] == 3);
+    gv.height = {0, 7, 5, 6};  // the "column" now sits above the slab: the slab cannot rest on it
+    r = ds::loadPathsReference(gv, true);
+    AIVERSE_TEST_CHECK(r.level[1] == 1 && r.level[2] == ds::kNone && r.level[3] == ds::kNone);
+    AIVERSE_TEST_CHECK(ds::loadShare(gv, r, 2, 1) == 0);
     // Unsupported island keeps kNone and its own mass.
     ds::LoadGraph u;
     u.mass = {3, 4};
@@ -128,6 +158,21 @@ static void ticks() {
     off->world().get<ds::Settings>(ds::root(off->world())).loadPaths = false;
     off->step();
     AIVERSE_TEST_CHECK(!off->world().tryGetConst<fr::Member>(static_cast<TowerHost&>(off->module()).mid)->detached);
+
+    // Gravity (sharedLoad): the same tower hung from its top. The tree model lets the anchored top carry the two
+    // chunks under it (20 < 25); with supports only from below they hang on nothing and their bonds tear.
+    for (const bool shared : {false, true}) {
+        auto hung = tower(25);
+        auto& hh = static_cast<TowerHost&>(hung->module());
+        auto& hw = hung->world();
+        hw.get<fr::Member>(hh.base).anchored = false;
+        hw.get<ds::Chunk>(hh.base).anchored = false;
+        hw.get<fr::Member>(hh.top).anchored = true;
+        hw.get<ds::Chunk>(hh.top).anchored = true;
+        hw.get<ds::Settings>(ds::root(hw)).sharedLoad = shared;
+        hung->step();
+        AIVERSE_TEST_CHECK(hw.tryGetConst<fr::Member>(hh.mid)->detached == shared && !hw.tryGetConst<fr::Member>(hh.top)->detached);
+    }
 
     // Area damage: an explosion at the top breaks it, the far anchor is untouched; keys shared with direct damage.
     AIVERSE_TEST_CHECK(ds::applyAreaDamage(sw, {5, {Real::fromRatio(1, 2), Real::fromInt(3), Real::fromRatio(1, 2)}, Real::fromInt(2), 110}));

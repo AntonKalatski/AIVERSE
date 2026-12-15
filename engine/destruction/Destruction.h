@@ -97,6 +97,7 @@ struct Settings {
     std::uint32_t maxChunks = static_cast<std::uint32_t>(fracture::kMaxMembers);
     bool loadPaths = true;    // D3: bonds break when the weight they carry exceeds their remaining strength
     bool loadPending = true;  // structure changed: solve load paths on the next tick
+    bool sharedLoad = false;  // weight split over all supports, supports only from below (Load.h), not one parent
 };
 struct Root {};  // marks the singleton entity
 
@@ -124,7 +125,7 @@ inline void io(Archive& a, DamageInbox& v) {
 }
 inline void io(Archive& a, DirtyRegion& v) { a(v.tick, v.any, v.box.min, v.box.max); }
 inline void io(Archive& a, Settings& v) {
-    a(v.maxChunks, v.loadPaths, v.loadPending);
+    a(v.maxChunks, v.loadPaths, v.loadPending, v.sharedLoad);
     if (!a.writing() && (v.maxChunks == 0 || v.maxChunks > fracture::kMaxMembers)) a.fail();
 }
 inline void io(Archive&, Root&) {}
@@ -178,6 +179,9 @@ struct DebrisSettings {
     Real scatter{};                          // m/s: random horizontal speed at spawn, seeded by the body key (0 = none)
     std::int32_t tumble = 256;               // Q8 scale of the seeded spawn spin (256 = 1x, up to 8x)
     std::int32_t topple = 0;                 // Q14 rad per tick: supported bodies turn to lie on their broadest face (0 = off)
+    bool splitOnDetach = false;              // a chunk that loses support breaks into its runtime Voronoi pieces first
+    Real splitOnImpact{};                    // m/s: a falling one-chunk body that lands this fast breaks into its Voronoi pieces (0 = off);
+                                             // detached chunks then fall without seeded spin/scatter, the pieces get them
 };
 struct DebrisBody {
     Entity owner = kNullEntity;              // the destructible
@@ -189,6 +193,7 @@ struct DebrisBody {
     std::array<std::int32_t, 4> rotation{0, 0, 0, 16384};  // Q14 quaternion x,y,z,w (both modes)
     bool external = false;
     std::array<std::int32_t, 4> spin{};      // Q14 rad per tick (deterministic integrator; seeded at spawn)
+    bool impact = false;                     // landed hard last tick: breaks into its pieces (splitOnImpact)
 };
 struct DebrisPiece {
     Entity body = kNullEntity;
@@ -196,7 +201,7 @@ struct DebrisPiece {
 };
 
 inline void io(Archive& a, DebrisSettings& v) {
-    a(v.gravity, v.groundY, v.bounce, v.friction, v.restSpeed, v.lifetime, v.maxBodies, v.tickRate, v.external, v.dropped, v.brittle, v.scatter, v.tumble, v.topple);
+    a(v.gravity, v.groundY, v.bounce, v.friction, v.restSpeed, v.lifetime, v.maxBodies, v.tickRate, v.external, v.dropped, v.brittle, v.scatter, v.tumble, v.topple, v.splitOnDetach, v.splitOnImpact);
     if (!a.writing() && (v.bounce < 0 || v.bounce > 255 || v.friction < 0 || v.friction > 256 || v.maxBodies == 0 ||
                          v.maxBodies > kMaxDebrisBodies || v.tickRate < 10 || v.tickRate > 240 || v.scatter < Real{} ||
                          v.scatter > Real::fromInt(64) || v.tumble < 0 || v.tumble > 2048 || v.topple < 0 ||
@@ -204,7 +209,7 @@ inline void io(Archive& a, DebrisSettings& v) {
         a.fail();
 }
 inline void io(Archive& a, DebrisBody& v) {
-    a(v.owner, v.key, v.spawnTick, v.mass, v.external);
+    a(v.owner, v.key, v.spawnTick, v.mass, v.external, v.impact);
     for (auto& x : v.origin) a(x);
     for (auto* q : {&v.state.pos, &v.state.sub, &v.state.vel, &v.state.half, &v.rotation, &v.spin})
         for (auto& x : *q) a(x);
@@ -504,6 +509,12 @@ inline std::vector<Entity> runtimeSplit(World& world, Entity e, std::uint64_t ke
             if (boxGap(boxes[i], ob) < boxGap(boxes[best], ob)) best = i;
         world.add<fracture::Bond>(world.create(), fracture::Bond{pieces[best], o, std::max<std::int64_t>(1, strength), 0, true});
     }
+    // The parent's own bonds were handed to its pieces above: drop them, a broken chunk holds nothing.
+    std::vector<Entity> old;
+    read.eachExistingConst<fracture::Bond>([&](Entity b, const fracture::Bond& bond) {
+        if (read.alive(b) && (bond.first == e || bond.second == e)) old.push_back(b);
+    });
+    for (const Entity b : old) world.destroy(b);
     world.add<SplitRecord>(e, SplitRecord{key, g, sc, focus, focusRadius});
     world.get<Settings>(r).loadPending = true;
     return pieces;
@@ -614,9 +625,17 @@ inline void applyStage(World& world, std::uint32_t tick) {
                         break;
                     }
                 }
-            for (const Entity p : runtimeSplit(world, e, read.tryGetConst<Breakage>(e)->eventKey, impact ? &*impact : nullptr)) {
+            const auto pieces = runtimeSplit(world, e, read.tryGetConst<Breakage>(e)->eventKey, impact ? &*impact : nullptr);
+            for (const Entity p : pieces) {
                 grow(world.get<DirtyRegion>(r), read.tryGetConst<Chunk>(p)->box);
                 activated.push_back(p);
+            }
+            if (pieces.empty()) {  // pulverized (too small to split again): its bonds hold nothing any more
+                std::vector<Entity> old;
+                read.eachExistingConst<fracture::Bond>([&](Entity b, const fracture::Bond& bond) {
+                    if (read.alive(b) && (bond.first == e || bond.second == e)) old.push_back(b);
+                });
+                for (const Entity b : old) world.destroy(b);
             }
             continue;
         }
@@ -649,7 +668,7 @@ struct LoadInput {
     std::vector<Entity> chunks;
     LoadGraph graph;
 };
-inline bool buildLoadInput(const World& world, LoadInput& out) {
+inline bool buildLoadInput(const World& world, LoadInput& out, bool gravity = false) {
     LoadInput in;
     world.eachExistingConst<Chunk>([&](Entity e, const Chunk& c) {
         const auto* m = world.alive(e) ? world.tryGetConst<fracture::Member>(e) : nullptr;
@@ -673,6 +692,11 @@ inline bool buildLoadInput(const World& world, LoadInput& out) {
         const auto* c = world.tryGetConst<Chunk>(in.chunks[i]);
         in.graph.mass.push_back(std::min(c->mass, kMaxChunkMass));
         in.graph.anchor.push_back(world.tryGetConst<fracture::Member>(in.chunks[i])->anchored ? 1u : 0u);
+        if (gravity) {  // shared load: supports only from below, by the bottom of each chunk (Load.h)
+            std::int32_t bottom = 0;
+            if (!quantize(c->box.min.y, bottom)) return false;
+            in.graph.height.push_back(static_cast<std::uint32_t>(static_cast<std::int64_t>(bottom) + kMaxQuantized));
+        }
         auto& v = next[i];
         std::sort(v.begin(), v.end());
         v.erase(std::unique(v.begin(), v.end()), v.end());
@@ -694,25 +718,45 @@ inline void loadStage(World& world, std::uint32_t tick) {
     if (!settings->loadPaths || (!settings->loadPending && !read.tryGetConst<DirtyRegion>(r)->any)) return;
     world.get<Settings>(r).loadPending = false;
     LoadInput in;
-    if (!buildLoadInput(read, in)) return;
-    const auto solved = loadPathsReference(in.graph);
-    std::map<std::pair<std::uint64_t, std::uint64_t>, Entity> carrier;  // (child, parent) -> bond
-    for (std::uint32_t i = 0; i < in.graph.size(); ++i)
-        if (solved.parent[i] != kNone) carrier[{in.chunks[i].packed(), in.chunks[solved.parent[i]].packed()}] = kNullEntity;
-    if (carrier.empty()) return;
-    read.eachExistingConst<fracture::Bond>([&](Entity e, const fracture::Bond& b) {
-        if (!read.alive(e) || !fracture::validBond(b)) return;
-        for (const auto& key : {std::pair{b.first.packed(), b.second.packed()}, std::pair{b.second.packed(), b.first.packed()}}) {
-            auto it = carrier.find(key);
-            if (it != carrier.end() && (!it->second.valid() || e.packed() < it->second.packed())) it->second = e;
-        }
-    });
-    std::vector<Entity> sever;
+    const bool shared = settings->sharedLoad;
+    if (!buildLoadInput(read, in, shared)) return;
+    const auto solved = loadPathsReference(in.graph, shared);
+    // (child, support) -> carrying bond, with the load it carries. Tree mode: the parent takes the whole load of
+    // the child; shared mode: every support takes its share (loadShare).
+    std::map<std::pair<std::uint64_t, std::uint64_t>, std::pair<Entity, std::uint32_t>> carrier;
     for (std::uint32_t i = 0; i < in.graph.size(); ++i) {
         if (solved.parent[i] == kNone) continue;
-        const Entity bond = carrier[{in.chunks[i].packed(), in.chunks[solved.parent[i]].packed()}];
-        const auto* b = read.tryGetConst<fracture::Bond>(bond);
-        if (b && static_cast<std::int64_t>(solved.load[i]) > b->strength - b->damage) sever.push_back(bond);
+        if (!shared) {
+            carrier[{in.chunks[i].packed(), in.chunks[solved.parent[i]].packed()}] = {kNullEntity, solved.load[i]};
+            continue;
+        }
+        for (std::uint32_t k = in.graph.offsets[i]; k < in.graph.offsets[i + 1]; ++k) {
+            const std::uint32_t j = in.graph.adjacency[k];
+            const std::uint32_t share = loadShare(in.graph, solved, i, j);
+            if (solved.level[j] + 1 == solved.level[i] && canSupport(in.graph, j, i)) carrier[{in.chunks[i].packed(), in.chunks[j].packed()}] = {kNullEntity, share};
+        }
+    }
+    // Gravity: a chunk with no support from below that still hangs on bonds to supported chunks (a slab from the
+    // column above it, a floor cantilevered from its neighbour) tears them: columns and joints carry no tension.
+    std::vector<Entity> sever;
+    std::map<std::uint64_t, std::uint32_t> at;
+    if (shared)
+        for (std::uint32_t i = 0; i < in.graph.size(); ++i) at.emplace(in.chunks[i].packed(), i);
+    read.eachExistingConst<fracture::Bond>([&](Entity e, const fracture::Bond& b) {
+        if (!read.alive(e) || !fracture::validBond(b)) return;
+        if (shared) {
+            const auto x = at.find(b.first.packed()), y = at.find(b.second.packed());
+            if (x != at.end() && y != at.end() && (solved.level[x->second] == kNone) != (solved.level[y->second] == kNone))
+                sever.push_back(e);
+        }
+        for (const auto& key : {std::pair{b.first.packed(), b.second.packed()}, std::pair{b.second.packed(), b.first.packed()}}) {
+            auto it = carrier.find(key);
+            if (it != carrier.end() && (!it->second.first.valid() || e.packed() < it->second.first.packed())) it->second.first = e;
+        }
+    });
+    for (const auto& [key, c] : carrier) {
+        const auto* b = read.tryGetConst<fracture::Bond>(c.first);
+        if (b && static_cast<std::int64_t>(c.second) > b->strength - b->damage) sever.push_back(c.first);
     }
     std::sort(sever.begin(), sever.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
     sever.erase(std::unique(sever.begin(), sever.end()), sever.end());
@@ -877,6 +921,32 @@ inline void debrisStage(World& world, std::uint32_t tick) {
     });
     if (!fresh.empty()) {
         std::sort(fresh.begin(), fresh.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+        // splitOnDetach: a falling chunk does not fall whole. It breaks into its runtime Voronoi pieces (D5, the same
+        // split as a blast, sites from its break key), which take its place as detached chunks this tick.
+        if (settings.splitOnDetach) {
+            std::vector<Entity> expanded;
+            for (const Entity e : fresh) {
+                const std::uint64_t key = breakEventKey(e, tick);
+                const auto pieces = runtimeSplit(world, e, key);
+                if (pieces.empty()) {
+                    expanded.push_back(e);
+                    continue;
+                }
+                world.get<fracture::Member>(e).broken = true;
+                auto& out = world.get<Breakage>(e);
+                if (out.delivery == Delivery::Empty) out = Breakage{key, tick, Delivery::Pending};
+                for (const Entity p : pieces) {
+                    world.get<fracture::Member>(p).detached = true;
+                    auto& c = world.get<fracture::Collapse>(p);
+                    c.eventKey = fracture::collapseEventKey(p, tick);
+                    c.detachedTick = tick;
+                    c.delivery = fracture::Delivery::Pending;
+                    expanded.push_back(p);
+                }
+            }
+            fresh = std::move(expanded);
+            std::sort(fresh.begin(), fresh.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+        }
         std::map<std::uint64_t, std::size_t> index;
         for (std::size_t i = 0; i < fresh.size(); ++i) index.emplace(fresh[i].packed(), i);
         std::vector<std::size_t> up(fresh.size());
@@ -929,13 +999,144 @@ inline void debrisStage(World& world, std::uint32_t tick) {
             b.origin = {st.pos[0], st.pos[1], st.pos[2]};
             b.state = st;
             b.external = settings.external && externalDebrisAllowed();
-            if (!b.external) {
+            // With splitOnImpact the structure falls as it stood (no seeded spin or scatter) and the pieces it
+            // breaks into on impact take them.
+            if (!b.external && settings.splitOnImpact <= Real{}) {
                 b.spin = debrisSpawnSpin(b.key, st.half, settings.tumble);
                 b.state.vel = debrisSpawnScatter(b.key, settings);
             }
             world.add<DebrisBody>(body, b);
             for (const Entity e : chunks) world.add<DebrisPiece>(e, DebrisPiece{body, false});
             ++bodies;
+        }
+        // Brittle: every body is one loose chunk, so its bonds hold nothing any more (they are not needed for the
+        // islands either); dropping them keeps the bond budget for the structure that still stands.
+        if (settings.brittle) {
+            std::vector<Entity> loose;
+            read.eachExistingConst<fracture::Bond>([&](Entity b, const fracture::Bond& bond) {
+                if (!read.alive(b)) return;
+                const bool x = index.count(bond.first.packed()) && read.has<DebrisPiece>(bond.first);
+                const bool y = index.count(bond.second.packed()) && read.has<DebrisPiece>(bond.second);
+                if (x || y) loose.push_back(b);
+            });
+            for (const Entity b : loose) world.destroy(b);
+        }
+    }
+
+    // 1b. splitOnImpact: a one-chunk body that landed hard on the previous tick breaks into its runtime Voronoi
+    // pieces (D5 split, sites from its break key). Each piece becomes its own body where the piece is now: the
+    // parent's motion and rotation, the parent's velocity plus a seeded scatter and spin. The parent body expires.
+    if (settings.splitOnImpact > Real{}) {
+        std::vector<Entity> hit;
+        read.eachExistingConst<DebrisBody>([&](Entity e, const DebrisBody& b) {
+            if (read.alive(e) && b.impact && !b.external && !(b.state.pos[3] & kDebrisExpired)) hit.push_back(e);
+        });
+        std::sort(hit.begin(), hit.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+        std::map<std::uint64_t, std::vector<Entity>> members;  // body -> chunks
+        if (!hit.empty())
+            read.eachExistingConst<DebrisPiece>([&](Entity e, const DebrisPiece& p) {
+                if (read.alive(e) && !p.gone && std::binary_search(hit.begin(), hit.end(), p.body,
+                                                                   [](Entity a, Entity b) { return a.packed() < b.packed(); }))
+                    members[p.body.packed()].push_back(e);
+            });
+        std::size_t bodies = read.countExisting<DebrisBody>();
+        std::vector<DebrisState> removed;  // bodies that broke up: whatever rested on them falls again
+        for (const Entity be : hit) {
+            world.get<DebrisBody>(be).impact = false;
+            auto it = members.find(be.packed());
+            if (it == members.end() || it->second.size() != 1) continue;
+            const Entity chunk = it->second[0];
+            const DebrisBody parent = *read.tryGetConst<DebrisBody>(be);
+            const std::uint64_t key = breakEventKey(chunk, tick);
+            const auto pieces = bodies + 8 < std::min<std::size_t>(settings.maxBodies, kMaxDebrisBodies) ? runtimeSplit(world, chunk, key)
+                                                                                                         : std::vector<Entity>{};
+            if (pieces.empty()) continue;
+            world.get<fracture::Member>(chunk).broken = true;
+            auto& out = world.get<Breakage>(chunk);
+            if (out.delivery == Delivery::Empty) out = Breakage{key, tick, Delivery::Pending};
+            world.get<DebrisBody>(be).state.pos[3] |= kDebrisExpired;  // step 3 retires it; its chunk is broken
+            removed.push_back(parent.state);
+            const Real two = Real::fromInt(2);
+            for (const Entity p : pieces) {
+                world.get<fracture::Member>(p).detached = true;
+                auto& c = world.get<fracture::Collapse>(p);
+                c.eventKey = fracture::collapseEventKey(p, tick);
+                c.detachedTick = tick;
+                c.delivery = fracture::Delivery::Pending;
+                const auto& box = read.tryGetConst<Chunk>(p)->box;
+                AreaChunk q;
+                auto drop = [&] {  // no body for this piece: it leaves the world with its parent
+                    ++world.get<DebrisSettings>(r).dropped;
+                    world.add<DebrisPiece>(p, DebrisPiece{kNullEntity, true});
+                };
+                if (bodies >= settings.maxBodies || bodies >= kMaxDebrisBodies || !quantizeBox(box, 0, q)) {
+                    drop();
+                    continue;
+                }
+                DebrisBody b;
+                b.owner = parent.owner;
+                b.key = debrisEventKey(p, tick);
+                b.spawnTick = tick;
+                b.mass = read.tryGetConst<Chunk>(p)->mass;
+                DebrisState st;
+                for (int a = 0; a < 3; ++a) {
+                    const std::int64_t lo = q.lo[a], hi = q.hi[a];
+                    st.half[a] = static_cast<std::int32_t>(std::min<std::int64_t>((hi - lo) / 2, kMaxDebrisHalf));
+                    b.origin[std::size_t(a)] = static_cast<std::int32_t>(lo + (hi - lo) / 2);
+                }
+                const Vec3 now = debrisTransform(parent, {(box.min.x + box.max.x) / two, (box.min.y + box.max.y) / two,
+                                                          (box.min.z + box.max.z) / two});
+                std::int32_t at[3];
+                if (!quantize(now.x, at[0]) || !quantize(now.y, at[1]) || !quantize(now.z, at[2])) {
+                    drop();
+                    continue;
+                }
+                const auto scatter = debrisSpawnScatter(b.key, settings);
+                for (int a = 0; a < 3; ++a) {
+                    st.pos[a] = at[a];
+                    st.vel[a] = parent.state.vel[a] + scatter[std::size_t(a)];
+                }
+                if (!validDebrisState(st)) {
+                    drop();
+                    continue;
+                }
+                b.state = st;
+                b.rotation = parent.rotation;
+                b.spin = debrisSpawnSpin(b.key, st.half, settings.tumble);
+                const Entity nb = world.create();
+                world.add<DebrisBody>(nb, b);
+                world.add<DebrisPiece>(p, DebrisPiece{nb, false});
+                ++bodies;
+            }
+            // The pieces fly apart as separate bodies: the bonds of the parent and between its pieces hold nothing
+            // any more and would only fill the bond budget.
+            std::vector<Entity> loose;
+            read.eachExistingConst<fracture::Bond>([&](Entity b, const fracture::Bond& bond) {
+                auto ours = [&](Entity x) { return x == chunk || std::find(pieces.begin(), pieces.end(), x) != pieces.end(); };
+                if (read.alive(b) && (ours(bond.first) || ours(bond.second))) loose.push_back(b);
+            });
+            for (const Entity b : loose) world.destroy(b);
+        }
+        // A resting body is frozen; one that rested on a body that just broke up would hang in the air.
+        // The wake spreads up the pile: a body that wakes releases what rests on it in turn.
+        for (int round = 0; round < 64 && !removed.empty(); ++round) {
+            std::vector<Entity> wake;
+            read.eachExistingConst<DebrisBody>([&](Entity e, const DebrisBody& b) {
+                if (!read.alive(e) || !(b.state.pos[3] & kDebrisResting) || (b.state.pos[3] & kDebrisExpired)) return;
+                for (const auto& o : removed)
+                    if (b.state.pos[1] > o.pos[1] && std::abs(b.state.pos[0] - o.pos[0]) < b.state.half[0] + o.half[0] + o.half[1] &&
+                        std::abs(b.state.pos[2] - o.pos[2]) < b.state.half[2] + o.half[2] + o.half[1]) {
+                        wake.push_back(e);
+                        break;
+                    }
+            });
+            std::sort(wake.begin(), wake.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+            removed.clear();
+            for (const Entity e : wake) {
+                auto& b = world.get<DebrisBody>(e);
+                b.state.pos[3] &= ~kDebrisResting;
+                removed.push_back(b.state);
+            }
         }
     }
 
@@ -1002,9 +1203,15 @@ inline void debrisStage(World& world, std::uint32_t tick) {
             if (supported) spins[i].spin = {0, 0, 0, 0};
         }
         debrisTickReference(states, spins, statics, params);
+        // splitOnImpact: a sharp stop of a fast fall (ground, a standing chunk, another body) marks the body.
+        std::int64_t impactSpeed = 0;
+        if (settings.splitOnImpact > Real{} && settings.tickRate >= 10)
+            impactSpeed = (settings.splitOnImpact * Real::fromInt(65536) / Real::fromInt(std::int64_t(settings.tickRate))).floorInt();
         for (std::size_t i = 0; i < owned.size(); ++i) {
             const bool wasResting = read.tryGetConst<DebrisBody>(owned[i])->state.pos[3] & kDebrisResting;
+            const std::int64_t before = read.tryGetConst<DebrisBody>(owned[i])->state.vel[1], after = states[i].vel[1];
             auto& body = world.get<DebrisBody>(owned[i]);
+            if (impactSpeed > 0 && before < -impactSpeed && after - before > impactSpeed / 2) body.impact = true;
             body.state = states[i];
             body.rotation = spins[i].rot;
             body.spin = spins[i].spin;

@@ -14,6 +14,13 @@
 // chunk's mass and flows to the parent, deepest layer first (integer sums, order independent). The load of a chunk
 // is the weight that its parent bond carries; unsupported chunks keep level/parent 0xffffffff and their own mass.
 // Masses are capped at 2^19 and chunks at 4096, so loads stay below 2^31.
+//
+// Shared load (Settings::sharedLoad, loadPathsReference(g, true)): levels and parents as above, but a chunk's load
+// is split over all its supports (its neighbours one layer closer to an anchor): each takes load / k and the lowest
+// support also the remainder. A slab on four columns puts a quarter on each, a column carries what stands on it.
+// Gravity: when the graph has heights (the quantized bottom of each chunk, biased to unsigned), a neighbour j can
+// support i only when height[j] <= height[i]: a slab rests on the column under it and never hangs from the column
+// above it (columns carry no tension), a wall panel leans on a column of the same storey.
 #pragma once
 #include <algorithm>
 #include <array>
@@ -87,6 +94,7 @@ struct LoadGraph {
     std::vector<std::uint32_t> anchor;   // per chunk, 1 = anchored
     std::vector<std::uint32_t> offsets;  // n + 1
     std::vector<std::uint32_t> adjacency;
+    std::vector<std::uint32_t> height;   // optional, per chunk: supports only from below (see the header)
     std::uint32_t size() const { return static_cast<std::uint32_t>(mass.size()); }
 };
 struct LoadResult {
@@ -97,7 +105,7 @@ struct LoadResult {
 inline bool validLoadGraph(const LoadGraph& g) {
     const std::uint32_t n = g.size();
     if (n > kMaxLoadChunks || g.anchor.size() != n || g.offsets.size() != std::size_t(n) + 1 || g.offsets[0] != 0 ||
-        g.offsets[n] != g.adjacency.size())
+        g.offsets[n] != g.adjacency.size() || (!g.height.empty() && g.height.size() != n))
         return false;
     for (std::uint32_t i = 0; i < n; ++i) {
         if (g.mass[i] > kMaxChunkMass || g.offsets[i] > g.offsets[i + 1]) return false;
@@ -110,7 +118,25 @@ inline bool validLoadGraph(const LoadGraph& g) {
 
 // The layer-by-layer rule the GPU passes follow: in pass L every chunk without a level that has a neighbour at
 // level L takes level L+1 and the lowest such neighbour as parent.
-inline LoadResult loadPathsReference(const LoadGraph& g) {
+inline bool canSupport(const LoadGraph& g, std::uint32_t j, std::uint32_t i) {
+    return g.height.empty() || g.height[j] <= g.height[i];
+}
+// Share of chunk i's load that support j carries (shared load); 0 when j is not one of its supports.
+inline std::uint32_t loadShare(const LoadGraph& g, const LoadResult& r, std::uint32_t i, std::uint32_t j) {
+    if (r.level[i] == kNone || r.level[i] == 0 || r.level[j] + 1 != r.level[i]) return 0;
+    std::uint32_t k = 0, first = kNone;
+    bool support = false;
+    for (std::uint32_t e = g.offsets[i]; e < g.offsets[i + 1]; ++e)
+        if (r.level[g.adjacency[e]] + 1 == r.level[i] && canSupport(g, g.adjacency[e], i)) {
+            if (!k) first = g.adjacency[e];
+            support = support || g.adjacency[e] == j;
+            ++k;
+        }
+    if (!support) return 0;
+    const std::uint32_t share = r.load[i] / k;
+    return j == first ? r.load[i] - share * (k - 1) : share;
+}
+inline LoadResult loadPathsReference(const LoadGraph& g, bool shared = false) {
     const std::uint32_t n = g.size();
     LoadResult r;
     r.level.assign(n, kNone);
@@ -123,7 +149,7 @@ inline LoadResult loadPathsReference(const LoadGraph& g) {
         for (std::uint32_t i = 0; i < n; ++i) {
             if (r.level[i] != kNone) continue;
             for (std::uint32_t k = g.offsets[i]; k < g.offsets[i + 1]; ++k)
-                if (r.level[g.adjacency[k]] == pass) {
+                if (r.level[g.adjacency[k]] == pass && canSupport(g, g.adjacency[k], i)) {
                     r.parent[i] = g.adjacency[k];  // ascending: the first match is the lowest
                     break;
                 }
@@ -137,8 +163,23 @@ inline LoadResult loadPathsReference(const LoadGraph& g) {
         r.depth = pass + 1;
     }
     for (std::uint32_t level = r.depth; level >= 1; --level)
-        for (std::uint32_t i = 0; i < n; ++i)
-            if (r.level[i] == level) r.load[r.parent[i]] += r.load[i];
+        for (std::uint32_t i = 0; i < n; ++i) {
+            if (r.level[i] != level) continue;
+            if (!shared) {
+                r.load[r.parent[i]] += r.load[i];
+                continue;
+            }
+            std::uint32_t k = 0;
+            for (std::uint32_t e = g.offsets[i]; e < g.offsets[i + 1]; ++e)
+                k += r.level[g.adjacency[e]] + 1 == level && canSupport(g, g.adjacency[e], i);
+            const std::uint32_t share = r.load[i] / k, rest = r.load[i] - share * k;
+            bool first = true;
+            for (std::uint32_t e = g.offsets[i]; e < g.offsets[i + 1]; ++e)
+                if (r.level[g.adjacency[e]] + 1 == level && canSupport(g, g.adjacency[e], i)) {
+                    r.load[g.adjacency[e]] += share + (first ? rest : 0);
+                    first = false;
+                }
+        }
     return r;
 }
 

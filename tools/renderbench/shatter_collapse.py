@@ -28,8 +28,8 @@ import numpy as np
 
 DIR = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 RNG = np.random.default_rng(42)
-CONCRETE_KEYS = {"plaster", "plaster_trim", "rustic", "concrete", "roof", "granite", "wallpaper"}  # break as concrete
-REBAR_KEYS = {"plaster", "plaster_trim", "rustic", "concrete", "roof"}
+CONCRETE_KEYS = {"column", "plaster", "plaster_trim", "rustic", "concrete", "roof", "granite", "wallpaper"}  # break as concrete
+REBAR_KEYS = {"column", "plaster", "plaster_trim", "rustic", "concrete", "roof"}
 EPS = 1e-6
 
 # ----------------------------------------------------------------------------------- convex polyhedra
@@ -588,7 +588,9 @@ def animate(g, node_of, vis, pose, fps):
     # renderbench refuses an animation whose pose does not change in its first half second (nothing moves before the
     # first shot): an empty marker node moves then.
     g.nodes.append({"name": "collapse_clock"})
-    channel(len(g.nodes) - 1, "translation", [0.0, 0.5, times_all[-1]], [[0, 0, 0], [0, 0.01, 0], [0, 0.01, 0]], "LINEAR")
+    # renderbench loops clips: the clock runs a minute past the last tick so the rubble holds instead of the intact
+    # building coming back at the end of the video.
+    channel(len(g.nodes) - 1, "translation", [0.0, 0.5, times_all[-1] + 60.0], [[0, 0, 0], [0, 0.01, 0], [0, 0.01, 0]], "LINEAR")
     for pid, node in node_of.items():
         v = vis[pid]
         g.nodes[node]["scale"] = [1, 1, 1] if v[0] else [0, 0, 0]

@@ -280,7 +280,9 @@ inline DebrisContact debrisContact(std::uint32_t i, std::span<const DebrisState>
             if (depth > 0) c.push[3] |= 4;  // still inside something
             continue;
         }
-        const std::int32_t sign = s.pos[best] - pos[best] >= 0 ? 1 : -1;
+        // Two bodies at the same coordinate would both be pushed the same way every tick (and lift off together):
+        // on a tie between bodies the lower index yields.
+        const std::int32_t sign = s.pos[best] != pos[best] ? (s.pos[best] > pos[best] ? 1 : -1) : (j < n && i < j ? -1 : 1);
         const std::int32_t push = moving ? (depth + 1) / 2 : depth;
         if (sign > 0) up[best] = std::max(up[best], push);
         else down[best] = std::max(down[best], push);

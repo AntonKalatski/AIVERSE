@@ -150,6 +150,25 @@ def fracture(size=1024):
     return tex_set("fracture", lin, 0.92 + 0.06 * fine, height, 6.0)
 
 
+def board_concrete(size=1024):
+    """Board-formed exposed concrete: horizontal plank marks, tie holes, grey with light staining."""
+    base = concrete_noise = fbm(size, 4, 8)
+    fine = fbm(size, 3, 110)
+    y = np.arange(size)[:, None] / size
+    planks = ((y * 8) % 1.0)
+    seam = np.exp(-((planks - 0.0) ** 2) / 0.0004) + np.exp(-((planks - 1.0) ** 2) / 0.0004)
+    grain = fbm(size, 3, 40, aniso=(0.15, 1.0))
+    holes = np.zeros((size, size))
+    for cy in range(size // 16, size, size // 4):
+        for cx in range(size // 8, size, size // 4):
+            yy, xx = np.ogrid[-cy:size - cy, -cx:size - cx]
+            holes += (xx * xx + yy * yy < (size // 160) ** 2)
+    lin = 0.36 + 0.06 * base + 0.03 * grain + 0.02 * fine - 0.05 * seam - 0.12 * holes
+    lin = np.stack([lin, lin * 0.99, lin * 0.97], -1)
+    height = 0.4 * grain + 0.2 * fine - 0.6 * seam - holes
+    return tex_set("board", lin, 0.8 + 0.1 * fine, height, 3.0)
+
+
 def wallpaper(size=512):
     v = np.arange(size)[:, None] / size
     stripe = 0.5 + 0.5 * np.sin(np.arange(size)[None, :] / size * 2 * math.pi * 12)
@@ -358,20 +377,19 @@ def window(plane_axis, plane_pos, facing, a0, a1, y0, y1, curtain, shop=False):
 
 
 def frame_columns(x0, x1, z0, z1, bays_front):
-    """Reinforced-concrete frame of the hero building: perimeter columns at every front/back bay line and mid-side
-    (proud of the facade by 5 cm, 0.45 m deep), two interior columns. Rects [x0, z0, x1, z1, perimeter]."""
+    """Reinforced-concrete frame of the hero building: 0.6 m square columns at every front/back bay line, at the corners
+    and mid-side, standing 0.25 m proud of the facade, and two interior columns. Rects [x0, z0, x1, z1, perimeter]."""
     cols = []
     bay = (x1 - x0) / bays_front
     for k in range(bays_front + 1):
         xc = x0 + bay * k
-        a, b = (x0 - 0.05, x0 + 0.45) if k == 0 else (x1 - 0.45, x1 + 0.05) if k == bays_front else (xc - 0.25, xc + 0.25)
-        cols.append([a, z1 - 0.4, b, z1 + 0.05, True])
-        cols.append([a, z0 - 0.05, b, z0 + 0.4, True])
+        cols.append([xc - 0.3, z1 - 0.35, xc + 0.3, z1 + 0.25, True])
+        cols.append([xc - 0.3, z0 - 0.25, xc + 0.3, z0 + 0.35, True])
     zm = (z0 + z1) / 2
-    cols.append([x1 - 0.4, zm - 0.25, x1 + 0.05, zm + 0.25, True])
-    cols.append([x0 - 0.05, zm - 0.25, x0 + 0.4, zm + 0.25, True])
+    cols.append([x1 - 0.35, zm - 0.3, x1 + 0.25, zm + 0.3, True])
+    cols.append([x0 - 0.25, zm - 0.3, x0 + 0.35, zm + 0.3, True])
     for xc in (x0 + (x1 - x0) / 3, x0 + 2 * (x1 - x0) / 3):
-        cols.append([xc - 0.25, zm - 0.25, xc + 0.25, zm + 0.25, False])
+        cols.append([xc - 0.3, zm - 0.3, xc + 0.3, zm + 0.3, False])
     return cols
 
 
@@ -427,8 +445,8 @@ def building(x0, x1, z0, z1, floors, ground_h, floor_h, bays_front, bays_side, p
                     continue
                 curtain = (int(rng.integers(0, 2)), int(rng.integers(0, 3))) if rng.random() < 0.45 and f > 0 else None
                 window(axis, pos, facing, h0, h1, hy0, hy1, curtain, shop=(f == 0 and fi == 0))
-            # band course at the floor line
-            if f > 0:
+            # band course at the floor line (the frame shows its slab edges instead)
+            if f > 0 and not frame:
                 oriented_box(plaster_key + "_trim", axis, pos, facing, r0 - (t if axis == 2 else 0), r1 + (t if axis == 2 else 0),
                              fy0 - 0.08, fy0 + 0.08, -0.05, 0.07, 2.0)
         # cornice and parapet
@@ -439,8 +457,16 @@ def building(x0, x1, z0, z1, floors, ground_h, floor_h, bays_front, bays_side, p
         oriented_box(plaster_key, axis, pos, facing, r0 - ext, r1 + ext, top + 0.52, top + 1.4, -0.3, 0.02, 4.0)
         oriented_box("sill", axis, pos, facing, r0 - ext, r1 + ext, top + 1.4, top + 1.46, -0.34, 0.06)
     if frame:
+        # Exposed frame: board-formed concrete columns over the full height and the slab edges at every floor.
         for c in frame_columns(x0, x1, z0, z1, bays_front):
-            box(plaster_key + "_trim", (c[0], plinth if not c[4] else 0.0, c[1]), (c[2], top + (0.5 if c[4] else 0), c[3]), 2.0)
+            box("column", (c[0], plinth, c[1]), (c[2], top + (0.3 if c[4] else 0), c[3]), 1.5)
+        for f in range(1, floors + 1):
+            fy = ground_h + (f - 1) * floor_h
+            y0, y1 = fy - 0.2, fy + (0.3 if f == floors else 0.2)
+            box("column", (x0 - 0.15, y0, z1 - 0.4), (x1 + 0.15, y1, z1 + 0.15), 1.5)
+            box("column", (x0 - 0.15, y0, z0 - 0.15), (x1 + 0.15, y1, z0 + 0.4), 1.5)
+            box("column", (x1 - 0.4, y0, z0 + 0.4), (x1 + 0.15, y1, z1 - 0.4), 1.5)
+            box("column", (x0 - 0.15, y0, z0 + 0.4), (x0 + 0.4, y1, z1 - 0.4), 1.5)
     # floor slabs, interiors, roof
     for f in range(floors):
         fy = plinth if f == 0 else ground_h + (f - 1) * floor_h
@@ -661,7 +687,7 @@ def build():
         "plaster2": plaster("plaster2", (0.85, 0.86, 0.88)),
         "plaster3": plaster("plaster3", (0.95, 0.78, 0.66)),
         "rustic": rustication(), "asphalt": asphalt(), "paving": paving(), "granite": granite(),
-        "concrete": concrete(), "fracture": fracture(), "wallpaper": wallpaper(), "parquet": parquet(), "tread": tread(),
+        "concrete": concrete(), "fracture": fracture(), "board": board_concrete(), "wallpaper": wallpaper(), "parquet": parquet(), "tread": tread(),
     }
     images, textures = [], []
 
@@ -722,6 +748,7 @@ def build():
     mat("taillight", (0.5, 0.02, 0.02), 0, 0.1, emissive=[0.4, 0.0, 0.0], strength=1)
     mat("plate", (0.9, 0.9, 0.88), 0.2, 0.4)
     mat("fracture", (1, 1, 1), 0, 1, "fracture", 1.0)
+    mat("column", (1, 1, 1), 0, 1, "board", 0.8)
     mat("rebar", (0.23, 0.15, 0.1), 0.7, 0.75)
 
     # Scene: hero building, neighbours, street, car.
@@ -791,9 +818,9 @@ LAYOUT = {"building": {"x0": -9, "x1": 9, "z0": -12, "z1": 0, "plinth": 0.45, "g
           "car": {"x": 2.64, "z": 5.3, "length": 4.4, "width": 2.75, "height": 1.32},
           "carModel": {"path": "car.glb", "translation": CAR_AT, "yawDegrees": 90}}
 if FRAME:
-    LAYOUT["frame"] = {"columns": frame_columns(-9, 9, -12, 0, 6), "slabX": [-3, 3], "slabZ": [-6], "openGround": True}
+    LAYOUT["frame"] = {"columns": frame_columns(-9, 9, -12, 0, 6), "slabX": [-6, -3, 0, 3, 6], "slabZ": [-6], "openGround": True}
     # Coherent fall: little scatter and spin, so the frame pancakes floor by floor instead of bursting into panels.
-    LAYOUT["debris"] = {"scatter": 0.5, "tumble": 128}
+    LAYOUT["debris"] = {"scatter": 0.5, "tumble": 128, "splitOnImpact": 3, "maxBodies": 4096}
 
 CAMERAS = [
     {"name": "Street", "eye": [-7.0, 1.7, 15.8], "target": [0.5, 10.5, -3.0], "fovYDegrees": 72},

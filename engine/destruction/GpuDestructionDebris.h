@@ -123,7 +123,7 @@ inline constexpr char kContact[] = R"S(
             }
             if(best<0)continue;
             if(ghost){if(depth>0)push.w|=4;continue;}
-            int sgn=pos[best]-op[best]>=0?1:-1;
+            int sgn=pos[best]!=op[best]?(pos[best]>op[best]?1:-1):(j<n&&i<j?-1:1);  // tie between bodies: the lower index yields
             int amount=moving?(depth+1)/2:depth;
             if(sgn>0)up[best]=max(up[best],amount);else down[best]=max(down[best],amount);
             push.w|=1;
