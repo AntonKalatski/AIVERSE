@@ -3277,11 +3277,18 @@ if(AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_TESTS)
     target_link_libraries(aiverse_audiopack_tool PRIVATE aiverse_audiopack)
 endif()
 
+# build/project-migrate-5 (docs/api-versioning.md): project migration to the current API major, shared by
+# aiversebuild --migrate and the MCP / Studio operation project_migrate.
+add_library(aiverse_project_migrate STATIC tools/migrate/ProjectMigrate.cpp)
+target_link_libraries(aiverse_project_migrate PUBLIC aiverse_engine)
+target_compile_features(aiverse_project_migrate PUBLIC cxx_std_20)
+
 if(AIVERSE_BUILD_TOOLS)
     add_executable(aiversebuild tools/aiversebuild/main.cpp tools/aiversebuild/FileRules.cpp tools/aiversebuild/Plugins.cpp)
     target_sources(aiversebuild PRIVATE tools/aiversebuild/TextureCompress.cpp)   # agent-unity-materials: ASTC packaging
     target_sources(aiversebuild PRIVATE tools/aiversebuild/Toolchains.cpp tools/aiversebuild/ToolchainInstall.cpp)   # toolchains agent
-    target_link_libraries(aiversebuild PRIVATE aiverse_engine aiverse_pack_writer aiverse_audiopack aiverse_plugins)
+    target_link_libraries(aiversebuild PRIVATE aiverse_engine aiverse_pack_writer aiverse_audiopack aiverse_plugins aiverse_project_migrate)
+    set_property(SOURCE tools/aiversebuild/main.cpp APPEND PROPERTY COMPILE_DEFINITIONS "AIVERSE_ENGINE_VERSION=\"${PROJECT_VERSION}\"")
     add_executable(assetpipe tools/assetpipe/main.cpp)
     target_link_libraries(assetpipe PRIVATE aiverse_pack_writer)
     target_compile_definitions(assetpipe PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
@@ -4074,6 +4081,12 @@ if(AIVERSE_BUILD_TESTS)
     target_link_libraries(aiverse_ui_viewport_tests PRIVATE aiverse_ui)
     add_test(NAME aiverse_ui_viewport_tests COMMAND aiverse_ui_viewport_tests)
 endif()
+if(AIVERSE_BUILD_TESTS)
+    # build/project-migrate-5 + build/api-version-policy (docs/api-versioning.md)
+    add_executable(aiverse_project_migrate_tests tests/project_migrate_test.cpp)
+    target_link_libraries(aiverse_project_migrate_tests PRIVATE aiverse_project_migrate)
+    add_test(NAME project_migrate COMMAND aiverse_project_migrate_tests)
+endif()
 
 # ---------------------------------------------------------------------------
 # Project files `<Title>.aiverse` (legacy `.aiverse`) and opening them from the OS (project-file agent): ProjectFile /
@@ -4083,6 +4096,7 @@ endif()
 # ---------------------------------------------------------------------------
 if(TARGET aiverse_editor_core)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/ProjectFile.cpp apps/editor/core/FileAssoc.cpp)
+    target_link_libraries(aiverse_editor_core PUBLIC aiverse_project_migrate)   # MCP project_migrate (build/project-migrate-5)
     set_property(SOURCE apps/editor/core/ProjectFile.cpp APPEND PROPERTY COMPILE_DEFINITIONS "AIVERSE_ENGINE_VERSION=\"${PROJECT_VERSION}\"")
     if(WIN32)
         target_link_libraries(aiverse_editor_core PUBLIC advapi32 shell32)

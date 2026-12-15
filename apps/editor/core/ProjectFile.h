@@ -5,17 +5,23 @@
 // as `<Title>.rtsproj`: it is still found, opened and rewritten in place (never renamed or duplicated).
 // Format (JSON, comments allowed, identical for both extensions):
 //
-//   {"format": 1, "name": "My RTS", "engine": "0.2.0", "manifest": "game.json", "created": "2026-10-28"}
+//   {"format": 5, "name": "My RTS", "engine": "5.0.0", "manifest": "game.json", "created": "2026-10-28"}
+//
+// "format" is the API major the project is written for (engine/core/ApiVersion.h): 5 for 5.x. Files of 4.x and
+// earlier carry 1 (or no "format"); `aiversebuild --migrate` (tools/migrate/ProjectMigrate.h) brings them to 5.
 //
 // Unknown keys are kept when the editor rewrites the file. aiversebuild never packs *.aiverse / *.rtsproj.
 #pragma once
 #include <string>
 
+#include "engine/core/ApiVersion.h"
+
 namespace aiverse::editor {
 
 inline constexpr const char* kProjectExt = ".aiverse";        // new projects
 inline constexpr const char* kLegacyProjectExt = ".rtsproj";  // read and kept for projects made before the rename
-inline constexpr int kProjectFormat = 1;
+inline constexpr int kProjectFormat = aiverse::kApiVersionMajor;   // new and migrated projects
+inline constexpr int kLegacyProjectFormat = 1;                       // 4.x and earlier project files
 
 struct ProjectFile {
     int format = kProjectFormat;

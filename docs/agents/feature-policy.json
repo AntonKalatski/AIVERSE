@@ -2730,6 +2730,17 @@
       },
       "api_paths": []
     },
+    "project-migrate-5": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "project-migrate-5"
+      },
+      "api_paths": [
+        "engine/core/ApiVersion.h",
+        "tools/migrate/ProjectMigrate.h"
+      ]
+    },
     "http-dechunk-overflow": {
       "requires": [],
       "roadmap": {

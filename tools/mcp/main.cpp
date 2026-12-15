@@ -33,6 +33,8 @@ extern char** environ;
 #include "apps/editor/core/Net.h"
 #include "engine/platform/WindowPresence.h"
 #include "apps/editor/core/Workspace.h"
+#include "apps/editor/core/ProjectFile.h"
+#include "engine/core/ApiVersion.h"
 #if defined(AIVERSE_MCP_ASSET_HISTORY)
 #include "AiGraphHistory.h"
 #endif
@@ -399,7 +401,8 @@ int main(int argc, char** argv) {
                 caps.set("tools", Json::object());
                 r.set("capabilities", caps);
                 info.set("name", Json::string("aiverse"));
-                info.set("version", Json::string("0.2.0"));
+                info.set("version", Json::string(aiverse::editor::engineVersion()));
+                info.set("apiVersion", Json::string(aiverse::kApiVersionString));   // build/api-version-policy
                 r.set("serverInfo", info);
                 r.set("instructions", Json::string(kInstructions));
                 reply(id, r);

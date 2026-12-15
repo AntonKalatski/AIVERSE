@@ -1,0 +1,11 @@
+{
+  "sha": "fdde693d047d235bc68d01c3b7ea55c1746340a1",
+  "argv": [
+    "sh",
+    "-c",
+    "ninja -C ../build-ui aiverse_project_migrate_tests aiverse_tests aiversebuild aiversemcp >/dev/null && ../build-ui/aiverse_project_migrate_tests && ../build-ui/aiverse_tests | tail -1 && ../build-ui/aiversebuild --version --json"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/project-migrate-5-linux.log.txt",
+  "sha256": "c0257ac092d6e982153d74cde01e397fa207f79434c7dfedbf162ba1f844c1cf"
+}

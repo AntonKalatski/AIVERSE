@@ -934,7 +934,7 @@ TEST(project_file_create_resolve_migrate) {
     CHECK(findProjectFile(dir) == file.string());
     ProjectFile pf;
     CHECK(readProjectFile(file.string(), pf, &err));
-    CHECK(pf.format == 1 && pf.name == "Моя стратегия" && pf.manifest == "game.json" && pf.engine == engineVersion() && pf.created.size() == 10);
+    CHECK(pf.format == kProjectFormat && kProjectFormat == 5 && pf.name == "Моя стратегия" && pf.manifest == "game.json" && pf.engine == engineVersion() && pf.created.size() == 10);
     CHECK(!engineVersion().empty() && engineVersion() != "0.0.0");
     // the recent list remembers the file
     auto recent = recentProjects();
@@ -976,6 +976,10 @@ TEST(project_file_create_resolve_migrate) {
         CHECK(ws.openGame(old.string(), &err));
         CHECK(ws.project.file == (fs::weakly_canonical(old) / "Old Game.aiverse").string());
         CHECK(fs::exists(old / "Old Game.aiverse") && !fs::exists(old / "Old Game.rtsproj"));
+        {   // not migrated yet: legacy format until project_migrate / aiversebuild --migrate (build/project-migrate-5)
+            ProjectFile opf;
+            CHECK(readProjectFile((old / "Old Game.aiverse").string(), opf, &err) && opf.format == kLegacyProjectFormat);
+        }
         bool created = true;
         CHECK(fs::weakly_canonical(ensureProjectFile(old.string(), &created)) == fs::weakly_canonical(ws.project.file) && !created);   // macOS: /var -> /private/var
         // and the .aiverse path opens the project (double-click / argv / MCP open_game)

@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "id": "project-migrate-5",
+  "owner": "build",
+  "changed_paths": [
+    "engine/core/ApiVersion.h",
+    "tools/migrate",
+    "tools/aiversebuild/main.cpp",
+    "tools/mcp/main.cpp",
+    "apps/editor/core/ProjectFile.h",
+    "apps/editor/core/ProjectFile.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "tests/project_migrate_test.cpp",
+    "tests/tests_editor.cpp",
+    "tools/importers/lib/port/emit.py",
+    "CMakeLists.txt",
+    "docs/api-versioning.md",
+    "docs/breaking-changes-5.0.md",
+    "skills/workflow/aiverse-release-build/SKILL.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "P0 of 5.0: engine/core/ApiVersion.h (one API version 5.0), tools/migrate/ProjectMigrate (plan / apply, steps map-royale, native-target, project-file; text edits keep comments; conflicts block all writes), aiversebuild --migrate/--dry-run/--version, MCP project_migrate, MCP serverInfo.apiVersion, project file format 5.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Tool-side library (aiverse_project_migrate) over engine Json; no simulation state, no ECS involvement. Shared by aiversebuild and the editor/MCP Workspace so there is one migration owner.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "aiverse::migrate::migrateProject / projectFormat / currentProjectFormat (tools/migrate/ProjectMigrate.h); aiverse::kApiVersion* and apiCompatible (engine/core/ApiVersion.h).",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-release-build skill: run aiversebuild --migrate --dry-run on 4.x projects before building with 5.0.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md",
+        "skills/workflow/aiverse-release-build/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "project_migrate {dryRun} (default dry run) on the open project; initialize serverInfo.version = engine version, serverInfo.apiVersion.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio wizard (open a 4.x project -> offer migration with the dry-run report) is the next stage; Studio can already call project_migrate through its MCP bridge.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspected component or entity data.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Writes the project file format/engine and renamed keys; saves/replays are reported as not convertible (owned by the ECS migration).",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Offline project tool, runs once per project.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux build and tests in this stage; Mac/Windows through the Mac gate after landing (std::filesystem only).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Depends on aiverse_engine (Json) only.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "CLI and MCP are headless.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/api-versioning.md shows the commands and steps; the unit test builds a 4.x sample project.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md",
+        "docs/api-versioning.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Linux gcc Release, tested commit fdde693d04: aiverse_project_migrate_tests 0 failures; aiverse_tests 280058 checks 0 failed; skill_catalog/routing/audit, ecs_only_engine, numeric_mode_debt, compute_twin_catalog, mods_mcp pass; audit_registry tools/list == mcp_registry.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md",
+        "docs/evidence/project-migrate-5-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/api-versioning.md (policy, surfaces, migration), docs/breaking-changes-5.0.md.",
+      "evidence": [
+        "docs/agent-handoffs/project-migrate-5-initial.md",
+        "docs/api-versioning.md",
+        "docs/breaking-changes-5.0.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not a visible feature; site roadmap items updated.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [
+      "project_migrate"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/project-migrate-5-linux.json"
+  ]
+}

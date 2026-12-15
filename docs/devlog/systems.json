@@ -7252,21 +7252,23 @@
         },
         {
           "id": "api-version-policy",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Одна версия API и правила устаревания",
           "titleEn": "One API version and deprecation rules",
           "text": "Нативный API, Lua, операции MCP и плагины Studio получают общий номер версии. После 5.0 API меняется несовместимо только в мажорных версиях, а устаревшее сначала помечается предупреждением.",
-          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning."
+          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning.",
+          "date": "2026-12-15"
         },
         {
           "id": "project-migrate-5",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Перевод проектов 4.x на формат 5",
           "titleEn": "Migrating 4.x projects to format 5",
           "text": "Команда aiversebuild migrate и мастер в Studio переводят проект 4.x в формат 5 и показывают отчёт об изменениях. Шаблоны, примеры и пакеты каталога переводятся тем же инструментом. Сохранения 4.x в 5.0 не загружаются.",
-          "textEn": "The aiversebuild migrate command and a Studio wizard convert a 4.x project to format 5 and report what changed. Templates, examples and catalog packages are converted by the same tool. 4.x saves do not load in 5.0."
+          "textEn": "The aiversebuild migrate command and a Studio wizard convert a 4.x project to format 5 and report what changed. Templates, examples and catalog packages are converted by the same tool. 4.x saves do not load in 5.0.",
+          "date": "2026-12-15"
         },
         {
           "id": "legacy-removal-5",

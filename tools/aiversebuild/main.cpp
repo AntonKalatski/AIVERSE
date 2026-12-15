@@ -51,6 +51,8 @@
 #include "Notices.h"
 #include "BridgeNetwork.h"
 #include "engine/platform/EngineDir.h"
+#include "engine/core/ApiVersion.h"
+#include "tools/migrate/ProjectMigrate.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -1852,6 +1854,8 @@ void usage() {
                  "                              ios with --team: signed device build, devicectl install and start; without --install ios builds only the simulator)\n"
                  "                [--install-missing]  (install missing toolchains into ~/.aiverse/toolchains first)\n"
                  "                [--precompile-metal]  (macOS: offline Metal libraries + pipeline archive; Metal Toolchain, GUI)\n"
+                 "       aiversebuild --project <dir> --migrate [--dry-run] [--json]  (bring a 4.x project to format 5, docs/api-versioning.md)\n"
+                 "       aiversebuild --version [--json]  (engine version and API version)\n"
                  "       aiversebuild --check-toolchain <target> [--json]\n"
                  "       aiversebuild --install-toolchain <target|emsdk|cmake|jdk|android-sdk|android-ndk|android-cmake|gradle|xcode-clt>\n";
 }
@@ -1889,7 +1893,7 @@ int main(int argc, char** argv) {
     Options o;
     o.engine = aiverse::platform::resolveEngineDir(AIVERSE_SOURCE_DIR, argc > 0 ? argv[0] : nullptr);
     std::string checkTarget, installWhat;
-    bool json = false;
+    bool json = false, migrate = false, dryRun = false, version = false;
     if (const char* e = std::getenv("AIVERSE_PORTABLE_PATHS")) {
         const std::string v = e;
         o.portablePaths = v == "1" || v == "ON" || v == "on" || v == "true" || v == "TRUE" || v == "YES" || v == "yes";
@@ -1940,8 +1944,31 @@ int main(int argc, char** argv) {
         else if (a == "--check-toolchain") checkTarget = next();
         else if (a == "--install-toolchain") installWhat = next();
         else if (a == "--json") json = true;
+        else if (a == "--migrate") migrate = true;
+        else if (a == "--dry-run") dryRun = true;
+        else if (a == "--version") version = true;
         else if (a == "-h" || a == "--help") { usage(); return 0; }
         else { usage(); return 2; }
+    }
+    if (version) {   // build/api-version-policy: one API version for native ABI, Lua, MCP, plugins and projects
+        if (json) {
+            Json j = Json::object();
+            j.set("engine", Json::string(AIVERSE_ENGINE_VERSION));
+            j.set("apiVersion", Json::string(aiverse::kApiVersionString));
+            j.set("projectFormat", Json::number(int64_t(aiverse::migrate::currentProjectFormat())));
+            std::cout << j.dump(2) << std::endl;
+        } else {
+            std::cout << "AIVERSE " << AIVERSE_ENGINE_VERSION << " (API " << aiverse::kApiVersionString << ", project format "
+                      << aiverse::migrate::currentProjectFormat() << ")" << std::endl;
+        }
+        return 0;
+    }
+    if (migrate) {   // build/project-migrate-5: same library as the MCP operation project_migrate
+        if (o.project.empty()) { usage(); return 2; }
+        const aiverse::migrate::MigrationReport rep = aiverse::migrate::migrateProject(o.project, dryRun, AIVERSE_ENGINE_VERSION);
+        if (json) std::cout << rep.toJson().dump(2) << std::endl;
+        else std::cout << rep.text();
+        return rep.errors.empty() ? 0 : 1;
     }
     if (!checkTarget.empty()) {
         const aiverse::build::ToolEnv env = aiverse::build::ToolEnv::current();
