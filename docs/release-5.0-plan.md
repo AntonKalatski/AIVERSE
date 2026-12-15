@@ -12,7 +12,7 @@ Roadmap items carry `target: "5.0.0"` in `docs/devlog/systems.json`.
 | 2 | Native and Lua API v2 on components (`kAbiVersion` 1 -> 2) | `ecs/native-lua-api-v2` |
 | 3 | One API version for native ABI, Lua, MCP and Studio plugins; deprecation policy (breaks only in majors) | `build/api-version-policy` |
 | 4 | Project format 5, `aiversebuild migrate` + Studio wizard; 4.x saves (v17) and replays v2 are refused, not converted | `build/project-migrate-5` |
-| 5 | Remove legacy: A/B flags (incl. `AIVERSE_LEGACY_MODELS`), non-InputFlow fallbacks in `apps/client`, old aliases (`aiverse_fps`, royale, `topDown`, old input contexts), `engine/experiments` | `build/legacy-removal-5` |
+| 5 | Remove legacy: A/B flags (not the `legacy-models` build module: `AIVERSE_LEGACY_MODELS` stays, it keeps old importers out of games that do not need them, user decision 2026-12-15), non-InputFlow fallbacks in `apps/client`, old aliases (`aiverse_fps`, royale, `topDown`, old input contexts), `engine/experiments` | `build/legacy-removal-5` |
 | 6 | Engine tier inversions to zero (`tools/layers/engine_tiers.json`) | `build/engine-layers-clean` |
 | 7 | Split Renderer3D together with E7 (presentation on ECS) | `render/renderer3d-split` |
 | 8 | GPU twins for algorithms moved in E3-E7; WebGPU joins the twin backend family | `render/gpu-twins-webgpu` |
