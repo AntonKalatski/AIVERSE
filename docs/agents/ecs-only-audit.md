@@ -177,6 +177,7 @@
 | E2.6 | `ModesState::pointProduced/pointKills` → компонент `ModePointStats` на точке. E2 закрыт; производные кэши `GameCore::gatherCount_` и записи кэша обзора (Vision.cpp) уходят в E3 вместе с разделением GameCore. |
 | E3.1 | Объекты `Sensors` и `Prompts` из GameCore → ресурс `SensorRules` + свободные функции (Sensors.h, Prompts.h); виртуальные `GameHost::sensors()/prompts()` удалены (39 → 37). Формат сохранений и хэш не изменены. |
 | E3.2 | Объект `Career` из GameCore → ресурс `CareerRules` + свободные функции `career*` (Career.h); виртуальная `GameHost::career()` удалена (37 → 36). Формат сохранений и хэш не изменены. |
-| E3.3–E9 | не начаты |
+| E3.3 | Объект `Commerce` из GameCore → ресурс `CommerceRules` + свободные функции `commerce*` (Commerce.h); виртуальная `GameHost::commerce()` удалена (36 → 35). Формат сохранений и хэш не изменены. |
+| E3.4–E9 | не начаты |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

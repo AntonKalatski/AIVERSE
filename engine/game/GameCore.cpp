@@ -77,8 +77,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     env_->setup(sim, *this, rulesJson, mapIn);
     driving_ = std::make_unique<Driving>();   // vehicles the hero drives (rules "driving"); nothing without the block
     driving_->setup(sim, *this, rulesJson);
-    commerce_ = std::make_unique<Commerce>();   // premises, businesses, the bank (rules "commerce"); nothing without the block
-    commerce_->setup(sim, *this, rulesJson, mapIn);
+    setupCommerce(sim, *this, rulesJson, mapIn);   // premises, businesses, the bank (rules "commerce"); nothing without the block
     setupCareers(sim, rulesJson);   // career ladders (rules "careers"); nothing without the block
     setupPrompts(sim, rulesJson);   // script choice menus (rules "prompts": PromptStore resource); nothing without the key
     setupSensors(sim, *this, rulesJson);   // radar, sonar, jammers, stealth, underwater (SensorRules resource); nothing without them
@@ -147,7 +146,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     sim.addSystem("weapons", [this](Simulation& s) { sysWeapons(s); });
     sim.addSystem("projectiles", [this](Simulation& s) { sysProjectiles(s); });
     if (encounters_->active()) sim.addSystem("encounters", [this](Simulation& s) { encounters_->tick(s); });   // Encounters.cpp: bosses, mobs, telegraph strikes
-    if (commerce_->active()) sim.addSystem("commerce", [this](Simulation& s) { commerce_->tick(s); });   // Commerce.cpp: days and weeks
+    if (commerceRules(sim.world())) sim.addSystem("commerce", [this](Simulation& s) { tickCommerce(s, *this); });   // Commerce.cpp: days and weeks
     if (raid_->active()) sim.addSystem("raid", [this](Simulation& s) { raid_->tick(s); });   // Raid.cpp: sees raiders at 0 hp
     if (progression_->active()) sim.addSystem("progression", [this](Simulation& s) { progression_->tick(s); });   // Progression.cpp: kills at 0 hp -> xp orbs
     if (env_->active()) sim.addSystem("environment", [this](Simulation& s) { env_->tick(s); });   // Environment.cpp (games with an environment only)
@@ -1301,7 +1300,7 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
     if (promptCommand(sim, *this, cmd)) return;     // kCmdPrompt (Prompts.cpp)
     if (fieldOps_ && fieldOps_->command(sim, cmd)) return;   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct (FieldOps.cpp)
     if (careerCommand(sim, cmd)) return;       // kCmdCareer (Career.cpp)
-    if (commerce_ && commerce_->command(sim, cmd)) return;   // kCmdCommerce (Commerce.cpp)
+    if (commerceCommand(sim, *this, cmd)) return;   // kCmdCommerce (Commerce.cpp)
     if (driving_ && driving_->command(sim, cmd)) return;   // kCmdDirectControlEnter (Driving.cpp)
     if (arsenal_ && arsenal_->command(sim, cmd)) return;   // kCmdDirectControlWeapon (Arsenal.cpp)
     const bool queue = cmd.flags & kCmdQueue;
@@ -2012,7 +2011,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.driving");
     if (driving_ && driving_->active()) driving_->hash(sim, h);   // games with rules "driving" only
     h.section("game.commerce");
-    if (commerce_ && commerce_->active()) commerce_->hash(sim, h);   // games with rules "commerce" only
+    hashCommerce(sim, h);   // games with rules "commerce" only
     h.section("game.career");
     hashCareers(sim, h);         // games with rules "careers" only
     h.section("game.prompts");

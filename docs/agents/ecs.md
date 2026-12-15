@@ -414,3 +414,12 @@ Free functions in `engine/game/Career.h`: `parseCareers`, `setupCareers`, `caree
 `careerCommand`, `hashCareers`, `ioCareers`, `careerIndex`, `careerProgress`, `careerRank`, `careerHasPerk`,
 `careerJoin`, `careerLeave`, `careerAdd`, `careerSave`, `careerLoad`, `careerClear`. Save layout and hash unchanged.
 GameHost virtual count 37 → 36.
+
+## ECS-only migration E3.3: commerce leaves GameCore (2026-12-15)
+The `Commerce` subsystem object (GameCore `commerce_`, `GameHost::commerce()` virtual) is gone. The rules are the
+resource `CommerceRules` (set with `CommerceStore` only when the rules have "commerce"). Free functions in
+`engine/game/Commerce.h`: `parseCommerce`, `setupCommerce`, `commerceRules(world)` (null: no commerce),
+`commerceStore`, `commerceCommand`, `tickCommerce` (the "commerce" system), `hashCommerce`, `ioCommerce`, and the
+`commerce*` queries / actions. Functions that pay money, spawn a car or ask the hero / arsenal take the `GameHost`
+(`commerceRefusal`, `commerceAct`, `commerceFine`, `commerceSellOut`, `commerceVisit`) until those subsystems leave
+GameCore too. Save layout and hash unchanged. GameHost virtual count 36 → 35.

@@ -124,37 +124,35 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(!rig.server.attach(2, net::makeLoopbackPair().first, "ann"));   // she is in already
         rig.run(25);
         CHECK(ann.ready() && ann.account().cash == q16(Real::fromInt(0)));   // an outside account starts empty
-        game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
         sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(ann.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
-        CHECK(ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
+        CHECK(game::commerceStore(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
+        CHECK(ann.submit(cityDeal(Op::Open, 0, game::commerceBusiness(sim.world(), "kiosk"))));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].business >= 0 && ann.account().cash == q16(Real::fromInt(400)));
+        CHECK(game::commerceStore(sim)->premises[0].business >= 0 && ann.account().cash == q16(Real::fromInt(400)));
         clock = 2000;
         ann.close();
         rig.clients.clear();   // she leaves
         rig.run(3);
-        CHECK(rig.server.clients() == 0 && c.cash(sim, 1) == Real{} && c.store(sim)->premises[0].owner != 0);
+        CHECK(rig.server.clients() == 0 && game::commerceCash(sim, 1) == Real{} && game::commerceStore(sim)->premises[0].owner != 0);
         CHECK(store.data()["ann"]["account"]["commerce"].getInt("wallet") >= q16(Real::fromInt(400)) && !store.data()["ann"].getBool("online"));
         CHECK(store.absent(500).empty());
     }
     {   // the server starts again: her shop is hers before she comes, nobody else can buy it
         CityNetRig rig(o, &store);
-        game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
-        CHECK(c.store(sim)->premises[0].owner != 0 && c.store(sim)->premises[0].business == c.findBusiness("kiosk") && c.accountById(sim, cn::accountId("ann")));
+        CHECK(game::commerceStore(sim)->premises[0].owner != 0 && game::commerceStore(sim)->premises[0].business == game::commerceBusiness(sim.world(), "kiosk") && game::commerceAccountById(sim, cn::accountId("ann")));
         cn::Client& bob = rig.join(1, "bob");
         rig.run(25);
         sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(bob.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(bob.account().cash == q16(Real::fromInt(1000)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 0);
+        CHECK(bob.account().cash == q16(Real::fromInt(1000)) && game::commerceSlotOf(sim, game::commerceStore(sim)->premises[0].owner) == 0);
         cn::Client& ann = rig.join(2, "ann");   // another seat: the account is the player, not the seat
         rig.run(25);
-        CHECK(ann.ready() && ann.account().cash >= q16(Real::fromInt(400)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 2);
+        CHECK(ann.ready() && ann.account().cash >= q16(Real::fromInt(400)) && game::commerceSlotOf(sim, game::commerceStore(sim)->premises[0].owner) == 2);
         CHECK(!rig.server.sellOut("ann") && !rig.server.sellOut("nobody"));   // she is here
         ann.close();
         rig.clients.pop_back();
@@ -163,7 +161,7 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(store.absent(604800) == std::vector<std::string>({"ann"}));
         const int64_t walletBefore = store.data()["ann"]["account"]["commerce"].getInt("wallet");
         CHECK(rig.server.sellOut("ann"));
-        CHECK(c.store(sim)->premises[0].owner == 0 && c.store(sim)->premises[0].business == -1);
+        CHECK(game::commerceStore(sim)->premises[0].owner == 0 && game::commerceStore(sim)->premises[0].business == -1);
         CHECK(std::llabs(store.data()["ann"]["account"]["commerce"].getInt("wallet") - walletBefore - q16(Real::fromInt(400))) < 700);   // 80% of 500 (0.8 is not exact)
         CHECK(store.data()["ann"]["account"]["commerce"]["premises"].size() == 0 && store.absent(604800).empty());
     }
@@ -254,7 +252,6 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     CityNetRig rig(o, &store, true);
     Simulation& sim = rig.server.simulation();
     game::DirectControl& td = *rig.server.module().directControl();
-    game::Commerce& c = *rig.server.module().commerce();
     CHECK(rig.server.seats() == std::vector<uint8_t>({1, 2}) && !td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());   // nobody is in the city
     rig.run(30);
     CHECK(!td.heroOf(sim, 1).valid());
@@ -272,17 +269,17 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     rig.run(30);
     CHECK(ann.ready() && ann.slot() == 1 && rig.server.clients() == 1 && td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());
     CHECK(tdPos(sim, td.heroOf(sim, 1)).x == Real::fromRatio(9, 2) && ann.entities().count(ann.hero()) && ann.hero() == td.heroOf(sim, 1).index);
-    CHECK(c.account(sim, 1) && c.account(sim, 1)->id == cn::accountId("ann"));
+    CHECK(game::commerceAccount(sim, 1) && game::commerceAccount(sim, 1)->id == cn::accountId("ann"));
     cn::Client& bob = rig.knock("bob", cn::ticket(o.key, "bob", 5000));
     rig.run(30);
     CHECK(bob.ready() && bob.slot() == 2 && td.heroOf(sim, 2).valid());
     // premises: she buys the kiosk and opens it; she sees it as hers with its books, he sees somebody else's
     sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
-    CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
+    CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, game::commerceBusiness(sim.world(), "kiosk"))));
     rig.run(45);
-    CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == c.findBusiness("kiosk"));
-    CHECK(bob.premises().size() == 2 && bob.premises()[0].owner == 2 && bob.premises()[0].business == c.findBusiness("kiosk") && bob.premises()[1].owner == 0);
-    c.store(sim)->premises[0].total = Real::fromInt(77);
+    CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == game::commerceBusiness(sim.world(), "kiosk"));
+    CHECK(bob.premises().size() == 2 && bob.premises()[0].owner == 2 && bob.premises()[0].business == game::commerceBusiness(sim.world(), "kiosk") && bob.premises()[1].owner == 0);
+    game::commerceStore(sim)->premises[0].total = Real::fromInt(77);
     rig.run(25);
     CHECK(ann.premises()[0].total == q16(Real::fromInt(77)) && bob.premises()[0].total == 0);
     // events of the simulation: the one next to her reaches her, the one about him reaches him
@@ -311,7 +308,7 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     CHECK(left > Real::fromInt(8));
     ann.close();
     rig.run(30);
-    CHECK(rig.server.clients() == 1 && !td.heroOf(sim, 1).valid() && !sim.world().alive(heroA) && c.store(sim)->premises[0].owner != 0);
+    CHECK(rig.server.clients() == 1 && !td.heroOf(sim, 1).valid() && !sim.world().alive(heroA) && game::commerceStore(sim)->premises[0].owner != 0);
     cn::Client& again = rig.knock("ann", cn::ticket(o.key, "ann", 5000));
     rig.run(30);
     CHECK(again.ready() && again.slot() == 1 && td.heroOf(sim, 1).valid() && fxAbs(tdPos(sim, td.heroOf(sim, 1)).x - left) < Real::fromInt(1));
@@ -392,15 +389,13 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         local.world().each<game::Projectile, Transform>([&](Entity, game::Projectile&, Transform&) { ++left; });
         CHECK(left == 0 && a.shots().empty());
     }
-    game::Commerce& cs = *rig.server.module().commerce();
-    game::Commerce& cl = *mod(local).commerce();
     game::sideEconomy(server.world(), 1).stock[0] = Real::fromInt(1000);
     local.submit(cityDeal(Op::Buy, 0));   // through the local simulation's sink
     frames(45);
-    CHECK(cs.store(server)->premises[0].owner != 0 && cl.account(local, 1) && cl.store(local)->premises[0].owner == cl.store(local)->slotRec[1]);
-    CHECK(cl.cash(local, 1) == Real::fromInt(500) && std::string(cl.refusal(local, 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
-    cs.store(server)->premises[1].owner = 65000 < cs.store(server)->accounts.size() ? 0 : uint16_t(cs.store(server)->accounts.size());   // somebody else (a record she is not)
-    cs.store(server)->accounts.emplace_back();
+    CHECK(game::commerceStore(server)->premises[0].owner != 0 && game::commerceAccount(local, 1) && game::commerceStore(local)->premises[0].owner == game::commerceStore(local)->slotRec[1]);
+    CHECK(game::commerceCash(local, 1) == Real::fromInt(500) && std::string(game::commerceRefusal(local, mod(local), 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
+    game::commerceStore(server)->premises[1].owner = 65000 < game::commerceStore(server)->accounts.size() ? 0 : uint16_t(game::commerceStore(server)->accounts.size());   // somebody else (a record she is not)
+    game::commerceStore(server)->accounts.emplace_back();
     frames(45);
-    CHECK(cl.store(local)->premises[1].owner != 0 && cl.store(local)->premises[1].owner != cl.store(local)->slotRec[1] && cl.slotOf(local, cl.store(local)->premises[1].owner) == 0);
+    CHECK(game::commerceStore(local)->premises[1].owner != 0 && game::commerceStore(local)->premises[1].owner != game::commerceStore(local)->slotRec[1] && game::commerceSlotOf(local, game::commerceStore(local)->premises[1].owner) == 0);
 }

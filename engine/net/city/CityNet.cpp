@@ -142,9 +142,9 @@ Server::Server(const Json& rules, const Json& map, uint64_t seed, Options option
     sim_->setup(rules, map);
     if (!module().directControl() || !module().directControl()->active()) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
     // The city goes on from where it was: everybody's property is theirs again before anyone comes in.
-    if (game::Commerce* c = module().commerce(); accounts_ && c && c->active())
+    if (const game::CommerceRules* c = game::commerceRules(sim_->world()); accounts_ && c)
         for (auto& [player, doc] : accounts_->known())
-            if (doc.isObject()) c->importAccount(*sim_, accountId(player), doc["commerce"]);
+            if (doc.isObject()) game::commerceImportAccount(*sim_, accountId(player), doc["commerce"]);
     game::DirectControl* td = module().directControl();
     for (auto& p : sim_->players()) if (td->heroOf(*sim_, p.slot).valid()) seats_.push_back(p.slot);
     for (uint8_t slot : seats_) queueController(slot, SeatController::Empty, true);
@@ -172,13 +172,13 @@ bool Server::seat(Peer& p, uint8_t slot, const std::string& player) {
     if (slot == 0 || occupied(slot) || std::find(seats_.begin(), seats_.end(), slot) == seats_.end()) return false;
     if (!player.empty()) for (auto& q : peers_) if (q.player == player) return false;
     p.slot = slot; p.player = player;
-    game::Commerce* c = module().commerce();
+    const game::CommerceRules* c = game::commerceRules(sim_->world());
     Json saved;
-    if (!player.empty() && c && c->active()) {
+    if (!player.empty() && c) {
         p.account = accountId(player);
         saved = accounts_ ? accounts_->enter(player) : Json{};
-        if (saved.isObject() && !c->accountById(*sim_, p.account)) c->importAccount(*sim_, p.account, saved["commerce"]);
-        if (!c->bind(*sim_, slot, p.account)) { p.account = 0; return false; }
+        if (saved.isObject() && !game::commerceAccountById(*sim_, p.account)) game::commerceImportAccount(*sim_, p.account, saved["commerce"]);
+        if (!game::commerceBind(*sim_, slot, p.account)) { p.account = 0; return false; }
         if (game::careerRules(sim_->world()) && saved.isObject() && saved.has("career")) game::careerLoad(sim_->world(), slot, saved["career"]);
     }
     if (opt_.emptySeats) {   // his hero walks in: where he left, else at the seat's place on the map
@@ -259,7 +259,7 @@ bool Server::hello(Peer& p, const Bytes& packet, bool seated) {
 void Server::store(Peer& p, bool leaving) {
     if (!accounts_ || p.player.empty() || !p.account) return;
     Json doc = Json::object();
-    doc.set("commerce", module().commerce()->exportAccount(*sim_, p.account));
+    doc.set("commerce", game::commerceExportAccount(*sim_, p.account));
     doc.set("career", game::careerSave(sim_->world(), p.slot));
     if (const Entity hero = module().directControl()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
         const Vec3 at = sim_->world().get<Transform>(hero).pos;
@@ -277,7 +277,7 @@ void Server::leave(Peer& p) {
     sim_->inject(release);
     store(p, true);
     if (p.account) {
-        module().commerce()->unbind(*sim_, p.slot);
+        game::commerceUnbind(*sim_, p.slot);
         game::careerClear(sim_->world(), p.slot);
     }
     if (opt_.emptySeats) {   // his hero leaves the city with him
@@ -288,14 +288,14 @@ void Server::leave(Peer& p) {
 }
 
 bool Server::sellOut(const std::string& player) {
-    game::Commerce* c = module().commerce();
-    if (!accounts_ || !c || !c->active() || player.empty()) return false;
+    const game::CommerceRules* c = game::commerceRules(sim_->world());
+    if (!accounts_ || !c || player.empty()) return false;
     for (auto& p : peers_) if (p.player == player) return false;
     const uint64_t id = accountId(player);
-    if (!c->accountById(*sim_, id) || !c->sellOut(*sim_, id)) return false;
+    if (!game::commerceAccountById(*sim_, id) || !game::commerceSellOut(*sim_, module(), id)) return false;
     Json doc = Json::object();
     for (auto& [who, old] : accounts_->known()) if (who == player && old.isObject()) doc = old;   // his career stays
-    doc.set("commerce", c->exportAccount(*sim_, id));
+    doc.set("commerce", game::commerceExportAccount(*sim_, id));
     accounts_->save(player, doc, true);
     return true;
 }
@@ -425,8 +425,8 @@ void Server::collectEvents() {
 
 // The premises as this player may know them, the ones that changed since he was told.
 void Server::tellPremises(Peer& p) {
-    game::Commerce* c = module().commerce();
-    auto* st = c && c->active() ? c->store(*sim_) : nullptr;
+    const game::CommerceRules* c = game::commerceRules(sim_->world());
+    auto* st = c ? game::commerceStore(*sim_) : nullptr;
     if (!st) return;
     if (p.premises.size() != st->premises.size()) p.premises.assign(st->premises.size(), PremiseState{});
     const uint16_t me = p.slot < st->slotRec.size() ? st->slotRec[p.slot] : uint16_t(0);
@@ -645,11 +645,11 @@ void Server::broadcast() {
                 ++stats_.events; stats_.reliableBytes += ev.b.size();
             }
         // His own account, when it changed (looked at once a second).
-        if (game::Commerce* c = m.commerce(); c && c->active() && tick % sim.tickRate() < uint32_t(sim.tickRate() / opt_.snapshotRate + 1)) {
+        if (const game::CommerceRules* c = game::commerceRules(sim.world()); c && tick % sim.tickRate() < uint32_t(sim.tickRate() / opt_.snapshotRate + 1)) {
             AccountState a;
-            a.cash = q16(c->cash(sim, p.slot));
-            if (const game::CommerceAccount* acc = c->account(sim, p.slot)) a.debt = q16(acc->debt);
-            a.day = c->day(sim);
+            a.cash = q16(game::commerceCash(sim, p.slot));
+            if (const game::CommerceAccount* acc = game::commerceAccount(sim, p.slot)) a.debt = q16(acc->debt);
+            a.day = game::commerceDay(sim);
             if (!p.toldAny || !(a == p.told)) {
                 Out ac(Msg::Account);
                 ac.u64(uint64_t(a.cash)); ac.u64(uint64_t(a.debt)); ac.u32(a.day);

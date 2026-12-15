@@ -52,11 +52,10 @@ TEST(career_ladders_perks_commands_and_saves) {
     order(game::CareerOp::Leave, police);
     CHECK(game::careerRank(sim->world(), 1, police) == -1 && game::careerRank(sim->world(), 1, gang) == 1);
     // a fine: the pocket first, the rest is owed to the bank
-    auto& com = *mod(*sim).commerce();
-    com.fine(*sim, 1, Real::fromInt(60));
-    CHECK(com.cash(*sim, 1) == Real::fromInt(40) && com.store(*sim)->accounts[1].debt == Real{});
-    com.fine(*sim, 1, Real::fromInt(100));
-    CHECK(com.cash(*sim, 1) == Real{} && com.store(*sim)->accounts[1].debt == Real::fromInt(60));
+    game::commerceFine(*sim, mod(*sim), 1, Real::fromInt(60));
+    CHECK(game::commerceCash(*sim, 1) == Real::fromInt(40) && game::commerceStore(*sim)->accounts[1].debt == Real{});
+    game::commerceFine(*sim, mod(*sim), 1, Real::fromInt(100));
+    CHECK(game::commerceCash(*sim, 1) == Real{} && game::commerceStore(*sim)->accounts[1].debt == Real::fromInt(60));
 }
 
 TEST(career_lua_table) {

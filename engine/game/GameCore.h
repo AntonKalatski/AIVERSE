@@ -128,7 +128,6 @@ public:
     GridFields* gridFields() const override { return fields_.get(); }  // grid fields (GridFields.h); null before setup
     Raid* raid() const override { return raid_.get(); }                // extraction raids (Raid.h); inactive without rules "raid"
     FieldOps* fieldOps() const override { return fieldOps_ && fieldOps_->active() ? fieldOps_.get() : nullptr; }  // repair, reclaim, stockpiles... (FieldOps.h)
-    Commerce* commerce() const override { return commerce_.get(); }     // premises, businesses, the bank (Commerce.h); null before setup
     Arsenal* arsenal() const override { return arsenal_.get(); }        // the hero's weapons, ammo, crates, money (Arsenal.h); null before setup
     Traffic* traffic() const override { return traffic_.get(); }        // city traffic: AI cars, signals, pedestrians (Traffic.h); null before setup
     Driving* driving() const override { return driving_.get(); }        // vehicles the hero drives (Driving.h); null before setup
@@ -617,7 +616,6 @@ private:
     std::unique_ptr<Raid> raid_;           // extraction raids (state: RaidStore resource)
     friend class DirectControl;                  // free fire launches weapon projectiles (initProjectileProgram)
     std::unique_ptr<FieldOps> fieldOps_;   // rules / type field operations (state: FieldOpsStore resource)
-    std::unique_ptr<Commerce> commerce_;   // rules "commerce" (state: CommerceStore resource)
     std::unique_ptr<Arsenal> arsenal_;     // rules "arsenal" (state: ArsenalStore resource)
     std::unique_ptr<Traffic> traffic_;     // rules "traffic" (state: TrafficStore resource)
     std::unique_ptr<Driving> driving_;     // rules "driving": the grid-map host of the vehicle system (engine/vehicles)

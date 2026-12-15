@@ -45,8 +45,8 @@ The traffic limits of the rules are meant for one player; the server multiplies 
 ## Accounts
 
 `Server::attach(slot, connection, player)` binds the player's commerce account to the seat
-(`Commerce::bind`), `poll` stores it and unbinds when the connection closes. The account is
-`{"commerce": Commerce::exportAccount, "career": careerSave}`. Rules need `"commerce": {"accounts": "external"}`.
+(`commerceBind`), `poll` stores it and unbinds when the connection closes. The account is
+`{"commerce": commerceExportAccount, "career": careerSave}`. Rules need `"commerce": {"accounts": "external"}`.
 
 - `AccountStore` is where accounts live between sessions: `FileAccounts` (one JSON file) or `MetaAccounts`
   (the meta service with `meta::modules::world`: service `world`, actions `enter`, `save`, `leave`, `absent`;
