@@ -97,6 +97,8 @@ int aiverseMain(int argc, char** argv) {
 #endif
     platform::AppCallbacks cb;
     cb.frame = [](gfx::Device& d, double dt) { boot.frame(d, dt); };
+    if (const char* path = std::getenv("AIVERSE_PULSE_CAPTURE"); path && *path)
+        cb.afterFrame = [](gfx::Device&) { client.pulseAfterFrame(); };
     cb.event = [](const Event& e) { boot.event(e); };
     cb.shutdown = [] { boot.shutdown(); };
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)

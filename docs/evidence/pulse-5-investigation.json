@@ -1,0 +1,11 @@
+{
+  "sha": "ef7aec57f5e1f396902b6cb6c2b3c372758c5550",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e\nsource_root=\"$PWD\"\npython3 -B tests/pulse/test_analysis.py\ncd \"$BUILD_ROOT/mac\"\npython3 -B \"$source_root/tests/pulse/test_experiment.py\"\n./aiverse_pulse_recorder_test\n./aiverse_pulse_client_test\n./aiverse_pulse_route_test\npython3 -B \"$source_root/tests/pulse/pipeline.py\" ./aiverse_pulse_recorder_test ./aiversemcp\n./apps/studio-native/aiverse_studio_session_tests --pulse \"$source_root\"\necho \"PULSE Studio session passed\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-5-investigation.log.txt",
+  "sha256": "ea66716896d17005a5fdec9e6be00342fe4864a29c2679fa471cdb029989761b"
+}

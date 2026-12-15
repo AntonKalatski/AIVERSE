@@ -1224,6 +1224,46 @@ void worldPersistenceWorkflow() {
     removeFixtureRoot(root);
 }
 
+void pulseWorkflow(const char* engine) {
+    using namespace aiverse;
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / ("studio-pulse-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(root);
+    fixtureFile(root/"game.json") << R"({"module":"game","rules":"rules.json","maps":[]})";
+    fixtureFile(root/"rules.json") << R"({"types":{"unit":{"health":{"max":100}}}})";
+    {
+        studio::StudioSession session(engine, root.string());
+        auto call = [&](const char* method, const Json& params) {
+            Json request = Json::object();
+            request.set("id", Json::number(int64_t(1)));
+            request.set("method", Json::string(method));
+            request.set("params", params);
+            return session.dispatch(request);
+        };
+        const auto panel = call("studio.ops", Json::parse(R"({"panel":"pulse_profiler"})"));
+        const auto& ops = panel["result"]["ops"];
+        AIVERSE_TEST_CHECK(ops.items().size() == 7);
+        for (const auto& op : ops.items()) {
+            AIVERSE_TEST_CHECK(op.getBool("readOnly"));
+            AIVERSE_TEST_CHECK(op.getStr("name").starts_with("pulse_"));
+        }
+        auto query = Json::parse(R"({"op":"pulse_summary","params":{}})");
+        AIVERSE_TEST_CHECK(call("studio.op", query).getStr("error").find("current project") != std::string::npos);
+        query.set("expectedProject", Json::string("stale"));
+        AIVERSE_TEST_CHECK(call("studio.op", query).has("error"));
+        query.set("expectedProject", Json::string(session.workspace().project.dir));
+        query.set("params", Json::parse(R"({"path":"other"})"));
+        AIVERSE_TEST_CHECK(call("studio.op", query).getStr("error").find("Unknown PULSE") != std::string::npos);
+        if (std::getenv("AIVERSE_PULSE_TEST_CAPTURE")) {
+            query.set("params", Json::object());
+            const auto response = call("studio.op", query);
+            AIVERSE_TEST_CHECK(response["result"]["result"].getBool("snapshotOnly"));
+            AIVERSE_TEST_CHECK(!response["result"].getBool("changed", true));
+        }
+    }
+    removeFixtureRoot(root);
+}
+
 void caveGraphCaptureWorkflow() {
     using namespace aiverse;namespace fs=std::filesystem;
     const auto root=fs::temp_directory_path()/("studio-cave-capture-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -3301,6 +3341,10 @@ static int runStudioSessionTests() {
 // Windows reports an uncaught exception only as 0xc0000409: print it first.
 int main(int argc, char** argv) {
     try {
+        if(argc==3 && std::string(argv[1])=="--pulse"){
+            pulseWorkflow(argv[2]);
+            return 0;
+        }
         if(argc==2 && std::string(argv[1])=="--asset-history-scale"){
             agentScopedHistoryContract(true);
             std::cout << "Studio large linked history PASS\n";

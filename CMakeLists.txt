@@ -3299,6 +3299,37 @@ if(AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_STUDIO_HTML5)
     target_compile_definitions(aiversemcp PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 
+# PULSE is a host-side observer. Standalone consumers need only the public header.
+add_library(aiverse_pulse INTERFACE)
+add_library(AIVERSE::Pulse ALIAS aiverse_pulse)
+target_include_directories(aiverse_pulse INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(aiverse_pulse INTERFACE cxx_std_20)
+if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
+    foreach(part recorder client route)
+        add_executable(aiverse_pulse_${part}_test tests/pulse/${part}.cpp)
+        target_link_libraries(aiverse_pulse_${part}_test PRIVATE AIVERSE::Pulse)
+        add_test(NAME pulse_${part} COMMAND aiverse_pulse_${part}_test)
+    endforeach()
+    target_sources(aiverse_pulse_route_test PRIVATE engine/platform/PluginJson.cpp)
+    if(Python3_Interpreter_FOUND)
+        foreach(part survey regression)
+            add_test(NAME pulse_${part} COMMAND "${Python3_EXECUTABLE}" -B
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse/test_${part}.py")
+        endforeach()
+        add_test(NAME pulse_experiment COMMAND "${Python3_EXECUTABLE}" -B
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse/test_experiment.py")
+        add_test(NAME pulse_analysis COMMAND "${Python3_EXECUTABLE}" -B
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse/test_analysis.py")
+        add_test(NAME pulse_pipeline COMMAND "${Python3_EXECUTABLE}" -B
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse/pipeline.py" $<TARGET_FILE:aiverse_pulse_recorder_test>)
+        if(TARGET aiversemcp)
+            add_test(NAME pulse_mcp COMMAND "${Python3_EXECUTABLE}" -B
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/pulse/pipeline.py" $<TARGET_FILE:aiverse_pulse_recorder_test>
+                     $<TARGET_FILE:aiversemcp>)
+        endif()
+    endif()
+endif()
+
 # Model converter (models agent): formats the runtime does not read -> glTF sidecars (assimp, BSD-3).
 # Host only. AIVERSE_ASSIMP=ON uses an installed assimp (find_package) or downloads v5.4.3 from GitHub
 # at configure time (AIVERSE_FETCH_ASSIMP); OFF keeps the tools working with pre-converted sidecars.

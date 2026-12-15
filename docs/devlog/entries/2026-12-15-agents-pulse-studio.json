@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-15-agents-pulse-studio",
+  "date": "2026-12-15",
+  "system": "agents",
+  "title": "PULSE в Studio. От карты к медленному кадру",
+  "summary": "Панель PULSE связывает карту с разбором кадра. Можно выбрать высоту, направление взгляда и событие, а затем сравнить задержку с обычными кадрами на том же участке.",
+  "body": [
+    "За один пролёт камера пересекла десять ячеек. При цели в 60 кадров в секунду только один кадр вышел за бюджет. Он занял 24,64 мс. По карте можно сразу перейти к нему и посмотреть соседние замеры.",
+    "Из этих 24,64 мс на участок между концом замера в клиенте и началом следующего кадра пришлось 21,03 мс. Для 77 обычных кадров в той же ячейке и направлении медиана составила 6,90 мс. Это повод проверить, что происходило между вызовами клиента.",
+    "В соседней вкладке можно сравнить две записи. Если открытый файл изменится, панель попросит обновить данные, чтобы не смешать результаты разных пролётов."
+  ],
+  "status": "done",
+  "verified": "Панель Studio проверена в Chromium на двух записях игрового клиента с Metal. На снимках тестовый канал передаёт реальные результаты анализатора. Проверены выбор высоты, переход к кадру и сравнение записей.",
+  "limits": "Карта показывает до 20 групп. Незаполненные ячейки могут быть вне выборки. Для точного объяснения задержки между кадрами нужны дополнительные замеры платформы.",
+  "branch": "feature/aiv20261215_pulse",
+  "commit": "1d204c6dc2",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/01.png",
+      "caption": "Ячейка с кадром №325 выделена на карте пролёта",
+      "captionEn": "The flight map highlights the cell containing frame 325"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/02.png",
+      "caption": "Кадр №325 и сравнение с 77 кадрами, уложившимися в бюджет",
+      "captionEn": "Frame 325 compared with 77 frames within budget"
+    }
+  ],
+  "links": [
+    {
+      "title": "PULSE",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/pulse.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "PULSE in Studio. From a map cell to a single frame",
+  "summaryEn": "The PULSE panel links the map to a frame breakdown. Choose a height and heading, inspect events and compare the delay with typical frames from that area.",
+  "bodyEn": [
+    "The camera crossed ten cells in one flight. At a target of 60 frames per second, just one frame went over budget. It took 24.64 ms. Selecting the highlighted area leads directly to that frame and comparable measurements.",
+    "Of those 24.64 ms, 21.03 ms elapsed between the end of the measured client work and the start of the next frame. The median for 77 frames within budget at the same location and heading was 6.90 ms. This points to the interval between client calls as the next place to investigate.",
+    "A separate tab compares two recordings. If the file changes, the panel asks for a refresh to keep results from different flights apart."
+  ],
+  "verifiedEn": "The Studio panel was tested in Chromium with two Metal game captures. The screenshots use a test transport carrying actual analyzer results. Checks covered height selection, frame inspection and capture comparison.",
+  "limitsEn": "The map shows up to 20 groups. Empty cells may fall outside this selection. Identifying the cause of the gap requires additional platform measurements."
+}

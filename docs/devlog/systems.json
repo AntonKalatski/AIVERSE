@@ -5746,6 +5746,46 @@
       ],
       "roadmap": [
         {
+          "id": "pulse",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "5.0.0",
+          "title": "PULSE. Поиск медленных кадров по месту и событиям",
+          "titleEn": "PULSE. Find slow frames by location and event",
+          "text": "Запись вокруг медленного кадра, разбивка по месту, направлению камеры и событиям. Сравнение двух записей.",
+          "textEn": "Capture around a slow frame, group by place, camera direction and events, and compare two traces."
+        },
+        {
+          "id": "pulse-investigation",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "5.0.0",
+          "title": "PULSE. Повтор маршрута камеры и сравнение настроек",
+          "titleEn": "PULSE. Replay camera paths and compare quality settings",
+          "text": "Повтор сценария и контрольные эксперименты с проверкой качества.",
+          "textEn": "Reproduce scenarios and run controlled experiments with quality checks."
+        },
+        {
+          "id": "pulse-studio",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "5.0.0",
+          "title": "PULSE в Studio. Карта задержек и разбор кадров",
+          "titleEn": "PULSE in Studio. Map stalls and inspect frames",
+          "text": "Карта задержек, временная шкала и разбор кадров в Studio. Отчёт по автоматическому обходу карты.",
+          "textEn": "Stall map, timeline and frame inspection in Studio with an automatic camera survey report."
+        },
+        {
+          "id": "pulse-devices",
+          "status": "done",
+          "date": "2026-12-15",
+          "target": "5.0.0",
+          "title": "PULSE. Длительные тесты на устройствах и поиск регрессий",
+          "titleEn": "PULSE. Device endurance tests and regression detection",
+          "text": "Расход памяти, профилирование устройств и поиск регрессий в CI.",
+          "textEn": "Memory tracking, device profiling and regression isolation in CI."
+        },
+        {
           "id": "native-simulation-checks",
           "status": "done",
           "title": "Диагностика C++-модулей перед проверкой симуляции",

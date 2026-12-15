@@ -1,0 +1,11 @@
+{
+  "sha": "423a19853e1ee3fa87fca8704cef292c45e2fd38",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 -B tests/pulse/test_analysis.py; cd \"$BUILD_ROOT/focused\"; ./aiverse_pulse_recorder_test; ./aiverse_pulse_client_test; python3 -B \"$OLDPWD/tests/pulse/pipeline.py\" ./aiverse_pulse_recorder_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-capture-analysis.log.txt",
+  "sha256": "3764cfea0fe1c507fdc33dff75a64078f6bf44d36ba104de40331900ac4e2453"
+}

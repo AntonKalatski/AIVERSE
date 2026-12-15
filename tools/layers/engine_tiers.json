@@ -5,6 +5,7 @@
    "name": "foundation",
    "dirs": [
     "core",
+    "pulse",
     "data",
     "strategy"
    ],

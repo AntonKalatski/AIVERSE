@@ -1337,7 +1337,7 @@ Json StudioGameSurface::scriptLog(bool errorsOnly) const {
     }
     return rows;
 }
-static Json playerCounts(Simulation& sim, const auto& rules, const game::GameState& state, bool history) {
+static Json playerCounts(Simulation& sim, const auto& rules, bool history) {
     std::array<int,256> units{},structures{};
     sim.world().each<game::Unit,Owner>([&](Entity,game::Unit& unit,Owner& owner){
         (rules.types[unit.type].structure?structures:units)[owner.player]++;
@@ -1350,8 +1350,9 @@ static Json playerCounts(Simulation& sim, const auto& rules, const game::GameSta
         row.set("alive",Json::fromBool(player.alive));
         row.set("units",Json::number(int64_t(units[player.slot])));
         row.set("structures",Json::number(int64_t(structures[player.slot])));
+        const auto& stock=game::sideEconomy(std::as_const(sim.world()),player.slot).stock;
         for (size_t i=0;i<rules.resources.size();++i)
-            resources.set(rules.resources[i].id,history ? Json::number(state.players[player.slot].stock[i].toDouble(),6) : Json::number(state.players[player.slot].stock[i].toInt()));
+            resources.set(rules.resources[i].id,history ? Json::number(stock[i].toDouble(),6) : Json::number(stock[i].toInt()));
         row.set("resources",std::move(resources));
         players.push(std::move(row));
     }
@@ -1371,7 +1372,7 @@ void StudioGameSurface::samplePlayers() {
     const auto* module = dynamic_cast<const game::GameCore*>(&sim->module());
     const auto* state = sim->world().resourceConst<game::GameState>();
     if (!module || !state) return;
-    playerSamples_.push_back({tick, playerCounts(*sim,module->rules(),*state,true)});
+    playerSamples_.push_back({tick, playerCounts(*sim,module->rules(),true)});
     if (playerSamples_.size() > 3600) playerSamples_.pop_front();
 }
 
@@ -1430,7 +1431,7 @@ Json StudioGameSurface::playStatus() const {
     const auto& rules=module->rules();
     const auto* state=sim->world().resourceConst<game::GameState>();
     if (!state) return out;
-    out.set("players",playerCounts(*sim,rules,*state,false));
+    out.set("players",playerCounts(*sim,rules,false));
     if (auto* scripts=module->scripts()) {
         Json errors=Json::array();
         for (const auto& entry:scripts->log()) if (entry.error)

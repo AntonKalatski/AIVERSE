@@ -1,0 +1,38 @@
+{
+  "id": "2026-12-15-agents-pulse",
+  "date": "2026-12-15",
+  "system": "agents",
+  "title": "PULSE находит места, где замедляется игра",
+  "summary": "У моста игра дёргается, а средняя частота кадров за матч выглядит нормальной. PULSE показывает, где стояла камера, куда она смотрела и что происходило в момент задержки.",
+  "body": [
+    "Камера может пройти через одно место несколько раз. PULSE разделяет проходы по направлению взгляда и считает, сколько времени игра потеряла сверх бюджета кадра. По этому числу можно выбрать участок для проверки.",
+    "Для медленного кадра инструмент ищет быстрые кадры с того же участка и направления. Агент видит, где выросло время работы, например при подготовке сцены или обработке эффектов. Если сопоставимых кадров нет, это видно в отчёте."
+  ],
+  "status": "done",
+  "verified": "Два пролёта на Mac с Metal дали по 361 игровому кадру. На обоих маршрутах камера посетила 10 ячеек и прошла через шесть секторов обзора.",
+  "limits": "Положение камеры помогает повторить задержку. Дорогой для отрисовки объект может быть далеко от камеры. Событие в том же кадре даёт гипотезу для проверки.",
+  "branch": "feature/aiv20261215_pulse",
+  "commit": "c5afe4f0f9",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse/01.jpg",
+      "caption": "Пролёт над поселением к берегу реки с включённой записью PULSE",
+      "captionEn": "Crossing the settlement toward the river with PULSE recording"
+    }
+  ],
+  "links": [
+    {
+      "title": "PULSE",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/pulse.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "PULSE locates slow frames on the map",
+  "summaryEn": "A game can stutter near a bridge and still average a healthy frame rate. PULSE shows the camera position, viewing direction and events at the moment of the stall.",
+  "bodyEn": [
+    "The camera can visit a place several times. PULSE groups those visits by viewing direction and adds up time above the frame budget. That gives the developer a place to investigate first.",
+    "For a slow frame, the tool looks for frames within budget at the same location and heading. An agent can see which work took longer, such as preparing the scene or drawing effects. The report also shows when there are no comparable frames."
+  ],
+  "verifiedEn": "Two fly-throughs on Mac with Metal yielded 361 gameplay frames each. Both covered ten cells and six heading sectors.",
+  "limitsEn": "The camera position helps reproduce the stall. An expensive object may be far away. A simultaneous event gives a hypothesis to test."
+}

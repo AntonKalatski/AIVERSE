@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "features": {
+    "pulse": {"requires": [], "roadmap": {"system": "agents", "id": "pulse"}, "api_paths": ["engine/pulse/Recorder.h"]},
     "texture-graph-catalog-exit-lifetime": {"requires": [], "roadmap": {"system": "render", "id": "texture-graph-catalog-exit-lifetime"}, "api_paths": []},
     "terrain-season-cover": {"requires": [], "roadmap": {"system": "terraweave", "id": "terrain-season-cover"}, "api_paths": []},
     "webgpu-pack-quality-tiers": {"requires": [], "roadmap": {"system": "render", "id": "webgpu-pack-quality-tiers"}, "api_paths": []},

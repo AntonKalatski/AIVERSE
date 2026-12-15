@@ -1,0 +1,11 @@
+{
+  "sha": "c5afe4f0f929516634085b1d3c680c921b2e4e39",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 -B tests/pulse/test_analysis.py; cd \"$BUILD_ROOT/mac\"; ./aiverse_pulse_recorder_test; ./aiverse_pulse_client_test; python3 -B \"$OLDPWD/tests/pulse/pipeline.py\" ./aiverse_pulse_recorder_test ./aiversemcp"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-metal-host.log.txt",
+  "sha256": "90d2871b2380e665f305e4043ccb93ec85902151fb02d6623e7c8e37bcf7cb32"
+}

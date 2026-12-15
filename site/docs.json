@@ -40,6 +40,9 @@
         { "id": "battle-net", "source": "docs/battle-net.md",
           "title": "Сетевые бои", "titleEn": "Hosted battles",
           "lead": "Свой сервер битв, билеты на матч, шифрованный UDP.", "leadEn": "Own battle server, match tickets, encrypted UDP." },
+        { "id": "pulse", "source": "docs/pulse.md",
+          "title": "PULSE и медленные кадры", "titleEn": "Investigating slow frames with PULSE",
+          "lead": "Поиск задержек по месту и событиям, повтор движения камеры и сравнение настроек.", "leadEn": "Find stalls by location and event, replay a camera path and compare quality settings." },
         { "id": "editor-windows", "source": "docs/editor-windows.md",
           "title": "Окна редактора", "titleEn": "Editor windows",
           "lead": "Как добавить окно в редактор.", "leadEn": "Adding a window to the editor." }

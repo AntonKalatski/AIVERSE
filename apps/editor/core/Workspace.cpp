@@ -10,6 +10,7 @@
 #include "GraphOps.h"
 #include "AiGraphOps.h"
 #include "FeatureGateOps.h"
+#include "PulseOps.h"
 #include "AnimationOps.h"
 #if AIVERSE_MOTION_DIRECTOR
 #include "MotionDirectorOps.h"
@@ -846,6 +847,7 @@ bool Workspace::openGame(const std::string& idOrDir, std::string* err) {
 
 void Workspace::registerCoreOps() {
     registerStudioPlayTools(*this);
+    registerPulseOps(*this, shellQuote);
     auto add = [this](const char* name, const char* desc, const char* sch, OpFn fn) {
         registerOp({name, desc, schema(sch), std::move(fn)});
     };

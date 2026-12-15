@@ -1,0 +1,268 @@
+{
+  "schema": 1,
+  "id": "pulse",
+  "owner": "agents",
+  "changed_paths": [
+    ".github/workflows/perf-regress.yml",
+    "CMakeLists.txt",
+    "README.de.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.pt-BR.md",
+    "README.ru.md",
+    "README.zh-CN.md",
+    "apps/client/ClientLoading.cpp",
+    "apps/client/ClientPulse.h",
+    "apps/client/ClientPulseRoute.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/main.cpp",
+    "apps/editor/core/PulseOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioGameSurface.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/PulseDiagnostics.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/PulseProfilerPanel.css",
+    "apps/studio-web/src/panels/generated/PulseProfilerPanel.tsx",
+    "apps/studio-web/src/panels/pulse.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/tests/pulse.test.mjs",
+    "docs/agent-handoffs/pulse-analysis.md",
+    "docs/agent-handoffs/pulse-client.md",
+    "docs/agent-handoffs/pulse-experiment.md",
+    "docs/agent-handoffs/pulse-history-analysis.md",
+    "docs/agent-handoffs/pulse-initial.md",
+    "docs/agent-handoffs/pulse-integration.md",
+    "docs/agent-handoffs/pulse-memory.md",
+    "docs/agent-handoffs/pulse-recorder.md",
+    "docs/agent-handoffs/pulse-route.md",
+    "docs/agent-handoffs/pulse-studio-economy.md",
+    "docs/agent-handoffs/pulse-studio.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse-route.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse.json",
+    "docs/devlog/live/entries/2026-12-15.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-15-agents-pulse-route/01.jpg",
+    "docs/devlog/media/2026-12-15-agents-pulse-route/02.jpg",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/01.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/02.png",
+    "docs/devlog/media/2026-12-15-agents-pulse/01.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/pulse-5-investigation.json",
+    "docs/evidence/pulse-5-investigation.log.txt",
+    "docs/evidence/pulse-capture-analysis.json",
+    "docs/evidence/pulse-capture-analysis.log.txt",
+    "docs/evidence/pulse-metal-host.json",
+    "docs/evidence/pulse-metal-host.log.txt",
+    "docs/evidence/pulse-release-plan-500.json",
+    "docs/evidence/pulse-release-plan-500.log.txt",
+    "docs/features/pulse.json",
+    "docs/handoff/studio-html5/pulse-profiler.md",
+    "docs/pulse.md",
+    "docs/ru/pulse.md",
+    "engine/pulse/Observations.h",
+    "engine/pulse/Recorder.h",
+    "site/docs.json",
+    "skills/catalog.json",
+    "skills/verification/aiverse-pulse/SKILL.md",
+    "tests/pulse/client.cpp",
+    "tests/pulse/pipeline.py",
+    "tests/pulse/recorder.cpp",
+    "tests/pulse/route.cpp",
+    "tests/pulse/test_analysis.py",
+    "tests/pulse/test_experiment.py",
+    "tests/pulse/test_regression.py",
+    "tests/pulse/test_survey.py",
+    "tools/layers/engine_tiers.json",
+    "tools/mcp/audit_registry.py",
+    "tools/pulse/analyze.py",
+    "tools/pulse/experiment.py",
+    "tools/pulse/overhead.py",
+    "tools/pulse/query.py",
+    "tools/pulse/regression.py",
+    "tools/pulse/survey.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md",
+        "docs/evidence/pulse-release-plan-500.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host observation only. No ECS state, authority or compute policy writes. Layer check passed.",
+      "evidence": [
+        "engine/pulse/Recorder.h",
+        "apps/client/ClientPulse.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/evidence/pulse-release-plan-500.json",
+        "tests/pulse/route.cpp"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "skills/verification/aiverse-pulse/SKILL.md",
+        "docs/agent-handoffs/pulse-integration.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/evidence/pulse-release-plan-500.json",
+        "docs/agent-handoffs/pulse-integration.md"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-studio.md",
+        "docs/agent-handoffs/pulse-integration.md",
+        "docs/evidence/pulse-release-plan-500.json"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Local trace inspection has no editable scene properties.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/evidence/pulse-release-plan-500.json",
+        "docs/agent-handoffs/pulse-route.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Read-only trace queries do not introduce authorable graphs.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Standalone target only needs C++20. Offline tools use Python standard library.",
+      "evidence": [
+        "CMakeLists.txt",
+        "tools/pulse/analyze.py"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "CLI and native fixture run without a renderer or a game project.",
+      "evidence": [
+        "tests/pulse/pipeline.py"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md",
+        "docs/pulse.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/evidence/pulse-release-plan-500.json",
+        "docs/agent-handoffs/pulse-integration.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Integration log includes the exact revision, measurements, limitations, failures and follow-up.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md",
+        "docs/evidence/pulse-metal-host.json"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/pulse.md",
+        "docs/ru/pulse.md",
+        "site/docs.json"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Final stage in progress. Existing evidence covers the previous PULSE stage. User requested tests after main integration.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-integration.md",
+        "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
+        "docs/devlog/entries/2026-12-15-agents-pulse-route.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-pulse"
+    ],
+    "mcp_tools": [
+      "pulse_summary",
+      "pulse_hotspots",
+      "pulse_situations",
+      "pulse_frame",
+      "pulse_compare",
+      "pulse_experiment_report",
+      "pulse_survey_report"
+    ],
+    "studio_panels": [
+      "pulse_profiler"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.ops"
+    ]
+  },
+  "test_reports": []
+}

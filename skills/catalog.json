@@ -6057,6 +6057,37 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-pulse",
+      "package": null,
+      "path": "skills/verification/aiverse-pulse/SKILL.md",
+      "domain": "workflow",
+      "summary": "Diagnose frame time by map location, direction and events in PULSE or renderbench traces",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "source": "docs/pulse.md",
+      "keywords": [
+        "pulse",
+        "profiling",
+        "profiler",
+        "stutters",
+        "hitch",
+        "hotspots",
+        "fps",
+        "slow",
+        "frames",
+        "тормозит",
+        "фризы",
+        "просадки",
+        "кадров",
+        "профилирование",
+        "профайлер"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-puzzle-machine",
       "package": "puzzle-machine",
       "path": "skills/gameplay/aiverse-puzzle-machine/SKILL.md",

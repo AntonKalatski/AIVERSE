@@ -95,6 +95,8 @@ export type InspectorRecord = {kind:"block";key:string;index?:number} | {kind:"p
 import PluginManagerPanel from './generated/PluginManagerPanel';
 import PluginWindowPanel from './PluginWindowPanel';
 
+import PulseProfilerPanel from './generated/PulseProfilerPanel';
+
 export interface StudioPanelContext {
   snapshot: StudioSnapshot | null;
   busy: boolean;
@@ -322,6 +324,7 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'splats': return <SplatPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'sound_generator': return <SoundGeneratorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'speech': return <SpeechPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
+      case 'pulse_profiler': return <PulseProfilerPanel snapshot={snapshot}/>;
       // AI_PANEL_CASES: add new panel renderers above this line.
       case 'game': return <GamePanel {...ctx}/>;
       case 'animation': return <AnimationTimeline key={snapshot?.project.path} route={ctx.animationRoute} snapshot={snapshot} showPanel={ctx.showPanel}/>;
