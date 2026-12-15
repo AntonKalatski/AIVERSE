@@ -3107,6 +3107,26 @@
           "displaySystem": "liqua"
         },
         {
+          "id": "liqua-mesh-surface",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "LIQUA: поверхность жидкости мешем вместо сфер",
+          "titleEn": "LIQUA: a meshed liquid surface instead of spheres",
+          "text": "Поверхность строится из частиц настоящим мешем: marching cubes по полю плотности с анизотропными ядрами, на GPU каждый кадр. Нет шариков и зернистости по краям, правильные преломление, тени и отражения, меш виден в любом проходе рендера.",
+          "textEn": "The surface is built from the particles as a real mesh: marching cubes over a density field with anisotropic kernels, on the GPU every frame. No spheres or grain at the edges, correct refraction, shadows and reflections, and the mesh is visible to every render pass.",
+          "displaySystem": "liqua"
+        },
+        {
+          "id": "liqua-lattice-boltzmann",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Жидкость решёткой Больцмана (LBM)",
+          "titleEn": "Lattice Boltzmann liquid (LBM)",
+          "text": "Ещё один сеточный способ считать жидкость и газ: каждая клетка решётки хранит распределение скоростей, шаг полностью локальный и хорошо ложится на GPU. Для закрытых объёмов, течений вокруг препятствий и дыма; в 3D дорог по памяти, поэтому для ограниченных областей.",
+          "textEn": "Another grid method for liquid and gas: every lattice cell keeps a distribution of velocities, the step is fully local and suits the GPU. For enclosed volumes, flow around obstacles and smoke; costly in memory in 3D, so for bounded regions.",
+          "displaySystem": "liqua"
+        },
+        {
           "id": "liqua-heatpass-unused-pi",
           "status": "done",
           "date": "2026-12-13",
