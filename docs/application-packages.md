@@ -437,7 +437,7 @@ apply. Studio inputs here are hypothetical observations, not player saves.
 Use the game's actual scores in production. Ranked matches suppress
 gameplay recommendations.
 
-### Campaign study and controlled difficulty changes (5.1)
+### Campaign study and controlled difficulty changes (5.0)
 
 In Studio open Balance → Difficulty → Campaign forecast. Choose target midpoints for a draft, measured presets for a fitted plan or first attempts from one arm of a saved experiment. Use **Keep settings in draft** and save the curve to persist the assumptions in `difficultyCurve.spec.forecast`. Results and imported counts stay out of the manifest.
 
@@ -459,7 +459,7 @@ Every level starts with the surviving balance distribution. Each attempt costs t
 
 GPU-TWIN: exempt — bounded offline editor analysis, document I/O and per-event host control. The shared fitter owns preset selection and Meta owns cohort routing. Forecasting rejects more than two million balance transitions per report. No simulation tick reads the estimates.
 
-#### Refresh a report from the game server (5.1)
+#### Refresh a report from the game server (5.0)
 
 Use one `aiverse::meta::DifficultyWindow` per deployed plan and reporting window on the trusted game server. This wraps the first-attempt counters above. Recreate it when the deployment or reporting window changes. Pass the original parsed game manifest, including its nonempty id. The host supplies deduplicated terminal outcomes in order on one owner thread.
 

@@ -9339,6 +9339,15 @@
           "titleEn": "Clip recording, speech and online tests on Windows",
           "text": "На машине без видеокарты тест записывает клип и повтор через программный OpenGL. Проверяем русские реплики, чтение проекта и закрытие баз после сетевой игры.",
           "textEn": "On a runner without a GPU, record a clip and replay with software OpenGL. Verify Russian speech lines, project decoding and database cleanup after online play."
+        },
+        {
+          "id": "docs-only-main-gate",
+          "status": "done",
+          "date": "2026-12-16",
+          "title": "Проверки документации и роадмапа",
+          "titleEn": "Documentation and roadmap checks",
+          "text": "Если меняются только тексты и данные сайта, проверяем затронутые документы и сайт без пересборки движка.",
+          "textEn": "Changes limited to prose and site metadata use focused document and site checks without rebuilding the engine."
         }
       ],
       "group": "delivery"
@@ -10756,7 +10765,7 @@
         {
           "id": "difficulty-telemetry",
           "status": "done",
-          "target": "5.1.0",
+          "target": "5.0.0",
           "title": "Балансировка по телеметрии",
           "titleEn": "Telemetry-guided balancing",
           "text": "Сравнивайте серверные сводки первых попыток с целевой кривой, проверяйте изменения в A/B-тестах и откатывайте их.",
@@ -10766,7 +10775,7 @@
         {
           "id": "difficulty-campaign-forecast",
           "status": "done",
-          "target": "5.1.0",
+          "target": "5.0.0",
           "title": "Прогноз прохождения кампании",
           "titleEn": "Campaign completion forecast",
           "text": "Оценивайте до релиза прохождение по этапам, повторы, время игры и дефицит ресурсов.",

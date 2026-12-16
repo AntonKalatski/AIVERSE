@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "features": {
+    "docs-only-main-gate": {"requires": [], "roadmap": {"system": "build", "id": "docs-only-main-gate"}, "api_paths": []},
     "ci-windows-5": {"requires": [], "roadmap": {"system": "build", "id": "ci-windows-5"}, "api_paths": []},
     "api-version-policy": {"requires": [], "roadmap": {"system": "build", "id": "api-version-policy"}, "api_paths": ["engine/core/ApiVersion.h", "apps/studio-web/src/types.ts"]},
     "legacy-removal-5": {"requires": ["project-migrate-5"], "roadmap": {"system": "build", "id": "legacy-removal-5"}, "api_paths": ["tools/migrate/ProjectMigrate.h"]},

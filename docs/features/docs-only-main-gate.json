@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "id": "docs-only-main-gate",
+  "owner": "build",
+  "changed_paths": [
+    "AGENTS.md",
+    "docs/agents/contracts/build-testing.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-contract.md",
+    "docs/agents/feature-policy.json",
+    "docs/application-packages.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/release-5.0-plan.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The build contract defines the eligible diff and exclusions for Mac quick.",
+      "evidence": [
+        "docs/evidence/docs-only-main-gate.json",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "All entry points reference the same build contract. Contract routing passed.",
+      "evidence": [
+        "docs/evidence/docs-only-main-gate.json",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to native api or engine behavior.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to skill or engine behavior.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to mcp or engine behavior.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to studio or engine behavior.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to inspector or engine behavior.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to persistence or engine behavior.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to graphs or engine behavior.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to performance or engine behavior.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to platforms or engine behavior.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "The existing site generator and contract checker are sufficient. No package or build dependency changed.",
+      "evidence": [
+        "docs/evidence/docs-only-main-gate.json",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to headless or engine behavior.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to examples or engine behavior.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Contract routing, diff validation and site validation passed. Ten site tests passed and the mobile sky case was skipped.",
+      "evidence": [
+        "docs/evidence/docs-only-main-gate.json",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "The integration record includes the tested revision, scope and skipped checks.",
+      "evidence": [
+        "docs/agent-handoffs/tuning-release-50.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The integration and feature contracts point to the documented exception.",
+      "evidence": [
+        "docs/evidence/docs-only-main-gate.json",
+        "docs/agents/contracts/build-testing.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal verification instructions and release labels introduce no change to publishing or engine behavior.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/docs-only-main-gate.json"
+  ]
+}

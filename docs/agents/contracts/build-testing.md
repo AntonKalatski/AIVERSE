@@ -75,7 +75,17 @@ couldn't be compiled are listed in the commit message as unverified.
 - Keep one external build tree per source worktree, generator, configuration, architecture and toolchain. Reuse it for subsequent local edits: CMake retains object files and static libraries and rebuilds changed dependencies. Do not share a CMake cache between worktrees, switch architecture/configuration in place, delete a useful tree merely to start a new stage, or treat a stale binary as evidence for changed source. Record the exact source SHA, command and result.
 - On Apple Silicon, a separate `arm64`-only development tree can avoid the two-architecture compilation of the `macos` preset (`arm64;x86_64`). Use the required architecture matrix for platform acceptance and release checks; an `arm64` build alone does not prove `x86_64` works.
 - A compiler cache such as `ccache` may be enabled through `CMAKE_C_COMPILER_LAUNCHER` and `CMAKE_CXX_COMPILER_LAUNCHER` when installed. Put its cache on the designated external drive and verify it is actually used. It supplements the retained CMake objects; never rely on cache hits as test evidence.
-- Disable unrelated `AIVERSE_BUILD_*` options only in a dedicated focused-build tree. Keep required consumers and tests enabled for the verification being claimed. `./run-tests.sh --quick --build-dir $BUILD_ROOT/<branch>/all-tests` on the exact merged tree remains mandatory before `main`; focused builds and filtered CTest do not replace it.
+- Disable unrelated `AIVERSE_BUILD_*` options only in a dedicated focused-build tree. Keep required consumers and tests enabled for the verification being claimed. `./run-tests.sh --quick --build-dir $BUILD_ROOT/<branch>/all-tests` must pass on the exact merged Mac tree before `main` unless the exception below applies. Focused builds and filtered CTest cannot replace a required run.
+
+### Documentation and site metadata only
+
+After syncing with main, review the entire candidate patch and `git diff --name-status --no-renames origin/main HEAD`, including additions and deletions. Repeat after any base or patch change. Skip the engine build and Mac quick only when every change is prose in README files or Markdown documentation under `docs/` (including handoffs), editorial data in `docs/devlog/systems.json`, `docs/devlog/releases.json` or `docs/devlog/entries/*.json`, or corresponding JSON regenerated under `docs/devlog/live/`.
+
+Require Mac quick for code, executable examples, scripts, tests, build or CI configuration, site templates or generators, agent instructions, gate rules, feature manifests, evidence and any runtime or test fixtures. This includes `AGENTS.md` and `docs/agents/`. Mixed or uncertain changes require Mac quick.
+
+1. Run `git diff --check origin/main HEAD`, inspect links and validate affected documents. Run `python3 tools/agents/audit_compliance.py --base origin/main` on the clean candidate.
+2. For roadmap or site data, regenerate with `python3 tools/site/build.py feed`, verify the generated content matches the source, run `python3 tools/site/build.py check` and the affected roadmap and site tests. Resolve failures before integration.
+3. Record the base and candidate SHAs, scope, commands and results in the handoff or integration record. Write `Mac quick NOT RUN` with the reason. All other acceptance, privacy, squash and publication rules still apply.
 
 ### Build memory (all agents, 2026-12-05)
 
