@@ -4889,8 +4889,8 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_include_directories(aiverse_native_sources_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include
         ${CMAKE_CURRENT_SOURCE_DIR}/libraries/..)
     foreach(_native_src IN LISTS AIVERSE_NATIVE_SOURCES_CHECK)
-        get_filename_component(_native_dir "${CMAKE_CURRENT_SOURCE_DIR}/${_native_src}" DIRECTORY)
-        set_source_files_properties(${_native_src} PROPERTIES INCLUDE_DIRECTORIES "${_native_dir};${_native_dir}/..")
+        get_filename_component(_native_src_dir "${CMAKE_CURRENT_SOURCE_DIR}/${_native_src}" DIRECTORY)
+        set_source_files_properties(${_native_src} PROPERTIES INCLUDE_DIRECTORIES "${_native_src_dir};${_native_src_dir}/..")
     endforeach()
 
     add_executable(aiverse_unit_authored_pose_test tests/unit_authored_pose_test.cpp)
