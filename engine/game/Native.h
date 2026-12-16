@@ -105,7 +105,7 @@ public:
     virtual uint32_t hooks() const { return 0; }
     // kNativeHookCommand: every built-in command (type < 32768) of a living player before it executes. Return false
     // to drop it; the command may be changed (another target, param ...). Runs in nativeModules order.
-    // (Moves to a declared command system with E4.2b.)
+    // It runs inside the declared system "commands" (the command phase, ECS-only E4.2b).
     virtual bool filterCommand(GameCore&, Simulation&, NativeState&, Command&) const { return true; }
     // kHookScene: extra objects for the view, drawn as unit types (presentation: must not change anything).
     // posed: like a map entity's AuthoredPose: absolute height y (pos.y is ignored otherwise: bodies stand on the

@@ -34,9 +34,8 @@ Audit findings 3.1 (NativeModule: ~25 virtual hooks taking `GameCore&`, module s
   - kNativeHookGarrison -> `GarrisonGrowthMod{rate, cap}` on the structure (rate replaces the default factor:
     1 owned / 0 neutral; cap >= 0 replaces the maximum).
   - kNativeHookUpgrade -> `UpgradeModifier{cost, time, replaceType, refuse}` on the structure.
-  - kNativeHookCommand (filterCommand) -> E4.2b: the command phase becomes declared systems (commands of the tick in a
-    `CommandQueue` resource; filter systems, then the apply system), which also removes the last undeclared mutation
-    path outside systems.
+  - kNativeHookCommand (filterCommand) -> E4.2b (done): the command phase runs as the declared system `commands`
+    (`Simulation::setCommandAccess`); the filter stays a module function called inside that system.
   - kHookScene -> presentation entities with E7.
 - E4.3 Lua: per-entity state of handlers moves to `ScriptData` components, timers and "inside area" sets to
   components; scripts change the world only through the script systems (finding 3.2).

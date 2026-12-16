@@ -491,3 +491,11 @@ their checksums). Lua: `game.set_speed_modifier/set_send_gate/set_damage_taken/s
 set_upgrade_modifier`. A Lua twin defining a retired hook function is refused. Left: `kHookScene` (presentation, E7)
 and `kNativeHookCommand` (E4.2b, command phase as systems). Handoff `docs/agent-handoffs/ecs-only-migration-e4-2.md`.
 
+## ECS-only migration E4.2b: the command phase is a declared system (2026-12-16)
+`Simulation::stepWithInput` runs the tick's command loop (player commands, rules commands, native `filterCommand`,
+LivePatch replays, shared commands) through `runSystem` as the system `commands`, before the tick systems. The game
+module declares its access with `Simulation::setCommandAccess` (GameCore: `coreSystemAccess("commands")` = every
+GameCore operation, `NativeOps::All` plus orders); `commandAccess()` returns it. The access audit and discovery now
+cover the command phase, the last world mutation path outside systems in a GameCore match. Hosts that declare nothing
+(HostSystems games) run it undeclared. Handoff `docs/agent-handoffs/ecs-only-migration-e4-2b.md`.
+

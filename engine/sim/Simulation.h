@@ -400,6 +400,14 @@ public:
     // the mutable World access of each declared system and reports every component or resource it changed without
     // declaring it as written. Undeclared systems are not audited (they are counted as debt instead).
     void setAccessAudit(bool on) { accessAuditOn_ = on; }
+    // Declared access of the command phase (ECS-only E4.2b): the game module's command handling runs as the system
+    // "commands" before the tick systems; without a declaration it is undeclared (audited only by discovery).
+    void setCommandAccess(SystemAccess access) {
+        access.name = "commands";
+        commandSystem_.access = std::move(access);
+        commandSystem_.declared = true;
+    }
+    const SystemAccess* commandAccess() const { return commandSystem_.declared ? &commandSystem_.access : nullptr; }
     bool accessAudit() const { return accessAuditOn_; }
     const std::vector<SystemAccessViolation>& accessViolations() const { return accessViolations_; }
     void clearAccessViolations() { accessViolations_.clear(); }
@@ -470,6 +478,7 @@ private:
     void hashHeader(Hasher& h, bool liveDataMarks) const;
     struct System { std::string name; SystemFn fn; SystemAccess access; bool declared = false; };
     void runSystem(System& s);
+    System commandSystem_{"commands", {}, SystemAccess::named("commands"), false};
 
     SimConfig cfg_;
     std::unique_ptr<GameModule> module_;

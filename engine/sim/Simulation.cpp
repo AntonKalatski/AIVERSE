@@ -499,24 +499,30 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
         // relayed by the server) come again in the confirmed input of the tick: run them once.
         std::vector<Command> boundary=boundaryLiveCommands();
         size_t boundaryAt=0;
-        for (auto& c : cmds) {
-            if(c.type==kLiveEditCommand&&!c.player&&boundaryAt<boundary.size()&&sameLiveCommand(c,boundary[boundaryAt])){
-                ++boundaryAt;
-                continue;   // ran at the boundary and is recorded already
+        // ECS-only E4.2b: the command phase runs as the system "commands" with the access the game module declared
+        // (setCommandAccess), audited and measured like every tick system.
+        commandSystem_.fn = [&](Simulation&) {
+            for (auto& c : cmds) {
+                if(c.type==kLiveEditCommand&&!c.player&&boundaryAt<boundary.size()&&sameLiveCommand(c,boundary[boundaryAt])){
+                    ++boundaryAt;
+                    continue;   // ran at the boundary and is recorded already
+                }
+                const auto shared=sharedCommands_.find(c.type);
+                if(isLiveDataCommand(c))runLiveDataChunk(c);   // Stage 33: chunks of one reload, applied at the last
+                else if(c.type==kLiveEditCommand){
+                    // Replay of a LivePatch object edit: same writer, same tick; never forwarded to the module,
+                    // never from a player, and in a networked session only when the session agrees on live edits
+                    // (Stage 50); its events are dropped as in the live path.
+                    if(!c.player&&agreedLiveEdits()){const auto n=events_.size();(void)runLiveEdit(c,nullptr);events_.resize(n);world_.flush();}
+                }
+                else if(shared!=sharedCommands_.end())shared->second(*this,c);
+                else module_->applyCommand(*this, c);
+                if(!isLiveDataCommand(c))liveDataAssembly_.reset();   // a reload's chunks are consecutive
+                if (cfg_.recordCommands) executed_.push_back(std::move(c));
             }
-            const auto shared=sharedCommands_.find(c.type);
-            if(isLiveDataCommand(c))runLiveDataChunk(c);   // Stage 33: chunks of one reload, applied at the last
-            else if(c.type==kLiveEditCommand){
-                // Replay of a LivePatch object edit: same writer, same tick; never forwarded to the module,
-                // never from a player, and in a networked session only when the session agrees on live edits
-                // (Stage 50); its events are dropped as in the live path.
-                if(!c.player&&agreedLiveEdits()){const auto n=events_.size();(void)runLiveEdit(c,nullptr);events_.resize(n);world_.flush();}
-            }
-            else if(shared!=sharedCommands_.end())shared->second(*this,c);
-            else module_->applyCommand(*this, c);
-            if(!isLiveDataCommand(c))liveDataAssembly_.reset();   // a reload's chunks are consecutive
-            if (cfg_.recordCommands) executed_.push_back(std::move(c));
-        }
+        };
+        runSystem(commandSystem_);
+        commandSystem_.fn = nullptr;
         liveDataAssembly_.reset();
         world_.flush();
     }

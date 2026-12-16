@@ -212,6 +212,9 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     registerLiveEdits(sim);   // before native modules: built-in component fields win
     registerPlaytestIntent(sim, *this);   // agent playtest: who is trying to move where (read-only, docs/playtest.md)
     native_.load(*this, sim, rulesJson, nativeDefinitions_);
+    // ECS-only E4.2b: the command phase is the declared system "commands" (player commands reach every GameCore
+    // operation, rules commands and module command filters; GameCoreAccess.cpp)
+    sim.setCommandAccess(coreSystemAccess("commands"));
     // rules commands handled in C++ ("native": module id) need that module in nativeModules
     for (const auto& d : script_->commands())
         if (!d.native.empty() && !native_.loaded(d.native))

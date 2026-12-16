@@ -348,7 +348,8 @@ belongs to one module; a repeated ID or command is a load error.
 `kNativeHookCommand` (declared in `uint32_t hooks() const`): `bool filterCommand(game, sim, state, Command& cmd)` runs
 for every built-in command (type < 32768) of a living player before it executes, in `nativeModules` order: return false
 to drop the command, or change it (target, param, units). Rules such as "sends only between certain structure types".
-It follows the rules of `tick` (deterministic, mutable state only in `NativeState`). Garrison growth and upgrade orders
+It follows the rules of `tick` (deterministic, mutable state only in `NativeState`) and runs inside the declared
+system `commands` (the command phase, before the tick systems). Garrison growth and upgrade orders
 are data now (`GarrisonGrowthMod`, `UpgradeModifier`, see Gameplay data).
 
 Public `GameCore` API for such rules:

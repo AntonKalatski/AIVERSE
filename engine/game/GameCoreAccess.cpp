@@ -5,6 +5,7 @@
 // A system that changes what it touches updates its entry here; rerun the discovery to regenerate. Reads of the
 // gameplay data components (E4.2) are added by hand where the measured runs had none of that data.
 #include "Internal.h"
+#include "Native.h"
 #include "Arsenal.h"
 #include "CampaignFight.h"
 #include "Career.h"
@@ -369,6 +370,14 @@ SystemAccess coreSystemAccess(const std::string& name) {
                 .readResource<TrafficConfig>()
                 .writeResource<TrafficStore>()
                 .hasOrderedEffects();
+        }},
+        {"commands", [] {   // the command phase (Simulation::setCommandAccess): orders, abilities, builds, rules
+            // commands (scripts and native scriptCommand) and native command filters reach every GameCore operation
+            return nativeOpsAccess(NativeOps::All).include(coreSystemAccess("orders"))
+                // measured with AIVERSE_ECS_ACCESS_DISCOVERY over every shipped game (E4.2b)
+                .write<Owner, PlayerInfo, Transform, game::AbilityState, game::Altitude, game::Area, game::Belt, game::Boarded, game::BridgeLaid, game::Buffs, game::CampaignFight, game::Cargo, game::Combat, game::Construction, game::DirectControlPilot, game::FieldSelfDestruct, game::FieldStockpile, game::Footprint, game::Formation, game::Garrison, game::GroupTag, game::Hero, game::Inventory, game::ItemBag, game::LaneWalker, game::Merging, game::Mobile, game::Needs, game::Orders, game::PlayerEconomy, game::Possessed, game::Production, game::ProgUnit, game::Projectile, game::RaidPlayer, game::RallyPath, game::Retreating, game::SideAbilities, game::SideAllyRequests, game::SideAutoBuilt, game::SideCareer, game::SideDeck, game::SideHand, game::SidePossessed, game::SidePrompt, game::SideVision, game::Squad, game::Stance, game::Statuses, game::Summon, game::TeleportBack, game::Trader, game::Transfer, game::Transit, game::Transport, game::TrapState, game::Unit, game::Weathering, vehicles::VehicleDrive, vehicles::VehicleOccupant>()
+                .writeResource<NeutralSide, game::ArsenalStore, game::CommerceStore, game::DirectControlStore, game::DrivingDecks, game::FieldOpsStore, game::GameState, game::GridFieldStore, game::NativeStore, game::ProgressionStore, game::PromptStore, game::RaidStore, game::ScriptStore>()
+                .changesStructure();   // setCommandAccess names it
         }},
         {"outcome", [] {
             return SystemAccess::named("outcome")
