@@ -30,3 +30,30 @@ NOT RUN here: full merged-tree Mac quick gate, native demo, GPU checks,
 Windows, Linux, Android and web. The shared build volume lacks room for a
 second full Debug tree. Recheck CI and evidence freshness after the merge,
 then run the full gate and complete capture and web demo work before integration.
+
+## CTest benchmark scheduling, 2026-12-16
+
+Commit `7a0c97c274f033997f305ba25928dcf99c6f70c9` on
+`feature/aiv565_integration` marks library_anatomy_damage RUN_SERIAL
+in CMakeLists.txt and tests/libraries/CMakeLists.txt. The
+[Windows run](https://github.com/chromealex/AIVERSE/actions/runs/49755269159/job/153276405442)
+measured 2.9804 ms under CTest -j4. The test now runs without other tests
+from the same CTest invocation. External workloads can still affect it.
+The 2 ms limit, number of iterations, checksum, assertions, API,
+runtime and save formats are unchanged.
+
+Configured tests/libraries for AppleClang arm64 Release. CTest JSON
+confirmed RUN_SERIAL. Before the commit, ctest -V -R '^library_anatomy_damage$'
+--repeat until-fail:5 -j4 passed with medians of 1.75638, 0.991583,
+1.98775, 1.24638 and 1.02658 ms. On the clean source commit the Release
+rerun passed at 1.04888 ms with the same checksum 2310924867478234056.
+Reconfigured the Debug sanitizer tree. Three tests passed with ASan
+and UBSan. See docs/evidence/anatomy-damage-565-serial.json and its log.
+The earlier sanitizer report remains available for the pre-scheduling tree.
+
+Pending a fresh Windows measurement, full Mac quick and publication.
+The four other Windows failures also occur on main and are tracked in
+[#622](https://github.com/chromealex/AIVERSE/pull/622). The intermittent
+Linux recovery failure is tracked in
+[#620](https://github.com/chromealex/AIVERSE/pull/620). Neither fix is
+included here. Next, check the isolated timing in CI.
