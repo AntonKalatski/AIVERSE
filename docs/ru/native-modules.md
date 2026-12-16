@@ -274,3 +274,31 @@ helper связывает object target и итоговую библиотеку
 (`engine/platform/Plugins.h`, `docs/plugins.md`) или существующий UI-host проекта;
 Client::pump вызывается вне sim. Подключение CMake само по себе не устанавливает UI.
 Вызов helper без стороны сохраняет старое поведение и подключает все мета-политики.
+
+## Запросы к состоянию матча
+
+Подключите `engine/game/GameQueries.h` и `engine/sim/Simulation.h`. Передавайте мир после настройки
+матча. Полученные ссылки нужно запросить заново после структурных изменений, отката или загрузки.
+
+```cpp
+bool activeSeat(const aiverse::World& world, int64_t slot) {
+    const auto* info = aiverse::game::playerInfoAt(world, slot);
+    return info && info->alive;
+}
+```
+
+Для playerInfoAt и hostileSides объявите чтение ресурса PlayerRoster и компонента PlayerInfo.
+Передавайте номер места до преобразования в uint8_t. За пределами 1–254, при отсутствии места
+или смене поколения сущности playerInfoAt вернёт nullptr. У выбывшего игрока остаётся PlayerInfo.
+Для hasScriptDataKey объявите чтение ScriptData и выполняйте запрос после scripts. Значение false
+означает, что ключ существует.
+
+| Запрос | Зависимости для чтения |
+|---|---|
+| mapLevel, mapHeight, connectingLanes | ресурс GameState |
+| maySend, laneLength, matchScreen, withinScreen | ресурсы GameState, RoutesConfig и RulesConfig, компоненты Statuses и SendGate |
+| abilityAvailable | ресурсы RulesConfig и SideRoster, компоненты PlayerEconomy, SideDeck и SideAbilities |
+| scriptCommands, scriptCommandCooldown | ресурсы ScriptCommandsConfig и ScriptStore |
+
+Для abilityDefinition нужен корректный индекс способности. Передавайте в scriptCommandCooldown
+текущий тик и частоту симуляции. Владелец 0 нейтрален, 255 враждебен всем игрокам.

@@ -1,0 +1,11 @@
+{
+  "sha": "ab9920de4c5137fa113199d785f93d34a18aec00",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$G/audio/aiverse_sound_gen_core_tests\"\n\"$G/audio/notes\" > \"$G/audio/repeat-metal.log\" 2>&1 || { tail -5 \"$G/audio/repeat-metal.log\"; exit 1; }\ngrep -E \"long/chunked|synthetic/chunked|worst max\" \"$G/audio/repeat-metal.log\"\necho \"baseline and current CPU\"\n\"$G/audio/old-bench\"\n\"$G/audio/new-bench\"\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/agents/check_feature.py docs/features/webgpu-note-phase.json\npython3 tools/site/build.py check\ncd \"$G\"\nnode runner/record_misses.mjs --dir build6 --corpus output/playwright/corpus --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 195 > \"$RESULTS/repeat.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)\" \"$RESULTS/repeat.log\" | cut -c1-144; exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run|synthetic/chunked|long/chunked|^TWIN audio-notes   audio note render:\" \"$RESULTS/repeat.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-note-phase.log.txt",
+  "sha256": "a0abad1e3f62e21a42a55fcf8878fdf42e1b7fed539b35f5638aa560ce656749"
+}

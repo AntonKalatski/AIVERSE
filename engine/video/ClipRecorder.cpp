@@ -227,24 +227,31 @@ struct ClipRecorder::Impl {
         vd.codec = venc->codec(); vd.width = uint16_t(clipW); vd.height = uint16_t(clipH); vd.timescale = kVideoTimescale;
         vd.codecConfig = venc->codecConfig();
         const uint32_t vt = w.addVideoTrack(vd);
+        if (!vt) return done("mux: " + w.error());
+        const int64_t t0 = heldVideo.front().dts;
+        const int64_t from = t0 * int64_t(cfg.sampleRate) / kVideoTimescale;
+        const int64_t frameTicks = kVideoTimescale / std::max(1, cfg.fps);
+        int64_t videoTicks = heldVideo.back().dts + frameTicks - t0;
         uint32_t at = 0;
+        int64_t soundFrames = 0;
         if (aenc && !heldAudio.empty()) {
             MovieWriter::AudioTrackDesc ad;
             ad.codec = aenc->codec(); ad.sampleRate = cfg.sampleRate; ad.channels = cfg.channels;
             ad.codecConfig = aenc->codecConfig();
+            if (ad.codec == Codec::Aac) {
+                // Keep the packet straddling the cut and the AAC decoder pre-roll.
+                // Rounding to the nearest packet can erase the first audible transient.
+                const int64_t skip = from + aenc->primingFrames() - heldAudio.front().start;
+                if (skip < 0 || skip > INT32_MAX) return done("invalid replay audio edit");
+                ad.primingFrames = uint32_t(skip);
+                soundFrames = -skip;
+            }
             at = w.addAudioTrack(ad);
             if (!at) return done("mux: " + w.error());
         }
-        if (!vt) return done("mux: " + w.error());
-        const int64_t t0 = heldVideo.front().dts;
-        const int64_t frameTicks = kVideoTimescale / std::max(1, cfg.fps);
-        int64_t videoTicks = heldVideo.back().dts + frameTicks - t0;
-        // Sound from the first picture on: PCM cut to the exact sample, AAC from the access unit nearest to it.
         struct Part { std::span<const uint8_t> data; uint32_t frames; bool sync; };
         std::vector<Part> parts;
-        int64_t soundFrames = 0;
         if (at) {
-            const int64_t from = t0 * int64_t(cfg.sampleRate) / kVideoTimescale;
             const int64_t until = from + videoTicks * int64_t(cfg.sampleRate) / kVideoTimescale;
             const bool pcm = isPcm(aenc->codec());
             const size_t frameBytes = size_t(cfg.channels) * 2;
@@ -257,8 +264,7 @@ struct ClipRecorder::Impl {
                     parts.push_back({std::span<const uint8_t>(h.data.data() + size_t(skip) * frameBytes, size_t(take) * frameBytes),
                                      uint32_t(take), true});
                     soundFrames += take;
-                } else {   // an AAC packet's sound starts `priming` frames before its media time
-                    if (h.start - int64_t(aenc->primingFrames()) + h.frames / 2 < from) continue;
+                } else {
                     parts.push_back({std::span<const uint8_t>(h.data), uint32_t(h.frames), h.sync});
                     soundFrames += h.frames;
                 }

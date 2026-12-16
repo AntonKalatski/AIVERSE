@@ -90,7 +90,7 @@ async function invokeNative<M extends StudioMethod>(method: M, params: StudioPar
   return new Promise<StudioResult[M]>((resolve, reject) => {
     const id = nextId++;
     // Interactive native sheets wait for a person, including dirty-document prompts.
-    const interactive = ['studio.openProject','studio.openMap','studio.newMap','studio.saveAs','studio.save','studio.assetImportPreview','studio.spectraPackageChoose','studio.wizardArt','studio.wizardCreate','studio.markupHistory'].includes(method);
+    const interactive = ['studio.projectMigrationApply','studio.openProject','studio.openMap','studio.newMap','studio.saveAs','studio.save','studio.assetImportPreview','studio.spectraPackageChoose','studio.wizardArt','studio.wizardCreate','studio.markupHistory'].includes(method);
     const physical = method === 'studio.viewportInput' &&
       SCENE_PHYSICAL_KINDS.has((params as StudioParams['studio.viewportInput']).kind);
     // Expire only input admission. Deleting the pending entry also makes a

@@ -124,6 +124,12 @@ inline ecfg::Asset unitsReference() {
     pointer.bind("Select",{ei::Device::MouseButton,0},{},{ei::Trigger::pressed()},false);
     pointer.bind("Command",{ei::Device::MouseButton,1},{},{ei::Trigger::pressed()},false);
     pointer.bind("CameraZoom",{ei::Device::MouseWheel,1},{},{},false);
+    result.actions.push_back({"CameraDragHold",ei::ValueType::Boolean});
+    result.actions.push_back({"CameraDrag",ei::ValueType::Axis2D});
+    pointer.bind("CameraDragHold",{ei::Device::MouseButton,2},{},{},false);
+    pointer.bind("CameraDrag",{ei::Device::MouseAxis,0},{},{ei::Trigger::chord("CameraDragHold")},false);
+    pointer.bind("CameraDrag",{ei::Device::MouseAxis,1},{ei::Modifier::swapXY()},
+                 {ei::Trigger::chord("CameraDragHold")},false);
     id=1;
     for(auto& mapping:pointer.mappings) mapping.id=id++;
     result.contexts.push_back({std::move(pointer),0,true});
@@ -138,7 +144,7 @@ inline ecfg::Asset unitsReference() {
     result.actions.push_back({"TopDownWeaponPrev",ei::ValueType::Boolean});
     for(int slot=1;slot<=9;++slot)
         result.actions.push_back({"TopDownWeapon"+std::to_string(slot),ei::ValueType::Boolean});
-    // camera orbit around the hero (game.json topDown.camera.orbit): mouse x while the hold button is down
+    // camera orbit around the hero (game.json directControl.camera.orbit): mouse x while the hold button is down
     result.actions.push_back({"CameraOrbitHold",ei::ValueType::Boolean});
     result.actions.push_back({"CameraOrbit",ei::ValueType::Axis1D});
     result.actions.push_back({"CameraTilt",ei::ValueType::Axis1D});
@@ -169,6 +175,13 @@ inline ecfg::Asset unitsReference() {
     topdown.bind("CameraOrbitHold",{ei::Device::MouseButton,2},{},{},false);
     topdown.bind("CameraOrbit",{ei::Device::MouseAxis,0},{},{ei::Trigger::chord("CameraOrbitHold")},false);
     topdown.bind("CameraTilt",{ei::Device::MouseAxis,1},{},{ei::Trigger::chord("CameraOrbitHold")},false);
+    result.actions.push_back({"DirectControlInteract",ei::ValueType::Boolean});
+    topdown.bind("DirectControlInteract",{ei::Device::Keyboard,int(Key::E)},{},{ei::Trigger::pressed()},false);
+    for (int slot=1;slot<=9;++slot) {
+        const auto choice="DirectControlChoice"+std::to_string(slot);
+        result.actions.push_back({choice,ei::ValueType::Boolean});
+        topdown.bind(choice,{ei::Device::Keyboard,int(Key::Num1)+slot-1},{},{ei::Trigger::pressed()},false);
+    }
     id=1;
     for(auto& mapping:topdown.mappings) mapping.id=id++;
     result.contexts.push_back({std::move(topdown),100,false});
@@ -225,6 +238,12 @@ inline ecfg::Asset unitsReference() {
     for(const auto key:{Key::D,Key::Right})steer(key,{});
     possessed.bind("PossessedFire",{ei::Device::MouseButton,0},{},{},false);
     possessed.bind("PossessedWalk",{ei::Device::MouseButton,1},{},{},false);
+    result.actions.push_back({"PossessedCrouch",ei::ValueType::Boolean});
+    for (const auto key:{Key::LeftCtrl,Key::RightCtrl})
+        possessed.bind("PossessedCrouch",{ei::Device::Keyboard,int(key)},{},{},false);
+    result.actions.push_back({"PossessedLook",ei::ValueType::Axis2D});
+    possessed.bind("PossessedLook",{ei::Device::MouseAxis,0},{},{},false);
+    possessed.bind("PossessedLook",{ei::Device::MouseAxis,1},{ei::Modifier::swapXY()},{},false);
     id=1;
     for(auto& mapping:possessed.mappings)mapping.id=id++;
     result.contexts.push_back({std::move(possessed),100,false});

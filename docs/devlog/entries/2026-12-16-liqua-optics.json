@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-16-liqua-optics",
+  "date": "2026-12-16",
+  "system": "physics",
+  "status": "in-progress",
+  "title": "Как вода в LIQUA преломляет свет",
+  "titleEn": "Refraction through a LIQUA water mesh",
+  "summary": "В закрытом резервуаре теперь можно построить поверхность воды из треугольников. На плитке за водой видно, как изгибается изображение.",
+  "summaryEn": "Closed tanks can now use a triangle mesh for the water surface. Watch the tiles bend behind the moving water.",
+  "body": [
+    "В настройках резервуара выберите поверхность mesh. На каждом кадре видеокарта строит её по положению и скорости частиц. Меш определяет переднюю границу воды, а частицы дают оценку толщины слоя для поглощения света.",
+    "В демо оставьте шаг 36 и сравните преломление при 18 и 0 пикселей. Переключите поверхность на сферы, затем выберите шаг 90, чтобы увидеть, как волна поднимается у противоположной стенки.",
+    "Для поиска соседей частиц PBF движок теперь повторно использует память сетки. В закрытом резервуаре с 1 000 частицами после прогрева не осталось вызовов обычных C++ new и new[] за 120 измеренных шагов. Раньше на один шаг приходилось около 595 вызовов."
+  ],
+  "bodyEn": [
+    "Choose the mesh surface for a tank. Each frame the GPU builds triangles from particle positions and velocities. The mesh determines the front of the water. Particles estimate how much water the light crosses.",
+    "In the demo, keep step 36 and compare refraction at 18 and 0 pixels. Switch to splats, then try step 90 to see the wave rise at the opposite wall.",
+    "The PBF neighbour search now reuses grid storage. In a closed tank with 1,000 particles, the solver went from about 595 ordinary C++ new and new[] calls per step to zero over 120 measured steps after warmup."
+  ],
+  "verified": "На Apple M3 Ultra проверили геометрию, преломление и перекрытие воды на Metal. В Chrome девять сравнений WebGPU с CPU прошли для FLIP/APIC, LBM, мелкой воды и меша. В WebGL2 кадры первого и повторного запуска совпали побайтно.",
+  "verifiedEn": "Geometry, refraction and occlusion passed on an Apple M3 Ultra with Metal. In Chrome, nine WebGPU comparisons against CPU references passed for FLIP/APIC, LBM, shallow water and meshing. The first and repeat WebGL2 frames matched byte for byte.",
+  "limits": "В игре меш доступен для одного закрытого резервуара с водой в пределах бюджета сетки. Остальные объёмы сохраняют прежнюю поверхность. Преломление использует видимое изображение сцены. В веб-демо меш строит WebAssembly, а рисует WebGL2.",
+  "limitsEn": "The game can mesh one closed water tank within the grid budget. Other volumes retain their existing surfaces. Refraction uses the visible scene image. The browser demo builds the mesh in WebAssembly and renders it with WebGL2.",
+  "branch": "claude/project-thread-tf8bqe",
+  "commit": "c1d8518eec",
+  "author": "liqua",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-16-liqua-optics/metal.png",
+      "caption": "На Metal видно, как вода искажает узор на полу и стене.",
+      "captionEn": "Water distorts the floor and wall tiles on Metal."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-liqua-optics/post.png",
+      "caption": "Передняя стойка перекрывает воду. На её границах нет просачивания.",
+      "captionEn": "The post in front occludes the water without leaks at the edges."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-liqua-optics/wave.png",
+      "caption": "На шаге 90 волна поднимается у правой стенки. Кадр из Chrome с WebGL2.",
+      "captionEn": "At step 90 the wave climbs the right wall in Chrome using WebGL2."
+    }
+  ],
+  "links": [
+    {
+      "title": "LIQUA · WebGL2",
+      "href": "https://chromealex.github.io/AIVERSE/demos/liqua-optics/"
+    },
+    {
+      "title": "LIQUA · API",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/liqua.md"
+    }
+  ]
+}

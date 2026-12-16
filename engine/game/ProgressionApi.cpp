@@ -14,7 +14,7 @@ namespace {
 namespace lg = aiverse::lib::mechanics;
 
 const ProgressionConfig* progOf(Vm& vm) {
-    const ProgressionConfig* p = vm.module && vm.sim ? progressionConfig(vm.sim->world()) : nullptr;
+    const ProgressionConfig* p = vm.sim ? progressionConfig(vm.sim->world()) : nullptr;
     return p && progressionStore(*vm.sim) ? p : nullptr;
 }
 bool needProg(Vm& vm, const ProgressionConfig*& p) {
@@ -48,7 +48,7 @@ bool perkArg(lua_State* L, Vm& vm, int idx, const ProgressionRules& R, int64_t& 
 }
 const char* typeName(Vm& vm, const ProgressionRules& R, int64_t unit) {
     auto it = R.unitType.find(unit);
-    return it == R.unitType.end() ? "" : vm.module->rules().types[it->second].id.c_str();
+    return it == R.unitType.end() ? "" : gameRules(vm.sim->world())->types[it->second].id.c_str();
 }
 
 int pActive(lua_State* L, Vm& vm) { lua_pushboolean(L, progOf(vm) != nullptr); return 1; }

@@ -606,11 +606,9 @@ private:
     // present() rotates the frame with a compute pass, so the compositor
     // does not rotate every frame. 0 = off, 1 = ROTATE_90, 2 = ROTATE_270.
     int rotatePresent_ = 0;
-    // Backend experiment switches (read once at device creation):
-    // AIVERSE_VK_GPU_TIMING=1  logs GPU time per render pass / present every 120 frames
-    // AIVERSE_VK_DEPS=narrow   render pass dependencies limited to the stages that really touch attachments
-    // AIVERSE_VK_DEPTH_STORE=0 depth/stencil are not written back to memory after a pass
-    bool gpuTiming_ = false, narrowDeps_ = false, depthStore_ = true;
+    // Pass invariants used by resource admission and depth readback.
+    static constexpr bool narrowDeps_ = false, depthStore_ = true;
+    bool gpuTiming_ = false; // AIVERSE_VK_GPU_TIMING=1 logs timing every 120 frames
     int timingPassIndex_ = 0;   // AIVERSE_VK_GPU_TIMING: ordinal of the next ended pass in this frame
     std::string glslPrelude_;   // setGlslPrelude: host #defines put in front of every graphics shader
     bool preUploadAllowed_ = false;   // updateTexture() inside a pass: upload via the pre-frame buffer

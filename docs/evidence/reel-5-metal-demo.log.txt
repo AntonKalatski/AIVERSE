@@ -1,0 +1,16 @@
+REEL and Metal source match the combined 49e4aae998 capture run, using cached integration client
+Metal late drawable 0
+  ffprobe: h264,45 | aac,73
+  captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+  captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+REEL clip ops: PASS
+Metal late drawable 1
+  ffprobe: h264,45 | aac,73
+  captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+  captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+REEL clip ops: PASS
+  left screen mean 106.3 -> 115.8, per-pixel change 24.5
+  right screen mean 116.3 -> 96.5, per-pixel change 37.3
+  mix rms 484
+  intro: bar 0.0, picture 85.5; after it the start screen 31.0 at the top
+REEL demo frames: PASS

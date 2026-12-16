@@ -1,0 +1,154 @@
+{
+  "schema": 1,
+  "id": "gpu-twins-webgpu",
+  "owner": "render",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/webgpu.md",
+    "tests/web/webgpu_chrome_flags_test.mjs",
+    "tests/web/webgpu_pack_extend_test.py",
+    "tests/web/webgpu_twin_results_test.mjs",
+    "tools/webgpu/chrome_flags.mjs",
+    "tools/webgpu/record_misses.mjs",
+    "tools/webgpu/twin_results.mjs",
+    "tools/webgpu/wgsl_pack.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Strict browser verdict and opt-in incremental compute pack extension verified on Chrome Metal.",
+      "evidence": [
+        "tools/webgpu/record_misses.mjs",
+        "tools/webgpu/twin_results.mjs",
+        "tools/webgpu/wgsl_pack.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One runner, existing native fixtures and pack. No alternate kernels, numerical bounds or platform runtime changes.",
+      "evidence": [
+        "tests/webgpu/compute_gpu_web.cpp",
+        "tools/webgpu/chrome_flags.mjs"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Old pack 16/21. Chrome Metal 21/21 with ab9920de4c audio before and after incremental packaging. Native Vulkan/GLES runs and shipped pack refresh remain open. Chrome WebGPU on Metal verified in the 21-family run including the new LIQUA kernels. Native Vulkan/GLES device checks remain open.",
+      "evidence": [
+        "tests/webgpu/compute_gpu_web.cpp",
+        "docs/evidence/webgpu-note-phase.json",
+        "docs/evidence/webgpu-pack-extend.json",
+        "docs/evidence/combined-5-browser-retry.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses the existing Node.js runner and Playwright, with pure Node regression tests.",
+      "evidence": [
+        "tests/web/webgpu_twin_results_test.mjs"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Headless Chrome selected Apple Metal and checked the noise fixture.",
+      "evidence": [
+        "docs/evidence/webgpu-twin-checks.json"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Five pack tests, runner regressions, positive and negative Chrome cases and all 21 groups with the corrected audio fixture passed. Mac a161f04800 passed webgpu_pack_extend, webgpu_twin_results. See the combined handoff for scope and historical reports. On 3ea3931a92 the rebuilt browser runner passed all 21 groups on Chrome WebGPU with a local 196-program pack, zero skips and zero misses. The distribution pack remains pending.",
+      "evidence": [
+        "docs/evidence/webgpu-twin-checks.json",
+        "docs/evidence/webgpu-pack-extend.json",
+        "docs/evidence/combined-5-browser-retry.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-browser-verified.json",
+        "docs/evidence/combined-5-audio-webgpu-refresh.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Initial checks, first full verdict and remaining precision work.",
+      "evidence": [
+        "docs/agent-handoffs/gpu-twins-webgpu-initial.md",
+        "docs/agent-handoffs/webgpu-pack-extend.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Reproduction, negative cases and device selection.",
+      "evidence": [
+        "docs/webgpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Browser verification tooling only. No runtime, project format or authoring surface changes.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/combined-5-verified-dec16.json",
+    "docs/evidence/combined-5-browser-verified.json",
+    "docs/evidence/combined-5-audio-webgpu-refresh.json"
+  ]
+}

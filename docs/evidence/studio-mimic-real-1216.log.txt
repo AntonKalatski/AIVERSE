@@ -1,0 +1,17 @@
+RTMPose-m Halpe26 ONNX sha256 26f3a19e61304a600dfb82d1001d41d24343b89fc70a33ffc84657e0b0bf2ecf
+Verified footage report 4855 {'people': 18, 'pictures': 18} {'left': 0, 'right': 0} {'rejected': 1, 'filled': 2, 'missing': 0, 'jitterBefore': 3.598193, 'jitterAfter': 1.539504}
+Verified footage report 32743 {'people': 18, 'pictures': 18} {'left': 8, 'right': 8} {'rejected': 2, 'filled': 2, 'missing': 0, 'jitterBefore': 2.303915, 'jitterAfter': 0.651488}
+PASS Motion Director sequence and clip readback
+PASS saved Studio take review_cut solved keys 42 sequence revision 3
+PASS saved Studio take review_wide solved keys 42 sequence revision 4
+mocap file: rotated trim 3 samples, exact pictures, invalid ranges rejected, REEL demo [0.1, 0.25, 0.4, 0.55, 0.7]
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3346.964459
+300 entries, 0 errors

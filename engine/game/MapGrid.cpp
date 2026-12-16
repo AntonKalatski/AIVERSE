@@ -110,6 +110,7 @@ uint16_t MapGrid::slopeUnits(Real rise) {
 }
 
 void MapGrid::enableHeightfield(Real levelHeight) {
+    stepMasksReset();
     hf = true;
     slope.assign(size_t(w * h), 0);
     for (int y = 0; y < h; ++y)
@@ -332,15 +333,87 @@ bool MapGrid::findPath(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3>& out
     return j.found;
 }
 
+const uint8_t* MapGrid::stepMasksFor(uint8_t layer) const {
+    const size_t n = size_t(w) * size_t(h);
+    if (!n || flags.size() != n || level.size() != n || blocked.size() != n || (hf && slope.size() != n)) return nullptr;
+    if (surf && (!surf->tab || surf->tab->nb.size() != n * 8)) return nullptr;
+    const StepMaskKey key{pathEpoch_, w, h, hf, airSolid, true, surf ? static_cast<const void*>(surf->tab.get()) : nullptr};
+    if (!(key == stepMaskKey_)) { stepMasks_.clear(); stepMaskKey_ = key; }
+    const uint16_t limit = slopeLimitFor(layer);
+    StepMaskCache* c = nullptr;
+    for (auto& e : stepMasks_) if (e.layer == layer && e.slopeLimit == limit) { c = &e; break; }
+    if (surf) return sphereStepMasksFor(c, layer, limit);
+    int x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
+    if (!c) {
+        c = &stepMasks_.emplace_back();
+        c->layer = layer; c->slopeLimit = limit;
+        c->pass.assign(n, 0); c->ramp.assign(n, 0); c->mask.assign(n, 0);
+    } else {
+        if (c->dx0 > c->dx1) return c->mask.data();
+        x0 = std::max(0, c->dx0); y0 = std::max(0, c->dy0); x1 = std::min(w - 1, c->dx1); y1 = std::min(h - 1, c->dy1);
+    }
+    c->dx0 = 0; c->dx1 = -1;
+    for (int y = y0; y <= y1; ++y)
+        for (int x = x0; x <= x1; ++x) {
+            const size_t i = size_t(y) * size_t(w) + size_t(x);
+            c->pass[i] = passable(x, y, layer) ? 0xFF : 0;
+            c->ramp[i] = (flags[i] & kCellRamp) ? 0xFF : 0;
+        }
+    const nav::GridStepPlanes planes{w, h, c->pass.data(), level.data(), c->ramp.data(), !(layer & 2) && !hf};
+    nav::gridStepMasks(planes, c->mask.data(), x0, y0, x1, y1);
+    return c->mask.data();
+}
+
+// Sphere grids: the masks of astarSphere (bit k = canMoveDir(c, k)), see stepMasksFor.
+const uint8_t* MapGrid::sphereStepMasksFor(StepMaskCache* c, uint8_t layer, uint16_t limit) const {
+    const size_t n = size_t(w) * size_t(h);
+    auto planesAt = [&](size_t i) {
+        c->pass[i] = passable(int(i % size_t(w)), int(i / size_t(w)), layer) ? 0xFF : 0;
+        c->ramp[i] = (flags[i] & kCellRamp) ? 0xFF : 0;
+    };
+    if (!c) {
+        c = &stepMasks_.emplace_back();
+        c->layer = layer; c->slopeLimit = limit; c->full = true;
+        c->pass.assign(n, 0); c->ramp.assign(n, 0); c->mask.assign(n, 0);
+    }
+    const nav::SphereStepPlanes planes{int(n), surf->tab->nb.data(), c->pass.data(), level.data(), c->ramp.data(), !(layer & 2) && !hf};
+    if (c->full) {
+        for (size_t i = 0; i < n; ++i) planesAt(i);
+        nav::sphereStepMasks(planes, c->mask.data(), 0, int(n));
+    } else if (!c->dirtyCells.empty()) {
+        for (int32_t d : c->dirtyCells) planesAt(size_t(d));
+        // a mask reads its cell and its 8 neighbours: two rings cover neighbour tables that are not symmetric at
+        // cube corners
+        auto redo = [&](int cell) { if (cell >= 0) c->mask[size_t(cell)] = nav::sphereStepMaskRef(planes, cell); };
+        for (int32_t d : c->dirtyCells) {
+            redo(d);
+            for (int k = 0; k < 8; ++k) {
+                const int a = surf->neighbor(d, k);
+                if (a < 0) continue;
+                redo(a);
+                for (int j = 0; j < 8; ++j) redo(surf->neighbor(a, j));
+            }
+        }
+    }
+    c->full = false;
+    c->dirtyCells.clear();
+    return c->mask.data();
+}
+
 // The steps of the flat grid's A* (pathClear_ / pathSoft_ / pathEndB_ of the search in progress).
 template <class Relax>
 void MapGrid::flatSteps(int cur, uint8_t layer, Relax&& relax) const {
     const int cx = cur % w, cy = cur / w;
+    const uint8_t* masks = stepMasksFor(layer);   // the same canStep tests, precomputed (GridStepMasks.h)
     for (int k = 0; k < 8; ++k) {
         const int nx = cx + nav::kCellDx[k], ny = cy + nav::kCellDy[k];
-        if (!canStep(cx, cy, nx, ny, layer)) continue;
-        if (k >= 4 && (!canStep(cx, cy, nx, cy, layer) || !canStep(cx, cy, cx, ny, layer) ||
-                       !canStep(nx, cy, nx, ny, layer) || !canStep(cx, ny, nx, ny, layer))) continue; // no corner cutting
+        if (masks) {
+            if (!((masks[size_t(cur)] >> k) & 1u)) continue;
+        } else {
+            if (!canStep(cx, cy, nx, ny, layer)) continue;
+            if (k >= 4 && (!canStep(cx, cy, nx, cy, layer) || !canStep(cx, cy, cx, ny, layer) ||
+                           !canStep(nx, cy, nx, ny, layer) || !canStep(cx, ny, nx, ny, layer))) continue; // no corner cutting
+        }
         const int ni = index(nx, ny);
         uint32_t c = k >= 4 ? 14u : 10u;
         if (pathClear_ > 0 && clearance[size_t(ni)] < pathClear_) c += 30u * uint32_t(pathClear_ - clearance[size_t(ni)]); // tight spot for a big body

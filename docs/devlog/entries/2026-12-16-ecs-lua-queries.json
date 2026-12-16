@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-16-ecs-lua-queries",
+  "date": "2026-12-16",
+  "system": "ecs",
+  "status": "done",
+  "title": "C++ и Lua читают одно состояние матча",
+  "titleEn": "C++ and Lua read the same match state",
+  "summary": "Интерфейс может узнать, какие способности доступны игроку, сколько осталось ждать до следующей команды и кому принадлежит объект. Данные поступают из тех же компонентов, которые использует симуляция.",
+  "summaryEn": "A game interface can check which abilities a player can use, how long a command takes to recharge and who owns an entity. It reads the same components as the simulation.",
+  "body": [
+    "Например, панель способностей получает список через game.player_abilities(p). Чтобы показать время до следующей команды, она вызывает game.command_cooldown(p, id). При загрузке сохранения отсчёт продолжается с восстановленного тика.",
+    "Игрок сохраняет своё место и после поражения. В Lua game.player(p) возвращает сведения о нём, а game.player_alive(p) показывает, остался ли он в игре. Если места нет, запрос сведений возвращает nil. В C++ для той же проверки служит playerInfoAt."
+  ],
+  "bodyEn": [
+    "An ability panel gets its list from game.player_abilities(p). It can call game.command_cooldown(p, id) for the time remaining before a command becomes available again. Loading a save resumes the countdown at the restored tick.",
+    "A defeated player keeps their seat. In Lua, game.player(p) returns the seat details and game.player_alive(p) tells you whether the player is still in the match. A missing seat returns nil. The matching C++ lookup is playerInfoAt."
+  ],
+  "verified": "На Mac проверили чтение данных из Lua в симуляции и интерфейсе. В трёх партиях lua_lab совпали все контрольные точки, включая результат матча.",
+  "verifiedEn": "On Mac, both the simulation and view Lua environments read match data. All checkpoints and final results matched across three lua_lab games.",
+  "limits": "Здесь описаны запросы к матчу. Изменять игровой мир по-прежнему может только симуляция.",
+  "limitsEn": "These are match queries. Only the simulation can change the game world.",
+  "branch": "claude/project-thread-pmoarn",
+  "commit": "61a82c7333",
+  "media": [],
+  "author": "ecs",
+  "links": [
+    {
+      "title": "Lua",
+      "href": "docs/scripting.md"
+    },
+    {
+      "title": "C++",
+      "href": "docs/native-modules.md"
+    }
+  ]
+}

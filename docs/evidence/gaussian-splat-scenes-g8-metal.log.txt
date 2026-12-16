@@ -1,0 +1,27 @@
+{"source":"aspl","splats":11556,"dropped":28444,"shDegree":0,"inputBytes":543006,"outputBytes":164706,"compressed":true,"warnings":[]}
+splatconv crop, alignment and refusals passed
+StudioSessionTests --splats passed
+Studio typecheck and Vite build passed
+2b1e3cb7b7e95fec387ed199ac195ffe660c75d332bc2e84e495fcb392e4a0d5  splat-garden.png
+splat render aspl (GPU path, 731540 bytes): PSNR vs original 50.47 dB, >32: 0 px
+splat depth from alpha (cut 0.50, GPU path): scan in front of the probe at 62730 px, PSNR=51.34 dB, >32: 2 px
+splat render PASS
+splat garden GPU 40000 at 960x540, covered=154075 warmup=10 samples=60 submit+wait median_ms=8.3631 p95_ms=11.1943
+splat proxy random-200k: 200000 splats, grid 400x400 (cell 0.05 m), hit cells 73971, kept 20570; count diffs 0, top diffs 0 (max 0 mm)
+splat GPU projection + sort parity PASS
+Box3D static mesh, ray and contact passed
+Proxy scene export and NAV routes passed
+1/4 Test #64: splat_import .....................   Passed    0.63 sec
+2/4 Test #65: splat_project ....................   Passed    0.39 sec
+3/4 Test #66: splat_proxy_scene ................   Passed    0.11 sec
+4/4 Test #67: splat_scene ......................   Passed    0.13 sec
+100% tests passed, 0 tests failed out of 4
+Total Test time (real) =   2.12 sec
+FEATURE {"declared_status": "pass", "id": "gaussian-splat-scenes", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["splat_convert", "splat_info", "splat_light", "splat_list", "splat_place", "splat_preview", "splat_proxy"]}
+splat ops: PASS
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 209 algorithms (57 bit-exact, 58 tolerance/conservative, 94 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+292 entries, 0 errors

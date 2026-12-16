@@ -493,7 +493,7 @@ values fail loading with `map players[i].ai...`. Only decisions change, never st
   "waves": [{"time": 60, "player": 2, "at": [60, 24], "spread": 3, "spawn": [{"type": "zombie", "count": 10}],
              "every": 45, "growth": 1.3, "repeats": 10}],
   "victory": {"mode": "survive", "seconds": 900},                     // overrides rules.victory
-  "rules": {"topDown": {"escape": null}},                              // per-map overrides of rules blocks (below)
+  "rules": {"directControl": {"escape": null}},                              // per-map overrides of rules blocks (below)
   "triggers": []
 }
 ```
@@ -507,14 +507,14 @@ replaces the rules value; `null` removes the key (`"escape": null` switches the 
 
 ```json
 "rules": {
-  "topDown": {"escape": {"cooldown": 45}, "squad": {"fireWhileMoving": true}, "bot": {"orbRange": "weapon"}},
+  "directControl": {"escape": {"cooldown": 45}, "squad": {"fireWhileMoving": true}, "bot": {"orbRange": "weapon"}},
   "raid": {"duration": 300, "pickupRadius": 2},
   "progression": {"offerAt": "summonPoints", "xp": {"toNext": [10, 20, 35]}, "pauseOnOffer": true},
   "encounters": {"mobs": {"zombie": {"aggroRange": 12}}, "preferTags": ["cargo"]}
 }
 ```
 
-Patchable: `topDown.{respawn, move, aim, abilities, squad, escape, autoFire, bot}` (not `heroes`/`input`: they decide
+Patchable: `directControl.{respawn, move, aim, abilities, squad, escape, autoFire, bot}` (not `heroes`/`input`: they decide
 who is steered and how commands are quantized), the whole `raid`, `progression` and `encounters` blocks. Any other
 block (types, resources, abilities, ...) is an error: `map rules.types: this block cannot be overridden per map
 (allowed: ...)`. The map's own `raid` block (points, objectives by id) and `progression.summonPoints` still apply on top.
@@ -2248,6 +2248,12 @@ game without `layers`), Medium = splat textures + cliff texture, High = + normal
 
 ### Season cover
 
+On an elevated lake, omit `cover.ice.top` to follow the lowest water surface plus
+0.034 m. The current bounded rise is added to either the default or an explicit
+top. A raised water mesh extends into a partially submerged bank up to the slope.
+A dry cell centre still stops the spread. This does not change navigation or
+the stored water mask.
+
 Optional `terrain.cover` (visual, every tier): snow on land cells and ice on water cells. How much snow and ice there
 is comes from **PHYSIS** (`Surface.snowpack`, `Surface.ice` of the climate grid, `docs/physis.md`); where it shows is
 a **grid field** per cover (`docs/fields.md`) that the simulation writes. Read only: the view never writes PHYSIS,
@@ -2271,8 +2277,21 @@ the fields, the map or the checksum. Without the block nothing changes.
 
 | mode | field holds | drawn |
 |---|---|---|
-| amount (no `level`) | the cover amount 0..1 per cell | snow depth = amount (lift, colour with ragged edges), ice = amount |
+| amount (no `level` or `"level": "amount"`) | the cover amount 0..1 per cell | snow depth = amount (lift, colour with ragged edges), ice = amount |
 | threshold (`"level": "physis"`) | a static per-cell threshold, `0` = never | level = PHYSIS `Surface.snowpack` (metres SWE) / `Surface.ice` (0..1) under the cell; snow depth = smoothstep(band, level - t), the colour follows the margin level - t with ragged static edges; ice = smoothstep(ice band, level - t) |
+
+In Studio open **Terrain → Seasonal cover** on a map, choose shared fields and sources for snow and ice,
+then set snow lift (0–2 m) and maximum water rise (0–10 m). **Apply seasonal cover** saves one project
+history step in game.json. A map field can provide the amount directly or define a PHYSIS threshold.
+Choose Off to clear a binding. Explicit `"level": "amount"` overrides a threshold inherited from rules.json.
+Changing the rise limit leaves the live level under NEREID control.
+
+For MCP, call `terrain_season_get` for current bindings and available field IDs. Then call
+`terrain_season_set` with any subset of the following settings. Empty field IDs clear bindings.
+
+```json
+{"snowField":"snow","snowMode":"physis","snowLift":0.15,"iceField":"ice","iceMode":"amount","floodMax":1}
+```
 
 Threshold mode is a deposition model: the module writes the thresholds once (a snow line from wind, paths and tree
 shade; a freeze point per shore cell) and PHYSIS drives the season. A game whose seasons follow its own calendar
@@ -3121,8 +3140,8 @@ knobs in rules `ai` (above). What it does with the terrain:
 
 ## Top-down heroes
 
-Rules block `topDown` (one directly controlled hero per player: stick movement with acceleration and wall sliding,
-aim snap cone, auto-fire policy, abilities along the aim, respawn) and game.json block `topDown` (virtual joystick,
+Rules block `directControl` (one directly controlled hero per player: stick movement with acceleration and wall sliding,
+aim snap cone, auto-fire policy, abilities along the aim, respawn) and game.json block `directControl` (virtual joystick,
 aim stick, ability buttons, keyboard / mouse / gamepad, follow camera). Keys, defaults and behaviour:
 [docs/direct-control.md](direct-control.md). Sample: `templates/topdown_arena`.
 
@@ -3167,7 +3186,7 @@ Lua events `boss_engaged`, `boss_phase`, `boss_enraged`, `boss_adds`, `boss_defe
 `telegraph_start`, `telegraph_strike`, `telegraph_end` (statuses: `status_start`); table `encounters`.
 ## City traffic
 
-Rules block `traffic` (with `topDown` + `driving`): computer-driven cars on lanes built from the map's tile
+Rules block `traffic` (with `directControl` + `driving`): computer-driven cars on lanes built from the map's tile
 characters, signalised junctions with light props, pedestrians on the sidewalks who cross on "walk" and panic at
 gunfire; map `"traffic": false` switches it off. Keys, defaults and behaviour: [docs/traffic.md](traffic.md).
 

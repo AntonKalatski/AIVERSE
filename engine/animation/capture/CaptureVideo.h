@@ -29,11 +29,16 @@ struct VideoCaptureResult {
     std::vector<std::array<HandPose, 2>> hands;      // per frame when the estimator gives hands, else empty
     int pictures = 0, people = 0;                    // pictures estimated, pictures with a person
     std::string backend;                             // estimator name / video decoder
+    std::vector<int64_t> videoPtsUs;                 // exact presentation times of kept pictures in the source movie
 };
 
 inline VideoCaptureResult captureFromVideo(video::VideoFrameReader& reader, PoseEstimator& est, const VideoCaptureSettings& s = {}) {
     VideoCaptureResult r;
     if (!reader.isOpen() || !reader.videoTrack()) { r.error = "video is not open or has no picture track"; return r; }
+    if (s.startUs < 0 || (s.endUs != -1 && s.endUs < s.startUs) || s.stride < 1 || s.maxFrames < 0) {
+        r.error = "invalid video range, stride or frame limit";
+        return r;
+    }
     const int rotation = reader.videoTrack()->rotation;
     if (s.startUs > 0 && !reader.seek(s.startUs)) { r.error = "seek failed"; return r; }
     est.reset();
@@ -65,6 +70,7 @@ inline VideoCaptureResult captureFromVideo(video::VideoFrameReader& reader, Pose
         cf.time = e.body.time;
         if (e.person) ++r.people;
         r.track.frames.push_back(cf);
+        r.videoPtsUs.push_back(frame.ptsUs);
         r.keypoints.push_back(e.body);
         if (!e.face68.empty()) anyFace = true;
         if (e.hasHands) anyHands = true;

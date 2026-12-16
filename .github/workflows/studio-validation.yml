@@ -43,6 +43,28 @@ jobs:
         run: cmake -S . -B build/studio-ci -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_BUILD_STUDIO_HTML5=ON
       - name: Build Studio
         run: cmake --build build/studio-ci --config Debug --target aiverse_studio --parallel 2
+      - name: Packaged plugin tools and linked Studio migration
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        shell: bash
+        timeout-minutes: 5
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          set -euo pipefail
+          out=build/studio-ci/apps/studio-native
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            out+=/Debug
+            suffix=.exe
+            python=python
+          else
+            suffix=
+            python=python3
+          fi
+          "$python" -B tests/studio_plugins/bundle_tools.py --resources "$out"
+          driver=( "$python" -B tests/studio_plugins/project_compatibility.py --packaged --mcp "$out/aiversemcp$suffix" )
+          "${driver[@]}"
+          if [[ "$RUNNER_OS" == Linux ]]; then driver=( xvfb-run -a "${driver[@]}" ); fi
+          "${driver[@]}" --studio "$out/AiverseStudio$suffix"
       - name: Build test suite and its dependencies
         run: cmake --build build/studio-ci --config Debug --parallel 2
       - name: Run tests on Linux

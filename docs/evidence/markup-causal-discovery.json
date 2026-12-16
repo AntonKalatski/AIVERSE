@@ -1,0 +1,11 @@
+{
+  "sha": "01ec58e6a11c5b526f3b3f7c72775894d397fd8a",
+  "argv": [
+    "bash",
+    "-ec",
+    "\"$PYBRIDGE\" -B -m unittest discover -s tests/agent_bridge -p \"test_*.py\" >\"$h/bridge-checked.log\" 2>&1 || { grep -E '^Ran |^FAILED|^ERROR|^FAIL:' \"$h/bridge-checked.log\";exit 1; }\ngrep -E \"^Ran [0-9]+ tests|^OK$\" \"$h/bridge-checked.log\"\n\"$PYBRIDGE\" -B tools/agent_bridge/audit_markup.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-causal-discovery.log.txt",
+  "sha256": "39f993213aba0959150f7934b46b57bb0783b477b0fb9ba544239d9fd8b59c9f"
+}

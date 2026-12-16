@@ -805,7 +805,24 @@ std::vector<GameInfo> Workspace::listGames() const {
     return out;
 }
 
+bool Workspace::isTemplateProject() const {
+    // openGame canonicalizes project.dir. Compare ancestors by identity, including on
+    // case-insensitive filesystems. A sibling named templates-copy is a user project.
+    std::error_code ec;
+    const fs::path catalog = gamesDir();
+    if (!fs::is_directory(catalog, ec)) return bool(ec) && ec != std::errc::no_such_file_or_directory;
+    for (fs::path parent(project.dir); !parent.empty(); parent = parent.parent_path()) {
+        if (fs::equivalent(parent, catalog, ec) || ec) return true;
+        if (parent == parent.root_path()) break;
+    }
+    return false;
+}
+
 bool Workspace::openGame(const std::string& idOrDir, std::string* err) {
+    return openGame(idOrDir, err, DescriptorPolicy::EnsureOnOpen);
+}
+
+bool Workspace::openGame(const std::string& idOrDir, std::string* err, DescriptorPolicy policy) {
     // a .aiverse (double-click / Open with), a project folder, its game.json, or a template id
     std::string why;
     std::string dir = resolveProjectDir(idOrDir, &why);
@@ -827,12 +844,11 @@ bool Workspace::openGame(const std::string& idOrDir, std::string* err) {
     buildingGraphDiagnosticsProvider={}; // never expose the previous project's runtime
     buildingModuleProvider={};
     {   // recent projects (shared with aiversemcp); the engine's own templates aren't user projects
-        const std::string tpl = fs::weakly_canonical(fs::path(gamesDir()), ec).string();
-        const bool isTemplate = dir.rfind(tpl, 0) == 0;
+        const bool isTemplate = isTemplateProject();
         bool created = false;
-        // projects made before project files existed get a .aiverse (migration; a legacy .rtsproj is kept and used);
-        // installed templates (catalog packages) are opened in place and get none
-        project.file = isTemplate ? findProjectFile(dir) : ensureProjectFile(dir, &created);
+        // Keep the legacy editor's create-on-open path. Studio and MCP preview first.
+        project.file = isTemplate || policy == DescriptorPolicy::DeferUntilMigration
+            ? findProjectFile(dir) : ensureProjectFile(dir, &created);
         if (created) log("editor", "Создан файл проекта " + fs::path(project.file).filename().string() + " (двойной клик по нему открывает проект)");
         if (!isTemplate) rememberProject(dir, project.manifest.getStr("name", fs::path(dir).filename().string()), project.file);
     }
@@ -1041,7 +1057,7 @@ void Workspace::registerCoreOps() {
     add("open_game", "Open a game project by its .aiverse (or legacy .rtsproj) file or folder path (or a template id from templates/ to edit the template itself); opens its first map.",
         R"({"properties": {"game": {"type": "string", "description": "project .aiverse / .rtsproj file or folder (absolute), or a template id"}}, "required": ["game"]})", [this](const Json& p) {
             std::string err;
-            if (!openGame(ps(p, "game"), &err)) throw std::runtime_error(err);
+            if (!openGame(ps(p, "game"), &err, DescriptorPolicy::DeferUntilMigration)) throw std::runtime_error(err);
             Json r = ok();
             r.set("dir", str(project.dir));
             if (!project.file.empty()) r.set("file", str(project.file));
@@ -2219,7 +2235,13 @@ void Workspace::registerCoreOps() {
         R"({"properties": {"dryRun": {"type": "boolean", "description": "report only, write nothing; default true"}}})",
         [this, needProject](const Json& p) {
             needProject();
-            const bool dry = p.has("dryRun") ? p.getBool("dryRun") : true;
+            if (p.has("dryRun") && p["dryRun"].type() != Json::Type::Bool)
+                throw std::runtime_error("project_migrate requires a boolean dryRun.");
+            const bool dry = p.getBool("dryRun", true);
+            if (!dry && isTemplateProject())
+                throw std::runtime_error("Migrate a copy of the installed template.");
+            if (!dry && (map.dirty || project.manifestDirty || project.rulesDirty || building()))
+                throw std::runtime_error("Save changes and finish the build before migrating.");
             const migrate::MigrationReport rep = migrate::migrateProject(project.dir, dry, engineVersion());
             Json r = rep.toJson();
             r.set("ok", Json::fromBool(rep.errors.empty()));

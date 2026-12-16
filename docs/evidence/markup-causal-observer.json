@@ -1,0 +1,11 @@
+{
+  "sha": "381f822b12987e6f1640766f48595cbf99f93290",
+  "argv": [
+    "bash",
+    "-ec",
+    "for mode in 0 1; do\n echo \"AIVERSE_NUMERIC_FLOAT=$mode\"\n for t in markup_causes markup_repro simulation_profile_test; do\n    \"$h/$t-$mode\"\n    echo \"$t passed\"\n done\ndone\npython3.12 -B tools/compute/check_twin_catalog.py\npython3.12 -B tools/ecs/check_ecs.py .\npython3.12 -B tools/skills/catalog.py check\npython3.12 -B tools/skills/audit.py --strict\npython3.12 -B tools/layers/check_layers.py\npython3.12 -B tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-causal-observer.log.txt",
+  "sha256": "ff0602914bcced82d9f861af22a8bab4904cedb1faf83824725cc46c51c4eb3e"
+}

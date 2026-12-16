@@ -2,6 +2,7 @@
 apps/studio-native/CMakeLists.txt stages. Stage exactly those lists into a temporary folder and run them isolated
 (python -I: no source tree, cwd or PYTHONPATH on the import path), so a new import that is not staged fails here
 instead of in the shipped app ("invalid Python response")."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -21,12 +22,26 @@ def staged(name):
     return match.group(1).split()
 
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--resources", type=Path, help="Check the actual staged Studio tools without copying from source")
+args = parser.parse_args()
+if not __debug__:
+    parser.error("Studio bundle tests require Python assertions")
+
 with tempfile.TemporaryDirectory() as tmp:
-    resources = Path(tmp) / "Resources"
+    resources = args.resources.resolve() if args.resources else Path(tmp) / "Resources"
     for folder, name in (("pkg", "AIVERSE_STUDIO_PKG_TOOLS"), ("studio-plugins", "AIVERSE_STUDIO_PLUGIN_TOOLS")):
-        (resources / "tools" / folder).mkdir(parents=True)
+        destination = resources / "tools" / folder
+        if not args.resources:
+            destination.mkdir(parents=True)
         for file in staged(name):
-            shutil.copy2(ROOT / "tools" / folder / file, resources / "tools" / folder / file)
+            source = ROOT / "tools" / folder / file
+            target = destination / file
+            if args.resources:
+                if not target.is_file() or target.read_bytes() != source.read_bytes():
+                    raise RuntimeError(f"Missing or stale packaged Studio file: tools/{folder}/{file}")
+            else:
+                shutil.copy2(source, target)
     run = lambda *args, **kw: subprocess.run([sys.executable, "-I", "-B", *args], capture_output=True, text=True,
                                              encoding="utf-8", **kw)
     imported = run("-c", "import sys; sys.path.insert(0, sys.argv[1]); import aiverse_pkg, aiverse_signing",
@@ -39,4 +54,5 @@ with tempfile.TemporaryDirectory() as tmp:
     assert status.returncode == 0 and status.stdout.strip(), status.stderr
     result = json.loads(status.stdout)["result"]
     assert result["plugins"] and result["signing"] is True, result
-print("PASS studio bundle tools: staged Plugin Manager Python imports and runs in isolation")
+print("PASS packaged Studio Plugin Manager: offline catalog and signing enabled" if args.resources else
+      "PASS studio bundle tools: staged Plugin Manager Python imports and runs in isolation")

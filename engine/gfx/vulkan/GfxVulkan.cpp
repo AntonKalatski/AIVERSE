@@ -413,8 +413,6 @@ bool VulkanDevice::init(const VulkanWindow& window, std::string& error) {
     vkCreatePipelineLayout(device_, &pl, nullptr, &pipelineLayout_);
 
     gpuTiming_ = envOn("AIVERSE_VK_GPU_TIMING");
-    if (const char* d = std::getenv("AIVERSE_VK_DEPS"); d && std::strcmp(d, "narrow") == 0) narrowDeps_ = true;
-    if (const char* d = std::getenv("AIVERSE_VK_DEPTH_STORE"); d && d[0] == '0') depthStore_ = false;
     {
         uint32_t qn = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(gpu_, &qn, nullptr);
@@ -426,8 +424,7 @@ bool VulkanDevice::init(const VulkanWindow& window, std::string& error) {
         timestampNs_ = gpuProps_.limits.timestampPeriod;
         timestampMask_ = bits >= 64 ? ~0ull : ((1ull << bits) - 1ull);
     }
-    std::fprintf(stderr, "[gfx] Vulkan experiments: gpuTiming=%d deps=%s depthStore=%d\n",
-                 int(gpuTiming_), narrowDeps_ ? "narrow" : "wide", int(depthStore_));
+    std::fprintf(stderr, "[gfx] Vulkan gpuTiming=%d\n", int(gpuTiming_));
     for (auto& s : slots_) {
         if (gpuTiming_) {
             auto qi = vkStruct<VkQueryPoolCreateInfo>(VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO);

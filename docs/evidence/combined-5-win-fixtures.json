@@ -1,0 +1,11 @@
+{
+  "sha": "7322652fd88c7c5cbee41d20d7f98b72326d92b3",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nPYTHONIOENCODING=cp1252:strict ctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^(online_mcp|online_backend|speech_mcp|video_clip_ops)$\" -V >\"$Q/py7.log\" 2>&1\ngrep -E \"Test +#|REEL clip ops|tests passed|Total Test time|pictures|speech MCP:|online_backend:|online_mcp:\" \"$Q/py7.log\"\ntest \"$(grep -cE \"Test +#.* Passed \" \"$Q/py7.log\")\" = 4\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-win-fixtures.log.txt",
+  "sha256": "866d87ba23c2022f02d32af6484f21aea83caced7c50f9efd9f8c8246e673970"
+}

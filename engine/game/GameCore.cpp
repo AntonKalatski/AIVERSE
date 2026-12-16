@@ -172,7 +172,12 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     sim.addSystem(coreSystemAccess("triggers"), [this](Simulation& s) {   // last: sees every event of the tick (lua/triggers.lua)
         if (!triggers_->defs.empty()) script_->callStd(s, StdFn::Triggers);
     });
-    if (script_->hasUserScripts()) sim.addSystem(coreSystemAccess("scripts"), [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
+    if (script_->hasUserScripts()) {
+        sim.addSystem(coreSystemAccess("scripts"), [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
+        // ECS-only E4.3: the tick's Lua state and entity tables land in ScriptStore / ScriptData every tick, so the
+        // components are the authority after each tick and the VM's tables are only a cache of them
+        sim.addSystem(coreSystemAccess("scripts.flush"), [this](Simulation& s) { script_->flush(s); });
+    }
     if (modes_->any && modes_->stats) sim.addSystem(coreSystemAccess("matchstats"), [this](Simulation& s) { sysMatchStats(s); });   // last: every event of the tick
     if (trafficData(sim.world())) sim.addSystem(coreSystemAccess("traffic"), [](Simulation& s) { tickTrafficCollect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
     sim.world().setResource<MatchOutcome>();
@@ -266,15 +271,29 @@ void GameCore::setupLiquids(Simulation& sim, const Json& map) {
     // Particle zones (LiquaZone.h) read the NEREID bodies of the map's authored water ("terrainWaterSource":
     // "nereidWater"): the same surfaces the view draws, so the particles meet the mesh at its level.
     const bool zones = std::any_of(volumes.begin(), volumes.end(), [&](const fluid::LiquaVolumeDesc& v) { return v.zone && !viewOnly(v); });
-    if (zones) {
+    const auto flood = std::find_if(volumes.begin(),volumes.end(),[](const auto& v) { return v.flood.has_value(); });
+    Entity floodBody = kNullEntity;
+    if (zones || flood!=volumes.end()) {
         const auto ids = sim.persistentEcs().componentIds();
         if (std::find(ids.begin(), ids.end(), "nereid.water_body") == ids.end()) lib::nereid::registerNereidWaterPersistence(sim);
-        fluid::installZones(sim);
-        if (map.getStr("terrainWaterSource") == "nereidWater" && map["nereidWater"]["surfaces"].isArray()) {
+        if (zones) fluid::installZones(sim);
+        const bool zoneBodies = zones && map.getStr("terrainWaterSource")=="nereidWater";
+        if ((zoneBodies || flood!=volumes.end()) && map["nereidWater"]["surfaces"].isArray()) {
             Json root = Json::object();
             root.set("nereidWater", map["nereidWater"]);
-            for (const auto& surface : world::parseNereidWaterManifest(root).surfaces)
-                sim.world().add<lib::nereid::WaterBodyComponent>(sim.world().create(), surface.body);
+            for (const auto& surface : world::parseNereidWaterManifest(root).surfaces) {
+                const bool selected = flood!=volumes.end() && surface.id==flood->flood->surfaceId;
+                if (!selected && !zoneBodies) continue;
+                const auto body = sim.world().create();
+                sim.world().add<lib::nereid::WaterBodyComponent>(body, surface.body);
+                if (selected && lib::nereid::validWaterBody(surface.body)) floodBody = body;
+            }
+        }
+        if (flood!=volumes.end()) {
+            if (!floodBody.valid()) throw std::runtime_error("liqua.flood.surfaceId: missing or disabled NEREID body");
+            lib::nereid::registerNereidFloodPersistence(sim);
+            fluid::installLiquaFlood(sim);
+            lib::nereid::addNereidFloodRoutingSystem(sim,"nereid.route",std::max(1u,(1000u+sim.tickRate()/2)/std::max(1u,sim.tickRate())));
         }
     }
     // Liquid time follows game time: a tick runs `substeps` solver steps of 1/(tickRate * substeps) s. Without an
@@ -291,7 +310,7 @@ void GameCore::setupLiquids(Simulation& sim, const Json& map) {
         if (v.terrain) v.sdf = fluid::liquaHeightSdf(v.params, [&](Real x, Real z) { return groundHeight(sim, Vec3{x, Real{}, z}); });
     }
     for (const auto& v : volumes)
-        if (!viewOnly(v) && fluid::liquaSpawn(sim.world(), v, nereid).volume == kNullEntity)
+        if (!viewOnly(v) && fluid::liquaSpawn(sim.world(), v, nereid, floodBody).volume == kNullEntity)
             throw std::runtime_error("liqua.volumes " + v.id + ": the solver refuses these parameters");
 }
 
@@ -834,19 +853,30 @@ uint8_t GameCore::teamOf(Simulation& sim, uint8_t player) const {
     return p ? p->team : 0;
 }
 
-bool GameCore::hostile(Simulation& sim, uint8_t a, uint8_t b) const {
+bool hostileSides(const World& w, uint8_t a, uint8_t b) {
     if (a == 0 || b == 0) return false;            // passive neutral objects
     if (a == kHostileNeutral && b == kHostileNeutral) return false;
     if (a == kHostileNeutral || b == kHostileNeutral) return true;
-    return !sim.allied(a, b);
+    if (a == b) return false;
+    const auto* left = playerInfoAt(w, a);
+    const auto* right = playerInfoAt(w, b);
+    return !left || !right || left->team != right->team;
+}
+
+bool GameCore::hostile(Simulation& sim, uint8_t a, uint8_t b) const {
+    return hostileSides(sim.world(), a, b);
+}
+
+bool meetsRequirements(const World& w, uint8_t player, const std::vector<Requirement>& req) {
+    if (player == 0 || player >= sideEconomySlots(w)) return true;
+    for (auto& r : req) {
+        if (r.tech ? !sideEconomy(w, player).researched[r.index] : sideEconomy(w, player).typeCount[r.index] <= 0) return false;
+    }
+    return true;
 }
 
 bool GameCore::requirementsMet(Simulation& sim, uint8_t player, const std::vector<Requirement>& req) const {
-    if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
-    for (auto& r : req) {
-        if (r.tech ? !sideEconomy(sim.world(), player).researched[r.index] : sideEconomy(sim.world(), player).typeCount[r.index] <= 0) return false;
-    }
-    return true;
+    return meetsRequirements(sim.world(), player, req);
 }
 
 bool GameCore::canTrain(Simulation& sim, uint8_t player, uint16_t type) const {
@@ -868,13 +898,18 @@ bool GameCore::canTrain(Simulation& sim, uint8_t player, uint16_t type) const {
     return true;
 }
 
-bool GameCore::canAfford(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply, int* missing) const {
-    if (player == 0 || player >= sideEconomySlots(sim.world())) return true;
-    const auto& eco = sideEconomy(sim.world(), player);
+bool canPayCost(const World& w, uint8_t player, const std::vector<Amount>& cost, Real supply, int* missing) {
+    const Rules& rules = *gameRules(w);
+    if (player == 0 || player >= sideEconomySlots(w)) return true;
+    const auto& eco = sideEconomy(w, player);
     for (auto& c : cost)
-        if (rules_->resources[c.res].kind != ResourceKind::Capacity && eco.stock[c.res] < c.value) { if (missing) *missing = c.res; return false; }
+        if (rules.resources[c.res].kind != ResourceKind::Capacity && eco.stock[c.res] < c.value) { if (missing) *missing = c.res; return false; }
     if (supply > Real{} && eco.supplyUsed + supply > eco.supplyCap) { if (missing) *missing = 255; return false; }
     return true;
+}
+
+bool GameCore::canAfford(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply, int* missing) const {
+    return canPayCost(sim.world(), player, cost, supply, missing);
 }
 
 bool GameCore::canAffordBuildStart(Simulation& sim, uint8_t player, uint16_t type, int* missing) const {
@@ -987,16 +1022,24 @@ int GameCore::membersAlive(Simulation& sim, Entity e) const {
     return std::clamp(n, 0, t.members);
 }
 
-int GameCore::levelAt(Simulation& sim, Vec3 p) const {
-    auto* gs = sim.world().resource<GameState>();
+int mapLevel(const World& w, Vec3 p) {
+    auto* gs = w.resourceConst<GameState>();
     int x, y; gs->grid.cellXY(p, x, y);
     return gs->grid.levelAt(x, y);
 }
 
-Real GameCore::groundHeight(Simulation& sim, Vec3 p) const {
-    const MapGrid& g = sim.world().resource<GameState>()->grid;
+int GameCore::levelAt(Simulation& sim, Vec3 p) const {
+    return mapLevel(sim.world(), p);
+}
+
+Real mapHeight(const World& w, Vec3 p) {
+    const MapGrid& g = w.resourceConst<GameState>()->grid;
     if (g.surf) return g.surf->heightAt(p);   // above the body radius
     return g.hf ? g.surfaceHeight(p.x, p.z) : Real{};
+}
+
+Real GameCore::groundHeight(Simulation& sim, Vec3 p) const {
+    return mapHeight(sim.world(), p);
 }
 
 Real GameCore::heightAdvantage(Simulation& sim, Vec3 a, Vec3 b) const {
@@ -1942,7 +1985,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         });
     }
     h.section("game.scripts");
-    if (auto* ss = w.resource<ScriptStore>()) ss->hash(h);   // only games with scripts
+    if (const auto* ss = w.resourceConst<ScriptStore>()) ss->hash(w, h);   // only games with scripts
     if (w.count<ScriptData>()) w.each<ScriptData>([&](Entity e, ScriptData& d) { h.u64(e.packed()); h.u64(d.hash); });
     if (w.count<ScriptStats>()) w.each<ScriptStats>([&](Entity e, ScriptStats& d) { h.u64(e.packed()); for (auto& x : d.list) { h.u32(x.stat); h.fx(x.base); } });   // game.data
     h.section("game.terrain");

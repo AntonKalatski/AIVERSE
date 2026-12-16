@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>PRISMA · Mobile sky</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#11171f;color:#f4f3eb;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{width:min(100% - 2rem,1060px);margin:clamp(1rem,5vh,4rem) auto}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer,output,small{font:13px/1.5 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+header{border-bottom:1px solid #39434e;padding-bottom:14px;letter-spacing:.08em}
+header b,output,small{color:#f4c9a1}
+h1{font-size:clamp(32px,5vw,58px);letter-spacing:-.04em;font-weight:550;line-height:1.12;margin:.6em 0}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,28%);gap:clamp(20px,3vw,40px)}
+canvas{display:block;width:100%;height:auto;background:#202936;border-radius:4px}
+figure{margin:0;min-width:0}
+figcaption,p,footer{color:#b6c3d0}
+figcaption{font-size:14px;margin-top:12px}
+form{display:flex;flex-direction:column;gap:18px}
+select,button{font:inherit;background:#1d2631;color:inherit;border:1px solid #485565;border-radius:6px;padding:7px 12px}
+button,input,select{cursor:pointer;accent-color:#f4c9a1}
+input[type=range]{width:100%;margin:12px 0 0}
+input[type=checkbox]{width:21px;height:21px}
+button:hover,select:hover{border-color:#f4c9a1}
+footer{flex-wrap:wrap;border-top:1px solid #39434e;padding:15px 0;margin-top:24px}
+p{margin:0;font-size:14px}
+@media(max-width:760px){section{grid-template-columns:1fr}form{gap:12px}footer{margin-top:16px}}
+</style>
+<main>
+<header><b>AIVERSE / PRISMA</b><span>WebGL 2</span></header>
+<h1 data-ru="Небо на мобильном GPU">Mobile sky</h1>
+<section>
+<figure>
+<canvas id="sky" width="640" height="360" aria-label="PhysicalSky"></canvas>
+<figcaption role="status" data-ru="Загрузка неба…">Loading the sky…</figcaption>
+</figure>
+<form>
+<label class="row"><span data-ru="Качество сцены">Scene quality</span>
+<select id="quality"><option value="1">Low</option><option value="2">Medium</option><option value="3" selected>High</option></select></label>
+<label class="row"><span data-ru="Запросить лучи">Request god rays</span><input id="rays" type="checkbox" checked></label>
+<label><span class="row"><span data-ru="Высота Солнца">Sun elevation</span><output id="angle"></output></span>
+<input id="sun" type="range" min="-24" max="52" value="12"></label>
+<label><span class="row"><span data-ru="Облачность">Cloud cover</span><output id="percent"></output></span>
+<input id="cover" type="range" min="0" max="100" value="46"></label>
+<button type="reset" data-ru="Сбросить настройки">Reset settings</button>
+<p data-ru="Смените High на Low и отключите лучи. Небо останется прежним. Чтобы увидеть закат, опустите Солнце к горизонту.">Switch from High to Low and turn off rays. The view stays the same. Lower the sun to the horizon to see sunset.</p>
+</form>
+</section>
+<footer><span>PhysicalSky · 640 × 360 · RGBA16F</span><span data-ru="Время зафиксировано на 12 с">Time fixed at 12 s</span></footer>
+</main>
+<script type="module" src="viewer.js"></script>
+</html>

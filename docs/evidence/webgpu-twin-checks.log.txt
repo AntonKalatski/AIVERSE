@@ -1,0 +1,14 @@
+webgpu chrome flags: ok
+WebGPU twin result checks passed
+293 entries, 0 errors
+Feature gate: 1 manifest(s), 0 error(s)
+[gfx] WebGPU: WGSL pack 30 programs, 108 compute, 150 modules
+misses this run: 0, new pairs written: 0
+settled: webgpu
+    [gfx] WebGPU: WGSL pack 30 programs, 108 compute, 150 modules
+    [gfx] WebGPU apple metal-3 (surface bgra8unorm, bc=1 etc2=1 astc=1 timestamps=1, present direct)
+    TWINS device: WebGPU apple metal-3
+TWINS device: WebGPU apple metal-3
+TWIN noise PASS 996 ms
+TWINS 1/1 passed, 0 skipped
+WebGPU twins: expected 2 families, received 1

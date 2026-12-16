@@ -1,0 +1,11 @@
+{
+  "sha": "4cda693e442d39b71536b48647b4e299fc9f6845",
+  "argv": [
+    "bash",
+    "-ec",
+    "for mode in 0 1; do \"$D/mesh-$mode\"; clang++ -std=c++20 -I. -DAIVERSE_NUMERIC_FLOAT=\"$mode\" -fconstexpr-steps=10000 -fsyntax-only \"$D/cases.cpp\"; x86_64-w64-mingw32-g++ -std=c++20 -I. -DAIVERSE_NUMERIC_FLOAT=\"$mode\" -fsyntax-only \"$D/cases.cpp\"; echo \"Clang (10000 constexpr steps) and MinGW mode $mode: 256 original case rows verified\"; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-mesh-f20-constexpr.log.txt",
+  "sha256": "248259696de4808469c71f12c13102d9d74e40dbb73bbe2eb6ab86042343e22c"
+}

@@ -75,6 +75,26 @@ void main(){
     gl_Position=proj*vec4(centre+vec3(corner*cfg.x,0.0),1.0);
 })";
 
+// Depth of the actual indexed front surface. Keep the same relative
+// half-float convention and Water slot as the sphere depth pass.
+inline constexpr const char* kMeshVertex = R"(
+precision highp float;
+layout(location=0) in vec3 position;
+)" AIVERSE_LIQUA_GLSL_UNIFORMS R"(
+out float depthOffset;
+void main(){
+    vec4 p=view*vec4(position,1.0);
+    depthOffset=-p.z-ref.x;
+    gl_Position=proj*p;
+})";
+
+inline constexpr const char* kMeshFragment = R"(
+precision highp float;
+in float depthOffset;
+layout(location=0) out vec4 frag;
+void main(){frag=vec4(depthOffset,20.0,0.0,1.0);}
+)";
+
 inline constexpr const char* kDepthFragment = R"(
 precision highp float;
 )" AIVERSE_LIQUA_GLSL_UNIFORMS AIVERSE_LIQUA_GLSL_CLIP R"(
@@ -276,6 +296,13 @@ inline constexpr const char* kMetal = AIVERSE_MSL_SOURCE(R"(
 #include <metal_stdlib>
 using namespace metal;
 )" AIVERSE_LIQUA_MSL_UNIFORMS R"(
+struct WaterIn {float3 pos [[attribute(0)]];};
+struct WaterOut {float4 position [[position]];float depthOffset;};
+vertex WaterOut vs_mesh(WaterIn in [[stage_in]],constant U0& u [[buffer(1)]]){
+    float4 p=u.view*float4(in.pos,1.0);
+    WaterOut o;o.position=u.proj*p;o.depthOffset=-p.z-u.ref.x;return o;
+}
+fragment float4 fs_mesh(WaterOut in [[stage_in]]){return float4(in.depthOffset,20.0,0.0,1.0);}
 struct SplatIn {float2 corner [[attribute(0)]];};
 struct SplatOut {float4 position [[position]];float2 q;float3 centre;float temperature [[flat]];float material [[flat]];float seed [[flat]];};
 vertex SplatOut vs_splat(SplatIn in [[stage_in]],uint id [[instance_id]],constant U0& u [[buffer(1)]],texture2d<float> tex0 [[texture(0)]]){

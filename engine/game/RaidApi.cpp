@@ -10,7 +10,7 @@ namespace aiverse::game::script {
 namespace {
 
 const RaidRules* raidOf(Vm& vm) {
-    const RaidRules* r = vm.module && vm.sim ? raidRules(vm.sim->world()) : nullptr;
+    const RaidRules* r = vm.sim ? raidRules(vm.sim->world()) : nullptr;
     return r && r->enabled && raidStore(*vm.sim) ? r : nullptr;
 }
 bool needRaid(Vm& vm, const RaidRules*& r) {
@@ -59,7 +59,7 @@ void pushItems(lua_State* L, const Rules& rules, const std::vector<std::pair<uin
 int rPlayer(lua_State* L, Vm& vm) {
     const RaidRules* r; RaidPlayer* p;
     if (!needRaid(vm, r) || !playerArg(L, vm, 1, r, p)) return -1;
-    const Rules& rules = vm.module->rules();
+    const Rules& rules = (*gameRules(vm.sim->world()));
     lua_createtable(L, 0, 10);
     lua_pushinteger(L, p->slot); lua_setfield(L, -2, "slot");
     lua_pushinteger(L, p->team); lua_setfield(L, -2, "team");
@@ -69,7 +69,7 @@ int rPlayer(lua_State* L, Vm& vm) {
     pushItems(L, rules, p->secured); lua_setfield(L, -2, "secured");
     pushItems(L, rules, p->lost); lua_setfield(L, -2, "lost");
     std::vector<std::pair<uint16_t, int>> carried;
-    for (Entity e : raidersOf(*vm.sim, *vm.module, p->slot))
+    for (Entity e : raidersOf(*vm.sim, hostOf(*vm.sim), p->slot))
         if (auto* bag = vm.sim->world().tryGet<ItemBag>(e))
             for (int16_t it : bag->items) {
                 if (it < 0) continue;
@@ -134,13 +134,13 @@ int rCanUse(lua_State* L, Vm& vm) {
     if (!needRaid(vm, r) || !playerArg(L, vm, 1, r, p)) return -1;
     const int i = pointArg(L, vm, r, 2);
     if (i < 0) return -1;
-    lua_pushboolean(L, raidCanUsePoint(*vm.sim, *vm.module, p->slot, i));
+    lua_pushboolean(L, raidCanUsePoint(*vm.sim, hostOf(*vm.sim), p->slot, i));
     return 1;
 }
 int rReceipt(lua_State* L, Vm& vm) {
     const RaidRules* r; RaidPlayer* p;
     if (!needRaid(vm, r) || !playerArg(L, vm, 1, r, p)) return -1;
-    const std::string s = raidReceiptJson(*vm.sim, *vm.module, *p);
+    const std::string s = raidReceiptJson(*vm.sim, hostOf(*vm.sim), *p);
     lua_pushlstring(L, s.data(), s.size());
     return 1;
 }
@@ -185,7 +185,7 @@ int rGive(lua_State* L, Vm& vm) {
     const RaidRules* r; RaidPlayer* p; int64_t n = 1;
     if (!needRaid(vm, r) || !playerArg(L, vm, 1, r, p)) return -1;
     if (lua_type(L, 2) != LUA_TSTRING) return fail(vm, "item id (string) expected");
-    const int item = vm.module->rules().mech.findItem(lua_tostring(L, 2));
+    const int item = gameRules(vm.sim->world())->mech.findItem(lua_tostring(L, 2));
     if (item < 0) return fail(vm, std::string("unknown item '") + lua_tostring(L, 2) + "'");
     if (!lua_isnoneornil(L, 3) && !argInt(L, vm, 3, n, "count")) return -1;
     lua_pushboolean(L, raidGive(*vm.sim, *vm.module, p->slot, item, int(std::clamp<int64_t>(n, 0, 1000)), lua_toboolean(L, 4)));

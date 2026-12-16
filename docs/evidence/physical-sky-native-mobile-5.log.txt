@@ -1,0 +1,18 @@
+1/1 Test #612: physical_sky .....................   Passed    0.18 sec
+100% tests passed, 0 tests failed out of 1
+Physical sky configuration, quality, GPU lifetime and failure checks passed
+Mac host with Android preprocessor flag, NDEBUG
+Physical sky configuration, quality, GPU lifetime and failure checks passed
+Android arm64 API 26 syntax and native target assertion passed
+iOS arm64 syntax and native target assertion passed
+Public headers and Renderer3D implementation unchanged
+Offscreen Metal, GLES3 profile via DeviceInfo only, no phone
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=1 pipelines=2 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Mac Metal 320x180 day, 5 mobile-profile comparisons vs desktop Low no-rays max RGB error 0
+desktop High shafts on/off delta 1.341797, repeat 0
+Mac Metal 320x180 night, 5 mobile-profile comparisons vs desktop Low no-rays max RGB error 0
+Mac Metal 1024x768 day, 5 mobile-profile comparisons vs desktop Low no-rays max RGB error 0
+desktop High shafts on/off delta 1.342285, repeat 0
+Mac Metal 1024x768 night, 5 mobile-profile comparisons vs desktop Low no-rays max RGB error 0
+298 entries, 0 errors

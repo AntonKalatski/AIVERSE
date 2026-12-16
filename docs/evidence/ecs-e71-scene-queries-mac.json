@@ -1,0 +1,11 @@
+{
+  "sha": "01d68ea2ccf06cf71ab6bdfb41458f1db50620bc",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\n\"$B/scene_history\"\n\"$B/script_data\"\nfor seed in 1 2 3; do\n \"$B/queries\" --project tests/checksums/games/lua_lab --seed \"$seed\" --quiet --checksum-log \"$B/query$seed.log\" | grep \"^Checksum:\"\n cmp -s \"$B/query$seed.log\" \"$B/control$seed.log\"\n hash=$(tail -1 \"$B/query$seed.log\" | cut -d\" \" -f2)\n grep -Fx \"lua_lab $seed $hash\" tests/checksums/baseline.txt\n echo \"seed $seed matches control and golden\"\ndone\n\"$B/queries\" --project tests/checksums/games/lua_lab --seed 1 --quiet --record \"$B/q.rpl\" --verify-restore-at 2 --verify-restore-ticks 100 | grep -E \"^(Restore OK|Checksum:)\"\n\"$B/queries\" --replay \"$B/q.rpl\"\npython3 tools/ecs/check_ecs.py\npython3 tools/genre/check_registry.py\npython3 tools/layers/check_layers.py\npython3 tests/game/script_queries.py\npython3 tools/skills/audit.py --strict\npython3.12 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ecs-e71-scene-queries-mac.log.txt",
+  "sha256": "52b8078df6657b9409926f0228614c0bac59ad9a91669e191a5a84b61adebced"
+}

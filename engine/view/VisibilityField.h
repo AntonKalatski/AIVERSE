@@ -205,9 +205,8 @@ public:
         c.buffer(vb_);c.buffer(ib_);c.texture(tex_);
         return c.stats();
     }
-    // Draws the sheet (Renderer3D custom draw after the scene). `cells`: weak tier forces Cells.
-    void drawCandidate(PreparedSheet*,PreparedUpdate*,render::Renderer3D&,double,bool);
-    // outsideOnly: draw only past the map edge (heightfield maps grade their own ground in the terrain shader)
+    // Heightfield maps shade their own ground. Both candidate and published sheets then cover only the edge.
+    void drawCandidate(PreparedSheet*,PreparedUpdate*,render::Renderer3D&,double,bool lowTier,bool outsideOnly=false);
     void draw(render::Renderer3D& r, double time, bool lowTier, bool outsideOnly = false);
 
 private:

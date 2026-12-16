@@ -1,0 +1,11 @@
+{
+  "sha": "b0ef2a2f66e1065fc868d1a8305e4feadf4ae6b2",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eo pipefail\necho \"macOS 15.6 Apple M3 Ultra, arm64 Debug float, Metal, packed Skirmish map 0 default camera, 1280x760 stock settings, concurrent builds\"\necho \"Focused relink with rebuilt main and GameClient against cached Debug libraries, paired 30s windows after warmup\"\ntest \"$m/probe.app/Contents/MacOS/AiverseGame\" -nt apps/client/GameClient.cpp\ncmp \"$m/probe.app/Contents/Resources/content/content.rpak\" \"$h/content.rpak\"\npython3.12 -B tests/markup/host_acceptance.py \"$m/probe.app/Contents/MacOS/AiverseGame\" --measure >\"$m/workload.log\" 2>&1 || { grep -E '^\\[host-test\\]|^TimeoutError|^RuntimeError' \"$m/workload.log\"; exit 1; }\ncat \"$m/workload.log\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup5-workload.log.txt",
+  "sha256": "498448ceeec179e890b54b084172caee119aa6662083027d26820c96f4da0d0f"
+}

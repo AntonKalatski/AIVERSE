@@ -6,6 +6,9 @@
 //
 //   node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS [--query '&map=0&spectate'] [--seconds 90]
 //
+// --check-twins N: require N distinct passing families, a complete summary and no missing shaders.
+// --require-adapter <text>: require the reported device name to contain this text in a twin check.
+// --channel chrome: use installed Chrome instead of Playwright's bundled Chromium.
 // --page <file>: another page of the build (default index.html), e.g. compute-gpu-web.html (W4 twins).
 // --until <regex>: stop as soon as a console line matches; --show <regex>: print the matching console lines.
 // Compute programs missing from the pack are written as <fnv>.comp.glsl.
@@ -23,12 +26,27 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { twinFailures } from './twin_results.mjs';
 import { chromeFlags } from './chrome_flags.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => {
     if (v.startsWith('--')) acc.push([v.slice(2), a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true]);
     return acc;
 }, []));
+const verifyTwins = 'check-twins' in args;
+if ('require-adapter' in args && (!verifyTwins || typeof args['require-adapter'] !== 'string' || !args['require-adapter'].trim())) {
+    console.error('--require-adapter needs a device name and --check-twins');
+    process.exit(2);
+}
+if (verifyTwins) {
+    if (typeof args['check-twins'] !== 'string' || !/^[1-9]\d*$/.test(args['check-twins'])) {
+        console.error('--check-twins requires a positive family count');
+        process.exit(2);
+    }
+    args.page ??= 'compute-gpu-web.html';
+    args.until ??= '^TWINS (?:[0-9]+/|SKIP:)';
+    args.show ??= '^TWIN';
+}
 const dir = args.dir, corpus = args.corpus, page = args.page || 'index.html';
 if (!dir || !corpus || !fs.existsSync(path.join(dir, page))) { console.error('usage: --dir <web build> --corpus <dir> [--page index.html]'); process.exit(2); }
 fs.mkdirSync(corpus, { recursive: true });
@@ -44,7 +62,7 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.once('listening', r));
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const browser = await chromium.launch({ args: chromeFlags(process.platform, args.chrome) });
+const browser = await chromium.launch({ channel: args.channel, args: chromeFlags(process.platform, args.chrome) });
 // --mobile 1: a phone (portrait 412x915, DPR 2.625, touch, coarse pointer): the game picks its mobile/touch tier
 // and portrait layout, whose programs a desktop run never compiles (A05s pack misses, W7 follow-up).
 const tab = await browser.newPage(args.mobile
@@ -104,4 +122,6 @@ if (args.verbose) for (const l of logs.slice(-40)) console.log('  >', l.slice(0,
 await browser.close().catch(() => {});
 server.close();
 // --fail-on-miss 1: freshness check for CI / before publishing (exit 1 while the pack lacks programs).
-process.exit(args['fail-on-miss'] && misses.length ? 1 : 0);
+const errors = verifyTwins ? twinFailures(logs, Number(args['check-twins']), misses.length, args['require-adapter']) : [];
+for (const error of errors) console.error('WebGPU twins:', error);
+process.exit(errors.length || (args['fail-on-miss'] && misses.length) ? 1 : 0);

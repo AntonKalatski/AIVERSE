@@ -1,0 +1,11 @@
+{
+  "sha": "cf157d692c58ef17bd281bdbe1859b2b50780454",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eu\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\n\"$STAGE/window-base\" --capture \"$STAGE/origwalk\"\n\"$STAGE/window\" --capture \"$STAGE/walk\"\nfor i in 0 1 2 3; do\n cmp \"$STAGE/origwalk$i.png\" \"$STAGE/walk$i.png\"\n shasum -a 256 \"$STAGE/walk$i.png\" |cut -c1-64\ndone\necho \"4 Metal drawable captures identical, original and split\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/renderer3d-window-metal.log.txt",
+  "sha256": "d9ae8c8c004a7a85ea714bffa56204b18a80566b8ec82adcccc1ad15f47f784d"
+}

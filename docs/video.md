@@ -154,8 +154,11 @@ picture from its middle and the client log. `clip_list` lists those clips, newes
 "Record a clip" (seconds, map) and selects the new clip in its file list. Tools set `AIVERSE_CLIP=<path>` (record from
 the first frame; with `AIVERSE_CLIP_WAIT_MATCH=1` from the first frame of a match), `AIVERSE_CLIP_SECONDS`,
 `AIVERSE_CLIP_FPS`, `AIVERSE_CLIP_QUIT=1` (quit once the clip is saved). In capture runs (`AIVERSE_EXIT_AFTER_FRAMES`) the clip
-runs on game time (1/60 s per frame) and encodes in the frame, so it is the same on every machine; those runs have
-no sound (`AIVERSE_AUDIO=off`).
+runs on game time (1/60 s per frame) and encodes in the frame. For an explicit offline clip or replay,
+Metal keeps drawables readable and waits for the submitted pixel copy before the next game step.
+The wait uses the backend timeout. Interactive recording and standalone screenshots stay asynchronous.
+Use `AIVERSE_AUDIO=off` for picture-only runs. Validate `video_clip_ops` with the game client next to
+MCP, both with the default drawable acquisition and with `AIVERSE_METAL_LATE_DRAWABLE=1`.
 
 **Native API.**
 
@@ -216,6 +219,14 @@ check is skipped. AAC encoders start with priming (encoder delay: 2112 frames wi
 made the click 44 ms late on the first Mac run); `AudioEncoder::primingFrames()` reports it and the muxer writes an
 audio edit list (`elst`, media time = priming) that players, ffmpeg and `VideoFrameReader` honour. Mac run (main
 88a54743, before the edit list): videotoolbox/h264 + audiotoolbox/aac, 60 pictures, .mp4, min PSNR 34.2 dB.
+
+Android recording reads the encoder delay if the codec reports one. On Android API 35,
+`c2.android.aac.encoder` reported no delay and the recorded click arrived 2048 samples late.
+The fallback is limited to this encoder. Other unidentified encoders keep their previous behavior.
+The mixer trims the track edit across decoded blocks before delivering PCM to a voice. An instant
+replay retains the AAC packet containing the cut and uses an edit to start at the first picture.
+The platform regression compares the decoded click and flash in both the file and the mixer,
+including a saved replay starting on a click.
 
 ## Platform decoders and cameras (stage V3)
 
@@ -304,3 +315,14 @@ PNG, no file), `video_list` (video files of the game), `camera_list`, `camera_gr
 Studio: the **Video** window (Window menu, Look workspace; `apps/studio-web/src/panels/VideoPanel.tsx`) lists the
 game's videos, shows what is inside (codecs, size, fps, rotation, sound) and whether this build plays them,
 scrubs and previews the pictures, and saves a frame as PNG under `captures/`.
+
+### Required device check for one-button MP4 recording
+
+Run the test executable with `--require-mp4` on the target device. The
+ordinary test still permits the built-in Motion-JPEG fallback. In strict
+mode the clip and rolling replay must each contain H.264 video samples
+and AAC audio samples in MP4. The test decodes synthetic pictures and
+sound, checks flash and click timing, and rejects a fallback even if the
+recorder finished successfully. No capture device is needed. On Windows,
+configure with `-DAIVERSE_VIDEO_MEDIA_FOUNDATION=ON` before building
+`aiverse_video_clip_test`. Cross-compilation covers linkage only.

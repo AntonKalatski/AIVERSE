@@ -83,17 +83,14 @@ inline std::array<float, 3> splatBaseColour(const SplatCloud& c, uint32_t i) {
     return rgb;
 }
 
-// View-dependent linear colour of splat i seen along unit direction d (camera -> splat), with the
-// SH basis and constants of the reference 3DGS rasteriser. Not clamped. CPU reference for the
-// projection kernel (stage G2).
-inline std::array<float, 3> evalSplatSh(const SplatCloud& c, uint32_t i, std::array<float, 3> d, int maxDegree = kMaxShDegree) {
+// Also used when baking glTF node rotations into the directional coefficients at import.
+inline std::array<float, 15> splatShBasis(std::array<float, 3> d, int degree) {
     constexpr float C1 = 0.4886025119029199f;
     constexpr float C2[5] = {1.0925484305920792f, -1.0925484305920792f, 0.31539156525252005f, -1.0925484305920792f, 0.5462742152960396f};
     constexpr float C3[7] = {-0.5900435899266435f, 2.890611442640554f, -0.4570457994644658f, 0.3731763325901154f,
                              -0.4570457994644658f, 1.445305721320277f, -0.5900435899266435f};
-    const int degree = std::min<int>(c.shDegree, maxDegree);
     const float x = d[0], y = d[1], z = d[2];
-    float basis[15] = {};
+    std::array<float, 15> basis = {};
     if (degree >= 1) { basis[0] = -C1 * y; basis[1] = C1 * z; basis[2] = -C1 * x; }
     if (degree >= 2) {
         const float xx = x * x, yy = y * y, zz = z * z;
@@ -106,6 +103,15 @@ inline std::array<float, 3> evalSplatSh(const SplatCloud& c, uint32_t i, std::ar
             basis[14] = C3[6] * x * (xx - 3.0f * yy);
         }
     }
+    return basis;
+}
+
+// View-dependent linear colour of splat i seen along unit direction d (camera -> splat), with the
+// SH basis and constants of the reference 3DGS rasteriser. Not clamped. CPU reference for the
+// projection kernel (stage G2).
+inline std::array<float, 3> evalSplatSh(const SplatCloud& c, uint32_t i, std::array<float, 3> d, int maxDegree = kMaxShDegree) {
+    const int degree = std::min<int>(c.shDegree, maxDegree);
+    const auto basis = splatShBasis(d, degree);
     std::array<float, 3> rgb{};
     const size_t rest = c.restPerSplat();
     for (int ch = 0; ch < 3; ++ch) {

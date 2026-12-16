@@ -59,7 +59,7 @@ void renderFrame(const Score& s, const NoteBlocks& blocks, uint32_t frame, float
         const uint32_t local = frame - n.start;
         if (local >= noteSpan(s, n)) continue;
         const PackedInstrument pi = packInstrument(s.instruments[n.instrument]);
-        const float v = math::voiceSample(pi, local, n.gate, n.seed, n.freq, n.velocity, sr);
+        const float v = math::voiceSample(pi, local, n.gate, n.seed, n.freq, n.velocity, sr, math::phaseIncrement(n.freq, s.sampleRate));
         left += v * std::min(1.0f, 1.0f - n.pan);
         right += v * std::min(1.0f, 1.0f + n.pan);
     }
@@ -74,7 +74,11 @@ std::vector<float> renderScore(const Score& s, const NoteBlocks& blocks) {
     packed.reserve(s.instruments.size());
     for (const auto& in : s.instruments) packed.push_back(packInstrument(in));
     std::vector<uint32_t> spans(s.notes.size());
-    for (size_t i = 0; i < s.notes.size(); ++i) spans[i] = noteSpan(s, s.notes[i]);
+    std::vector<uint32_t> increments(s.notes.size());
+    for (size_t i = 0; i < s.notes.size(); ++i) {
+        spans[i] = noteSpan(s, s.notes[i]);
+        increments[i] = math::phaseIncrement(s.notes[i].freq, s.sampleRate);
+    }
     std::vector<float> out(size_t(s.frames) * 2, 0.0f);
     const float sr = float(s.sampleRate);
     for (uint32_t f = 0; f < s.frames; ++f) {
@@ -86,7 +90,7 @@ std::vector<float> renderScore(const Score& s, const NoteBlocks& blocks) {
             if (f < n.start) continue;
             const uint32_t local = f - n.start;
             if (local >= spans[idx]) continue;
-            const float v = math::voiceSample(packed[n.instrument], local, n.gate, n.seed, n.freq, n.velocity, sr);
+            const float v = math::voiceSample(packed[n.instrument], local, n.gate, n.seed, n.freq, n.velocity, sr, increments[idx]);
             l += v * std::min(1.0f, 1.0f - n.pan);
             r += v * std::min(1.0f, 1.0f + n.pan);
         }

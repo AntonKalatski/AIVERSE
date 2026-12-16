@@ -11,6 +11,8 @@
 // phones). Walls: volumes with LiquaLook.walls draw their container as glass (four walls and a floor, translucent)
 // with a dark frame on the edges, so liquid does not stand in an invisible box.
 #include "engine/fluid/LiquaRender.h"
+#include "engine/fluid/LiquaMesh.h"
+namespace aiverse::fluid { class GpuLiquaSurface; }
 #include <functional>
 #include <memory>
 #include <vector>
@@ -22,6 +24,11 @@ namespace aiverse::game {
 
 struct LiquidSceneFrame {
     std::vector<fluid::LiquaRenderParticle> particles; // world metres, material = fluid::LiquaPreset index
+    // Optional resident surface for one closed water volume. Keep the original
+    // particle range for a lossless fallback on devices without storage indices.
+    std::vector<fluid::LiquaMeshParticle> surface;
+    fluid::LiquaMeshGrid grid{};
+    size_t surfaceStart = 0;
     float radius = 0;                                  // splat radius in metres (largest of the volumes)
     float spacing = 0;                                 // particle spacing in metres (of the volume with that radius)
     uint32_t volumes = 0;
@@ -41,6 +48,8 @@ fluid::LiquaPreset liquidLookGuess(const fluid::BasicLiquaMaterial<Real>& m);
 // Copies the particles of every enabled volume. Positions are the latest tick's; with alpha (0..1 between ticks)
 // each particle is placed (alpha - 1) ticks along its velocity so drawing between ticks does not stutter.
 void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, LiquidSceneFrame& out);
+
+void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, LiquidSceneFrame& out, bool mesh);
 
 // "zone": {"follow": "camera"} volumes (docs/liqua.md): particles only in a cylinder around the camera's ground
 // point, the water beyond stays the NEREID surface. Presentation only: the authoritative simulation never runs
@@ -80,6 +89,10 @@ public:
     const std::string& error() const { return error_; }
 
 private:
+    bool prepareSurface(gfx::Device& dev, const LiquidSceneFrame& frame);
+    std::unique_ptr<fluid::GpuLiquaSurface> surface_;
+    std::unique_ptr<render::Mesh> water_;
+    std::vector<fluid::LiquaRenderParticle> ordered_;
     void drawWalls(render::Renderer3D& r, gfx::Device& dev, const LiquidSceneFrame& frame);
     std::unique_ptr<fluid::LiquaRenderer> renderer_;
     std::unique_ptr<render::Mesh> cube_;   // unit box for the container walls

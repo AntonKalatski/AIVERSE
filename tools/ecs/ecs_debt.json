@@ -228,7 +228,7 @@
   "entity_map": 2
  },
  "engine/view/game/GameView.h": {
-  "entity_map": 11
+  "entity_map": 9
  },
  "engine/view/game/GameViewScript.cpp": {
   "undeclared_system": 1

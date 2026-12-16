@@ -1,0 +1,11 @@
+{
+  "sha": "90c9edf40f7e6b191b297169c570f56188e00d3b",
+  "argv": [
+    "bash",
+    "-ec",
+    "git diff --check origin/main HEAD && python3 -B tools/agents/check_contracts.py && python3.12 -B tools/site/build.py check && python3.12 -B tests/site_web_demos.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/docs-only-main-gate.log.txt",
+  "sha256": "99645d8a7199b1d3bba99f93caaae9f05a8ee5796520a9df7642eef392224901"
+}

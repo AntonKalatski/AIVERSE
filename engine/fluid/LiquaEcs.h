@@ -14,6 +14,7 @@
 //
 // Install once during Simulation setup: aiverse::fluid::install(sim) (LiquaInstall.h).
 #include "Liqua.h"
+#include "LiquaFlip.h"
 #include "engine/core/Archive.h"
 #include "engine/core/ECS.h"
 #include "engine/sim/CommonComponents.h"
@@ -28,6 +29,8 @@ struct LiquaVolume {
     LiquaSolver solver;           // parameters, SDF, particles (persistent); scratch buffers are rebuilt per step
     uint32_t substeps = 2;        // solver substeps per simulation tick (params.dt each)
     bool enabled = true;
+    bool flip = false;           // v4: explicit per-volume selection, legacy scenes use PBF
+    bool solverBlocked = false;  // v4: refused FLIP batch, simulation can correct the input and retry
     uint64_t steps = 0;           // substeps run so far
     uint64_t lost = 0;            // open volumes: particles removed for leaving the limit (v2)
 };
@@ -39,6 +42,7 @@ struct LiquaLook {
     uint32_t radiusMm = 0; // splat radius in millimetres; 0 = 0.6 * spacing * h
     uint8_t resolution = 0;  // surface passes: 0 auto (half on the web and phones), 1 full, 2 half (v2)
     uint8_t walls = 0;       // 1: draw the container's walls as glass (v2)
+    bool mesh = false;       // v3: request a native surface for this volume
 };
 
 struct LiquaEmitterLink {
@@ -88,7 +92,9 @@ using LiquaSubstep = std::function<bool(Entity volume, LiquaSolver& solver, uint
 // Advances every enabled volume by one tick: bodies from their transforms, then per substep emitters, solver step
 // and body impulses, then the drains once (they act per tick, so the substeps of a tick can run as one batch).
 // Iteration follows the component pools' dense order, which the registry saves.
-inline void stepVolumes(World& world, const LiquaSubstep& substep = {}) {
+inline void stepVolumes(World& world, const LiquaSubstep& substep = {}, FlipWork<Real>* shared = nullptr) {
+    FlipWork<Real> local;
+    const LiquaSubstep flip = flipSubstep(shared ? *shared : local);
     world.eachExisting<LiquaVolume>([&](Entity ve, LiquaVolume& vol) {
         if (!vol.enabled || !vol.solver.configured() || vol.substeps == 0) return;
         std::vector<BasicLiquaBody<Real>> bodies;
@@ -106,19 +112,23 @@ inline void stepVolumes(World& world, const LiquaSubstep& substep = {}) {
         std::vector<LiquaEmitterLink*> emitters;
         world.eachExisting<LiquaEmitterLink>([&](Entity, LiquaEmitterLink& e) { if (e.volume == ve) emitters.push_back(&e); });
         const auto emit = [&](uint32_t) { for (auto* e : emitters) e->emitted += vol.solver.emit(e->emitter); };
+        const auto& run = vol.flip ? flip : substep;
+        vol.solverBlocked = false;
         const uint32_t batch = links.empty() ? vol.substeps : 1u;
         for (uint32_t s = 0; s < vol.substeps; s += batch) {
             bool done = false;
-            if (substep) {
+            if (run) {
                 // A refusal leaves the old particles untouched; only emitted ones were appended (and the emitters
                 // advanced): drop those from the end and restore the emitters, then the CPU runs the batch.
                 const size_t n0 = vol.solver.size();
                 std::vector<LiquaEmitterLink> saved;
                 for (auto* e : emitters) saved.push_back(*e);
-                done = substep(ve, vol.solver, batch, emit);
+                done = run(ve, vol.solver, batch, emit);
                 if (!done) {
                     while (vol.solver.size() > n0) vol.solver.removeParticle(vol.solver.size() - 1);
                     for (size_t k = 0; k < emitters.size(); ++k) *emitters[k] = saved[k];
+                    // An explicit scene choice never silently switches to the particle solver.
+                    if (vol.flip) { vol.solverBlocked = true; return; }
                 }
             }
             if (!done)
@@ -157,7 +167,7 @@ inline void io(Archive& a, LiquaParams& p) {   // v3: the particle zone (LiquaZo
 inline void io(Archive& a, BasicLiquaSdf<Real>& g) {
     a(g.dims[0], g.dims[1], g.dims[2], g.origin, g.cell, g.values);
 }
-template <int Version = 3>
+template <int Version = 5>
 inline void ioLiquaVolume(Archive& a, LiquaVolume& v) {
     LiquaParams params = v.solver.params();
     BasicLiquaSdf<Real> sdf;
@@ -183,12 +193,32 @@ inline void ioLiquaVolume(Archive& a, LiquaVolume& v) {
     else io(a, params);
     a(sdf, x, vel, mat, temp, v.substeps, v.enabled, v.steps);
     if constexpr (Version >= 2) a(v.lost);
-    if (a.writing() || !a.ok()) return;
-    v.solver = {};
-    if (!configured) return;
-    if (!v.solver.configure(params) || !v.solver.setSdf(sdf) || !v.solver.setState(x, vel, mat, temp)) a.fail();
+    if constexpr (Version >= 4) a(v.flip, v.solverBlocked);
+    else if (!a.writing()) v.flip = v.solverBlocked = false;
+    if (!a.ok()) return;
+    if (!a.writing()) {
+        v.solver = {};
+        if (configured && (!v.solver.configure(params) || !v.solver.setSdf(sdf) ||
+                           !v.solver.setState(x,vel,mat,temp))) { a.fail(); return; }
+    }
+    if constexpr (Version >= 5) {
+        bool apic = v.solver.apic();
+        a(apic);
+        if (!a.ok() || !apic) return;
+        if (!v.flip || !configured || v.solver.size() > 32768 ||
+            (!a.writing() && a.remaining() < v.solver.size()*9*8)) { a.fail(); return; }
+        if (!a.writing()) v.solver.setApic(true);
+        for (size_t i=0; i<v.solver.size(); ++i)
+            for (auto& coefficient : v.solver.affineAt(i)) {
+                a(coefficient);
+                const auto limit = Real::fromInt(10000000);
+                if (!(coefficient >= -limit && coefficient <= limit)) { a.fail(); return; }
+            }
+    }
 }
-inline void io(Archive& a, LiquaVolume& v) { ioLiquaVolume<3>(a, v); }
+inline void io(Archive& a, LiquaVolume& v) { ioLiquaVolume<5>(a, v); }
+inline void ioLiquaVolumeV4(Archive& a, LiquaVolume& v) { ioLiquaVolume<4>(a, v); }
+inline void ioLiquaVolumeV3(Archive& a, LiquaVolume& v) { ioLiquaVolume<3>(a, v); }
 inline void ioLiquaVolumeV1(Archive& a, LiquaVolume& v) { ioLiquaVolume<1>(a, v); }
 inline void ioLiquaVolumeV2(Archive& a, LiquaVolume& v) { ioLiquaVolume<2>(a, v); }
 inline void io(Archive& a, BasicLiquaEmitter<Real>& e) {
@@ -196,11 +226,17 @@ inline void io(Archive& a, BasicLiquaEmitter<Real>& e) {
 }
 inline void io(Archive& a, LiquaEmitterLink& e) { a(e.volume, e.emitter, e.emitted); }
 inline void io(Archive& a, LiquaDrainLink& d) { a(d.volume, d.lo, d.hi, d.enabled, d.removed); }
-inline void io(Archive& a, LiquaLook& l) {
+inline void ioLiquaLookV2(Archive& a, LiquaLook& l) {
+    if (!a.writing()) l.mesh = false;
     for (auto& p : l.presets) a(p);
     a(l.radiusMm, l.resolution, l.walls);
 }
+inline void io(Archive& a, LiquaLook& l) {
+    ioLiquaLookV2(a, l);
+    a(l.mesh);
+}
 inline void ioLiquaLookV1(Archive& a, LiquaLook& l) {
+    if (!a.writing()) l.mesh = false;
     for (auto& p : l.presets) a(p);
     a(l.radiusMm);
     l.resolution = 0;

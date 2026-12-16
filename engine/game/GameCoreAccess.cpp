@@ -347,6 +347,9 @@ SystemAccess coreSystemAccess(const std::string& name) {
                 .writeResource<GameState, ScriptStore>()
                 .hasOrderedEffects();
         }},
+        {"scripts.flush", [] {   // ScriptEngine::flush after the scripts system (ECS-only E4.3)
+            return SystemAccess::named("scripts.flush").write<ScriptData>().writeResource<ScriptStore>().hasOrderedEffects();
+        }},
         {"scripts", [] {
             return SystemAccess::named("scripts")
                 .read<DamageTaken, DefeatGuard, SendGate, SpeedModifier>()   // gameplay data (E4.2)
@@ -389,7 +392,16 @@ SystemAccess coreSystemAccess(const std::string& name) {
     };
     const auto it = table.find(name);
     if (it == table.end()) throw std::logic_error("GameCore system without an access declaration: " + name);
-    return it->second();
+    auto access = it->second();
+    // Any system invoking Lua may schedule game.after, including commands and hooks.
+    if (access.mayWriteResource(accessId<ScriptStore>()))
+        access.write<ScriptTimers>().writeResource<ScriptTimers>()
+            .readResource<RulesConfig, TriggersConfig, ModesConfig, ScriptCommandsConfig, TrafficConfig, RoutesConfig, TrafficStore>()
+            .read<SideDeck, SideMatch, SideAbilities, Hero, Garrison, TrafficCar, TrafficPerson>()
+            .readResource<NeutralSideOf<SideMatch>, NeutralSideOf<SideAbilities>, NeutralSideOf<SideDeck>>();
+    if (name == "scripts")
+        access.write<ScriptAreaMembership>().writeResource<ScriptAreaMembership>();
+    return access;
 }
 
 } // namespace aiverse::game

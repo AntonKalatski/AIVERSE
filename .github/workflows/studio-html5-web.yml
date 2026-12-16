@@ -161,9 +161,11 @@ jobs:
         run: |
           $out = 'build/studio-windows-ci/apps/studio-native/Release'
           $stage = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'Studio distribution')
-          foreach ($file in 'AiverseStudio.exe','AiverseGame.exe','content','aiversemcp.exe','aiversebuild.exe','WebView2Loader.dll','studio-web','engine') {
+          foreach ($file in 'AiverseStudio.exe','AiverseGame.exe','content','aiversemcp.exe','aiversebuild.exe','WebView2Loader.dll','studio-web','engine','tools') {
             Copy-Item (Join-Path $out $file) $stage.FullName -Recurse
           }
+          python -B tests/studio_plugins/bundle_tools.py --resources $stage.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B apps/studio-native/tests/standalone_bundle.py --require-build-tool --require-windows-player $stage.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $project = Join-Path $env:RUNNER_TEMP 'Studio launch project'

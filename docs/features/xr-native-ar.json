@@ -3,6 +3,10 @@
   "id": "xr-native-ar",
   "owner": "xr",
   "changed_paths": [
+    "docs/evidence/xr-5-site.json",
+    "docs/evidence/xr-5-site.log.txt",
+    "docs/evidence/xr-5-combined.json",
+    "docs/evidence/xr-5-combined.log.txt",
     "CMakeLists.txt",
     "apps/client/ClientArProbe.cpp",
     "apps/client/GameClient.cpp",
@@ -29,7 +33,10 @@
     "skills/ui/aiverse-xr/SKILL.md",
     "tests/xr/ar_native_mapping_tests.cpp",
     "tests/xr/ar_probe_tests.cpp",
-    "tools/aiversebuild/main.cpp"
+    "tools/aiversebuild/main.cpp",
+    "docs/agent-handoffs/xr-5-native.md",
+    "docs/evidence/xr-5-native.json",
+    "docs/evidence/xr-5-native.log.txt"
   ],
   "traits": {
     "editable": false,
@@ -102,9 +109,11 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Mapping tested on Linux. ARCore file syntax-checked on Linux against arcore_c_api.h. ARKit .mm syntax-checked clean on Mac (iPhoneOS 26.2 SDK, main b1d71bbe). A05s regression (default build, no ARCore) starts fine on main 9c211f6b. iPhone 15 Pro (main 7d8b7b3c): ARKit probe started, tracking, 2-3 vertical planes; camera picture behind the game confirmed by the user by eye. Not run: AIVERSE_ARCORE APK, ARCore device.",
+      "note": "Mac and recorded mapping tests passed. ArKitBackend.mm built for arm64 with iPhoneOS SDK 26.2. Earlier iPhone checks are documented separately. No current device run or ARCore device coverage.",
       "evidence": [
-        "tests/xr/ar_native_mapping_tests.cpp"
+        "tests/xr/ar_native_mapping_tests.cpp",
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md"
       ]
     },
     "dependencies": {
@@ -130,18 +139,24 @@
       "status": "pass",
       "note": "xr_ar_native_mapping and xr_ar_probe PASS (Fixed and float); ctest xr_ 13/13; XR room ?ar-preview camera background PASS in headless Chromium.",
       "evidence": [
+        "docs/evidence/xr-5-site.json",
+        "docs/evidence/xr-5-combined.json",
         "tests/xr/ar_native_mapping_tests.cpp",
         "tests/xr/ar_probe_tests.cpp",
         "docs/evidence/xr-native-ar-x8-linux.json",
         "docs/evidence/xr-ar-probe-x8b-linux.json",
-        "docs/evidence/xr-ar-camera-background-x8d-web.json"
+        "docs/evidence/xr-ar-camera-background-x8d-web.json",
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "X8 entry in docs/agents/xr.md.",
+      "note": "X10d native acceptance, exact tested commit, failures and remaining hardware work.",
       "evidence": [
-        "docs/agents/xr.md"
+        "docs/agents/xr.md",
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md"
       ]
     },
     "documentation": {
@@ -159,15 +174,14 @@
   },
   "integrations": {
     "skills": [
-      "aiverse-input"
+      "aiverse-input",
+      "aiverse-xr"
     ],
     "mcp_tools": [],
     "studio_panels": [],
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/xr-native-ar-x8-linux.json",
-    "docs/evidence/xr-ar-probe-x8b-linux.json",
-    "docs/evidence/xr-ar-camera-background-x8d-web.json"
+    "docs/evidence/xr-5-site.json"
   ]
 }

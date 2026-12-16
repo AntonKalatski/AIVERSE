@@ -499,3 +499,72 @@ GameCore operation, `NativeOps::All` plus orders); `commandAccess()` returns it.
 cover the command phase, the last world mutation path outside systems in a GameCore match. Hosts that declare nothing
 (HostSystems games) run it undeclared. Handoff `docs/agent-handoffs/ecs-only-migration-e4-2b.md`.
 
+## ECS-only migration E4.3a: Lua state lands in components every tick (2026-12-16)
+Games with their own scripts get the system `scripts.flush` right after `scripts` (GameCore.cpp, access in
+GameCoreAccess.cpp: write `ScriptData`, resource `ScriptStore`). It runs `ScriptEngine::flush` each tick, so the
+`state` table and every touched `game.data(h)` table are in `ScriptStore` / `ScriptData` at the end of the tick: the
+components are the authority and the VM's tables are a cache (the epoch stamp still reloads them after rollback /
+load). The flush before checksums, snapshots and saves stays for observers outside a tick and finds nothing to do.
+Test `script_g3_state_flushed_every_tick` (replaces `script_g3_state_lazy_flush`). Next E4.3b: `ScriptStore` timers,
+script command cooldowns and area "inside" sets as components (the area sets wait for areas as entities, E5).
+Handoff `docs/agent-handoffs/ecs-only-migration-e4-3a.md`.
+
+
+
+## E4.3a · Lua entity state (2026-12-16)
+
+The scripts system writes touched tables to ScriptData before returning, including timer and effect writes.
+Read the component in subsequent systems. Global state is committed by scripts.flush at the end of each tick. The VM stamp prevents old pending writes
+from entering a restored world during validation. No new pools or format. See tests/game/script_data.cpp.
+
+## Native and Lua API v2 · component key lookup (2026-12-16)
+
+The first query is game::hasScriptDataKey(const World&, Entity, const char*) in engine/game/Script.h.
+Declare a ScriptData read. Lua consults the live table only for pending edits. No new state or ABI change.
+See tests/game/script_data.cpp. Existing NativeModule lifecycle signatures remain in use.
+
+## E4.3b · Timer queue and area membership (2026-12-16)
+
+ScriptTimers and ScriptAreaMembership are match components. The first permanent player seat is the storage
+anchor, even after defeat. It has no authority over the callbacks. A world without seats uses singleton
+resources of the same types. Setup installs one storage location for each type. ScriptStore.scheduleSeat
+is a derived handle. No entity is allocated for a timer, handler or script. This keeps unit indices stable.
+Script systems declare timer writes where game.after can run. Only scripts updates area membership.
+Save.cpp ioScripts streams both components in their original positions. ScriptStore::hash reads them in
+the same order. No new bulk computation. Existing timer insertion and area set difference are unchanged.
+See tests/game/script_data.cpp and docs/agent-handoffs/ecs-only-migration-e4-3b.md.
+
+## Native and Lua API v2 · Player reads (2026-12-16)
+
+game::playerInfoAt in engine/game/Script.h reads PlayerRoster and PlayerInfo from a const World.
+Lua player, player_alive, team and player argument validation use this lookup. players iterates
+ConstPlayerList in seat order. game.player reads the optional economy through the const overload.
+Tests in tests/game/script_data.cpp cover a read-only system, wide integers, recycling, snapshots
+and disk. Existing hostility rules and native lifecycle signatures stay with their owners.
+
+## Native and Lua API v2 · Query surface, 2026-12-16
+
+GameQueries.h exposes match rules, side relationships, map, territory, ability and lane queries.
+ScriptCommandsConfig shares the immutable definitions with ScriptEngine. Cooldowns still live only
+in ScriptStore. Bound queries do not dereference Vm::module. Stats, commerce and raid operations
+still call GameHost for their existing modifiers and policy. Actions and native lifecycle are separate.
+Use tests/game/script_queries.py for the registration audit and paired headless benchmark.
+The queryBindings fixture calls the game table from two VMs with no game module pointer.
+
+SIMD and GPU scope. Unit filtering joins sparse handles, pending Lua keys and ordered bucket writes.
+Lane matching produces variable-length, offset-ordered results and a single polyline uses an ordered Real sum.
+These are synchronous lookups and VM control with data-dependent ordering. No new numerical kernel.
+The match probe at 120 seconds on Mac arm64 used seven alternating pairs, 430 ms vs 427 ms median
+at checksum 5f5331f70130c008. This is within run-to-run variation.
+
+## E7 · Presentation history, 2026-12-16
+
+The adapter in engine/view/game/GameView.cpp uses engine/view/SceneHistory.h for two detached ECS
+pools. Their keys are the existing simulation entities. No duplicate entity allocator or authoritative
+view state. Pool::hasEntity checks dense generation before reuse. An observed restore revision resets
+both histories, even on a same-tick rewind. Keep one GameScene per simulation. Renderer3D and its
+selection, scheduling and GPU lifetime remain with the independent render owner.
+SIMD and GPU exemptions are sparse per-handle updates, sequential history and infrequent swap removal.
+Position interpolation, facing normalization, wheel pose calculation and shaders are unchanged.
+The Mac arm64 storage benchmark compared a map and a pool over 8192 entities for 64 ticks. Nine pairs
+gave 2268 and 1757 microseconds median. This measures storage only.

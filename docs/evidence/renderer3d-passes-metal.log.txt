@@ -1,0 +1,44 @@
+299 entries, 0 errors
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+Renderer3D definitions before/after 120 120
+missing or changed []
+All bodies match origin/main byte for byte after EOL normalization
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[render] slow frame: 660.2 ms CPU in render/resolve: main.opaqueMeshes 660.1
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal RGBA8 96x96: 6 frames, 400 edge pixels, depth unchanged, occlusion and repeat OK
+Metal RGBA16F 128x128: 6 frames, 528 edge pixels, depth unchanged, occlusion and repeat OK
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal RGBA8 96x96: 6 frames, 400 edge pixels, depth unchanged, occlusion and repeat OK
+Metal RGBA16F 128x128: 6 frames, 528 edge pixels, depth unchanged, occlusion and repeat OK
+12 color and depth pairs identical
+cd1b2390b357e08efec0dc4a14cbceca5ad00f495b73ea676213da674e44d3db
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[render] slow frame: 1602.3 ms CPU in render/resolve: rt.prepare 1.6 | shadow.sun 94.9 | main.gbufferModels 1441.0 | post 63.6
+[render] slow frame: 212.8 ms CPU in render/resolve: main.overlays 212.6
+[metal-assets] libraries=0 sourceMisses=15 pipelines=19 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal drawable 960x640, skinned walk edge pixels 4174 / 3580, moved 7278
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=15 pipelines=19 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal drawable 960x640, skinned walk edge pixels 4174 / 3580, moved 7278
+ce58381caaa7dea0ae4b943ea78ec58dc15c5ccfb06d3ebaf9434708498d5b12
+186ba75a8bf04e0d8f7b43093bcf53354ca0304e892e080b5e94582b01491195
+913101318a1d3a9b0a9ad61862a627df87deec18a0ac2b9a0a0789fd954f401f
+81eff2460eb80b6391a88207ba89052d6e6ed4210a50f2cd63e903bbc7b371ef
+4 drawable pairs identical
+Registered CTest results from the preceding run on this SHA
+4/6 Test #908: selection_window_metal ...........   Passed    9.93 sec
+5/6 Test #909: selection_outline_metal ..........   Passed   22.93 sec
+3/6 Test #552: sun_vsm_renderer_casters_metal ...   Passed  175.28 sec
+6/6 Test #910: markup_opaque_metal ..............   Passed    6.37 sec
+1/6 Test   #1: engine_layers ....................   Passed   18.54 sec
+2/6 Test #428: genre_registry ...................   Passed    0.38 sec
+Registered selection tests repeated
+1/2 Test #908: selection_window_metal ...........   Passed    6.13 sec
+2/2 Test #909: selection_outline_metal ..........   Passed    6.96 sec
+100% tests passed, 0 tests failed out of 2
+PASS: all selected test stages

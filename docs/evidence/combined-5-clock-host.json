@@ -1,0 +1,11 @@
+{
+  "sha": "688a52ec2a6d9bf10311ba9cd46d71c1d32111dc",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^(aiverse_hosted_view_tests|client_controls_frame)$\" >\"$Q/host-clock.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/host-clock.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/host-clock.log\"\ngrep -q \"aiverse_hosted_view_tests .*Passed\" \"$Q/host-clock.log\"\ngrep -q \"client_controls_frame .*Passed\" \"$Q/host-clock.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-clock-host.log.txt",
+  "sha256": "9cecf92fbdcd7d43a5d8ac1cab136008710f980922b2bce86fac1e67edce5208"
+}

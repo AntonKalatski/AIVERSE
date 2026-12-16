@@ -5,7 +5,7 @@ import struct
 import sys
 import wave
 
-text = sys.stdin.read().strip()
+text = sys.stdin.buffer.read().decode("utf-8").strip()
 if "FAIL" in text:
     sys.stderr.write("refused\n")
     sys.exit(3)

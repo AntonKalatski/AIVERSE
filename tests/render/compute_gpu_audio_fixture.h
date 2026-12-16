@@ -32,6 +32,9 @@ inline Stats compare(const std::vector<float>& cpu, const std::vector<float>& gp
     Stats st;
     double peak = 1e-9, se = 0;
     for (size_t k = 0; k < cpu.size(); ++k) {
+        // NaN would leave maxErr unchanged and take the zero-MSE branch below.
+        if (!std::isfinite(cpu[k]) || !std::isfinite(gpu[k]))
+            throw std::runtime_error("audio note render: non-finite sample");
         peak = std::max(peak, double(std::fabs(cpu[k])));
         const double e = double(gpu[k]) - double(cpu[k]);
         st.maxErr = std::max(st.maxErr, std::fabs(e));
@@ -77,6 +80,21 @@ inline void runAudioNotes(gfx::Device& d) {
         const MusicPlan plan = planMusic(q);
         const MusicScore ms = composeMusic(plan, c.seed, 32000);
         for (const auto& st : ms.stems) check((std::string(c.text).substr(0, 18) + "/" + st.name).c_str(), st.score, spatial::kMaxGpuQueryEntries);
+    }
+    {   // A high non-integral note across many chunk boundaries.
+        Score s;
+        s.sampleRate = 48000;
+        s.frames = 48000 * 6;
+        Instrument inst;
+        inst.harmonics = 7;
+        inst.sustain = 1;
+        s.instruments = {inst};
+        Note n;
+        n.start = 19;
+        n.gate = s.frames - n.start;
+        n.freq = 2731.25f;
+        s.notes = {n};
+        check("long/chunked", s, 32767);
     }
     {   // synthetic: every instrument feature, dispatched in small chunks
         Score s;

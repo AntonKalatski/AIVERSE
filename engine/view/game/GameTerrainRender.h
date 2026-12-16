@@ -357,7 +357,8 @@ private:
     int kindOf(const MapGrid& g, size_t i, bool flatDig) const;
     render::float3 cellColor(const MapGrid& g, int x, int y, bool flatDig) const;
     void updateCellTextures(gfx::Device& dev, const MapGrid& g, bool flatDig);
-    void updateDynamic(gfx::Device& dev, const MapGrid& g, bool all);
+    void updateDynamic(gfx::Device& dev, const MapGrid& g, bool all,
+                       const std::vector<uint8_t>& cover);
     void updateVision(gfx::Device& dev, const std::vector<uint8_t>& vision);
     // 16-bit height map of the drawn surface for traced terrain shadows (Renderer3D::setHeightField);
     // rebuilt (throttled) after geometry changes, only while the trace tier is active

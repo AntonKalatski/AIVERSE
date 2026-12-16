@@ -32,12 +32,10 @@ inline const char* arPlaneKindName(ArPlaneKind k) {
 inline Json arRecordingInfo(const std::string& text) {
     ArRecordedBackend playback(text);
     if (playback.frameCount() == 0) throw std::runtime_error("not an AIVERSE AR recording (format aiverse-ar-recording v1) or no frames");
-    const Json root = Json::parse(text);
     std::map<std::uint64_t, std::pair<ArPlaneKind, float>> planes;
     double trackedSeconds = 0, prevT = 0;
     bool prevTracked = false, light = false;
-    for (const auto& fj : root["frames"].items()) {
-        const ArFrame f = arFrameFromJson(fj);
+    for (const auto& f : playback.frames()) {
         if (prevTracked) trackedSeconds += f.time - prevT;
         prevTracked = f.tracking == ArTracking::Tracking;
         prevT = f.time;
@@ -126,12 +124,15 @@ inline const std::vector<XrInspectorField>& xrInspectorFields(const std::string&
         {"width", "Width (m)", "number"}, {"height", "Height (m)", "number"}, {"pitch", "Pitch (turns)", "number"},
         {"pixelWidth", "Pixels wide", "integer"}, {"pixelHeight", "Pixels high", "integer"},
         {"density", "Density (px/pt)", "number"}, {"ray", "Laser input", "boolean"}, {"poke", "Finger input", "boolean"}};
+    static const std::vector<XrInspectorField> attached = {{"anchor", "Anchor ID", "text"},
+        {"offset", "Anchor offset (m)", "vec3"}, {"yawOffsetTurns", "Yaw offset (turns)", "number"}};
     static const std::vector<XrInspectorField> none;
     if (component == "XrRig") return rig;
     if (component == "XrGrabbable") return grabbable;
     if (component == "XrHeld") return held;
     if (component == "XrTeleporter") return teleporter;
     if (component == "XrWorldPanel") return panel;
+    if (component == "ArAttached") return attached;
     return none;
 }
 
@@ -139,6 +140,17 @@ namespace detail {
 inline Json inspectNum(Real v) { return Json::number(double(v.toDouble()), 3); }
 } // namespace detail
 
+inline Json xrInspect(const ArAttached& attachment) {
+    Json j = Json::object();
+    // Anchor IDs are opaque uint64 values. Preserve every bit across WebView JSON.
+    j.set("anchor", Json::string(std::to_string(attachment.anchor)));
+    Json offset = Json::array();
+    for (float v : {attachment.offset.x, attachment.offset.y, attachment.offset.z})
+        offset.push(Json::number(double(v), 5));
+    j.set("offset", std::move(offset));
+    j.set("yawOffsetTurns", Json::number(double(attachment.yawOffsetTurns), 5));
+    return j;
+}
 inline Json xrInspect(const XrRig& r) {
     Json j = Json::object();
     j.set("moveSpeed", detail::inspectNum(r.moveSpeed));

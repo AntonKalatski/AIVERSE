@@ -174,7 +174,19 @@ jobs:
         run: cmake --build build/windows-msvc --config Release
       - name: Tests (all CTest cases)
         shell: bash
-        run: ctest --test-dir build/windows-msvc -C Release --output-on-failure --no-tests=error -j4 -LE "$CTEST_GPU_LABELS"
+        run: |
+          # The hosted VM lacks OpenGL 3.3. Give the real clip/replay client a software
+          # driver for CTest only. Never include these DLLs in the packaged game.
+          set -euo pipefail
+          mesa=$(mktemp -d)
+          bin=build/windows-msvc/Release
+          curl -fsSL --retry 3 -o "$mesa/mesa.7z" https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z
+          (cd "$mesa" && echo '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1  mesa.7z' | sha256sum -c -)
+          (cd "$mesa" && 7z e mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll)
+          test ! -e "$bin/opengl32.dll" && test ! -e "$bin/libgallium_wgl.dll" || exit 1
+          trap 'rm -f "$bin/opengl32.dll" "$bin/libgallium_wgl.dll"' EXIT
+          cp "$mesa/opengl32.dll" "$mesa/libgallium_wgl.dll" "$bin/"
+          GALLIUM_DRIVER=llvmpipe ctest --test-dir build/windows-msvc -C Release --output-on-failure --no-tests=error -j4 -LE "$CTEST_GPU_LABELS"
       - name: Repeat selected tests (manual flake hunting)
         if: inputs.repeat_tests != ''
         shell: bash

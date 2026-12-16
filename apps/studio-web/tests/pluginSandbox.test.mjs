@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { methodAllowed, knownPermission } from '../src/pluginPermissions.ts';
-import { createSandboxRpc, plainProps } from '../src/pluginSandbox.ts';
+import { createSandboxRpc, openSandboxFrame, plainProps } from '../src/pluginSandbox.ts';
 
 test('permissions: methods by permission, ops by name or prefix, everything else refused', () => {
   assert.ok(methodAllowed(['project.read'], 'studio.snapshot', {}));
@@ -127,4 +127,27 @@ test('rpc: JS operations register from activate and run in the frame', async () 
   const w = fixture('window');
   await w.rpc.handle({ id: 1, op: 'op.register', args: { name: 'outline_count' } });
   assert.match(w.posted[0].error, /Only activate/);
+});
+
+test('sandbox initialization transports the negotiated API without granting permissions', () => {
+  const oldDocument=globalThis.document, oldWindow=globalThis.window;
+  try {
+    globalThis.window={addEventListener(){},removeEventListener(){}};
+    for (const apiVersion of [1,'5.2']) {
+      let init, load;
+      const frame={style:{},setAttribute(){},addEventListener(_type,fn){load=fn;},remove(){},
+        contentWindow:{postMessage(message){init=message;}}};
+      globalThis.document={documentElement:{dataset:{}},createElement(){return frame;}};
+      const opened=openSandboxFrame({parent:{appendChild(){load();}},hidden:true,script:'',locale:'en',
+        context:{mode:'background',plugin:{id:'demo',version:'1.0.0',title:'Demo',permissions:['project.read'],
+          apiVersion,engineApiVersion:'5.2'}}});
+      assert.equal(init.apiVersion,apiVersion);
+      assert.equal(init.engineApiVersion,'5.2');
+      assert.deepEqual(init.plugin,{id:'demo',version:'1.0.0',title:'Demo'});
+      opened.close();
+    }
+  } finally {
+    if (oldWindow===undefined) delete globalThis.window; else globalThis.window=oldWindow;
+    if (oldDocument===undefined) delete globalThis.document; else globalThis.document=oldDocument;
+  }
 });

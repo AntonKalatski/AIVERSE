@@ -5,6 +5,7 @@
 //
 // Everything stands on one level: bridges cross water, junctions are at grade (crossroads, T-junctions,
 // roundabouts). The "city" block of the result carries the road graph for traffic and for tools.
+#include "engine/data/ProjectKeys.h"
 #include "GenInternal.h"
 #include "engine/core/HashPrimitives.h"
 #include "engine/core/FixedMath.h"
@@ -60,7 +61,7 @@ Kit findKit(const Ctx& c) {
         if (t >= 0 && std::find(k.cars.begin(), k.cars.end(), t) == k.cars.end()) k.cars.push_back(t);
     }
     std::sort(k.cars.begin(), k.cars.end());
-    const Json& heroes = c.rulesJson["topDown"]["heroes"];
+    const Json& heroes = project_keys::control(c.rulesJson)["heroes"];
     const std::string hero = heroes.isString() ? heroes.str() : heroes.isArray() && heroes.size() ? heroes[size_t(0)].str() : c.pstr("hero", "");
     if (!hero.empty()) k.hero = R.findType(hero);
     return k;
@@ -992,7 +993,7 @@ bool generateCity(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
     g.set("buildings", num(nBuildings)); g.set("cars", num(nCars)); g.set("people", num(nPeople));
     Json warn = Json::array();
     if (kit.buildings[0].empty()) warn.push(Json::string("no structure type has the tag 'building': blocks without buildings became parks"));
-    if (kit.hero < 0) warn.push(Json::string("no hero type (rules topDown.heroes or params.hero): no player start"));
+    if (kit.hero < 0) warn.push(Json::string("no hero type (rules directControl.heroes or params.hero): no player start"));
     if (kit.cars.empty()) warn.push(Json::string("no vehicle types (rules driving.vehicles or the tag 'vehicle')"));
     if (warn.size()) g.set("warnings", warn);
     out.set("generated", g);

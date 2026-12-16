@@ -671,3 +671,12 @@ feature/medical_sdk uses Simulation serialization, Replay and SnapshotDelta in
 engine/sim/ScenarioTimeline.cpp. The factory owns setup. Each restore validates
 a separate simulation. No changes to World storage or step scheduling.
 See docs/scenario-timeline.md and tests/scenario_timeline_test.cpp.
+
+## 2026-12-16 E4.3a
+
+Local 9348ba35ad2d85401346989e2d8350efad23b7a5 on claude/project-thread-pmoarn. ScriptData publication, deep and COW rollback and save checks in docs/agent-handoffs/ecs-only-migration-e4-3a.md. No scheduler or storage changes.
+
+## 2026-12-16 E4.3b
+
+Local ecadda9a6902be9f253b22f294d88a2f27f6072b on claude/project-thread-pmoarn. Lua scheduling, seatless saves and restore checks in
+docs/agent-handoffs/ecs-only-migration-e4-3b.md. Historical checksum investigation in docs/agent-handoffs/lua-lab-seat-indices.md.

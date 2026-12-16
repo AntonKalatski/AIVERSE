@@ -38,6 +38,16 @@ on that error; MCP `lockstep_project_set {mode, setDeterministic}` and the Studi
 | Replays | `engine/sim/Replay.h` (v2: numeric mode + build id), `engine/net/lockstep/MatchRecord.h`, `engine/sim/ReplayKeyframes.h` | record (server, client), verify, seek |
 | Desync diagnosis | `engine/core/Hash.h` (`Hasher::section`), `Simulation::checksumSections`, `engine/net/lockstep/Desync.h` | per-section hashes, reports, diff |
 
+## Rendering between network ticks
+
+Use `RollbackSession::renderAlpha()` after advancing a network match, including
+frames where no tick completed. The session owns elapsed time, rate and
+drift correction. It steps the simulation directly, leaving the local
+`Simulation::alpha()` clock untouched. The render fraction saturates at 1
+during stalls or backlog and never feeds back into prediction or checksums.
+A replayed tick consumes no extra wall time. GPU-TWIN: exempt — reading a
+clock and selecting one visible follow target are host presentation control.
+
 ## Desync diagnosis
 
 The server knows the tick of a desync, not the cause. Each game module marks parts of its `hashState` with

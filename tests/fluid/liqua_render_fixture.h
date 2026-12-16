@@ -5,6 +5,8 @@
 // glowing hot. Frames are written as PNG (liqua_<backend>_<case>.png) for docs/evidence.
 #pragma once
 #include "engine/fluid/LiquaRender.h"
+#include "liqua_surface_fixture.h"
+#include "demos/liqua-optics/Checker.h"
 #include "third_party/stb_image_write/stb_image_write.h"
 
 #include <cmath>
@@ -20,60 +22,7 @@ inline int failures = 0;
 #define CHECK(c, ...) do { if (!(c)) { ++failures; std::printf("FAIL %s:%d: ", __FILE__, __LINE__); std::printf(__VA_ARGS__); std::printf("\n"); } } while (0)
 constexpr int W = 640, H = 400;
 
-const char* kBgVertex = R"(
-layout(location=0) in vec3 pos;
-layout(std140) uniform U0 {mat4 vp;};
-out vec3 world;
-void main(){world=pos;gl_Position=vp*vec4(pos,1.0);})";
-const char* kBgFragment = R"(
-precision highp float;
-in vec3 world;
-layout(location=0) out vec4 frag;
-void main(){
-    vec2 g=world.z>0.001?world.xz:world.xy;
-    float c=mod(floor(g.x*10.0)+floor(g.y*10.0),2.0);
-    vec3 base=world.z>0.001?vec3(0.62,0.60,0.56):vec3(0.48,0.52,0.58);
-    frag=vec4(base*mix(0.75,1.0,c),1.0);
-})";
-
-const char* kBgMetal = AIVERSE_MSL_SOURCE(R"(
-#include <metal_stdlib>
-using namespace metal;
-struct U0 {float4x4 vp;};
-struct VIn {float3 pos [[attribute(0)]];};
-struct VOut {float4 position [[position]];float3 world;};
-vertex VOut vs_main(VIn in [[stage_in]],constant U0& u [[buffer(1)]]){VOut o;o.world=in.pos;o.position=u.vp*float4(in.pos,1.0);return o;}
-fragment float4 fs_main(VOut in [[stage_in]]){
-    float2 g=in.world.z>0.001?in.world.xz:in.world.xy;
-    float c=fmod(floor(g.x*10.0)+floor(g.y*10.0)+1000.0,2.0);
-    float3 base=in.world.z>0.001?float3(0.62,0.60,0.56):float3(0.48,0.52,0.58);
-    return float4(base*mix(0.75,1.0,c),1.0);
-})");
-
-struct Background {
-    gfx::ShaderHandle shader; gfx::PipelineHandle pipe, occluderPipe; gfx::BufferHandle vb, ib;
-    bool init(gfx::Device& d) {
-        gfx::ShaderDesc s; s.glslVertex = kBgVertex; s.glslFragment = kBgFragment; s.msl = kBgMetal[0] ? kBgMetal : nullptr; s.label = "liqua test floor";
-        shader = d.createShader(s);
-        // floor y=0 (x -1..2.5, z 0..2), back wall z=0 (x -1..2.5, y 0..1.5) and an occluder post in front of the
-        // liquid (plane z=0.9, x 0.15..0.35, y 0..0.6) that writes depth
-        const float v[] = {-1, 0, 0.002f, 2.5f, 0, 0.002f, -1, 0, 2, 2.5f, 0, 2,
-                           -1, 0, 0, 2.5f, 0, 0, -1, 1.5f, 0, 2.5f, 1.5f, 0,
-                           0.15f, 0, 0.9f, 0.35f, 0, 0.9f, 0.15f, 0.6f, 0.9f, 0.35f, 0.6f, 0.9f};
-        const uint16_t i[] = {0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 8, 9, 10, 9, 11, 10};
-        vb = d.createBuffer({gfx::BufferType::Vertex, gfx::Usage::Immutable, sizeof v, v, "floor"});
-        ib = d.createBuffer({gfx::BufferType::Index, gfx::Usage::Immutable, sizeof i, i, "floor idx"});
-        gfx::PipelineDesc p; p.shader = shader; p.attrs[0] = {0, gfx::VertexFormat::Float3, 0}; p.attrCount = 1;
-        p.stride = 12; p.indexType = gfx::IndexType::UInt16; p.cull = gfx::CullMode::None; p.depthTest = p.depthWrite = false;
-        pipe = d.createPipeline(p);
-        p.depthTest = p.depthWrite = true; occluderPipe = d.createPipeline(p);
-        return shader.valid() && pipe.valid() && occluderPipe.valid() && vb.valid() && ib.valid();
-    }
-    void draw(gfx::Device& d, const render::mat4& vp, bool occluder = false) {
-        d.setPipeline(pipe); d.setVertexBuffer(vb); d.setIndexBuffer(ib); d.setUniforms(0, &vp, sizeof vp); d.drawIndexed(12);
-        if (occluder) { d.setPipeline(occluderPipe); d.setVertexBuffer(vb); d.setIndexBuffer(ib); d.setUniforms(0, &vp, sizeof vp); d.drawIndexed(6, 12); }
-    }
-};
+using demo::Background;
 
 std::vector<LiquaRenderParticle> simulate(LiquaPreset preset, double temperature, int substeps) {
     LiquaParams p;
@@ -93,14 +42,15 @@ std::vector<LiquaRenderParticle> simulate(LiquaPreset preset, double temperature
 struct Frame { std::vector<uint8_t> rgba; };
 
 Frame renderFrame(gfx::Device& d, Background& bg, LiquaRenderer* liquid, gfx::TextureHandle sceneRt, gfx::TextureHandle sceneDepth,
-                  gfx::TextureHandle finalRt, const LiquaCamera& cam, bool refract, bool occluder = false) {
+                  gfx::TextureHandle finalRt, const LiquaCamera& cam, bool refract, bool occluder = false,
+                  LiquaRenderer::WaterSurface surface = {}) {
     auto out = std::make_shared<std::vector<uint8_t>>();
     auto done = std::make_shared<bool>(false);
     d.beginFrame(W, H);
     const auto vp = cam.proj * cam.view;
     gfx::PassDesc scene; scene.colorTarget = sceneRt; scene.depthTarget = sceneDepth;
     d.beginPass(scene); d.setViewport({0, 0, W, H}); bg.draw(d, vp); d.endPass();
-    const bool ready = liquid && liquid->prepare(cam);
+    const bool ready = liquid && liquid->prepare(cam,surface);
     gfx::PassDesc final; final.colorTarget = finalRt; final.depthTarget = sceneDepth;
     d.beginPass(final); d.setViewport({0, 0, W, H}); bg.draw(d, vp, occluder);
     if (ready) liquid->composite(gfx::PixelFormat::RGBA8, refract ? sceneRt : gfx::TextureHandle{});
@@ -146,6 +96,7 @@ void writePng(const std::string& dir, const char* name, const Frame& f) {
 // Renders the three cases on the device; frames go to dir with the backend name in the file name.
 inline int runLiquaRender(gfx::Device& d, const std::string& dir, const char* backend) {
     using namespace detail;
+    CHECK(checkLiquaSurface(d), "resident geometry: %s", d.lastError().c_str());
     Background bg;
     LiquaRenderer liquid;
     CHECK(bg.init(d), "background init: %s", d.lastError().c_str());
@@ -190,14 +141,48 @@ inline int runLiquaRender(gfx::Device& d, const std::string& dir, const char* ba
         writePng(dir, ("liqua_" + std::string(backend) + "_" + c.name + ".png").c_str(), f);
         frames.push_back(f);
     }
+    GpuLiquaSurface mesh;
+    LiquaRenderer::WaterSurface surface;
+    const bool compute = spatial::gpuKernelSupported(d,4) && d.info().backend != gfx::Backend::WebGPU;
+    if (compute) {
+        const auto water = simulate(LiquaPreset::Water,20,36);
+        std::vector<LiquaMeshParticle> points;
+        for (const auto& a : water) points.push_back({{a.x,a.y,a.z},.051f,{},0});
+        const LiquaMeshGrid grid{28,16,15,{-.1f,-.1f,-.1f},.063f,.42f};
+        GpuLiquaSurface::Output output;
+        d.beginFrame(W,H);
+        const bool ok = mesh.encode(d,grid,points,0xffca9726,output);
+        d.endFrame();
+        CHECK(ok && output.indexCount, "resident mesh encoding");
+        if (!ok) return 1;
+        surface = {output.vb,output.ib,output.indexCount,water.size()};
+        liquid.setMaterial(0, liquaRenderPreset(LiquaPreset::Water));
+        CHECK(liquid.upload(water), "mesh water upload");
+        auto invalid = surface;
+        ++invalid.count;
+        CHECK(!liquid.prepare(cam,invalid), "invalid surface range accepted");
+        const auto optical = renderFrame(d,bg,&liquid,sceneRt,sceneDepth,finalRt,cam,true,false,surface);
+        liquid.setRefraction(0);
+        const auto straight = renderFrame(d,bg,&liquid,sceneRt,sceneDepth,finalRt,cam,true,false,surface);
+        liquid.setRefraction(18);
+        const auto stats = compare(base,optical);
+        const auto bent = compare(straight,optical).coverage;
+        const auto geometry = compare(frames[0],optical).coverage;
+        std::printf("LIQUA mesh optics coverage %.4f, refracted %.4f, mesh vs splats %.4f, speckle %.4f\n",
+                    stats.coverage,bent,geometry,stats.speckle);
+        CHECK(stats.coverage > .04 && stats.speckle < .08 && stats.b > stats.r + 10, "mesh coverage or tint");
+        CHECK(bent > .001 && geometry > .001, "missing refraction or geometry change");
+        writePng(dir, ("liqua_" + std::string(backend) + "_mesh.png").c_str(), optical);
+    }
     // Occlusion: a post in front of the water hides it exactly (composite depth-tests its surface depth).
-    {
+    for (int mode = 0; mode <= int(compute); ++mode) {
+        const auto depth = mode ? surface : LiquaRenderer::WaterSurface{};
         auto particles = simulate(LiquaPreset::Water, 20, 36);
         liquid.setMaterial(0, liquaRenderPreset(LiquaPreset::Water));
         liquid.upload(particles);
-        const Frame open = renderFrame(d, bg, &liquid, sceneRt, sceneDepth, finalRt, cam, true);
+        const Frame open = renderFrame(d, bg, &liquid, sceneRt, sceneDepth, finalRt, cam, true, false, depth);
         const Frame postOnly = renderFrame(d, bg, nullptr, sceneRt, sceneDepth, finalRt, cam, false, true);
-        const Frame hidden = renderFrame(d, bg, &liquid, sceneRt, sceneDepth, finalRt, cam, true, true);
+        const Frame hidden = renderFrame(d, bg, &liquid, sceneRt, sceneDepth, finalRt, cam, true, true, depth);
         size_t post = 0, waterBehindPost = 0, leaked = 0;
         if (open.rgba.size() == base.rgba.size() && postOnly.rgba.size() == base.rgba.size() && hidden.rgba.size() == base.rgba.size())
             for (size_t px = 0; px < base.rgba.size(); px += 4) {
@@ -215,7 +200,7 @@ inline int runLiquaRender(gfx::Device& d, const std::string& dir, const char* ba
         std::printf("occlusion: post %zu px, water behind it %zu px, leaked through %zu px\n", post, waterBehindPost, leaked);
         CHECK(post > 1000 && waterBehindPost > 500, "occlusion case does not overlap the water (%zu / %zu)", post, waterBehindPost);
         CHECK(leaked * 100 < post, "liquid drawn over the occluder: %zu px", leaked);
-        writePng(dir, ("liqua_" + std::string(backend) + "_occluded.png").c_str(), hidden);
+        writePng(dir, ("liqua_" + std::string(backend) + (mode ? "_mesh_occluded.png" : "_occluded.png")).c_str(), hidden);
     }
     liquid.shutdown();
     d.destroyTexture(sceneRt); d.destroyTexture(sceneDepth); d.destroyTexture(finalRt);

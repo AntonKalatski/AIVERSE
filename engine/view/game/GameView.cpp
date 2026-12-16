@@ -41,6 +41,9 @@
 
 namespace aiverse::game {
 // Accessors of the parts held through Indirect<T> (GameView.h forward-declares their types).
+void GameView::setAdaptiveStrataTriangleBudget(uint64_t triangles) {
+    geometryScene_->setAdaptiveStrataTriangleBudget(triangles);
+}
 void GameView::setGpuDeviceLease(render::RenderDeviceLifetime::Lease lease) {
     gpuDeviceLease_=std::move(lease);
     terrain_->setGpuDeviceLease(gpuDeviceLease_);
@@ -2195,12 +2198,14 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
             if(vision && !vision->empty()) {
                 const bool low=r.shadowQuality()==ShadowQuality::Off ||
                     r.shadowQuality()==ShadowQuality::Low;
-                if(hasTerrain_ && !tiles && terrain_->shaderFog()) {
-                    if(!surfaceLease)terrain_->setFog(&fog_->field(),fog_->look(),fogFieldChanged);
-                    fog_->draw(r,time,low,true);   // past the map edge only (endless fog)
-                }else if(surfaceLease)
-                    fog_->drawCandidate(surfaceLease->fogSheet.get(),surfaceLease->fogUpdate.get(),r,time,low);
-                else fog_->draw(r,time,low);
+                const bool outsideOnly=hasTerrain_ && !tiles && terrain_->shaderFog();
+                if(surfaceLease) {
+                    // Replay sees the sheet published below. Queue that same candidate even for edge-only fog.
+                    fog_->drawCandidate(surfaceLease->fogSheet.get(),surfaceLease->fogUpdate.get(),r,time,low,outsideOnly);
+                }else{
+                    if(outsideOnly)terrain_->setFog(&fog_->field(),fog_->look(),fogFieldChanged);
+                    fog_->draw(r,time,low,outsideOnly);
+                }
             }
             publication.mark(Epoch::Fog);
         });
@@ -2300,7 +2305,7 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
                 std::snprintf(line,sizeof line,
                     "[strata] enabled=%d instances=%zu staged=%u portableSources=%u autoStrata=%u autoLod=%u failures=%u "
                     "draws/frame=%.2f clusters/frame=%.1f fallbacks/frame=%.2f cameraModelTris/frame=%.0f shadowModelTris/frame=%.0f drawCalls/frame=%.1f "
-                    "cooked=%u cookStale=%u cookWritten=%u stageMs=%.0f cookReadMs=%.0f buildMs=%.0f strataTris/frame=%.0f frameMs=%.2f fps=%.1f errorScale=%.2f rssMB=%.0f strataCpuMB=%.0f selectionGpuMB=%.1f",
+                    "cooked=%u cookStale=%u cookWritten=%u stageMs=%.0f cookReadMs=%.0f buildMs=%.0f strataTris/frame=%.0f triangleTarget=%llu frameMs=%.2f fps=%.1f errorScale=%.2f rssMB=%.0f strataCpuMB=%.0f selectionGpuMB=%.1f",
                     int(geometryScene_->strataPortableRenderingEnabled()),geometryScene_->instanceCount(),
                     unsigned(g.strataSources),unsigned(g.strataPortableSources),unsigned(g.strataAutoStrataSources),
                     unsigned(g.strataAutoLodSources),unsigned(g.strataFailures),
@@ -2308,7 +2313,8 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
                     double(g.strataPortableFallbacks-stats.lastFallbacks)/samples,stats.tris/samples,stats.shadowTris/samples,stats.calls/samples,
                     unsigned(g.strataCookedSources),unsigned(g.strataCookStaleSources),unsigned(g.strataCookWrittenSources),
                     double(g.strataStageMs),double(g.strataCookedLoadMs),double(g.strataBuildMs),
-                    double(g.strataPortableTriangles-stats.lastTris)/samples,frameMs,frameMs>0?1000.0/frameMs:0.0,double(g.strataErrorScale),processResidentMB(),
+                    double(g.strataPortableTriangles-stats.lastTris)/samples,
+                    static_cast<unsigned long long>(geometryScene_->strataTriangleBudget()),frameMs,frameMs>0?1000.0/frameMs:0.0,double(g.strataErrorScale),processResidentMB(),
                     double(g.strataIndexBytes-std::min(g.strataIndexBytes,g.strataArchivedCpuIndexBytesFreed)+g.strataCompressedCpuIndexBytes+g.strataNodes*52ull+g.strataMeshlets*20ull)/1048576.0,double(g.strataSelectionGpuBytes)/1048576.0);
 #if defined(__ANDROID__)
                 __android_log_print(ANDROID_LOG_INFO,"AIVERSE","%s",line);
@@ -2540,12 +2546,8 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
     out.roads.clear();
     out.events = sim.events();
     out.tick = sim.tick();
-    if (++out.facingFrame % 256 == 0)   // forget the facing of units gone from the scene
-        for (auto it = out.facingTracks.begin(); it != out.facingTracks.end();)
-            it = out.facingFrame - it->second.seen > 256 ? out.facingTracks.erase(it) : std::next(it);
-    if (out.facingFrame % 256 == 0)
-        for (auto it = out.vehicleBodyTracks.begin(); it != out.vehicleBodyTracks.end();)
-            it = out.facingFrame - it->second.seen > 256 ? out.vehicleBodyTracks.erase(it) : std::next(it);
+    view::beginSceneHistory(sim.stateRestoreSerial(), out.historyRevision, out.facingFrame,
+                            out.facingTracks, out.vehicleBodyTracks);
     out.viewer = viewer;
     out.lanes = R.lanes.enabled ? &gs.lanes : nullptr;
     out.laneSignature = gs.laneSignature;
@@ -2595,11 +2597,8 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
         so.pos = lerp(a, b, alpha);
         so.facing = toF(u.facing);
         {   // interpolate the facing between the last two ticks (t.prevPos -> t.pos has the same alpha)
-            auto [it, fresh] = out.facingTracks.try_emplace(e.packed());
-            GameScene::FacingTrack& ft = it->second;
-            if (fresh || (t.prevPos == t.pos && ft.tick != sim.tick())) { ft.prev = ft.cur = so.facing; }   // new, or teleported / standing
-            else if (ft.tick != sim.tick()) { ft.prev = ft.cur; ft.cur = so.facing; }
-            ft.tick = sim.tick(); ft.seen = out.facingFrame;
+            const auto& ft = view::sampleScene(out.facingTracks, e, so.facing, sim.tick(),
+                                               out.facingFrame, t.prevPos == t.pos);
             // Stationary structures and unchanged facings already have the
             // correct direction. Avoid interpolation, sqrt and division for
             // the common static unit path, without changing turning behaviour.
@@ -2638,11 +2637,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
             // previous tick's like the position (presentation only; VehicleBodyPresentation.h).
             if (const vehicles::VehicleType* vt = drivingCars->rules.type(car->type); vt && vt->def.wheeled.suspension.enabled()) {
                 const ::aiverse::view::VehicleBodyPose now = ::aiverse::view::vehicleBodyPose(vt->def, car->controller);
-                auto [it, fresh] = out.vehicleBodyTracks.try_emplace(e.packed());
-                GameScene::VehicleBodyTrack& bt = it->second;
-                if (fresh) bt.prev = bt.cur = now;
-                else if (bt.tick != sim.tick()) { bt.prev = bt.cur; bt.cur = now; }
-                bt.tick = sim.tick(); bt.seen = out.facingFrame;
+                const auto& bt = view::sampleScene(out.vehicleBodyTracks, e, now, sim.tick(), out.facingFrame);
                 so.vehicleBody = ::aiverse::view::lerp(bt.prev, bt.cur, alpha);
                 const float mpc = float(drivingCars->rules.metersPerCell.toDouble());
                 so.vehicleUnitsPerMetre = mpc > 0 ? 1.0f / mpc : 1.0f;

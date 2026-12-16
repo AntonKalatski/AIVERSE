@@ -56,7 +56,9 @@ python3 -I -B tools/pulse/diagnose.py --capture "$TRACE" --project "$PROJECT" --
   The recording threshold is independent of the analysis budget.
 - Optional `AIVERSE_PULSE_RECOVERY` names a **new native directory** under an existing parent.
   A background writer publishes `recent.jsonl` with at most 120 completed frames. The client offers
-  snapshots after the first interval, every 30 and when recording stops. A busy writer skips offers.
+  snapshots after the first interval, every 30 and when recording stops. Initialization waits for
+  the worker to release its startup lock before the first offer. Frame submission never waits for
+  disk I/O. A busy writer skips later offers. Normal shutdown drains a queued snapshot.
   After an abnormal exit run the same analyzer on the latest complete `recent.jsonl`, ignoring
   `writing.tmp`. A checkpoint may lag, contain only startup or be absent. It may lack the trigger
   or first camera view. Recovery is unavailable on WebAssembly and does not restore game state.

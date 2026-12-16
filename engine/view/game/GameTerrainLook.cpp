@@ -86,18 +86,23 @@ void applyTerrainLook(TerrainLook& look,const Json& t) {
     }
     if (t.has("splatStrength")) look.splatStrength = std::clamp(float(t["splatStrength"].toDouble(1)), 0.0f, 1.0f);
     if (const Json& w = t["water"]; w.isObject()) {
-        std::string m = w.getStr("mode", "auto");
-        look.water = m == "sheet" ? TerrainLook::Water::Sheet : m == "bodies" ? TerrainLook::Water::Bodies : TerrainLook::Water::Auto;
+        // A project may override only floodMax and inherit its water renderer from rules.
+        if (w.has("mode")) {
+            std::string m = w.getStr("mode", "auto");
+            look.water = m == "sheet" ? TerrainLook::Water::Sheet : m == "bodies" ? TerrainLook::Water::Bodies : TerrainLook::Water::Auto;
+        }
         if (w["color"].isArray() && w["color"].size() >= 3) {
             float3 c = jsonColor(w["color"], {0.22f, 0.45f, 0.62f});
             look.waterColor = {c.x, c.y, c.z, w["color"].size() >= 4 ? float(w["color"][3].toDouble()) : 0.78f};
         }
         look.waterOffset = float(w["offset"].toDouble(look.waterOffset));
         look.waterLevelMax = std::clamp(float(w["floodMax"].toDouble(look.waterLevelMax)), 0.0f, 10.0f);
-        const std::string renderer = w.getStr("renderer", "legacy");
-        look.waterRenderer = renderer == "nereid" ? TerrainLook::WaterRenderer::Nereid : TerrainLook::WaterRenderer::Legacy;
-        if (renderer != "nereid" && renderer != "legacy")
-            std::fprintf(stderr, "[water] unknown terrain.water.renderer \"%s\", using legacy\n", renderer.c_str());
+        if (w.has("renderer")) {
+            const std::string renderer = w.getStr("renderer", "legacy");
+            look.waterRenderer = renderer == "nereid" ? TerrainLook::WaterRenderer::Nereid : TerrainLook::WaterRenderer::Legacy;
+            if (renderer != "nereid" && renderer != "legacy")
+                std::fprintf(stderr, "[water] unknown terrain.water.renderer \"%s\", using legacy\n", renderer.c_str());
+        }
         if (w["nereid"].isObject()) look.nereid = w["nereid"];
     } else if (w.isString()) {
         std::string m = w.str();
@@ -118,7 +123,8 @@ void applyTerrainLook(TerrainLook& look,const Json& t) {
         auto physisLevel = [](const Json& j, bool fallback) {
             if (j.isNull()) return fallback;
             if (j.isString() && j.str() == "physis") return true;
-            std::fprintf(stderr, "[terrain] cover level: only \"physis\" is known, ignored\n");
+            if (j.isString() && j.str() == "amount") return false;
+            std::fprintf(stderr, "[terrain] cover level: expected \"physis\" or \"amount\", ignored\n");
             return fallback;
         };
         C.physis = physisLevel(c["level"], C.physis);

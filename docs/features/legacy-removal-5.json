@@ -1,0 +1,279 @@
+{
+  "schema": 1,
+  "id": "legacy-removal-5",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "engine/actor/CMakeLists.txt",
+    "libraries/CMakeLists.txt",
+    "examples/experimental/genre-integration/source/modules/genres/CMakeLists.txt",
+    "tools/migrate/ProjectMigrate.cpp",
+    "tools/migrate/ProjectMigrate.h",
+    "tests/project_migrate_test.cpp",
+    "tests/studio_plugins/project_compatibility.py",
+    "tools/flags/runtime_flags.json",
+    "engine/gfx/vulkan/GfxVulkan.cpp",
+    "engine/gfx/vulkan/VkDevice.h",
+    "engine/gfx/vulkan/VkDraw.cpp",
+    "docs/vulkan.md",
+    "docs/runtime-flags.md",
+    "docs/api-versioning.md",
+    "docs/breaking-changes-5.0.md",
+    "docs/devlog/systems.json",
+    "docs/devlog/live/site.json",
+    "docs/features/legacy-removal-5.json",
+    "docs/agent-handoffs/legacy-removal-5.md",
+    "docs/evidence/legacy-removal-5.json",
+    "docs/evidence/legacy-removal-5.log.txt",
+    "docs/agent-handoffs/legacy-removal-5-input.md",
+    "tests/project_migrate_template.py",
+    "docs/evidence/legacy-removal-5-input.json",
+    "docs/evidence/legacy-removal-5-input.log.txt",
+    "docs/agent-handoffs/studio-plugin-package-1216.md",
+    "docs/agent-handoffs/studio-compat-1216.md",
+    "docs/evidence/studio-compat-1216.json",
+    "docs/evidence/studio-compat-1216.log.txt",
+    "apps/editor/core/Workspace.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/editor/core/ProjectDocumentJournal.h",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioProjectMigration.h",
+    "tools/mcp/main.cpp",
+    "engine/data/ProjectKeys.h",
+    "engine/actor/ActorModule.cpp",
+    "engine/actor/ActorLastStanding.cpp",
+    "engine/game/DirectControl.cpp",
+    "engine/game/disabled/DirectControl.cpp",
+    "engine/game/GameData.cpp",
+    "engine/game/MapRules.cpp",
+    "engine/game/gen/GenCity.cpp",
+    "engine/view/game/DirectControls.cpp",
+    "apps/client/ClientDirectControl.cpp",
+    "apps/battle/UnitBattle.cpp",
+    "tools/aiversebuild/SimModuleEvidence.h",
+    "tools/citygen/add_arsenal.py",
+    "tools/citygen/make_city.py",
+    "docs/direct-control.md",
+    "docs/game-format.md",
+    "docs/agent-handoffs/studio-finish-5.md",
+    "apps/client/ClientActions.cpp",
+    "apps/client/ClientCommerce.cpp",
+    "apps/client/ClientPlanet.cpp",
+    "apps/client/ClientInputRouting.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClient.cpp",
+    "engine/platform/EnhancedInputPresets.h",
+    "tests/libraries/enhanced_units_input_tests.cpp",
+    "docs/enhanced-input-agent-handoff.md",
+    "engine/game/Arsenal.cpp",
+    "engine/game/DirectControl.h",
+    "engine/game/Driving.cpp",
+    "engine/net/city/CityNet.cpp",
+    "engine/view/game/DirectControls.h",
+    "tests/tests_arsenal.inc",
+    "tests/tests_direct_control.inc",
+    "tests/tests_driving.inc",
+    "tests/tests_maprules.inc",
+    "docs/enhanced-input.md",
+    "docs/evidence/studio-project-linux-1216.json",
+    "docs/evidence/studio-project-linux-1216.log.txt",
+    "docs/agent-handoffs/studio-project-linux-1216.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "L1 retired build aliases and two Vulkan experiment flags. L2 updates InputFlow contexts. L3 migrates directControl, normalizes mixed map versions and removes client input fallbacks for omitted actions. Historical names remain at the pre-review and external profile boundaries.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the project migration owner. Vulkan uses the established wide pass dependency and depth store defaults.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "migrateProject and reviewProject handle six legacy link forms, nested actor names and InputFlow v1 project contexts.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-release-build already requires the CLI or project_migrate preview before migrating 4.x projects.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "skills/workflow/aiverse-release-build/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Real MCP checked project_migrate with three legacy target names and conflicts before writes.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Linked native Studio confirmed the reviewed changes and reopened the migrated project.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No new property.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Exact CMake, rules and input text, duplicate name conflicts and second-run byte stability verified.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Removed Vulkan environment checks at initialization. Existing default pass operations unchanged. Planner runs offline.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Focused Mac checks, MinGW syntax, Linux GCC and MSVC migration tests passed. Linux llvmpipe is software Vulkan. Physical Vulkan acceptance remains open.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/combined-5-ci-windows-linux.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Fresh CMake configuration and generation with no retired link aliases passed.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Standalone migrator and MCP ran without the editor.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Old CMake, generator expressions and nested actor rules in project_migrate_test.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac 3bb0fb2667 InputFlow and mixed-map checks, Linux GCC planner, loader, CLI and standalone MCP, 94 web tests, 77 Studio tool tests and Windows cross-links. Mac 6377bf7987 passed ARM64 Studio, standalone and linked MCP, plugin API negotiation and the 108-file catalog copy. CLI and Studio migrated only the reviewed files. No cross-platform or full parity claim. On 4881b1188d the Mac loader and packaged MCP passed with a rebuilt StudioPlugin object. The migration fixture verified InputFlow and CMake changes, conflicts and idempotence. The linked WebView regression reused the previous Mac acceptance host. Focused Mac retest after the network clock change passed project_migrate. Previous evidence follows with its original scope. Mac planner and CLI, fps_survival template copy, standalone MCP and linked Studio, Vulkan syntax, runtime flag catalog and site check. Mac a161f04800 passed project_migrate. See the combined handoff for scope and historical reports. On 1da6f21ff6, Mac passed project_migrate. Earlier results remain in the evidence history. On 01ece50cb2, Mac passed project_migrate. Earlier results remain in the evidence history.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-studio-proof-1216.json",
+        "docs/evidence/combined-5-capture-dec16.json",
+        "docs/evidence/combined-5-f21-retest.json",
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/agent-handoffs/studio-plugin-package-1216.md",
+        "docs/evidence/studio-plugin-package-1216.json",
+        "docs/evidence/studio-compat-1216.json",
+        "docs/agent-handoffs/studio-compat-1216.md",
+        "docs/evidence/studio-project-linux-1216.json",
+        "docs/agent-handoffs/studio-project-linux-1216.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Separate stage notes with exact SHA and remaining runtime dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json",
+        "docs/agent-handoffs/studio-plugin-package-1216.md",
+        "docs/agent-handoffs/studio-compat-1216.md",
+        "docs/agent-handoffs/studio-finish-5.md",
+        "docs/agent-handoffs/studio-project-linux-1216.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Migration table, breaking changes, runtime flag catalog and Vulkan docs updated.",
+      "evidence": [
+        "docs/agent-handoffs/legacy-removal-5.md",
+        "docs/evidence/legacy-removal-5.json"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal build aliases and Vulkan switches. Migration UI illustrated in the project migration devlog.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-release-build"
+    ],
+    "mcp_tools": [
+      "project_migrate"
+    ],
+    "studio_panels": [
+      "project"
+    ],
+    "studio_methods": [
+      "studio.projectMigration",
+      "studio.projectMigrationApply"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/studio-project-linux-1216.json"
+  ]
+}

@@ -1,0 +1,26 @@
+0 error(s), 0 warning(s)
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK
+Validated 339 skills, 26 intents and isolated library mappings
+Skill routing, ownership and dependency validation passed
+Skill audit multiline registration regression passed
+Skill intent glossary passed
+Skill plan threshold passed
+Skill short list passed
+Skill intent corpus v2 passed
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+1/9 Test   #60: audio_sound_gen_core .............   Passed    8.11 sec
+2/9 Test  #495: compute_profile ..................   Passed    2.04 sec
+3/9 Test  #496: compute_policy ...................   Passed    1.54 sec
+4/9 Test  #513: compute_twin_catalog .............   Passed    1.49 sec
+5/9 Test  #838: compute_gpu_metal ................   Passed  148.38 sec
+6/9 Test  #995: cloth_runtime ....................   Passed   54.38 sec
+7/9 Test  #996: cloth_sleep ......................   Passed    2.10 sec
+8/9 Test  #998: cloth_gpu ........................   Passed    0.97 sec
+9/9 Test #1000: cloth_gpu_parity_metal ...........   Passed   25.10 sec
+100% tests passed, 0 tests failed out of 9
+Total Test time (real) = 245.73 sec

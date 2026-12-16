@@ -1,0 +1,25 @@
+PHYSIS integration: PASS
+terrain quality low
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality medium
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality high
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4
+  platform: mixer click at 1.000 s
+  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s
+video_clip: all checks passed
+REEL video player: PASS
+PULSE recovery passed with the combined Mac binary

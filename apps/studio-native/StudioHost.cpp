@@ -8332,7 +8332,16 @@ void StudioHost::handleMessage(const std::string& json,StudioPreviewWebOwners::V
                 params.set("x",Json::number(std::round(double(target.x)*2)*.5,3));
                 params.set("z",Json::number(std::round(double(target.z)*2)*.5,3));
             }
+            if (method == "studio.projectMigrationApply" && game_ && game_->active())
+                throw std::runtime_error("Stop Play before migrating the project.");
             reply = session_->dispatch(req);
+            if (method == "studio.projectMigrationApply" && reply["result"].getBool("applied")) {
+                // Use the full native project switch, including preview retirement,
+                // all floating windows and the original request's async reply.
+                const std::string project = session_->workspace().project.dir;
+                openProject(project, req["id"].integer());
+                return;
+            }
         }
         sendReply(reply);
         afterSessionReply(req, reply);

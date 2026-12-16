@@ -1,0 +1,23 @@
+[100%] Built target aiverse_client
+[100%] Built target aiversemcp
+[100%] Built target aiverse_video_clip_test
+Metal late drawable 0
+508:   ffprobe: h264,45 | aac,73
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =  16.64 sec
+Metal late drawable 1
+508:   ffprobe: h264,45 | aac,73
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =   9.48 sec
+  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4
+  platform: mixer click at 1.000 s
+  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s
+video_clip: all checks passed

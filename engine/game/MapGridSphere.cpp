@@ -37,6 +37,7 @@ bool MapGrid::canMoveDir(int c0, int k, uint8_t layer) const {
 }
 
 void MapGrid::enableSphereHeights(Real levelHeight) {
+    stepMasksReset();
     hf = true;
     slope.assign(size_t(w * h), 0);
     for (int c = 0; c < w * h; ++c) {
@@ -106,10 +107,12 @@ bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std:
     const Vec3 gd = surf->cellDir(goal);
     const Real hk = Real::fromInt(9 * 4 * N) / spatial::kFxTwoPi;
     auto heur = [&](int c) { return uint32_t((((surf->cellDir(c) - gd).length()) * hk).floorInt()); };
+    const uint8_t* masks = stepMasksFor(layer);   // canMoveDir, precomputed (GridStepMasks.h)
     auto steps = [&](int cur, auto&& relax) {
         for (int k = 0; k < 8; ++k) {
             const int ni = surf->neighbor(cur, k);
-            if (ni < 0 || !canMoveDir(cur, k, layer)) continue;
+            if (ni < 0) continue;
+            if (masks ? !((masks[size_t(cur)] >> k) & 1u) : !canMoveDir(cur, k, layer)) continue;
             uint32_t c = k >= 4 ? 14u : 10u;
             if (pathClear_ > 0 && clearance[size_t(ni)] < pathClear_) c += 30u * uint32_t(pathClear_ - clearance[size_t(ni)]);
             if (pathSoft_ && soft[size_t(ni)] && ni != pathEndB_) c += 25u;

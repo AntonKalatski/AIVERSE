@@ -1,0 +1,11 @@
+{
+  "sha": "d7bdb607de17aaba00f9dd81c8a8d234f423bbde",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\ncmake --build \"$B\" --target aiverse_video_clip_test --parallel 4 >\"$Q/clip-refresh-build.log\" 2>&1\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^video_clip$\" >\"$Q/clip-refresh.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/clip-refresh.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/clip-refresh.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-reel-final.log.txt",
+  "sha256": "fa0eb656fd9ae374ed386945494b0935313c675c2465bc02d778ecb3286204c3"
+}

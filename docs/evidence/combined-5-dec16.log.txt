@@ -1,0 +1,10 @@
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 206 algorithms (58 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+293 entries, 0 errors
+99% tests passed, 1 tests failed out of 989
+Total Test time (real) = 1518.54 sec

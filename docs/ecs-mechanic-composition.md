@@ -454,6 +454,24 @@ Native Studio supplies a Workspace callback for existing AI graph replacement. I
 ### Optional AI organization governance
 Use `BehaviorOrganizationEcs.h` on an existing AI blackboard entity. Register the persistent governance component in setup and author bounded offices with topological IDs, permission masks and occupants. Membership remains the existing blackboard reference. Governance is independent of transform Parent and game Ownership; succession uses group election policy, group plans remain recommendations, and existing Tasks/ReservationBook retain claims. Shared Organization credits admit autonomous appointment proposals through the common command stamp; explicit owner lifecycle edits handle vacancies, delegation and revocation. Live generation/chain checks deny absent members. See `skills/ai/aiverse-behavior/SKILL.md` and stage handoff. Source only, verification pending.
 
+### LIQUA pressure flow
+
+Call `fluid::installLattice(sim)` once in setup and add initialized `fluid::LiquaLattice`
+components to entities. The system writes only those components in simulation.fluid.
+The `liqua.lattice` v1 archive restores population and obstacle state, independent
+of particle volumes. See `docs/liqua.md` for the opt-in device runner contract.
+
+### Lua entity state, E4.3a
+
+A consumer ordered after scripts can read ScriptData directly with a declared component read.
+Entity tables commit at the end of scripts. Use the World snapshot for rollback and keep VM cache stamps out of hashes.
+
+### Script scheduling, E4.3b
+
+Use the shared ScriptTimers queue and ScriptAreaMembership sets in the World. A handler's table of entity
+handles is sorted by packed identity. Do not retain references across callbacks or a snapshot restore.
+The first permanent seat anchors match scheduling independent of who issued a command or owns a unit.
+
 ## Anatomical damage and dismemberment (`anatomy-damage`, 2026-12-05)
 
 `AIVERSE::lib_anatomy_damage` (`libraries/include/aiverselib/mechanics/anatomy/Anatomy.h` and optional `AnatomyEcs.h`) exposes deterministic data-driven body-zone hierarchies with layered tissue/armour mitigation, bone fractures, cross-cut severing with cascading subtree detachment, overkill gibbing, bounded active fragment budgets, limb capability loss and repair/reattachment. Register persistent `"anatomy.body"` v1 and `"anatomy.queue"` v1 via `AnatomyEcsSystem::registerPersistence(sim)`, install an immutable `AnatomyProfileRegistry`, and schedule `AnatomyEcsSystem::addSystem`. Existing health (`HitPointsComponent`), bleeding/infection (`WoundsDisease`), status timers, physics and presentation remain separate owners. Verified on Windows MSVC x64 (`library_anatomy_damage`, `library_anatomy_example`, and two-host `ecs_cross_genre_anatomy_test` covering humanoid FLESH + `WoundsDisease` and a repairable combat mech with v10 save/load and COW rollback). GCC/Clang/ASan/UBSan and the merged-tree Mac quick gate remain pending. See `skills/gameplay/aiverse-anatomy-damage/SKILL.md` and `docs/features/anatomy-damage.json`.

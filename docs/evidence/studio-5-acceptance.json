@@ -1,0 +1,11 @@
+{
+  "sha": "8fde4a8bad77b2aafdfe0602390372a54e007b6c",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 tests/studio_plugins/project_compatibility.py --mcp \"$M/mcp\"; python3 tests/studio_plugins/project_compatibility.py --mcp \"$M/mcp\" --studio \"$M/StudioAcceptance.app/Contents/MacOS/AiverseStudioHTML5\"; \"$M/migrate\"; \"$M/session_tests\" --project-migration; python3 tools/site/build.py check; python3 tools/skills/catalog.py check; cd apps/studio-web; npm run typecheck; npm run test:dock; npm run test:bridge"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-5-acceptance.log.txt",
+  "sha256": "24072940da21ae4f67dee779329ff1d27638ba76241d23b5cc610485ad94ca35"
+}

@@ -7,11 +7,25 @@
 | Change | What to do | Automatic | Stage |
 |---|---|---|---|
 | Project file `"format"` is the API major: 5 (was 1) | run `aiversebuild --migrate` (or MCP `project_migrate`) | yes | P0 |
-| Map key `"royale"` (legacy name of the actor last-standing mode) goes away | rename to `"lastStanding"` | yes | P0 (key removed in `legacy-removal-5`) |
-| CMake alias `aiverse_fps` goes away | link `aiverse_actor` | yes | P0 (alias removed in `legacy-removal-5`) |
+| Old map or rules block `royale`, nested `actor.royale` and `actor.mode` value `battleRoyale` | use `lastStanding` | yes | Migration available. Runtime alias removal still pending. |
+| Removed CMake aliases `aiverse_fps`, `AIVERSE::fps`, `AIVERSE::fps_bots`, `AIVERSE::lib_battle_royale` | use the [current target names](api-versioning.md#project-migration) | yes for literal links | L1 |
+| Removed Vulkan pass overrides `AIVERSE_VK_DEPS` and `AIVERSE_VK_DEPTH_STORE` | remove overrides from launch scripts. Passes keep wide dependencies and depth write-back. | no | L1 |
 | MCP `serverInfo.version` is the engine version (was a fixed `0.2.0`); `serverInfo.apiVersion` added | read `apiVersion` for compatibility checks | — | P0 |
 | 4.x saves and replays do not load | finish or drop them before switching; no converter | no | E1-E9 (save version owned by the ECS migration) |
 | Native module gameplay hooks retired (`kHookSpeed`/`unitSpeed`, `kHookSend`/`allowSend`, `kHookDamage`/`damage`, `kHookDeath`/`unitDied`, `kHookAssault`/`assault`, `kHookDefeat`/`allowDefeat`, `kNativeHookGarrison`, `kNativeHookUpgrade`); Lua twins that define `unit_speed`, `allow_send`, `damage`, `unit_died`, `assault`, `allow_defeat`, `garrison_growth`, `upgrade_order` are refused; save version 18 | write the components `SpeedModifier`, `SendGate`, `DamageTaken`, `DefeatGuard`, `GarrisonGrowthMod`, `UpgradeModifier` and read the events `kEvDied` / `kEvRemoved` / `kEvAssault` ([native-modules.md](native-modules.md#gameplay-data-50-replaces-the-gameplay-hooks)); Lua: `game.set_*` | no (`--migrate` lists the files that still use them) | E4.2 (main c9f5d38f) |
 | Native modules and Lua work through components and world queries (API v2) | port modules by the 5.0 migration guide | partly | E4 (`ecs/native-lua-api-v2`) |
-| Rules `"topDown"`, old input context names, A/B flags, non-InputFlow input fallbacks, `engine/experiments` | renamed / removed by `legacy-removal-5`; `--migrate` gets a step per renamed key | yes (per step) | P4 |
-| ImGui editor `apps/editor` removed (HTML5 Studio only) | use Studio | — | `studio/imgui-editor-removal` |
+| Project InputFlow contexts `FPS` and `RTS.*` | preview [canonical context names](api-versioning.md#project-migration) | yes for v1 assets and profiles under `input/` | L2. External profiles retain loader compatibility. |
+| Game settings, rules and map overrides named "topDown" | use "directControl" | yes | 4.x data remains readable before review. |
+| Remaining A/B flags, non-InputFlow input fallbacks and engine experiments | See the release checklist. | no | P4, pending |
+| Linked MCP project migration | Preview with `project_migrate`, then confirm **Apply and reopen** in Studio. Standalone MCP accepts `dryRun: false`. | no | Studio review |
+| Proposed retirement of the ImGui editor | Continue using it for workflows pending Studio parity. The shared editor core stays in use. | — | Pending parity, `studio/imgui-editor-removal` |
+
+### Custom InputFlow assets
+
+Projects replacing the complete Units preset must bind each action they use.
+A missing action no longer restores a built-in keyboard, button or gesture
+shortcut for hero movement, possession or the planet camera. Use the
+[Units preset](enhanced-input.md) for the new prompt, drag, crouch and look
+actions. Existing binding IDs and the authored TopDown action names stay
+valid. The project migrator updates context names and leaves the player's
+choice of controls intact.

@@ -1,0 +1,11 @@
+{
+  "sha": "7ef5921dcef1a92f1fcd98ba4f66b9ec0c98748a",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\n./run-tests.sh --no-build --build-dir \"$L/mac\" --filter \"^(liqua_mesh|liqua_render_metal|liqua_game_view|liqua_gamecore|liqua_flip|liqua_lattice|liqua_nereid|liqua_cpu|liqua_ecs|liqua_data)$\" >\"$B/f24-gate.log\" 2>&1 || { tail -12 \"$B/f24-gate.log\"; exit 1; }\ngrep -E \"Test +#|tests passed\" \"$B/f24-gate.log\"\ngrep -E \"^LIQUA mesh PASS|^LIQUA resident geometry|^LIQUA render PASS|^LIQUA tank:|^liqua game view:\" \"$L/mac/Testing/Temporary/LastTest.log\"\npython3 tests/fluid/liqua_gpu_runner_test.py -v\npython3 tools/compute/check_liqua_gpu.py \"$L/mac\" --metal\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/layers/check_layers.py\nset -e\nfor name in flip lattice nereid; do\n  clang++ -mmacosx-version-min=15.6 -std=c++20 -Wall -Wextra -Werror -fno-fast-math -O2 -DNDEBUG -I. \"tests/fluid/liqua_${name}_test.cpp\" \"$L/mac/libaiverse_engine.a\" -o \"$B/${name}_opt\" >\"$B/$name-compile.log\" 2>&1 || { tail -12 \"$B/$name-compile.log\"; exit 1; }\n  \"$B/${name}_opt\" >\"$B/$name-opt.log\" 2>&1 || { tail -10 \"$B/$name-opt.log\"; exit 1; }\n  grep -E '^LIQUA |PASS|^D3Q19 ' \"$B/$name-opt.log\"\ndone\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-validation-f24.log.txt",
+  "sha256": "503bc48765c152a0a6b85185b7c8766538a06996e70137808b38b6c76d046cfb"
+}

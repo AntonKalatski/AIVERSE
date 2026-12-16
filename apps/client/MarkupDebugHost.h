@@ -27,9 +27,11 @@
 #include "apps/client/MarkupShortcutInput.h"
 #include "apps/client/MarkupDrawingInput.h"
 #include "apps/client/MarkupView.h"
+#include "apps/client/MarkupCausesView.h"
 #include "engine/platform/EnhancedInputProfileIO.h"
 #include "imgui.h"
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
@@ -80,11 +82,18 @@ public:
         std::function<bool(float,float,float,float,float)> cameraNavigate{};
         // LivePatch Stage 39: game logic targets of this build for the agent task text (modules, Lua twins, code).
         std::function<std::string()> logicContext{};
+        std::function<Simulation*()> traceOwner{};
+        std::function<const i18n::Localization&()> traceLanguage{};
     };
     void bind(Authority a) {
         authority_=std::move(a);
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         e2e_.on=std::getenv("AIVERSE_MARKUP_E2E")!=nullptr;
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+        traceFixture_=std::getenv("AIVERSE_MARKUP_TRACE_FIXTURE")!=nullptr;
+        hostFixture_=std::getenv("AIVERSE_MARKUP_HOST_FIXTURE")!=nullptr;
+        if(traceFixture_)e2e_.on=true;
+#endif
 #endif
     }
     // Network match (docs/markup.md "Multiplayer"): the pause is asynchronous. The host asks the server, every
@@ -174,6 +183,9 @@ public:
         pollGpuTimeline(dev);
         pollClip();
 #if defined(AIVERSE_BRIDGE_ORIGIN)
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+        if(hostFixture_)hostFixtureStep(dev);
+#endif
         autoPair();
         // Step 1 (enter + capture) has no draw yet, so e2eStep() cannot time it out: watch it here.
         if(e2e_.on&&e2e_.step==1&&!texture_.valid()&&e2eAge()>30.) {
@@ -312,6 +324,7 @@ public:
     // Schedule once after the paused game's ordinary render pass. Never
     // capture the MARKUP UI itself. Tagged serial is required.
     void afterGameFrame(gfx::Device& dev) {
+        if(clipShot_)clipSubmissions_.remember(dev.frameSerial(),authority_.tick?authority_.tick():std::nullopt,clipNow());
         if (!gate_.blocksGameplayInput()) {
             if (touchButtonVisible()) drawTouchButton(dev);
             requestClipFrame(dev);
@@ -330,6 +343,7 @@ public:
             perf_->backend=dev.info().backend==gfx::Backend::Metal?"Metal":dev.info().backend==gfx::Backend::Vulkan?"Vulkan":"other";
             perfWaitStarted_=std::chrono::steady_clock::now();
         }
+        causesView_={};
         reproPoint_=authority_.reproPoint?authority_.reproPoint():std::nullopt;
         sceneContext_=authority_.takeSceneContext ? authority_.takeSceneContext() : std::nullopt;
         opaqueReadback_=authority_.takeOpaqueContext ? authority_.takeOpaqueContext() : nullptr;
@@ -340,10 +354,11 @@ public:
         auto shot=std::make_shared<Shot>();shot_=shot;
         requested_=std::chrono::steady_clock::now();++captureAttempts_;
         const auto epoch=epoch_;
-        dev.captureNextFrameTagged([shot,epoch](std::uint64_t serial,int w,int h,
+        const auto expected=dev.frameSerial();
+        dev.captureNextFrameTagged([shot,epoch,expected](std::uint64_t serial,int w,int h,
                                              std::vector<std::uint8_t> rgba) {
             std::lock_guard lock(shot->mutex);
-            if (w>0 && h>0 && w<=4096 && h<=4096 && serial &&
+            if (w>0 && h>0 && w<=4096 && h<=4096 && serial && (!expected||serial==expected) &&
                 rgba.size()==std::size_t(w)*std::size_t(h)*4) {
                 shot->frame={epoch,serial,std::uint32_t(w),std::uint32_t(h)};
                 shot->pixels=std::move(rgba);
@@ -699,11 +714,12 @@ private:
     }
     // Generational ECS owner under the last completed mark: certified GPU
     // pixel ownership first, otherwise the first projected candidate.
+#endif
     bool markedUiOverlap() const {
         const auto& strokes=session_.strokes();
         return uiCoverage_&&!strokes.empty()&&uiCoverage_->possibleOverlap(key_,strokes.back()).value_or(false);
     }
-    std::optional<std::uint64_t> markedEntity() const {
+    std::optional<markup::ReproSelection> markedEntity() const {
         const auto& strokes=session_.strokes();
         if(strokes.empty())return {};
         const auto& s=strokes.back();
@@ -712,15 +728,16 @@ private:
         if(pixelOwnership_) {
             std::uint64_t budget=64000000;
             if(auto r=markup::inspectPixelRegion(*pixelOwnership_,key_,s,budget);r&&!r->hits.empty())
-                return r->hits.front().owner.entity;
+                return markup::ReproSelection{r->hits.front().owner.entity,false};
         }
         if(sceneContext_&&markup::validSceneContext(*sceneContext_,key_))
             if(auto b=markup::bounds(s))
                 for(const auto& c:sceneContext_->candidates)
                     if(c.screen.x>=b->left&&c.screen.x<=b->right&&c.screen.y>=b->top&&c.screen.y<=b->bottom)
-                        return c.entity;
+                        return markup::ReproSelection{c.entity,true};
         return {};
     }
+#if defined(AIVERSE_BRIDGE_ORIGIN)
     void finishPreviewAttempt(livepatch::Result r,const std::string& id,const livepatch::Barrier& barrier) {
         using R=livepatch::Result;
         if(r==R::Preparing) {
@@ -972,7 +989,9 @@ private:
         if(!clipOn_||clipShot_||!clipAllowed()||!clip_.wants(clipNow()))return;
         auto shot=std::make_shared<Shot>();clipShot_=shot;
         clipPerf_.request();
-        clipTick_=authority_.tick?authority_.tick():std::nullopt;clipRequested_=clipNow();
+        clipRequested_=clipNow();
+        clipSubmissions_={};
+        clipSubmissions_.remember(dev.frameSerial(),authority_.tick?authority_.tick():std::nullopt,clipRequested_);
         dev.captureNextFrameTagged([shot](std::uint64_t serial,int w,int h,std::vector<std::uint8_t> rgba){
             std::lock_guard lock(shot->mutex);
             if(serial&&w>0&&h>0&&w<=4096&&h<=4096&&rgba.size()==std::size_t(w)*h*4) {
@@ -1001,7 +1020,10 @@ private:
         const auto downscaleMs=(clipNow()-started)*1000.0;
         bool stored=false;
         if(f){
-            f->serial=ready.serial;f->tick=clipTick_;f->seconds=clipRequested_;
+            f->serial=ready.serial;f->seconds=clipRequested_;
+            if(auto stamp=clipSubmissions_.find(ready.serial)) {
+                f->tick=stamp->tick;f->seconds=stamp->seconds;
+            }
             stored=clip_.push(std::move(*f));
         }
         clipPerf_.complete(pixels.size(),(started-clipRequested_)*1000.0,downscaleMs,clip_.bytes(),stored);
@@ -1069,7 +1091,8 @@ private:
             const auto replay=reproPoint_&&authority_.reproWrite?authority_.reproWrite(temp,*reproPoint_,error):std::nullopt;
             if(!replay){status_="Repro not saved: "+(error.empty()?std::string("unavailable in this session"):error);repro=false;}
             else {
-                const auto manifest=markup::reproManifest(*replay,key_,mapIndex_,"repro.avreplay");
+                const auto manifest=markup::reproManifest(*replay,key_,mapIndex_,"repro.avreplay",
+                    &*reproPoint_,markedEntity(),redactions_.terms());
                 repro=write("repro.json",manifest.data(),manifest.size());
             }
         }
@@ -1138,10 +1161,10 @@ private:
         if(ImGui::Button("Use marked object")) {
             editTarget_.clear();editRemove_=false;fieldEdits_.clear();editSchema_.reset();
             const auto e=markedEntity();
-            const auto t=e?markup::entityTarget(*e):std::nullopt;
+            const auto t=e?markup::entityTarget(e->packed):std::nullopt;
             if(!t)status_=markedUiOverlap()?"Possible RmlUi overlap: mark an unobstructed object instead.":"No ECS owner under the last mark.";
             else {
-                editSchema_=authority_.editSchema?authority_.editSchema(e):std::nullopt;
+                editSchema_=authority_.editSchema?authority_.editSchema(e->packed):std::nullopt;
                 if(!editSchema_)status_="Object is stale or no longer editable.";
                 else {
                     editTarget_=*t;
@@ -1312,6 +1335,9 @@ private:
         return v.substr(i);
     }
     void autoPair() {
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+        if(traceFixture_||hostFixture_)return;
+#endif
         if(!autoPairChecked_) {
             autoPairChecked_=true;
             std::string code,origin;
@@ -1409,7 +1435,13 @@ private:
         e2eNext(1,"entering MARKUP (pause + capture)");
         enter();
     }
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+#include "tests/markup/trace_host.inc"
+#endif
     void e2eStep() {
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+        if(traceFixture_){traceFixtureStep();return;}
+#endif
         const double age=e2eAge();
         const double limit=e2e_.step==6?420.:240.;
         if(e2e_.step>0&&e2e_.step<11&&age>limit){e2eFail("timeout");return;}
@@ -2079,6 +2111,10 @@ private:
                     status_="Scrub words: up to 16, each 2..128 characters.";
                 if(ImGui::Selectable("Copy for agent (text)",false,ImGuiSelectableFlags_NoAutoClosePopups))copyForAgent();
                 if(ImGui::Selectable("Copy image",false,ImGuiSelectableFlags_NoAutoClosePopups))copyImage();
+                if(reproPoint_&&clipIndex_<0&&authority_.traceOwner&&authority_.traceLanguage)
+                    if(auto* sim=authority_.traceOwner();sim&&!sim->hasCommandSink()&&
+                       sim->stateRestoreSerial()==reproPoint_->restoreSerial&&sim->tick()==reproPoint_->tick)
+                        causesView_.draw(*sim,*reproPoint_,authority_.traceLanguage(),[&]{return markedEntity();});
                 if(reproPoint_&&clipIndex_<0)ImGui::Checkbox("Include repro (replay to this frame)",&includeRepro_);
                 if(ImGui::Selectable("Save bundle",false,ImGuiSelectableFlags_NoAutoClosePopups)) {
                     auto a=session_.snapshot(key_);
@@ -2128,6 +2164,9 @@ private:
             textInput_=active;
         }
         drawing_.setOccluders(std::move(occluders));
+#if defined(AIVERSE_MARKUP_TRACE_TEST)
+        if(hostFixture_)hostView_=shown;
+#endif
         applyDrawing(drawing_.surface(key_,shown,
             !showPreview_&&!refreshRequested_&&!refreshShot_&&surfaceVisible,fit));
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -2311,12 +2350,14 @@ private:
     std::uint64_t epoch_=0;
     std::optional<std::uint64_t> tick_,mapIndex_;
     std::optional<markup::SceneContext> sceneContext_;
+    MarkupCausesView causesView_;
     std::optional<markup::ReproPoint> reproPoint_;
     std::optional<markup::PerfFrame> perf_;
     markup::ClipRing clip_;
     markup::ClipPerfCounters clipPerf_;
     std::shared_ptr<Shot> clipShot_;
-    std::optional<std::uint64_t> clipTick_,liveTick_;
+    markup::ClipSubmissions clipSubmissions_;
+    std::optional<std::uint64_t> liveTick_;
     double clipRequested_=0;
     bool clipOn_=false,clipClearPending_=false;
     int clipIndex_=-1;

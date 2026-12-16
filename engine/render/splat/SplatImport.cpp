@@ -225,6 +225,7 @@ const char* splatFormatName(SplatFormat f) {
     case SplatFormat::DotSplat: return "splat";
     case SplatFormat::Spz: return "spz";
     case SplatFormat::Aspl: return "aspl";
+    case SplatFormat::Gltf: return "gltf";
     default: return "unknown";
     }
 }
@@ -246,6 +247,17 @@ SplatFormat detectSplatFormat(std::string_view fileName, std::span<const uint8_t
     if (bytes.size() >= 4 && std::memcmp(bytes.data(), "ply", 3) == 0)
         return isGaussianSplatPly(bytes) ? SplatFormat::Ply : SplatFormat::Unknown;
     if (bytes.size() >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b) return SplatFormat::Spz;   // legacy gzip SPZ
+    if (bytes.size() >= 4 && (endsWith(fileName, ".gltf") || endsWith(fileName, ".glb") ||
+                             std::memcmp(bytes.data(), "glTF", 4) == 0)) {
+        // The GLB binary chunk is not JSON and can contain arbitrary strings.
+        if (bytes.size() >= 20 && std::memcmp(bytes.data(), "glTF", 4) == 0) {
+            uint32_t length;
+            std::memcpy(&length, bytes.data() + 12, 4);
+            bytes = bytes.subspan(20, std::min<size_t>(length, bytes.size()-20));
+        }
+        const std::string_view text(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        return text.find("\"KHR_gaussian_splatting\"") != std::string_view::npos ? SplatFormat::Gltf : SplatFormat::Unknown;
+    }
     if (endsWith(fileName, ".splat") && !bytes.empty() && bytes.size() % 32 == 0) return SplatFormat::DotSplat;
     if (endsWith(fileName, ".spz")) return SplatFormat::Spz;
     return SplatFormat::Unknown;
@@ -384,6 +396,7 @@ SplatImportResult importSplats(std::string_view fileName, std::span<const uint8_
     switch (format) {
     case SplatFormat::Ply: r = decodeSplatPly(bytes, options); break;
     case SplatFormat::DotSplat: r = decodeDotSplat(bytes, options); break;
+    case SplatFormat::Gltf: r = decodeSplatGltf(bytes, options); break;
     case SplatFormat::Spz: r = decodeSpz(bytes, options); break;
     case SplatFormat::Aspl: r = decodeSplatAspl(bytes, options); break;
     default:

@@ -1,0 +1,47 @@
+project migrate: 0 failures
+Studio project migration PASS
+......................................................................s......
+----------------------------------------------------------------------
+Ran 77 tests in 0.103s
+
+OK (skipped=1)
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @aiverse/studio-web@0.1.0 test:bridge
+> node --experimental-strip-types --test tests/bridge.test.mjs tests/projectMigration.test.mjs
+
+(node:40488) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ studio.openProject waits for native interaction without an RPC timeout (2.992125ms)
+✔ studio.openMap waits for native interaction without an RPC timeout (4.627125ms)
+✔ studio.newMap waits for native interaction without an RPC timeout (2.181625ms)
+✔ studio.saveAs waits for native interaction without an RPC timeout (4.006542ms)
+✔ studio.save waits for native interaction without an RPC timeout (0.929458ms)
+✔ studio.assetImportPreview waits for native interaction without an RPC timeout (1.039084ms)
+✔ slow native calls are logged, never failed, and late replies still resolve (0.961167ms)
+✔ two WebViews with pending requests resolve only their own broadcast reply (1.412625ms)
+✔ Linux window routes requests and replies through its injected transport (0.717ms)
+✔ native replies clear ordinary call timers (0.704ms)
+✔ project navigation carries the exact opaque version and reports native conflict (0.856292ms)
+✔ physical sceneCaptureAcquire times out and late reply cannot resolve another RPC (0.981959ms)
+✔ physical sceneCaptureHeartbeat times out and late reply cannot resolve another RPC (0.666167ms)
+✔ physical scenePointer times out and late reply cannot resolve another RPC (0.649375ms)
+✔ physical sceneKey times out and late reply cannot resolve another RPC (0.586208ms)
+✔ physical cameraDevice times out and late reply cannot resolve another RPC (0.552833ms)
+✔ physical cameraPhysical times out and late reply cannot resolve another RPC (0.541083ms)
+✔ programmatic viewport command retains diagnostic-only timeout (0.617666ms)
+✔ real bridge deadline releases FIFO even when best-effort cancellation never answers (10.142125ms)
+✔ lost acquire reply never guesses a lease or leaves a pending request (1.173ms)
+✔ migration submits only a confirmed native review for this workspace (0.934583ms)
+✔ migration rejects absent, failed, applied or stale previews (0.085917ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 165.696333

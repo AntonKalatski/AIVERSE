@@ -133,7 +133,7 @@ void setupArsenal(Simulation& sim, GameHost& m, const Json& rulesJson) {
     World& w = sim.world();
     ArsenalRules R = parseArsenal(rulesJson["arsenal"], ids, res);
     if (!R.enabled) { w.eraseResource<ArsenalRules>(); w.eraseResource<ArsenalStore>(); return; }
-    if (!directControlRules(sim.world())) throw std::runtime_error("arsenal: needs the 'topDown' block (the hero carries the weapons)");
+    if (!directControlRules(sim.world())) throw std::runtime_error("arsenal: needs the 'directControl' block (the hero carries the weapons)");
     const auto& types = m.rules().types;
     for (auto& a : R.weapons) {
         a.index.assign(types.size(), -1);

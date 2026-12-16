@@ -1,0 +1,11 @@
+{
+  "sha": "0932c8298781820057213bc833370185378021a6",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\n\"$B/script_data\"\nfor seed in 1 2 3; do\n \"$B/v2\" --project tests/checksums/games/lua_lab --seed \"$seed\" --quiet --checksum-log \"$B/player$seed.log\" | grep \"^Checksum:\"\n cmp -s \"$B/player$seed.log\" \"$B/control$seed.log\"\n echo \"seed $seed matches control\"\ndone\n\"$B/v2\" --project tests/checksums/games/lua_lab --seed 1 --quiet --record \"$B/players.rpl\" --verify-restore-at 2 --verify-restore-ticks 100 | grep -E \"^(Restore OK|Checksum:)\"\n\"$B/v2\" --replay \"$B/players.rpl\"\npython3 tools/ecs/check_ecs.py\npython3 tools/genre/check_registry.py\npython3 tools/layers/check_layers.py\npython3 tools/skills/audit.py --strict"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/native-lua-v2-players-mac.log.txt",
+  "sha256": "cf0f301b0d29d1d49ad404521238efa01091d88e4689e07744552cd12aa1a8d7"
+}

@@ -1,0 +1,16 @@
+0 error(s), 0 warning(s)
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.065s
+
+OK
+Validated 339 skills, 26 intents and isolated library mappings
+Skill routing, ownership and dependency validation passed
+Skill audit multiline registration regression passed
+Skill intent glossary passed
+Skill plan threshold passed
+Skill short list passed
+Skill intent corpus v2 passed
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+Target build failed

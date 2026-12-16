@@ -1,0 +1,11 @@
+{
+  "sha": "c0d61219b6cc8b1a40ed6f757ac3258b6a8bce67",
+  "argv": [
+    "bash",
+    "-ec",
+    "\ngit diff --quiet 9fa709de4b HEAD -- tests/editor apps/editor/core engine/render engine/gfx tests/render\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^editor_shell_command$\" --repeat until-fail:3 >\"$Q/shell7.log\" 2>&1 || { tail -7 \"$Q/shell7.log\"; exit 1; }\ngrep -E \"Passed|tests passed|Total Test time\" \"$Q/shell7.log\"\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^sun_vsm_renderer_casters_metal$\" >\"$Q/vsm7.log\" 2>&1 || { tail -7 \"$Q/vsm7.log\"; exit 1; }\ngrep -E \"Passed|tests passed|Total Test time\" \"$Q/vsm7.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-win-isolated.log.txt",
+  "sha256": "6c1a099c31edbbe89e3e0895b64808c6a9570a1b99fac0354a430b48bd3b99ee"
+}

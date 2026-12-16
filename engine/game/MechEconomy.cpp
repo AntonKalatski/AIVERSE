@@ -49,12 +49,16 @@ Real GameCore::marketPrice(Simulation& sim, int res) const {
 
 // ================================================================= deck
 
-bool GameCore::mechInHand(Simulation& sim, uint8_t player, int ability) const {
-    const World& w = sim.world();
+bool abilityInHand(const World& w, uint8_t player, int ability) {
+    const Rules& rules = *gameRules(w);
     if (player >= sideCount<SideDeck>(w) || sideOf<SideDeck>(w, player).abilities.empty()) return true;
     const auto& d = sideOf<SideDeck>(w, player).abilities;
-    for (size_t i = 0; i < d.size() && int(i) < rules_->mech.hand; ++i) if (d[i] == ability) return true;
+    for (size_t i = 0; i < d.size() && int(i) < rules.mech.hand; ++i) if (d[i] == ability) return true;
     return false;
+}
+
+bool GameCore::mechInHand(Simulation& sim, uint8_t player, int ability) const {
+    return abilityInHand(sim.world(), player, ability);
 }
 
 bool GameCore::mechDeckAllows(Simulation& sim, uint8_t player, int ability, Vec3 point) const {

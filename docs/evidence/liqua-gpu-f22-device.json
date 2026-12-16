@@ -1,0 +1,62 @@
+{
+  "stage": "F22",
+  "arguments": [
+    "--liqua-5"
+  ],
+  "measurements": [
+    {
+      "api": "vulkan",
+      "host": "Galaxy A05s",
+      "binary_sha256": "664d21ff860b8b0b3a0e80d6beb0828b96f9e3a7a31c56a601c45bba19066202",
+      "exit_code": 0,
+      "rows": [
+        "LIQUA flood fixed 385 exact masks",
+        "LIQUA flood float 385 exact masks",
+        "D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0",
+        "D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07",
+        "LIQUA mesh 184 edges, exact topology, max error 1.36054e-06",
+        "FLIP 12 steps, 288 particles, bit-exact, max error 0",
+        "APIC 12 steps, 288 particles, bit-exact, max error 0",
+        "FLIP 4 steps, 288 particles, float, max error 5.56201e-07",
+        "APIC 4 steps, 288 particles, float, max error 5.81212e-07",
+        "COMPUTE GPU liqua-5 PASS vulkan"
+      ]
+    },
+    {
+      "api": "gles",
+      "host": "Galaxy A05s",
+      "binary_sha256": "a1d7bd4ea8d27117cda48d03074d9ee3285ca4264a889d4b2f61a76db3302958",
+      "exit_code": 0,
+      "rows": [
+        "LIQUA flood fixed 385 exact masks",
+        "LIQUA flood float 385 exact masks",
+        "D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0",
+        "D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07",
+        "LIQUA mesh 184 edges, exact topology, max error 1.36054e-06",
+        "FLIP 12 steps, 288 particles, bit-exact, max error 0",
+        "APIC 12 steps, 288 particles, bit-exact, max error 0",
+        "FLIP 4 steps, 288 particles, float, max error 5.56201e-07",
+        "APIC 4 steps, 288 particles, float, max error 5.81212e-07",
+        "COMPUTE GPU liqua-5 PASS gles"
+      ]
+    },
+    {
+      "api": "metal",
+      "host": "macOS arm64",
+      "binary_sha256": "0984eac479ce0d6c3056d01c24e8bfb47d0d8306bd65197d69664e91f7e63343",
+      "exit_code": 0,
+      "rows": [
+        "LIQUA flood fixed 385 exact masks",
+        "LIQUA flood float 385 exact masks",
+        "D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0",
+        "D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07",
+        "LIQUA mesh 184 edges, exact topology, max error 5.62095e-06",
+        "FLIP 12 steps, 288 particles, bit-exact, max error 0",
+        "APIC 12 steps, 288 particles, bit-exact, max error 0",
+        "FLIP 4 steps, 288 particles, float, max error 3.79945e-07",
+        "APIC 4 steps, 288 particles, float, max error 5.66253e-07",
+        "COMPUTE GPU liqua-5 PASS metal"
+      ]
+    }
+  ]
+}

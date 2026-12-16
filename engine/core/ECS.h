@@ -195,6 +195,8 @@ public:
         (*sparseCow_)[index]=kNone;
     }
 
+    // Detached presentation pools have no World::alive guard. Check the dense generation too.
+    bool hasEntity(Entity e) const { return has(e.index) && entityAt(indexOf(e.index)) == e; }
     bool has(uint32_t index) const override {
         const auto& sparse=paged_?*sparseCow_:sparse_;
         return index<sparse.size()&&sparse[index]!=kNone;

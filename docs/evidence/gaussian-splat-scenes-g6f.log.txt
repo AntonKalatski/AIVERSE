@@ -1,0 +1,20 @@
+Verified exact native Inspector and test patch applied to integration 76d1b48ce4b0b8690b7bee7a83fe17ec8a6ba20f
+Studio Web checkout matches isolated frontend
+StudioSession --splats passed on the synthetic garden
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.005s
+
+OK
+Validated 339 skills, 26 intents and isolated library mappings
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+294 entries, 0 errors
+Studio Web 526 tests, 526 pass, 0 fail, 0 skipped
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+✓ built in 8.35s

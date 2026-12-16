@@ -94,17 +94,17 @@ def read_params_body(module_id, params):
         lines.append(f"    {{   // {n}: {k}, default {p['default']}" + (f", min {p['min']}" if p["min"] else ""))
         lines.append(f"        const Json& v = config[{key}];")
         if k == "int":
-            lines.append(f"        if (!v.isNull() && (!v.isNumber() || v.fx().raw % Fixed::kOne != 0)) return fail(why, \"{n}: integer expected\");")
+            lines.append(f"        if (!v.isNull() && (!v.isNumber() || q16(v.fx()) % kQ16One != 0)) return fail(why, \"{n}: integer expected\");")
             lines.append(f"        const int64_t x = v.isNull() ? int64_t({p['default']}) : v.fx().toInt();")
             if p["min"] is not None:
                 lines.append(f"        if (x < int64_t({p['min']})) return fail(why, \"{n}: below {p['min']}\");")
             lines.append(f"        out.values[{slot}] = x;")
         elif k == "fixed":
             lines.append(f"        if (!v.isNull() && !v.isNumber()) return fail(why, \"{n}: number expected\");")
-            lines.append(f"        const Fixed x = v.isNull() ? Json::numberText({cxx_string(p['default'])}).fx() : v.fx();")
+            lines.append(f"        const Real x = v.isNull() ? Json::numberText({cxx_string(p['default'])}).fx() : v.fx();")
             if p["min"] is not None:
                 lines.append(f"        if (x < Json::numberText({cxx_string(p['min'])}).fx()) return fail(why, \"{n}: below {p['min']}\");")
-            lines.append(f"        out.values[{slot}] = x.raw;")
+            lines.append(f"        out.values[{slot}] = q16(x);")
         elif k == "bool":
             lines.append(f"        if (!v.isNull() && v.type() != Json::Type::Bool) return fail(why, \"{n}: boolean expected\");")
             lines.append(f"        out.values[{slot}] = v.isNull() ? {1 if p['default'] == 'true' else 0} : (v.boolean() ? 1 : 0);")

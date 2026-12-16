@@ -37,7 +37,7 @@ addEventListener('message', async event => {
     token = m.token;
     applyTheme(m.theme);
     const studio = Object.freeze({
-      apiVersion: 1, plugin: Object.freeze(m.plugin), locale: () => m.locale,
+      apiVersion: m.apiVersion, engineApiVersion: m.engineApiVersion, plugin: Object.freeze(m.plugin), locale: () => m.locale,
       theme: () => theme, onTheme: listener => { themeListeners.add(listener); return { dispose: () => themeListeners.delete(listener) }; },
       invoke: (method, params) => call('invoke', { method, params: params ?? {} }),
       menus: Object.freeze({
@@ -106,7 +106,10 @@ addEventListener('message', async event => {
 });
 </script></body></html>`;
 
-export interface SandboxPlugin { id: string; version: string; title: string; permissions: readonly string[] }
+export interface SandboxPlugin {
+  id: string; version: string; title: string; permissions: readonly string[];
+  revision?: string; apiVersion: 1 | string; engineApiVersion?: string;
+}
 /** What the RPC handler may use on Studio's side; `api` is the owner-bound trusted API (P2) of this plugin. */
 export interface SandboxContext {
   plugin: SandboxPlugin;
@@ -253,6 +256,7 @@ export function openSandboxFrame(options: {
   frame.addEventListener('load', () => {
     const { plugin } = options.context;
     frame.contentWindow?.postMessage({ type: 'aiverse-plugin-init', token, mode: options.context.mode, window: options.window,
+      apiVersion: plugin.apiVersion, engineApiVersion: plugin.engineApiVersion,
       slot: options.slot, props: plainProps(options.props), script: options.script, locale: options.locale, theme: theme(), plugin: { id: plugin.id, version: plugin.version, title: plugin.title } }, '*');
   }, { once: true });
   options.parent.appendChild(frame);
@@ -287,7 +291,7 @@ export function SandboxSlot(props: { plugin: SandboxPlugin; slot: string; height
       opened.current.ready.catch(e => console.warn('[' + props.plugin.id + '] slot ' + props.slot + ': ' + e.message));
     }).catch(e => console.warn('[' + props.plugin.id + ']', e));
     return () => { live = false; opened.current?.close(); opened.current = undefined; };
-  }, [props.plugin.id, props.plugin.version, props.slot, props.locale]);
+  }, [props.plugin.id, props.plugin.version, props.plugin.revision, props.slot, props.locale]);
   React.useEffect(() => { opened.current?.setProps(latest.current); }, [json]);
   return React.createElement('div', { ref: host, className: 'plugin-slot__sandbox', style: { height: props.height } });
 }
@@ -307,7 +311,7 @@ export function SandboxWindow(props: { plugin: SandboxPlugin; window: string; sc
       opened.ready.catch(e => { if (live) setError(e.message); });
     }).catch(e => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; opened?.close(); };
-  }, [props.plugin.id, props.plugin.version, props.window, props.locale]);
+  }, [props.plugin.id, props.plugin.version, props.plugin.revision, props.window, props.locale]);
   return React.createElement('div', { ref: host, className: 'plugin-window__sandbox' },
     error ? React.createElement('div', { role: 'alert', className: 'plugin-window__loading' }, error) : null);
 }

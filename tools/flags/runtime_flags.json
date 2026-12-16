@@ -1425,14 +1425,6 @@
    "area": "engine/gfx",
    "summary": ""
   },
-  "AIVERSE_VK_DEPS": {
-   "area": "engine/gfx",
-   "summary": ""
-  },
-  "AIVERSE_VK_DEPTH_STORE": {
-   "area": "engine/gfx",
-   "summary": ""
-  },
   "AIVERSE_VK_DEVICE": {
    "area": "engine/gfx",
    "summary": "index or part of the name"

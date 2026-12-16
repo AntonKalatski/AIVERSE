@@ -461,6 +461,8 @@ public:
         return id;
     }
     void destroyAnchor(std::uint64_t id) override { anchors_.erase(id); }
+    // Tool summaries and playback share the same stable timestamp order.
+    const std::vector<ArFrame>& frames() const { return frames_; }
     std::size_t frameCount() const { return frames_.size(); }
     double length() const { return frames_.empty() ? 0.0 : frames_.back().time; }
 

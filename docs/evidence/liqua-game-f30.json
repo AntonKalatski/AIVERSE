@@ -1,0 +1,11 @@
+{
+  "sha": "1f02d431b94ad0720e5f03c7e7720b9ab840ef87",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\n./run-tests.sh --no-build --build-dir \"$L/mac\" --ctest-jobs 2 --filter \"^(liqua_nereid|liqua_gamecore|liqua_game_view)$\" >\"$B/game30.log\" 2>&1 || { grep -E \"Test +#|tests passed|FAIL\" \"$B/game30.log\"|cut -c1-105|head -14;exit 1; }\ngrep -E 'Test +#|tests passed' \"$B/game30.log\"\ntest \"$(grep -cE 'Test +#.*Passed' \"$B/game30.log\")\" = 3\ngrep -E '^LIQUA authored flood PASS|^LIQUA flood: |^LIQUA game|^LIQUA view' \"$L/mac/Testing/Temporary/LastTest.log\"\nset -eu\nexport AIVERSE_NO_FOCUS=1 AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=off AIVERSE_SPLASH=off\n\"$L/mac/engine/fluid/aiverse_liqua_game_view_tests\" --metal-passes >\"$B/passes30.log\" 2>&1 || { grep -E '^LIQUA|error:' \"$B/passes30.log\"|tail -8;exit 1; }\ngrep '^LIQUA passes sun depth' \"$B/passes30.log\"\npython3 tests/fluid/liqua_gpu_runner_test.py -v\npython3 tools/compute/check_liqua_gpu.py \"$L/mac\" --metal\npython3 tools/skills/audit.py --strict\npython3 tools/site/build.py check\npython3 - <<'PY'\nfrom pathlib import Path\nimport json,os,sys\nsys.path.insert(0,'tools/site')\nfrom web_demos import copy_web_demos\nb=Path(os.environ['B'])\npins=json.loads(Path('site/manifest.json').read_text())['webDemos']['liqua-optics']\ncopy_web_demos({'liqua-optics':pins},b/'site-preview',b/'site-demos',Path.cwd())\nprint('LIQUA site manifest against built web assets PASS')\nPY"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-game-f30.log.txt",
+  "sha256": "4f68ebdac857290f45e8ef2dfc3c37ff9291a92db7cf53a274d1501ecb9ef84a"
+}

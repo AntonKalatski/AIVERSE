@@ -233,7 +233,7 @@ void setupDriving(Simulation& sim, GameHost& m, const Json& rulesJson) {
     T.rules = vs::parseDriving(rulesJson["driving"], ids);
     if (!T.rules.enabled) return;
     sim.world().setResource<DrivingConfig>(DrivingConfig{std::move(data)});   // shared: snapshots copy a pointer
-    if (!directControlRules(sim.world())) throw std::runtime_error("driving: needs the 'topDown' block (the hero is the driver)");
+    if (!directControlRules(sim.world())) throw std::runtime_error("driving: needs the 'directControl' block (the hero is the driver)");
     T.rules.doorTicks = uint32_t((T.rules.doorSeconds * int64_t(sim.tickRate())).toInt());
     // how far a body of each type reaches from its centre (cars: half their length): the sweep's cheap first test
     T.reach.assign(m.rules().types.size(), Real{});

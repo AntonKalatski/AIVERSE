@@ -1,0 +1,11 @@
+{
+  "sha": "126b45dc8f7b76e2d36214f4090787e47df4703a",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\nexport AIVERSE_ENGINE_DIR=\"$PWD\" HOME=\"$D/home\" CFFIXED_USER_HOME=\"$D/home\" AIVERSE_BACKGROUND=1 AIVERSE_NO_FOCUS=1 AIVERSE_AUDIO=null\ncmp apps/studio-native/StudioSession.cpp \"$D/base/apps/studio-native/StudioSession.cpp\"\ncmp apps/studio-native/StudioTools.h \"$D/base/apps/studio-native/StudioTools.h\"\ndiff -qr apps/studio-web/src \"$G/g6f/web/src\"\npython3 - <<'PY'\nfrom pathlib import Path\nimport tempfile,shutil,os,subprocess,hashlib,json\nd=Path(os.environ['D'])\nsrc=Path('demos/splat-scene')\nprint('Widget probe SHA-256',hashlib.sha256((d/'check.js').read_bytes()).hexdigest())\ndef digest(p):\n return hashlib.sha256(p.read_bytes()).hexdigest()\nwith tempfile.TemporaryDirectory(dir=d) as td:\n root=Path(td)/'garden'\n shutil.copytree(src,root)\n for step in ['save','reopen']:\n  (d/'status.txt').write_text('')\n  with (d/'webview.log').open('w') as log:\n   result=subprocess.run([d/'ScanCheck.app/Contents/MacOS/ScanArm','--background','--project',root],stdout=log,stderr=log,timeout=120)\n  status=(d/'status.txt').read_text()\n  assert result.returncode==0 and status.startswith(\"PASS \") and step in status\n  print(\"WKWebView\",step,status)\n  entities=json.loads((root/'maps/garden.json').read_text())['entities']\n  assert len(entities)==2 and entities[1]['type']=='soldier'\n  scan=entities[0]['components']['SplatScene']\n  assert scan['path']=='scans/garden.aspl' and scan['offset']==[1.125,.25,3] and scan['rotation']==[90,-15,8]\n  assert scan['scale']==2 and scan['lodBias']==.5 and scan['visible'] is False\n  assert digest(src/scan['path'])==digest(root/scan['path'])\n  print(\"Garden map, soldier and scan bytes verified\")\n  print(\"WKWebView PNG SHA-256\",digest(d/'frame.png'))\nPY\npython3 tools/studio/test_design_system.py\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g6g-webview.log.txt",
+  "sha256": "542a4c70c45c99b9d5a36dd6d556635e96fabb02ad9107bb0d83901459221507"
+}

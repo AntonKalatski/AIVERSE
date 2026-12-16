@@ -1,0 +1,11 @@
+{
+  "sha": "86c788c33aeb5bc65640a18bae544ad196377b89",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eu\npython3.12 tools/site/build.py check\npython3.12 tools/layers/check_layers.py\npython3.12 tools/genre/check_registry.py\n\"$STAGE/window-base\"\n\"$STAGE/window\"\nfor i in 0 1 2 3; do\n cmp \"$STAGE/origwalk$i.png\" \"$STAGE/walk$i.png\"\n shasum -a 256 \"$STAGE/walk$i.png\" |cut -c1-64\ndone\necho \"Matching drawable captures from cf157d692c, fixed-seed checks repeated with site files.\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/renderer3d-window-site.log.txt",
+  "sha256": "b889c4bd3d916f30bebb77d505775e374d62e2a557c58c59e8be8db3a3db789c"
+}

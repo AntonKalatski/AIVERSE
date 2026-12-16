@@ -58,6 +58,14 @@ class NativeModuleTests(unittest.TestCase):
             rules={rel:new for rel,_,new in changes}["rules.json"]
             self.assertTrue(rules.startswith("// demo\n{\n  \"nativeModules\": [{\"id\": \"pulse\""))
 
+    def test_numeric_config_uses_q16_in_both_modes(self):
+        params = [native_module.parse_param(p) for p in ("offset:int=-2", "rate:fixed=-0.125:-0.5")]
+        body = native_module.read_params_body("example", params)
+        self.assertIn("q16(v.fx()) % kQ16One", body)
+        self.assertIn('const Real x = v.isNull() ? Json::numberText("-0.125").fx() : v.fx();', body)
+        self.assertIn('out.values["cfg.rate"] = q16(x);', body)
+        self.assertNotIn(".raw", body)
+
     def test_golden_twin_matches_generator(self):
         # LivePatch Stage 39: the generator writes the Lua twin next to the C++; the goldens are the files that
         # tests/livepatch/lua_twin.cpp runs against the C++ v1 and v2 modules.

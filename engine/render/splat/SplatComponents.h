@@ -7,6 +7,7 @@
 #include "engine/core/Archive.h"
 #include "engine/render/Math3D.h"
 #include "engine/sim/PersistentEcs.h"
+#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -46,6 +47,13 @@ inline mat4 splatSceneLocal(const SplatScene& s) {
     return mat4::translate({float(s.offsetMm[0]) / 1000.0f, float(s.offsetMm[1]) / 1000.0f, float(s.offsetMm[2]) / 1000.0f}) *
            mat4::rotateY(float(s.rotationMilliDeg[0]) * kDeg) * mat4::rotateX(float(s.rotationMilliDeg[1]) * kDeg) *
            mat4::rotateZ(float(s.rotationMilliDeg[2]) * kDeg) * mat4::scale({sc, sc, sc});
+}
+
+// Shared by the client and static asset export. Entities face +X, scan forward is -Z.
+// GPU-TWIN: exempt — one transform per placement using the standard render matrices.
+inline mat4 splatSceneWorld(const SplatScene& s, float3 position, float3 facing) {
+    return mat4::translate(position) * mat4::rotateY(std::atan2(-facing.z, facing.x) - 1.5707963f) *
+           splatSceneLocal(s);
 }
 
 } // namespace aiverse::render::splat

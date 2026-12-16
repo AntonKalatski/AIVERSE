@@ -1,0 +1,14 @@
+Extended pack: 195 programs, 192 modules, 1850639 bytes
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 2.124s
+
+OK
+WebGPU twin result checks passed
+Feature gate: 19 manifest(s), 0 error(s)
+Feature compliance: 19 manifest(s), 0 error(s)
+compute_twin_catalog: OK, 216 algorithms (62 bit-exact, 59 tolerance/conservative, 95 exempt), 39 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+294 entries, 0 errors

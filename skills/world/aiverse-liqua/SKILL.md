@@ -73,3 +73,77 @@ if (aiverse::fluid::liquaParseSection(map["liqua"], vols, err))
   GPU twins compute_gpu_vulkan / compute_gpu_gles / compute_gpu_metal; frames liqua_render_vulkan / liqua_render_gles /
   liqua_render_metal.
 - Visible changes need real captured frames; never claim an unrun backend.
+
+## Probe a sealed flow on a lattice (5.0)
+
+For low-speed pressure flow through stationary obstacles, call `liqua_preview` with
+`{"lattice":{"size":[9,5,3],"source":[2,2,1],"probe":[3,2,1],"solid":[[4,2,1]],"steps":1}}`.
+Use three zero-based integer coordinates per point. Keep the probe and source in
+fluid. Vary `steps` between 0 and 256, verify mass stays constant within numeric
+precision and compare probe density and velocity. Omit id, volume and seconds.
+This experiment never edits scene volumes. Use `installLattice` once during native
+setup and add `LiquaLattice` to an entity to persist the grid. See `docs/liqua.md`
+for bounds, rates and the GPU path. Continue to use particle volumes for free surfaces.
+
+## Compare pressure projection with PBF (5.0)
+
+For one closed water box aligned to h, use `liqua_preview` with
+`{"id":"jet","seconds":0.1,"solver":"flip"}`, then repeat with `"solver":"pbf"`.
+Use `volume` instead of `id` for unsaved data. Check particle count, speed and extent.
+A run of the same solver on identical input should reproduce its deterministic hash.
+The selection applies only to the preview. Keep terrain, lava, open water and rigid
+bodies on the existing particle path. See `docs/liqua.md` for the native opt-in hook,
+the grid budget and a complete example. For affine motion, compare the same example with `"solver":"apic"`.
+
+### Save a solver on the map
+
+In `liqua_set`, put `"solver":"flip"` inside `volume` for a supported closed water
+box. The same field in a map volume survives load and save. Omit it for PBF.
+Use `liqua_get` and `liqua_list` to inspect the choice. A top-level `solver` in
+`liqua_preview` still overrides the method for a single run. Native Studio uses
+the Liquids operation panel. Unsupported authoring input leaves the map intact.
+
+### Trace smoke inside a sealed lattice
+
+Add `"smoke":1` to the inner lattice argument. Compare the probe `smoke` and
+the total `smokeMass` at step 0 and later steps. A closed obstacle partition must
+keep smoke on the seeded side. Native simulations seed with `latticeSeedSmoke`
+and automatically persist the marker. This opt-in tracer has no combustion,
+chemistry or rendering. Keep gas gameplay under AETHER.
+
+### Preserve affine velocity
+
+Use `"solver":"apic"` inside a closed water volume for local rotation and shear.
+It shares the FLIP limits and pressure projection. Verify the solver with
+`liqua_get` after saving and reopening. The top-level preview override may be
+`pbf`, `flip` or `apic`. Never describe a preview override as an edit. Saved APIC
+particles keep their velocity gradients. See `docs/liqua.md` for the native API.
+
+## Transfer to dynamic shallow water
+
+For a native simulation that already routes a NEREID WaterFloodResource,
+use `installLiquaFlood` and a `LiquaFloodLink` per active port. See the
+setup, volume units and limitations in `docs/liqua.md`. A static
+`LiquaNereidLink` counts removal only. Avoid simultaneous links over
+the same water. To seed a dry map grid, select an enabled
+`nereidWater.surfaces` body with an explicit positive ID and use the F26
+`liqua_set` example in `docs/liqua.md`. One tank may own the grid. Check
+`liqua_get` after saving and reopening. In `liqua_preview`, inspect
+`flood.taken`, `released`, `movedCm`, `waterCm`, `externalCm` and
+`carryMm3`. Preserve the existing volume's other fields when editing.
+
+## Build an opt-in liquid mesh
+
+For native mesh previews use `liquaMeshParticles` for one material,
+`buildLiquaMesh` or `GpuLiquaMesh::encode`, then `LiquaMesh::append` with
+a fresh render::MeshBuilder. Bound particle count and sample dimensions
+with `liquaMeshNodes`. Keep a padding ring. See `docs/liqua.md` for units,
+buffers, error limits and integration gaps. To inspect the first eligible
+closed water tank as a resident refractive mesh, set `AIVERSE_LIQUA_MESH=1`
+in the native client. Check the LIQUA resident mesh log and a real frame.
+Oversized grids, WebGPU drawing and unsupported devices keep splats.
+To select a specific tank, use the Liquids panel or `liqua_set` with
+`"render":{"surface":"mesh"}` on one closed water volume. Send the full
+volume returned by `liqua_get`, keeping its other fields. Use `"splats"`
+to return to the default. Inspect the requested setting with `liqua_list`.
+The headless preview reports the request, not the device fallback.

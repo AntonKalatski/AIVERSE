@@ -73,8 +73,7 @@ public:
         input_.update(0.0f);
     }
     // Top-down possession is a higher-priority, optional context.
-    // A project-specific action asset can omit it; in that case legacy buttons
-    // remain usable but semantic customization requires a matching Action.
+    // Omitted actions stay unbound in complete project assets.
     void setDirectControlEnabled(bool enabled) {
         for(const char* context:{"Units.DirectControl","Units.DirectControlAbilities"}) {
             if(!input_.context(context))continue;
@@ -92,17 +91,18 @@ public:
     // Command Action mappings. Return -1 when an unassigned button is pressed.
     int logicalMouseButton(int physical) const {
         const auto* ctx=input_.context("Units.Pointer");
-        if(!ctx || !input_.isContextActive("Units.Pointer"))return physical;
-        bool select=false,command=false;
+        if(!ctx || !input_.isContextActive("Units.Pointer"))return -1;
+        bool select=false,command=false,drag=false;
         for(const auto& mapping:ctx->mappings) {
             if(mapping.control.device!=ei::Device::MouseButton ||
                mapping.control.code!=physical || mapping.control.deviceIndex!=0)continue;
             if(mapping.action=="Select")select=true;
             if(mapping.action=="Command")command=true;
+            if(mapping.action=="CameraDragHold")drag=true;
         }
         if(select)return 0; // explicit tie-break; conflicts() reports duplicates
         if(command)return 1;
-        if(physical==2)return 2; // independent camera pan
+        if(drag)return 2;
         return -1;
     }
     void reset() {adapter_.focusLost();}

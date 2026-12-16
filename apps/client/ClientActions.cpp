@@ -177,9 +177,8 @@ std::string GameClient::toolHint() const {
 bool GameClient::toolMouseDown(const Event& e) {
     if (possessedUnit().valid()) {
         if (rules_.possession.firstPerson && !platform::pointerLocked()) platform::setPointerLock(true);
-        if (e.button == 0) fireHeld_ = true;
-        if (e.button == 1) walkHeld_ = true;
-        return e.button != 2;   // middle button still pans
+        const auto* drag=inputShortcuts_.system().state("CameraDragHold");
+        return !drag || !drag->active;
     }
     if (e.button != 0) return false;
     if (mode_ == Mode::Skill) {
@@ -228,11 +227,7 @@ bool GameClient::toolMouseDown(const Event& e) {
 }
 
 bool GameClient::toolMouseUp(const Event& e) {
-    if (possessedUnit().valid() || fireHeld_ || walkHeld_) {
-        if (e.button == 0) fireHeld_ = false;
-        if (e.button == 1) walkHeld_ = false;
-        if (possessedUnit().valid() && e.button != 2) return true;
-    }
+    if (possessedUnit().valid() && !panning_) return true;
     if (e.button != 0 || !rectDrag_) return false;
     rectDrag_ = false;
     int ax, ay, bx, by;
@@ -257,11 +252,12 @@ bool GameClient::toolMouseUp(const Event& e) {
 // state is re-sent every few ticks while the player holds it.
 void GameClient::steerPossessed() {
     Entity p = possessedUnit();
-    if (!p.valid()) { fireHeld_ = walkHeld_ = false; return; }
+    if (!p.valid()) return;
     World& w = sim_->world();
     const Vec3 pos = w.get<Transform>(p).pos;
     const float px = float(pos.x.toDouble()), pz = float(pos.z.toDouble());
-    const bool crouching = rules_.possession.firstPerson && (keys_[int(Key::LeftCtrl)] || keys_[int(Key::RightCtrl)]);
+    const auto* crouch = inputShortcuts_.system().state("PossessedCrouch");
+    const bool crouching = rules_.possession.firstPerson && crouch && crouch->active;
     if (rules_.possession.firstPerson) {
         if (!campaignCamera_) {
             campaignCamera_ = cam_;
@@ -287,18 +283,11 @@ void GameClient::steerPossessed() {
         if(const auto* move=inputShortcuts_.system().state("PossessedMove")){
             dx+=fwdX*move->value.y+rightX*move->value.x;
             dz+=fwdZ*move->value.y+rightZ*move->value.x;
-        }else{
-            // Old custom input assets may not define a possession context.
-            auto key=[&](Key k){return keys_[int(k)];};
-            if(key(Key::W)||key(Key::Up)){dx+=fwdX;dz+=fwdZ;}
-            if(key(Key::S)||key(Key::Down)){dx-=fwdX;dz-=fwdZ;}
-            if(key(Key::D)||key(Key::Right)){dx+=rightX;dz+=rightZ;}
-            if(key(Key::A)||key(Key::Left)){dx-=rightX;dz-=rightZ;}
         }
     }
     float3 g;
     const auto* walking=inputShortcuts_.system().state("PossessedWalk");
-    const bool wantsWalk=walking?walking->active:walkHeld_;
+    const bool wantsWalk=walking && walking->active;
     if (!rules_.possession.firstPerson && wantsWalk && dx == 0 && dz == 0 && groundAt(mouseX_, mouseY_, g)) {
         dx = g.x - px; dz = g.z - pz;
         if (std::hypot(dx, dz) < 0.3f) dx = dz = 0;
@@ -310,7 +299,7 @@ void GameClient::steerPossessed() {
     }
     Entity target = kNullEntity;
     const auto* firing=inputShortcuts_.system().state("PossessedFire");
-    const bool fire=firing?firing->active:fireHeld_;
+    const bool fire=firing && firing->active;
     if (!rules_.possession.firstPerson && fire && hover_.valid() && w.alive(hover_) && w.has<Owner>(hover_)) {
         const uint8_t o = w.get<Owner>(hover_).player;
         if (o != human_ && o != 0) target = hover_;

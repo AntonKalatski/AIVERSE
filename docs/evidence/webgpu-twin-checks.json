@@ -1,0 +1,11 @@
+{
+  "sha": "49302dd7aa630801590e96dc5fc6e518eb6dedd1",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nnode tests/web/webgpu_chrome_flags_test.mjs\nnode tests/web/webgpu_twin_results_test.mjs\nnode --check tools/webgpu/record_misses.mjs\npython3 tools/site/build.py check\npython3 tools/agents/check_feature.py docs/features/gpu-twins-webgpu.json\nscript=\"$PWD/tools/webgpu/record_misses.mjs\"\ncd \"$G\"\nnode \"$script\" --dir build6 --corpus output/playwright/noise --channel chrome --check-twins 1 --query \"&only=noise\" --require-adapter metal --seconds 60\nif node \"$script\" --dir build6 --corpus output/playwright/noise --channel chrome --check-twins 2 --query \"&only=noise\" --require-adapter metal --seconds 60 >\"$RESULTS/wrong.log\" 2>&1; then exit 1; fi\ngrep \"expected 2 families, received 1\" \"$RESULTS/wrong.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-twin-checks.log.txt",
+  "sha256": "bf106843686999bfa9c1ac790836e716aa6b4ea04e6e3db1d3baecba3b736399"
+}

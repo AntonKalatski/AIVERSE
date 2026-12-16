@@ -1,0 +1,17 @@
+1/4 Test #986: liqua_ecs ........................   Passed    3.64 sec
+2/4 Test #987: liqua_nereid .....................   Passed    1.33 sec
+3/4 Test #985: liqua_flip .......................   Passed    2.15 sec
+4/4 Test #983: liqua_cpu ........................   Passed   60.63 sec
+100% tests passed, 0 tests failed out of 4
+LIQUA flood fixed 385 exact masks
+LIQUA flood float 385 exact masks
+Flood SPIR-V and GLES 3.1 syntax fixed passed
+Flood SPIR-V and GLES 3.1 syntax float passed
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 209 algorithms (62 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)

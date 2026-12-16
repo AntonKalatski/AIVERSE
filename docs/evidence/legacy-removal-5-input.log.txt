@@ -1,0 +1,9 @@
+project migrate: 0 failures
+PASS fps_survival copy, 108 files, 3 reviewed changes, byte-stable second run
+runtime flags: 381 listed, 0 problems
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS linked WebView plugin activation and negotiated APIs
+PASS migration preview, conflict without writes, confirmed update and idempotence
+294 entries, 0 errors

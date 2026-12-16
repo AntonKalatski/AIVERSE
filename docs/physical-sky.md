@@ -219,9 +219,18 @@ Tests: `./run-tests.sh --filter '^(physical_sky|physis_sky|physis_presentation)$
 
 ### Mobile GPUs: no god rays, Low budget at most
 
-On a mobile backend (`Renderer3D::mobileGlslBackend`: GLES3, Vulkan on a mobile GPU family,
-WebGPU's WebGL2 tier) `PhysicalSky::draw` turns god rays off and caps the integration budget
-at Low (`physicalSkyMobileLimit`). The shafts march the sun shadow and the cloud light at every
+With HDR active at Medium or High, the sky uses at most the Low sampling budget on
+GLES3, Android Vulkan, Vulkan on a recognized mobile GPU, iOS and iPadOS Metal,
+and WebGPU with up to 16 fragment texture slots. This means 8 atmosphere,
+24 cloud and 3 cloud-light steps. The shaft loop and its transmission texture
+are skipped. The limit applies to both the cloud layer and the final pass.
+Desktop Metal, desktop Vulkan on a desktop GPU, GL33 and the explicit WebGPU
+desktop tier keep the requested quality and shaft setting. The native mobile
+target takes precedence over device names, including M-series iPads. This
+selection only affects PhysicalSky. The separate screen-space sunShafts effect
+keeps its own settings.
+
+The shafts march the sun shadow and the cloud light at every
 step of every pixel. On an Adreno 610 (Galaxy A05s, 1200×540) the Medium pass took 1.8 s and the
 Low one 0.9 s. A frame that long trips the GPU fault timer (`IOCTL_KGSL_GPU_COMMAND failed:
 errno 35`); the driver drops the context, later draws and swaps do nothing and the screen stays
@@ -248,3 +257,9 @@ At 1024×768 and above, a perspective view of the cloud deck from below evaluate
 Open **Post FX → Night sky** and select **Game** or **This map**. Physical sky enables the atmospheric pass. Stars and Moon can be switched independently. Adjust latitude and north in degrees, star density, brightness and rotation, twinkle, the Milky Way, airglow, and the Moon's phase, size, brightness and tilt. Phase runs from new at 0 through full at 0.5 and back to new at 1. The existing scene sun drives the celestial frame. Reset removes the individual override and displays the value inherited from the game or renderer defaults.
 
 Read settings and ranges with `postfx_physical_sky_get {"scope":"map"}`. For example, `postfx_physical_sky_set {"scope":"map","settings":{"enabled":true,"moonPhase":0.5}}` changes two fields. `postfx_physical_sky_set {"scope":"map","inherit":["moonPhase"]}` restores the game phase. Map edits use normal map save and undo; game edits save the project manifest. Invalid fields and out-of-range values are rejected together.
+
+### Try the mobile limit in WebGL 2
+
+Build the [standalone view](../demos/physical-sky-mobile/web/) with Emscripten using `sh demos/physical-sky-mobile/web/build.sh "$OUT"` in the repository root. Choose an empty output directory on the build volume. The standalone build enables WebAssembly SIMD128 by default. Use `AIVERSE_WEB_SIMD=OFF` for the fallback build in a second directory. Run the pixel check below on both builds with the same browser and adapter and compare the four scene hashes. Serve that directory over local HTTP with the WebAssembly MIME type. The demo needs WebGL 2 and renderable RGBA16F. It renders a fixed instant through the GLES3 backend, even on a desktop browser. Change the sun and clouds, then compare High with shafts requested against Low with shafts off. The rendered sky should stay identical for a fixed view.
+
+With Chrome installed and Playwright available to Node, run `AIVERSE_SKY_WEB_DIR="$OUT" python3 tests/site_web_demos.py MobileSky`. The test serves the build on loopback and compares RGBA8 readbacks across four scenes, reset and cold and repeat visits. Its touch layout uses the host GPU.

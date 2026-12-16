@@ -5,6 +5,7 @@
 #include <sstream>
 #include <cstdlib>
 #include <string>
+#include <utility>
 
 #include "engine/platform/GraphicsSettings.h"
 #include "engine/platform/WindowSettings.h"
@@ -172,6 +173,8 @@ int aiverseMain(int argc, char** argv) {
             return g_client->markupCameraNavigate(panX,panY,zoom,focusX,focusY);
         }
         ,[] { return g_client->livePatchLogicContext(); }
+        ,[] { return g_client->simulation(); }
+        ,[]() -> const i18n::Localization& { return g_client->markupLanguage(); }
     });
 #if defined(AIVERSE_BRIDGE_ORIGIN) && defined(__EMSCRIPTEN__) && AIVERSE_NATIVE_HOT_RELOAD
     // livepatch-web-code: a browser has no build folder; the module of a code:<id> proposal comes from the bridge by
@@ -184,12 +187,33 @@ int aiverseMain(int argc, char** argv) {
     markup.setPatchAccepted([] { if (g_client) g_client->markupPatchAccepted(); });
     cb.frame = [](gfx::Device& d,double dt) {
         markupDevice=&d;
+        // Metal can acquire the drawable as late as the first screen pass.
+        // Restore the UI policy after submission, including cancellation.
+        static bool preparingReadback=false;
+        struct RestoreReadback {
+            gfx::Device& device;
+            bool prepared;
+            ~RestoreReadback() {
+                if(prepared)device.setScreenReadable(g_client&&g_client->markupUiReadsScreen());
+            }
+        } readback{d,std::exchange(preparingReadback,false)};
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(g_client)g_client->setLivePatchBuild(AIVERSE_BRIDGE_BUILD);
 #endif
         if (markup.frame(d,dt)) {
             if (g_client) g_client->markupNetKeepAlive();   // network match: pings and pause messages go on
         } else {
+            if((markup.wantsCapture()||markup.refreshRequested())&&!readback.prepared&&
+               d.info().backend==gfx::Backend::Metal&&!g_client->markupUiReadsScreen()) {
+                // Wait for a copyable drawable before submitting the single
+                // paused frame. Leave its scene, UI and image on one serial.
+                d.setScreenReadable(true);
+                preparingReadback=true;
+                gfx::PassDesc pass;
+                d.beginPass(pass);d.endPass();
+                g_client->markupNetKeepAlive();
+                return;
+            }
             if(markup.refreshRequested()) {
                 const bool verified=g_client->renderPausedPresentation(d);
                 markup.afterRefreshFrame(d,verified);

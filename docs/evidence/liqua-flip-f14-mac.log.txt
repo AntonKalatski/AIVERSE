@@ -1,0 +1,45 @@
+1/5 Test #986: liqua_ecs ........................   Passed    3.26 sec
+2/5 Test #987: liqua_nereid .....................   Passed    2.27 sec
+3/5 Test #984: liqua_lattice ....................   Passed    0.48 sec
+4/5 Test #985: liqua_flip .......................   Passed    0.13 sec
+5/5 Test #988: liqua_data .......................   Passed   23.70 sec
+100% tests passed, 0 tests failed out of 5
+D3Q19 Fixed: 97 steps, mass 168.100006103516 -> 168.100006103516, partition sealed
+D3Q19 FloatReal: 97 steps, mass 168.100000000000 -> 168.100000000000, partition sealed
+liqua lattice ECS: fallback, access audit, save/load, rollback, truncation PASS
+        0.37 real         0.24 user         0.00 sys
+             3293184  maximum resident set size
+FLIP Fixed: divergence squared 3.84755 -> 0.1366717, 60 steps, 288 particles, front 6.750
+FLIP FloatReal: divergence squared 3.849444 -> 0.1365658, 60 steps, 288 particles, front 6.750
+liqua flip ECS: persistent volume, continuation and refused batch rollback PASS
+        0.11 real         0.08 user         0.00 sys
+             3964928  maximum resident set size
+FLIP 12 steps, 288 particles, bit-exact, max error 0
+FLIP 4 steps, 288 particles, float, max error 3.79945e-07
+D3Q19 24 steps, 105 cells, bit-exact, max error 0
+D3Q19 6 steps, 105 cells, float, max error 2.48455e-07
+Vulkan SPIR-V and GLES 3.1 syntax fixed passed
+Vulkan SPIR-V and GLES 3.1 syntax float passed
+FLIP SPIR-V and GLES 3.1 syntax fixed0 passed
+FLIP SPIR-V and GLES 3.1 syntax fixed1 passed
+FLIP SPIR-V and GLES 3.1 syntax fixed2 passed
+FLIP SPIR-V and GLES 3.1 syntax float0 passed
+FLIP SPIR-V and GLES 3.1 syntax float1 passed
+FLIP SPIR-V and GLES 3.1 syntax float2 passed
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "not_run", "id": "liqua-flip-apic", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["liqua_preview"]}
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "liqua-lattice-boltzmann", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["liqua_preview"]}
+liqua mcp: open volume, 512 particles removed at the limit
+liqua mcp: repeatable FLIP, PBF comparison, bounds and invalid solver passed
+liqua mcp: bounded lattice flow, deterministic hash, probe, invalid inputs and no map mutation passed
+liqua mcp: zone pond, 1032 spawned from its level, 1032 after 0.5 s
+liqua mcp: preset table, set/list/get, validation, preview hash 16559730967960310273 (333 particles, emitted 45), undo/redo, save/reload, delete passed
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 206 algorithms (59 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)

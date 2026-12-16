@@ -1,0 +1,40 @@
+  binaural lag 40 frames (expect ~32)
+  doppler: still 1000 Hz, approaching 1211 Hz, receding 851 Hz
+sound_gen_core: PASS
+audio note render long/chunked                 frames   288000 notes     1  max err 1.79e-07  PSNR 148.1 dB
+audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000266  PSNR 111.1 dB
+audio note render: worst max err 0.000266, worst PSNR 111.1 dB (bound 2e-3, 70 dB)
+baseline and current CPU
+renderScore 144000 frames, 64 notes, median of 11: 86.1415 ms, sample sum -3.173
+renderScore 144000 frames, 64 notes, median of 11: 92.7135 ms, sample sum -3.17273
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+Feature gate: 1 manifest(s), 0 error(s)
+293 entries, 0 errors
+misses this run: 0, new pairs written: 0
+TWINS device: WebGPU apple metal-3
+TWIN noise PASS 693 ms
+TWIN grid-fields PASS 1152 ms
+TWIN bc PASS 674 ms
+TWIN gen PASS 275 ms
+TWIN bake-sdf PASS 1519 ms
+TWIN vision PASS 84 ms
+TWIN caves PASS 5463 ms
+TWIN modeling-sdf PASS 4670 ms
+TWIN modeling-bake PASS 687 ms
+TWIN terrain-brush PASS 328 ms
+TWIN modeling-image PASS 104 ms
+TWIN fx-evolution PASS 473 ms
+TWIN video-color PASS 1102 ms
+TWIN speech PASS 351 ms
+TWIN audio-notes PASS 2121 ms
+TWIN audio-notes   audio note render long/chunked                 frames   288000 notes     1  max err 2.09e-07  PSNR 146.9 dB
+TWIN audio-notes   audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000357  PSNR 108.7 dB
+TWIN audio-notes   audio note render: worst max err 0.000357, worst PSNR 108.7 dB (bound 2e-3, 70 dB)
+TWIN neural PASS 368 ms
+TWIN destruction PASS 950 ms
+TWIN voice-denoise PASS 120 ms
+TWIN liqua PASS 3439 ms
+TWIN gi PASS 54 ms
+TWIN orca PASS 48 ms
+TWINS 21/21 passed, 0 skipped

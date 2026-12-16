@@ -1,0 +1,19 @@
+registered=726, required_families=36
+PASS liqua: liqua_presets, liqua_list, liqua_get, liqua_set, liqua_delete, liqua_preview
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+100% tests passed, 0 tests failed out of 2
+1/2 Test #1004: liqua_game_view ..................   Passed   41.20 sec
+2/2 Test #1001: liqua_data .......................   Passed   82.96 sec
+100% tests passed, 0 tests failed out of 2
+1/2 Test #1014: studio_liqua_session .............   Passed    4.04 sec
+2/2 Test  #705: liqua_mcp ........................   Passed   44.60 sec
+liqua mcp: mesh selection, validation, undo, redo, save, reopen and solver hash passed
+LIQUA surface Studio PASS: validation, inspect, undo, redo, reopen and unchanged solver hash
+LIQUA native StudioSession PASS: panel schema, lattice and smoke probe, FLIP and APIC selection, undo, redo, save, reopen, preview
+LIQUA resident mesh: 121 particles, 26x29x26 samples, 588120 index slots
+1280x760: changed 0 px (0.000%), mean error 0.00
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK

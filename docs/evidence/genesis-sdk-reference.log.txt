@@ -1,0 +1,13 @@
+0 error(s), 0 warning(s)
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.006s
+
+OK
+Validated 339 skills, 26 intents and isolated library mappings
+Skill routing, ownership and dependency validation passed
+Skill audit multiline registration regression passed
+Skill intent glossary passed
+Skill plan threshold passed
+Skill short list passed
+Skill intent corpus v2 passed

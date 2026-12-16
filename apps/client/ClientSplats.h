@@ -1,6 +1,6 @@
 // Splat scans in the game client (docs/splats.md, stage G5): every entity with a SplatScene component is drawn
 // through one SplatRenderer. Scans are read and decoded off the frame thread (in the frame on the web), uploaded
-// once per entity, and drawn each frame between Renderer3D::beginScene and render.
+// once per entity (an extra first-page upload for large stored scans), and drawn each frame between Renderer3D::beginScene and render.
 //
 // ECS only: the per-entity GPU state lives in components of a presentation World owned here (never in the
 // simulation World, whose pools rollback snapshots copy, and never in a map keyed by entity). Three systems with
@@ -49,7 +49,7 @@ public:
 private:
     // Decoded scans by content path: an asset cache shared by every entity that shows the same scan.
     struct Asset {
-        std::shared_future<std::shared_ptr<const render::splat::SplatImportResult>> pending;
+        std::shared_future<std::shared_ptr<const render::splat::SplatImportResult>> pending, preview;
         std::shared_ptr<const render::splat::SplatImportResult> result;
         bool reported = false;
     };

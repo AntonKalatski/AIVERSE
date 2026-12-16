@@ -28,7 +28,24 @@
     "engine/game/Save.cpp",
     "engine/game/ScriptApi.cpp",
     "docs/native-modules.md",
-    "docs/scripting.md"
+    "docs/scripting.md",
+    "engine/game/ScriptEngine.cpp",
+    "engine/game/Script.h",
+    "tests/game/script_data.cpp",
+    "docs/agent-handoffs/ecs-only-migration-e4-plan.md",
+    "docs/ecs-mechanic-composition.md",
+    "docs/agent-handoffs/ecs-only-migration-e4-3a.md",
+    "docs/ecs-agent-handoff.md",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameCoreAccess.cpp",
+    "engine/game/Internal.h",
+    "docs/agent-handoffs/lua-lab-seat-indices.md",
+    "docs/agent-handoffs/ecs-only-migration-e4-3b.md",
+    "engine/view/SceneHistory.h",
+    "engine/view/game/GameView.h",
+    "engine/view/game/GameView.cpp",
+    "tests/game/scene_history.cpp",
+    "docs/agent-handoffs/ecs-only-migration-e7-1.md"
   ],
   "traits": {
     "editable": false,
@@ -39,7 +56,7 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "E0 of the ECS-only migration: SystemAccess declarations, Simulation::addSystem(SystemAccess, fn), dependencyWaves(), opt-in access audit through WorldAccessAudit, ecs_only_engine debt ratchet; first adopter EcsTimedMechanics. E1-E9 follow in later stages of this manifest.",
+      "note": "E0 of the ECS-only migration: SystemAccess declarations, Simulation::addSystem(SystemAccess, fn), dependencyWaves(), opt-in access audit through WorldAccessAudit, ecs_only_engine debt ratchet; first adopter EcsTimedMechanics. E1-E9 follow in later stages of this manifest. E4.3a scope: publish game.data into ScriptData in scripts and isolate restored state from deferred writes. E4.3b moves timers and area membership onto the permanent seat, preserving the entity allocator and script archive order. E7 begins with presentation-only component pools keyed by authoritative handles for facing and suspended body history. Keep view-only history separate from simulation. Reset at restore and generation changes.",
       "evidence": [
         "docs/agent-handoffs/ecs-only-migration-e0.md",
         "engine/sim/SystemAccess.h"
@@ -55,8 +72,9 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "engine/sim/SystemAccess.h; Simulation::addSystem/insertSystem(SystemAccess, fn), systemAccess(i), systemDeclared(i), declaredSystemCount(), dependencyWaves(), setAccessAudit(), accessViolations().",
+      "note": "engine/sim/SystemAccess.h; Simulation::addSystem/insertSystem(SystemAccess, fn), systemAccess(i), systemDeclared(i), declaredSystemCount(), dependencyWaves(), setAccessAudit(), accessViolations(). MARKUP review at 282ad7c08d. Simulation now exposes an optional read-only field observer and an event dispatch wrapper. System declarations, scheduling and access audit APIs are unchanged. ecs_only_engine and the watch with access audit enabled passed.",
       "evidence": [
+        "docs/evidence/markup-causal-mac.log.txt",
         "engine/sim/SystemAccess.h",
         "engine/sim/Simulation.h"
       ]
@@ -88,7 +106,7 @@
     },
     "persistence": {
       "status": "pass",
-      "note": "Declarations and audit are not simulation state: not saved, not hashed; ecs_system_access checks checksum parity with the audit on and off and rollback.",
+      "note": "Declarations and audit are not simulation state: not saved, not hashed; ecs_system_access checks checksum parity with the audit on and off and rollback. E4.3b checks the script stream, timer ordering and area transitions on deep/COW restore.",
       "evidence": [
         "tests/ecs_system_access_test.cpp"
       ]
@@ -99,14 +117,19 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Not measured. Audit off: one extra pointer test in World::recordComponentChange and resource<T>(); audit on is a test/tool mode.",
-      "evidence": []
+      "status": "pass",
+      "note": "E7.1 storage-only timing on Mac arm64 for 8192 entities, 64 ticks and 9 pairs. No renderer throughput claim.",
+      "evidence": [
+        "tests/game/scene_history.cpp",
+        "docs/agents/ecs.md"
+      ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux x86_64 GCC Release only; Studio native surface syntax-checked on Linux, not built; Mac quick gate after landing via the coordinator.",
-      "evidence": []
+      "note": "Mac arm64 focused tests. Header-only probe ran in fixed and float modes, with syntax checks on Windows x64 and iOS simulator. Full platform gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e7-1.md"
+      ]
     },
     "dependencies": {
       "status": "pass",
@@ -130,17 +153,19 @@
       ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "Linux CTest results are in the handoff; evidence report not recorded with tools/agents/evidence.py yet.",
+      "status": "pass",
+      "note": "Focused deterministic Mac scope only. Three lua_lab references and all 2629 control rows, deep and COW rollback, disk and replay passed. Full matrix pending.",
       "evidence": [
-        "docs/agent-handoffs/ecs-only-migration-e0.md"
+        "docs/evidence/ecs-e71-scene-queries-mac.json",
+        "docs/agent-handoffs/ecs-only-migration-e7-1.md",
+        "docs/agent-handoffs/native-lua-api-v2-queries.md"
       ]
     },
     "handoff": {
       "status": "pass",
       "note": "Stage handoff with SHA, tests and next steps.",
       "evidence": [
-        "docs/agent-handoffs/ecs-only-migration-e0.md"
+        "docs/agent-handoffs/ecs-only-migration-e7-1.md"
       ]
     },
     "documentation": {
@@ -169,5 +194,7 @@
       "studio.gameProfile"
     ]
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/ecs-e71-scene-queries-mac.json"
+  ]
 }

@@ -1,5 +1,6 @@
 // directly controlled hero controls on the client (DirectControls.h). Floats are fine here: only the quantized integers of
 // compose() reach the simulation, inside an ordinary Command.
+#include "engine/data/ProjectKeys.h"
 #include "DirectControls.h"
 #include <algorithm>
 #include <cmath>
@@ -76,7 +77,7 @@ void ring(ViewDrawBatch& b, float cx, float cy, float r, float w, uint32_t col) 
 
 DirectControlControlConfig parseDirectControls(const Json& g, const std::vector<std::string>& heroAbilities, const Json& mapCamera) {
     DirectControlControlConfig c;
-    const Json& j = g["topDown"];
+    const Json& j = project_keys::control(g);
     if (!j.isObject()) return c;
     c.enabled = j.getBool("enabled", true);
     const std::string touch = j.getStr("touchControls", "auto");

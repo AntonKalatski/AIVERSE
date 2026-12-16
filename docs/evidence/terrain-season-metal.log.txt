@@ -1,0 +1,22 @@
+PHYSIS integration: PASS
+terrain quality low
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality medium
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality high
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors
+Feature gate: 1 manifest(s), 0 error(s)

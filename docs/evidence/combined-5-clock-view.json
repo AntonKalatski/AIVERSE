@@ -1,0 +1,11 @@
+{
+  "sha": "865a08f9a4accc2106c9f3ef263c0c9439a34697",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\nfor t in view_visual_position_follows_presented_unit openwar_player_colors_flat_lighting_view_camera view_selection_request_is_local_and_bounded fog_memory lighting_quality_governor_strata_triangle_budget; do\n \"$B/aiverse_tests\" \"$t\" >\"$Q/check-$t.log\" 2>&1 || { tail -12 \"$Q/check-$t.log\" |sed -E \"s|.*tests/([a-z_]+.cpp)|tests/\\\\1|\" |cut -c1-143;exit 1; }\n grep -E \"OK|checks,|tests passed\" \"$Q/check-$t.log\" |tail -6\n grep -q \"$t\" \"$Q/check-$t.log\"\ndone\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-clock-view.log.txt",
+  "sha256": "193fd46c705309080ec1fc151cc592e3e15515115796bdc5fa7faf395484221b"
+}

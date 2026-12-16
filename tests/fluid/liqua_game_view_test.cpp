@@ -4,6 +4,7 @@
 // Skips (77) without the installed sample templates (AIVERSE_TEMPLATES_DIR).
 #include "engine/data/JsonCompose.h"
 #include "engine/fluid/LiquaData.h"
+#include "engine/fluid/GpuLiquaSurface.h"
 #include "engine/game/GameCore.h"
 #include "engine/sim/Simulation.h"
 #include "engine/view/game/GameLiquids.h"
@@ -34,7 +35,17 @@ static std::unique_ptr<Simulation> make(const std::string& base, bool liquid) {
     return sim;
 }
 
-int aiverseMain(int, char**) {
+#if defined(__APPLE__)
+#include "liqua_pass_fixture.h"
+#endif
+
+int aiverseMain(int argc, char** argv) {
+#if defined(__APPLE__)
+    if (argc==2 && std::string(argv[1])=="--metal-passes") return game::test::checkLiquidPasses();
+#else
+    (void)argc;
+    (void)argv;
+#endif
     const std::string base = std::string(AIVERSE_TEMPLATES_DIR) + "/mushrooms/";
     if (!std::filesystem::exists(base + "rules.json")) { std::printf("SKIP no mushrooms template\n"); return 77; }
     try {
@@ -46,6 +57,38 @@ int aiverseMain(int, char**) {
         check(game::liquidLookGuess(fluid::liquaPreset<Real>(LiquaPreset::Mud)) == LiquaPreset::Mud, "guess mud");
         check(game::liquidLookGuess(fluid::liquaPreset<Real>(LiquaPreset::Lava)) == LiquaPreset::Lava, "guess lava");
 
+        // The map's first volume has two materials and the second is mud.
+        // Add an eligible tank after them to exercise the exact source range.
+        auto wet = make(base,true);
+        fluid::LiquaVolumeDesc tank;
+        std::string error;
+        check(fluid::liquaParseVolume(Json::parse(R"({"id":"tank","box":{"lo":[4,0,3],"hi":[5,1,4]},
+            "h":0.2,"render":{"surface":"mesh"},"fills":[{"lo":[4,0,3],"hi":[4.5,0.6,3.8]}]})"),tank,error), "mesh tank "+error);
+        const auto spawned = fluid::liquaSpawn(wet->world(),tank,false);
+        check(spawned.volume != kNullEntity, "spawn mesh tank");
+        wet->step();
+        const auto hash = wet->checksum();
+        game::LiquidSceneFrame frame;
+        game::liquidsFromWorld(wet->world(),0.5f,20,frame);
+        check(!frame.surface.empty(), "map surface selected without environment override");
+        game::liquidsFromWorld(wet->world(),0.5f,20,frame,true);
+        const auto& waterSolver = wet->world().get<fluid::LiquaVolume>(spawned.volume).solver;
+        check(!frame.surface.empty() && frame.surface.size()==waterSolver.size() && frame.surfaceStart>0 &&
+              frame.surfaceStart+frame.surface.size()==frame.particles.size(),"mesh range");
+        for (size_t i=0;i<frame.surface.size();++i) {
+            const auto& p = frame.surface[i];
+            const auto& a = frame.particles[frame.surfaceStart+i];
+            check(p.position.x==a.x && p.position.y==a.y && p.position.z==a.z &&
+                  p.velocity.y==float(waterSolver.worldVelocity(i).y.toDouble()),"interpolated mesh input");
+        }
+        fluid::LiquaMesh geometry;
+        render::MeshBuilder builder;
+        check(fluid::buildLiquaMesh(frame.grid,frame.surface,geometry) &&
+              geometry.append(builder,0xffffffffu) && !builder.empty(),"scene mesh");
+        std::printf("LIQUA tank: %zu particles, %zu vertices, %zu triangles\n",
+                    frame.surface.size(),builder.vertexCount(),builder.indices().size()/3);
+        game::liquidsFromWorld(wet->world(),1,20,frame,false);
+        check(frame.surface.empty() && !frame.particles.empty() && wet->checksum()==hash,"mesh opt-out");
         auto dry = make(base, false);
         game::GameScene dryScene;
         game::sceneFromSim(*dry, dryScene, 1, 0);

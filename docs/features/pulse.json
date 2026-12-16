@@ -291,12 +291,13 @@
     },
     "platforms": {
       "status": "pass",
-      "note": "Diagnostic capture checks passed on Mac Metal and GL, physical iPhone and simulator Metal, software GLES and Vulkan, Windows and Linux test subsets, Android emulator, WASM and HTML5 gameplay. Scope and measurements in pulse-5-devices.json. Physical Android and hardware Vulkan are NOT RUN, tracked separately as pulse-device-validation. No device performance certification.",
+      "note": "Diagnostic capture checks passed on Mac Metal and GL, physical iPhone and simulator Metal, software GLES and Vulkan, Windows and Linux test subsets, Android emulator, WASM and HTML5 gameplay. Scope and measurements in pulse-5-devices.json. Physical Galaxy A05s Vulkan offscreen checks passed three times with 96/96 matching frame tags. In-game timing parity remains open under pulse-device-validation. No device performance certification.",
       "evidence": [
         "docs/agent-handoffs/pulse-5.md",
         "docs/evidence/pulse-5-main-export.json",
         "docs/agent-handoffs/pulse-mobile-checks.md",
-        "docs/evidence/pulse-5-devices.json"
+        "docs/evidence/pulse-5-devices.json",
+        "docs/evidence/combined-5-pulse-a05s.json"
       ]
     },
     "dependencies": {
@@ -328,7 +329,7 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Mac focused checks of the current balance and PULSE changes. Historical release checks remain in their original handoffs. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
+      "note": "Mac focused checks of the current balance and PULSE changes. Historical release checks remain in their original handoffs. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable. Earlier branch checks: Focused Mac retest after the network clock change passed pulse_recovery. Previous evidence follows with its original scope. Forced schedule, 50 Mac repetitions and client passed. On 0eabb63f67, pulse_recovery passed in Linux GCC x64 job 153019134961, GCC arm64 job 153019134856 and Clang x64 job 153019134967. All three jobs separately failed skill_audit. Mac a161f04800 passed pulse_client, pulse_recovery. See the combined handoff for scope and historical reports. On 1da6f21ff6, Mac passed pulse_recovery. Earlier results remain in the evidence history. On 01ece50cb2, Mac passed pulse_recovery. Earlier results remain in the evidence history.",
       "evidence": [
         "docs/agent-handoffs/detail-curve-mac.md",
         "docs/handoff/studio-html5/difficulty-pulse-5.md",
@@ -342,7 +343,16 @@
         "docs/evidence/tuning-compute-merged-mac.log.txt",
         "docs/agent-handoffs/tuning-compute-merged-mac.md",
         "docs/evidence/roadmap-acceptance-mac.json",
-        "docs/evidence/tuning-main-mac.json"
+        "docs/evidence/tuning-main-mac.json",
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-devices.json",
+        "docs/evidence/pulse-first-checkpoint.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-capture-dec16.json",
+        "docs/evidence/combined-5-f21-retest.json",
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/evidence/combined-5-pulse-a05s.json"
       ]
     },
     "handoff": {

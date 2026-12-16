@@ -1,0 +1,39 @@
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 3.499s
+
+OK
+webgpu record_pack python: ok
+webgpu chrome flags: ok
+WebGPU twin result checks passed
+293 entries, 0 errors
+Extended pack: 181 programs, 178 modules, 1760669 bytes
+Extended pack: 181 programs, 178 modules, 1760669 bytes
+Repeat produced identical bytes
+178 modules 178 unique 181 programs 1760669 bytes
+193 modules 178 unique 181 programs 1805729 bytes
+Every program maps to the original shader text
+misses this run: 0, new pairs written: 0
+TWINS device: WebGPU apple metal-3
+TWIN noise PASS 741 ms
+TWIN grid-fields PASS 1208 ms
+TWIN bc PASS 717 ms
+TWIN gen PASS 276 ms
+TWIN bake-sdf PASS 1503 ms
+TWIN vision PASS 84 ms
+TWIN caves PASS 5532 ms
+TWIN modeling-sdf PASS 4930 ms
+TWIN modeling-bake PASS 672 ms
+TWIN terrain-brush PASS 348 ms
+TWIN modeling-image PASS 104 ms
+TWIN fx-evolution PASS 507 ms
+TWIN video-color PASS 1151 ms
+TWIN speech PASS 335 ms
+TWIN audio-notes PASS 2130 ms
+TWIN neural PASS 376 ms
+TWIN destruction PASS 976 ms
+TWIN voice-denoise PASS 117 ms
+TWIN liqua PASS 3474 ms
+TWIN gi PASS 56 ms
+TWIN orca PASS 47 ms
+TWINS 21/21 passed, 0 skipped

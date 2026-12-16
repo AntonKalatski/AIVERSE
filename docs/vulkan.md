@@ -82,11 +82,14 @@ is keyed by the GLSL, the target, the optimizer setting and `kSpirvCacheVersion`
 the compiler output changes). Galaxy A05s, STRATA test: first frame 15.7 s on the first launch, 9.4 s with the cache.
 
 Diagnostics: `AIVERSE_VK_GPU_TIMING=1` logs GPU time per render pass and present every 120 frames (`[vk-gpu]`);
-`AIVERSE_VK_DEPS=narrow`, `AIVERSE_VK_DEPTH_STORE=0` are A/B switches for pass dependencies and depth write-back;
 `AIVERSE_VK_SPV_DIR=<dir>` writes every program's SPIR-V there and loads `<key>.vert.opt.spv` / `.frag.opt.spv`
 replacements (offline `spirv-opt` experiments).
 
 ## Resources and frames
+
+Starting with 5.0, Vulkan uses the existing wide pass dependencies and stores depth and stencil
+attachments for subsequent passes. Remove the old dependency and depth-store experiment overrides
+from launch scripts. GPU timing remains available independently.
 
 - **Descriptor set 0** for every pipeline: bindings 0..7 dynamic uniform buffers (one 4 KB range each,
   offsets into a per-frame ring), bindings 8..39 combined image samplers. Unset texture slots get a black

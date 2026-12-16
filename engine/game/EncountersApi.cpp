@@ -11,7 +11,7 @@ namespace aiverse::game::script {
 namespace {
 
 const EncounterConfig* encOf(Vm& vm) {
-    const EncounterConfig* e = vm.module && vm.sim ? encounterConfig(vm.sim->world()) : nullptr;
+    const EncounterConfig* e = vm.sim ? encounterConfig(vm.sim->world()) : nullptr;
     return e && encounterStore(*vm.sim) ? e : nullptr;
 }
 const char* const kMobMode[] = {"idle", "wander", "hunt", "flee", "return"};

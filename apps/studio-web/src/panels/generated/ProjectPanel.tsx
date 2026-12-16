@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, FilePlus2, FolderOpen, Map as MapIcon, Plus, RefreshCw, Save, Search } from 'lucide-react';
 import { invoke } from '../../bridge';
+import { tr, useLocale } from '../../locale';
 import type { ProjectRuleGroup, StudioProjectState, StudioSnapshot } from '../../types';
 import type { StudioPanelContext } from '../StudioPanelRenderer';
 import { StudioPanel, StudioSection, StudioAlert, StudioEmptyState, StudioButton, StudioField, StudioInput, StudioSelect } from '../../ui';
@@ -17,6 +18,8 @@ type Draft = { id:string; original:string|null; text:string; initial:string };
 
 export default function ProjectPanel({projectRecord,snapshot,busy,connected,openProject,updateSnapshot,setBusy,showPanel}:StudioPanelContext) {
   const path=snapshot?.project.path ?? '';
+  const locale=useLocale();
+  const lifetime=snapshot?.project.migrationLifetime;
   const [project,setProject]=useState<StudioProjectState|null>(null);
   const [section,setSection]=useState<Section>('maps');
   const [query,setQuery]=useState('');
@@ -94,8 +97,14 @@ export default function ProjectPanel({projectRecord,snapshot,busy,connected,open
   const matches=(...parts:string[])=>parts.some(part=>part.toLowerCase().includes(term));
   const maps=project?.maps.filter(m=>matches(m.title,m.file)) ?? [];
   const items=section==='maps'?[]:project?.groups?.[section]?.filter(item=>matches(item.id,item.name)) ?? [];
-  return <StudioPanel className="studio-panel-project" title={snapshot?.project.name || 'Project'} subtitle={path}
-    actions={<StudioButton disabled={!connected || busy} onClick={()=>void openProject()}><FolderOpen size={14}/>Open project</StudioButton>}>
+  return <StudioPanel className="studio-panel-project" title={snapshot?.project.name || 'Project'}
+    subtitle={lifetime ? (locale === 'ru' ? 'Формат проекта 4.x' : 'Project format 4.x') : path}
+    actions={<>
+      {lifetime && <StudioButton disabled={!connected || busy} data-project-migration
+        onClick={() => void invoke('studio.windowBroadcast', {event:'ui.reviewMigration',payload:{lifetime}})
+          .catch(reason => setError(String(reason)))}>{tr(locale, 'Migrate Project…')}</StudioButton>}
+      <StudioButton disabled={!connected || busy} onClick={()=>void openProject()}><FolderOpen size={14}/>Open project</StudioButton>
+    </>}>
     {!path ? <StudioEmptyState title="Open a project" description="Choose a project to browse its maps and rules."/> :
     <div className="project-page">
       {lua.popup}

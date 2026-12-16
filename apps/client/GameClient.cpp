@@ -54,6 +54,7 @@
 #include <vector>
 
 #include "engine/render/TextureCache.h"
+#include "engine/render/StrataTriangleBudget.h"
 #include "engine/render/GlobalGeometryPool.h"
 #include "ClientSplash.h"
 #include "ClientPulse.h"
@@ -1053,7 +1054,17 @@ void GameClient::runViewScripts(float dt) {
         viewScripts_.setCamera(vc);
     }
     viewScripts_.setScreen(screen_ == Screen::Paused ? "paused" : screen_ == Screen::Over ? "over" : "playing");   // view.screen()
+    // Sample after interpolation and local prediction, only while this frame is current.
+    viewScripts_.setVisualPositionReader([this](uint64_t key, render::float3& p) {
+        const Entity e = Entity::fromPacked(key);
+        if (!sim_->world().alive(e)) return false;
+        const auto* object = scene_->visibleObject(e);
+        if (!object) return false;
+        p = planet() ? view_->objectViewPos(*object, 0.f) : object->pos;
+        return true;
+    });
     viewScripts_.update(*sim_, dt);
+    viewScripts_.setVisualPositionReader({});
     if (std::vector<Entity> requested; viewScripts_.takeSelectionRequest(requested)) {
         selection_.clear();
         for (Entity e : requested)
@@ -1378,7 +1389,13 @@ void GameClient::frame(gfx::Device& dev, double dt) {
     }
     try {   // full-screen intro / cutscenes: the client's own videos and the match's VideoFullscreen entities
         if (screen_ == Screen::Menu) cutscene_.startIntro();
-        cutscene_.frame(dev, audio_, dt, sim_ ? &sim_->world() : nullptr, &*video_, [this](const std::string& path, bool skipped) {
+        // A map without opt-in video pools must remain serializable for MARKUP
+        // paused refresh. The cutscene join would otherwise create an empty
+        // unregistered pool just by looking for a full-screen overlay.
+        World* match = sim_ ? &sim_->world() : nullptr;
+        if (match && (!match->countExisting<video::VideoFullscreen>() || !match->countExisting<video::VideoPlayback>()))
+            match = nullptr;
+        cutscene_.frame(dev, audio_, dt, match, &*video_, [this](const std::string& path, bool skipped) {
             Json e = Json::object();
             e.set("path", Json::string(path));
             e.set("skipped", Json::fromBool(skipped));
@@ -1489,7 +1506,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
     if(!keyboardAllowed) {
         inputShortcuts_.reset();
         // No key-up is guaranteed when a modal or text field takes focus.
-        // Keep the legacy fallback mirror in sync with InputFlow cancellation.
+        panning_ = false;
+        // Clear overlay key highlights together with InputFlow cancellation.
         std::fill_n(keys_,int(platform::Key::Count),false);
     } else {
         const auto timed=inputShortcuts_.advance(float(dt));
@@ -1501,7 +1519,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
     voice_.sync(net_.get(), &audio_);   // voice chat follows the online connection (lobby rooms and matches)
     voice_.update(dt);
     if (netAdvanced && sim_) {
-        alpha = float(sim_->alpha());
+        // updateNet advances the session clock even on frames between simulation ticks.
+        alpha = float(net_->session()->renderAlpha());
         processEvents();
         if (sim_->result() != 0 && screen_ != Screen::Over) setScreen(Screen::Over);
     }
@@ -1553,6 +1572,11 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             cam_.distance += (d - cam_.distance) * k;
             screenFramed_ = true;
         }
+    }
+
+    // Results keep drawing the same 3D world after simulation ticks stop.
+    // Sample that frame cost too, without advancing gameplay or sampling paused menus.
+    if (sim_ && (screen_ == Screen::Playing || screen_ == Screen::Over)) {
         if (quality_.update(dt)) { // too slow for these tiers: step down (keeps the pause menu in sync)
             r3d_->setShadowQuality(ShadowQuality(quality_.shadows()));
             r3d_->lights.setQuality(aiverse::render::LightQuality(quality_.lights()));
@@ -1562,16 +1586,19 @@ void GameClient::frame(gfx::Device& dev, double dt) {
                 matQuality_ = boundMatQuality_ = quality_.materials();
             }
             if (quality_.resolutionSteps() > 0) platform::setRenderScaleFactor(quality_.resolutionScale());
-            std::printf("[quality] %s: shadows %d lights %d materials %d resolution %.3f (window %.1f ms, best %.1f ms, previous step %+.0f%%)\n",
+            std::printf("[quality] %s: shadows %d lights %d materials %d resolution %.3f (window %.1f ms, best %.1f ms, previous step %+.0f%%) screen=%s\n",
                         quality_.lastChangeDown() ? "down" : "up", quality_.shadows(), quality_.lights(),
                         quality_.materials(), double(quality_.resolutionScale()), double(quality_.windowMeanMs()), double(quality_.bestFrameMs()),
-                        quality_.hasStepGain() ? double(quality_.lastStepGainPct()) : 0.0);
+                        quality_.hasStepGain() ? double(quality_.lastStepGainPct()) : 0.0,
+                        screen_ == Screen::Over ? "results" : "playing");
             std::fflush(stdout);
             // post effects follow non-VSM quality steps (back up with them), but keep the cheap look (low)
             if (!hostPostQuality_ && prismaBase_ != render::PrismaQuality::Off)
                 prisma_->setQuality(render::PrismaQuality(std::max(1, int(prismaBase_) - quality_.netNonVsmStepsDown())));
         }
+    }
 
+    if (sim_ && screen_ == Screen::Playing) {
         if (!playback_ && (!hostFrozen || singleStep)) {
             steerPossessed();
             directControlFrame(singleStep ? 1.0 / sim_->tickRate() : dt);
@@ -1890,6 +1917,9 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             static bool shadowsSet = false;
             if (!shadowsSet && !geometryShadows) { r3d_->setShadowQuality(render::ShadowQuality::Off); shadowsSet = true; }
         }
+        if (!presentationOnly && (screen_ == Screen::Playing || screen_ == Screen::Over))
+            view_->setAdaptiveStrataTriangleBudget(render::strata::adaptiveTriangleTarget(
+                quality_, int(renderW), int(renderH)));
         r3d_->beginScene(renderCam,renderW,renderH);
 #if defined(AIVERSE_AR_PROBE)
         try { clientArProbeDraw(dev, *r3d_); } catch (...) {}   // AR device check: camera picture behind the scene

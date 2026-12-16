@@ -1,0 +1,11 @@
+{
+  "sha": "c8bea7ab0be1a663d89c98cc36cf097a68b5ba08",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 tools/skills/audit.py --strict; python3 tests/skills/audit_test.py; python3 tools/skills/catalog.py check; python3 tests/skills/catalog_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/genesis-sdk-reference.log.txt",
+  "sha256": "7835216758a00581f161ffafa7a313ec1ba508d8869a51fc7986ae32993d089e"
+}

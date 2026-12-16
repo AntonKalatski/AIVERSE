@@ -1,0 +1,46 @@
+{
+  "id": "2026-12-16-reel-metal-recording",
+  "date": "2026-12-16",
+  "system": "reel",
+  "status": "in-progress",
+  "branch": "claude/project-thread-gn64qd",
+  "commit": "8886780e17",
+  "author": null,
+  "title": "Запись матча в MP4 по игровому времени",
+  "titleEn": "Recording MP4 clips on the game clock",
+  "summary": "При записи по игровому времени Metal дожидается кадра перед следующим шагом. Так полуторасекундный ролик при 30 кадрах в секунду получает все 45 кадров.",
+  "summaryEn": "When recording on the game clock, Metal waits for the captured frame before the next step. A 1.5-second clip at 30 fps now contains all 45 frames.",
+  "body": [
+    "На карте из примера два экрана показывают разные моменты ролика. Один воспроизводит звук, другой работает на половинной скорости без звука. Полноэкранную заставку сменяет меню игры."
+  ],
+  "bodyEn": [
+    "The sample map shows different points in the clip on two screens. One plays sound and the other runs silently at half speed. A full-screen intro gives way to the game menu."
+  ],
+  "verified": "Проверено на Mac с Metal. На контрольной записи H.264/AAC вспышка и щелчок совпали на отметке 1,000 с. В повторе они пришлись на первый кадр.",
+  "verifiedEn": "Checked on Mac with Metal. In a reference H.264/AAC clip the flash and click coincided at 1.000 s. In the replay they aligned on the first frame.",
+  "limits": "Проверка касается записи по игровому времени на Mac. Media Foundation в Windows здесь не проверяли.",
+  "limitsEn": "The recording check covers the Mac game clock. Windows Media Foundation was not tested here.",
+  "media": [
+    {
+      "src": "docs/evidence/reel-5-metal-demo-f150.png",
+      "caption": "Два экрана на одной карте, кадр 150.",
+      "captionEn": "Two screens on the same map at frame 150."
+    },
+    {
+      "src": "docs/evidence/reel-5-metal-demo-f330.png",
+      "caption": "Кадр 330. На обеих поверхностях изображение изменилось.",
+      "captionEn": "Frame 330 shows a new picture on both surfaces."
+    },
+    {
+      "src": "docs/evidence/reel-5-metal-demo-intro60.png",
+      "caption": "Полноэкранная заставка перед меню.",
+      "captionEn": "The full-screen intro before the menu."
+    }
+  ],
+  "links": [
+    {
+      "title": "REEL",
+      "href": "docs/video.md"
+    }
+  ]
+}

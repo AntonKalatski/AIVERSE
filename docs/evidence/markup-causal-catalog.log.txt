@@ -1,0 +1,26 @@
+AIVERSE_NUMERIC_FLOAT=0
+601 ticks, two systems, one field, watch off: 393 us
+601 ticks, two systems, one field, watch on: 2797 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_repro: all checks passed
+simulation_profile passed
+AIVERSE_NUMERIC_FLOAT=1
+601 ticks, two systems, one field, watch off: 165 us
+601 ticks, two systems, one field, watch on: 1430 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_repro: all checks passed
+simulation_profile passed
+compute_twin_catalog: OK, 206 algorithms (57 bit-exact, 58 tolerance/conservative, 91 exempt), 39 support headers
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.459s
+
+OK
+.
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

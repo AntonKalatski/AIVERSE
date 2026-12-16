@@ -35,15 +35,24 @@ constexpr int32_t kBufferFlagEndOfStream = 4;
 
 // AMediaCodec_getInputFormat is API 28 while the template's minSdk is 26: a direct call does not link (the NDK
 // declares it only for API 28+). Looked up at run time instead; absent on older devices -> the picture is packed.
-AMediaFormat* inputFormatIfAvailable(AMediaCodec* codec) {
-    using Fn = AMediaFormat* (*)(AMediaCodec*);
+void* mediaNdk() {
     // The app library's own dependency is not in the global lookup scope on Android: ask libmediandk directly
     // (already loaded, so dlopen only takes a reference).
-    static const Fn fn = [] {
+    static void* const handle = [] {
         void* lib = dlopen("libmediandk.so", RTLD_NOW | RTLD_NOLOAD);
-        if (!lib) lib = dlopen("libmediandk.so", RTLD_NOW);
-        return lib ? reinterpret_cast<Fn>(dlsym(lib, "AMediaCodec_getInputFormat")) : Fn{};
+        return lib ? lib : dlopen("libmediandk.so", RTLD_NOW);
     }();
+    return handle;
+}
+
+template<class Fn> Fn optionalMediaFunction(const char* name) {
+    void* lib = mediaNdk();
+    return lib ? reinterpret_cast<Fn>(dlsym(lib, name)) : nullptr;
+}
+
+AMediaFormat* inputFormatIfAvailable(AMediaCodec* codec) {
+    using Fn = AMediaFormat* (*)(AMediaCodec*);
+    static const Fn fn = optionalMediaFunction<Fn>("AMediaCodec_getInputFormat");
     return fn ? fn(codec) : nullptr;
 }
 
@@ -206,6 +215,25 @@ private:
     int stride_ = 0, slice_ = 0;
 };
 
+// The MP4 writer asks for priming when it opens the tracks. A device-provided
+// value (including zero) wins. API 28 introduced the codec name queries.
+uint32_t aacPrimingFrames(AMediaCodec* codec) {
+    AMediaFormat* format = AMediaCodec_getOutputFormat(codec);
+    const int32_t delay = formatInt(format, "encoder-delay", -1);
+    if (format) AMediaFormat_delete(format);
+    if (delay >= 0) return uint32_t(delay);
+
+    static const auto getName = optionalMediaFunction<media_status_t (*)(AMediaCodec*, char**)>("AMediaCodec_getName");
+    static const auto releaseName = optionalMediaFunction<void (*)(AMediaCodec*, char*)>("AMediaCodec_releaseName");
+    char* name = nullptr;
+    if (!getName || !releaseName || getName(codec, &name) != AMEDIA_OK || !name) return 0;
+    // The Android software AAC-LC encoder prepends two 1024-frame access units
+    // without an encoder-delay key. Do not assume the same for vendor codecs.
+    const bool androidAac = std::strcmp(name, "c2.android.aac.encoder") == 0;
+    releaseName(codec, name);
+    return androidAac ? 2048u : 0u;
+}
+
 class AndroidAudioEncoder final : public AudioEncoder {
 public:
     std::string_view backend() const override { return "mediacodec"; }
@@ -222,8 +250,11 @@ public:
         AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_MAX_INPUT_SIZE, 1024 * 2 * ch * 4);
         const bool ok = io_.start("audio/mp4a-latm", f);
         AMediaFormat_delete(f);
+        priming_ = ok ? aacPrimingFrames(io_.get()) : 0;
         return ok;
     }
+
+    uint32_t primingFrames() const override { return priming_; }
 
     std::vector<uint8_t> codecConfig() const override {
         return asc_.empty() ? makeAudioSpecificConfig(2, int(rate_), int(channels_)) : asc_;
@@ -278,7 +309,7 @@ private:
     }
 
     EncoderIo io_;
-    uint32_t rate_ = 0;
+    uint32_t rate_ = 0, priming_ = 0;
     uint16_t channels_ = 0;
     std::vector<int16_t> pcm_;
     uint64_t framesIn_ = 0;

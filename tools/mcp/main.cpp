@@ -383,7 +383,7 @@ int main(int argc, char** argv) {
         std::error_code ec2;
         if (fs::exists(c, ec2)) { local.gameExe = c.string(); break; }
     }
-    if (!opt.game.empty()) { std::string err; local.openGame(opt.game, &err); }
+    if (!opt.game.empty()) { std::string err; local.openGame(opt.game, &err, Workspace::DescriptorPolicy::DeferUntilMigration); }
     EditorLink link(opt, self, local.project.dir);
 
     std::string line;

@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "id": "webgpu-note-phase",
+  "owner": "audio",
+  "changed_paths": [
+    "docs/compute-gpu.md",
+    "engine/audio/gen/GpuNoteRender.h",
+    "engine/audio/gen/NoteRender.cpp",
+    "engine/audio/gen/NoteRenderMath.h",
+    "tests/audio/sound_gen_core.cpp",
+    "tests/render/compute_gpu_audio_fixture.h",
+    "docs/agent-handoffs/webgpu-note-phase-android.md",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Host-rounded phase increment and unsigned wrap in CPU and GPU voice evaluation. Named amplitude vectors restore nonzero GLES harmonics without changing the instrument stride.",
+      "evidence": [
+        "engine/audio/gen/NoteRenderMath.h",
+        "engine/audio/gen/GpuNoteRender.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-only music. No simulation coupling or state between dispatches. Native Metal uses the same body as the WebGPU translation.",
+      "evidence": [
+        "engine/audio/gen/GpuNoteRender.h",
+        "tests/render/compute_gpu_audio_fixture.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Score, renderFrame and renderScore contracts stay unchanged. Internal note packing uses its spare word for the increment.",
+      "evidence": [
+        "engine/audio/gen/NoteRender.cpp",
+        "engine/audio/gen/GpuNoteRender.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "CPU renderScore baseline/current 86.14/92.71 ms and 93.78/89.15 ms in two runs. Stable precision under original thresholds, no speedup claimed.",
+      "evidence": [
+        "docs/evidence/webgpu-note-phase.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "On 72c2592143 all 25 audio cases passed on each backend. Physical Android Vulkan and GLES measured at most 0.000372 peak error and at least 108.3 dB PSNR. Native Metal measured 0.000266 and 111.1 dB. Chrome WebGPU on Metal measured 0.000357 and 108.7 dB with a refreshed one-kernel pack.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-note-phase-android.md",
+        "docs/evidence/webgpu-note-phase-android.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Standard C++ math and integer operations. No playback dependency added.",
+      "evidence": [
+        "engine/audio/gen/NoteRenderMath.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "sound_gen_core passed without an audio device.",
+      "evidence": [
+        "docs/evidence/webgpu-note-phase.json",
+        "docs/evidence/webgpu-note-phase-android.json"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Stage 72c2592143 passed 100 comparisons across four backends, non-finite rejection, sound_gen_core and numeric and twin audits. The initial Chrome check covered audio-notes alone. Previous reports cover the earlier revision. Native Metal and Chrome WebGPU audio fixtures meet 0.002 and 70 dB. Browser suite 21/21 with locally refreshed WGSL. Mac a161f04800 passed webgpu_twin_results. On 3ea3931a92 the rebuilt browser runner passed all 21 groups on Chrome WebGPU with a local 196-program pack, zero skips and zero misses. The distribution pack remains pending. The integrated source passed Debug sound generation and the general Metal compute suite. Earlier reports retain the four backend measurements.",
+      "evidence": [
+        "docs/evidence/webgpu-note-phase.json",
+        "docs/evidence/webgpu-note-phase-android.json",
+        "docs/evidence/combined-5-audio-webgpu-refresh.json",
+        "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Implementation SHA, pack inputs, measurements and device follow-up recorded.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-note-phase.md",
+        "docs/agent-handoffs/webgpu-note-phase-android.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Phase bound and kernel pack requirement in Audio generation.",
+      "evidence": [
+        "docs/compute-gpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal correction to the waveform calculation. No new controls, assets, data fields or authoring API.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
+  ]
+}

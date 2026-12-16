@@ -7,6 +7,7 @@
 // scene candidates, GPU ownership, repro and performance belong to the live
 // paused frame and are reported unavailable for clip frames.
 #include "MarkupSession.h"
+#include <array>
 #include <cstdint>
 #include <cmath>
 #include <deque>
@@ -15,6 +16,27 @@
 #include <vector>
 
 namespace aiverse::markup {
+
+// One pending readback may refer to a later submission. Keep a short
+// history of presentation metadata only. Unmatched serials have no known tick.
+class ClipSubmissions {
+public:
+    struct Stamp {
+        std::uint64_t serial=0;
+        std::optional<std::uint64_t> tick;
+        double seconds=0;
+    };
+    void remember(std::uint64_t serial,std::optional<std::uint64_t> tick,double seconds) {
+        if(serial)stamps_[serial%stamps_.size()]={serial,tick,seconds};
+    }
+    std::optional<Stamp> find(std::uint64_t serial) const {
+        const auto& stamp=stamps_[serial%stamps_.size()];
+        if(serial&&stamp.serial==serial)return stamp;
+        return {};
+    }
+private:
+    std::array<Stamp,8> stamps_{};
+};
 
 struct ClipFrame {
     std::uint64_t serial=0;

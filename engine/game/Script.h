@@ -21,7 +21,7 @@
 //
 // Persistent script state: the global table `state` (and the trigger variables). It is serialized
 // canonically (sorted keys; integers, fx, strings, booleans, nested tables) into the ScriptStore world
-// resource after every tick, so it is hashed (GameCore::hashState), copied by rollback snapshots and
+// resource on observation, so it is hashed (GameCore::hashState), copied by rollback snapshots and
 // restored into the VM when a rollback rewinds the world. Globals are read-only after loading and
 // file-level locals must not be mutated by handlers (that state would escape snapshots) - see docs.
 // Replays re-run setup, so the VM is re-created identically from the same sources.
@@ -39,11 +39,19 @@
 #include "Components.h"
 #include "ScriptHooks.h"
 
-namespace aiverse { class Simulation; class Hasher; struct Command; }
+namespace aiverse { class Simulation; class Hasher; struct Command; struct PlayerInfo; }
 
 namespace aiverse::game {
 
 namespace script { int simEventType(const std::string& name); const char* simEventName(uint16_t type); }   // Lua on() names; nullptr / -1 when unknown
+
+// Native systems declare read<ScriptData>(). Tests a top-level string key in the
+// committed component, including false values. A stale entity or missing key returns false.
+bool hasScriptDataKey(const World& world, Entity entity, const char* key);
+
+// Declare readResource<PlayerRoster>() and read<PlayerInfo>(). The pointer is borrowed
+// from this world. Slots outside 1..254 and missing or stale seats return nullptr.
+const PlayerInfo* playerInfoAt(const World& world, int64_t slot);
 
 class GameCore;
 struct Rules;
@@ -51,6 +59,24 @@ struct EffectDef;
 struct EffectCtx;
 
 using ScriptReader = std::function<bool(const std::string& relativePath, std::string& out)>;
+
+// Match-wide Lua scheduling. The first permanent seat anchors these components,
+// irrespective of player liveness. Seatless worlds use the same types as resources.
+// No extra entity allocation: entity indices affect simulation order and checksums.
+struct ScriptTimer {
+    uint32_t tick = 0, seq = 0;
+    std::string fn, arg;
+    static bool earlier(const ScriptTimer& a, const ScriptTimer& b) {
+        return a.tick != b.tick ? a.tick < b.tick : a.seq < b.seq;
+    }
+};
+struct ScriptTimers {
+    std::vector<ScriptTimer> pending;
+    uint32_t nextSeq = 0;
+};
+struct ScriptAreaMembership {
+    std::vector<std::vector<uint64_t>> inside;  // handler index -> sorted packed entity handles
+};
 
 // Script state of a match (a World resource, present only in games with scripts).
 struct ScriptStore {
@@ -62,15 +88,12 @@ struct ScriptStore {
     bool started = false;                       // "start" handlers ran
     std::vector<uint8_t> disabled;              // per handler: switched off after an error
     std::vector<std::string> disabledFns;       // functions called from data that failed (sorted)
-    std::vector<std::vector<uint64_t>> inside;  // per area handler: entities inside (sorted)
-    struct Timer { uint32_t tick = 0; uint32_t seq = 0; std::string fn, arg; }; // game.after(); arg serialized
-    std::vector<Timer> timers;                  // sorted by (tick, seq)
-    uint32_t timerSeq = 0;
+    Entity scheduleSeat;                        // derived at setup, never serialized
     std::vector<uint32_t> cmdReady;             // script commands: tick each (player, command) is off cooldown
                                                 // (index player * commands + command; empty until one is used)
     bool userScripts = false;                   // the game has its own simulation scripts: hashed only then (the
                                                 // standard library keeps its state in the C++ GameState)
-    void hash(Hasher& h) const;
+    void hash(const World& world, Hasher& h) const;
 };
 
 // A script-defined player command (rules "commands": {id: {...}}). Sent as kCmdScript: param = index
@@ -101,6 +124,13 @@ struct ScriptCommandDef {
     bool card = true;                                    // "card": false = no button / hotkey (sent only by view scripts, HUD documents, MCP)
     Json cardSlot;
 };
+
+using ScriptCommands = std::vector<ScriptCommandDef>;
+struct ScriptCommandsConfig { std::shared_ptr<const ScriptCommands> definitions; };
+const ScriptCommands& scriptCommands(const World& world);
+int scriptCommandIndex(const ScriptCommands& commands, const std::string& id);
+Real scriptCommandCooldown(const World& world, uint32_t tick, uint32_t rate, uint8_t player, int index);
+
 // Index in Command::args of the first slot of argument `name` (points: x, then z at +1), or -1. For C++
 // handlers of rules commands (NativeModule::scriptCommand); the args were validated against the definition.
 int scriptArgIndex(const ScriptCommandDef& def, const std::string& name);
@@ -149,8 +179,9 @@ public:
     // Extra integer arguments follow the tick (entities as packed handles).
     void callStd(Simulation& sim, StdFn fn, std::initializer_list<int64_t> args = {});
     bool hasUserScripts() const { return userScripts_; }
-    // Writes the VM's `state` and changed entity data into the world (ScriptStore / ScriptData). Called
-    // before checksums, rollback snapshots and saves; cheap when nothing changed.
+    // Writes the VM's `state` and changed entity data into the world (ScriptStore / ScriptData). Runs as the system
+    // "scripts.flush" at the end of every tick (ECS-only E4.3) and before checksums, rollback snapshots and saves;
+    // cheap when nothing changed.
     void flush(Simulation& sim);
     // Observation for tools (the editor's Details): `e`'s game.data as the Lua table holds it now, serialized like
     // flush would, without writing anything into the world. False: the entity has no script data.
@@ -163,7 +194,7 @@ public:
     void queueEffect(const EffectDef& e, const EffectCtx& ctx, std::vector<Entity> targets);
 
     // Script commands (rules "commands"): definitions, and the kCmdScript handler (GameCore::applyCommand).
-    const std::vector<ScriptCommandDef>& commands() const { return commands_; }
+    const ScriptCommands& commands() const { return *commands_; }
     int findCommand(const std::string& id) const;
     void runCommand(Simulation& sim, const Command& cmd);
     // Seconds (fx) until `player` can use command `index` again (0 = ready).
@@ -193,7 +224,7 @@ private:
     void payScriptCommand(Simulation& sim, ScriptStore& st, const ScriptCommandDef& d, const Command& c, size_t slot);
     std::unique_ptr<Impl> impl_;
     std::vector<ScriptLogEntry> log_;
-    std::vector<ScriptCommandDef> commands_;
+    std::shared_ptr<const ScriptCommands> commands_ = std::make_shared<const ScriptCommands>();
     int errors_ = 0;
     bool userScripts_ = false;
     uint8_t hooks_ = 0;

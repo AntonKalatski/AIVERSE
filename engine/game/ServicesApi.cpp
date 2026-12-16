@@ -14,7 +14,7 @@ namespace {
 bool aliveArg(lua_State* L, Vm& vm, int idx, Entity& e) {
     return argEntity(L, idx, e) && vm.sim->world().alive(e);
 }
-bool trafficOn(Vm& vm) { return vm.module && vm.sim && trafficData(vm.sim->world()); }
+bool trafficOn(Vm& vm) { return vm.sim && trafficData(vm.sim->world()); }
 void pushOpt(lua_State* L, Entity e) { if (e.valid()) pushEntity(L, e); else lua_pushnil(L); }
 
 // services.custody(player) -> phase, car | nil, deliveries   (phase: 0 free, 1 cuffed, 2 walked, 3 boarding, 4 driven, 5 delivered)
@@ -39,7 +39,7 @@ int sStandIn(lua_State* L, Vm& vm) {
     const StandIn* s = trafficOn(vm) && aliveArg(L, vm, 1, e) ? vm.sim->world().tryGet<StandIn>(e) : nullptr;
     if (!s) { lua_pushnil(L); return 1; }
     pushEntity(L, s->victim);
-    const auto& types = vm.module->rules().types;
+    const auto& types = gameRules(vm.sim->world())->types;
     lua_pushstring(L, s->original < types.size() ? types[s->original].id.c_str() : "");
     return 2;
 }
@@ -172,7 +172,7 @@ int sSetCitizen(lua_State* L, Vm& vm) {
 int sControl(lua_State* L, Vm& vm) {
     int64_t p;
     if (!argInt(L, vm, 1, p, "player")) return -1;
-    const DirectControlRules* td = vm.module ? directControlRules(vm.sim->world()) : nullptr;
+    const DirectControlRules* td = vm.sim ? directControlRules(vm.sim->world()) : nullptr;
     DirectControlStore* st = td ? directControlStore(*vm.sim) : nullptr;
     if (st && p > 0 && size_t(p) < sideCount<DirectControlPilot>(vm.sim->world())) sideOf<DirectControlPilot>(vm.sim->world(), size_t(p)).controlHeld = lua_toboolean(L, 2);
     return 0;

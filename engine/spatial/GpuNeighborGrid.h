@@ -1,6 +1,8 @@
 #pragma once
 #include "engine/gfx/MetalShaderSource.h"
 #include "GpuRadixSort.h"
+#include "NeighborDistance.h"
+#include <bit>
 #include <cstdlib>
 #include <map>
 #include <vector>
@@ -52,15 +54,30 @@ inline uint32_t gpuNeighborKeyBits(const GpuNeighborParams& p){
 // closest neighbours sorted by (squared distance, index); count stays the
 // full number within the radius.
 inline constexpr uint32_t kGpuNeighborMaxNearest=16;
-inline std::vector<uint32_t> gpuNeighborReference(const std::vector<std::array<int32_t,4>>& points,
-                                                  const GpuNeighborParams& p,bool nearest=false){
-    std::vector<uint32_t> out;
-    if(!validGpuNeighborParams(p)||points.size()!=p.info[0]||(nearest&&p.info[3]>kGpuNeighborMaxNearest))return out;
+// Owned by the caller. Scratch is derived, never part of a solver snapshot.
+struct GpuNeighborScratch {
+    std::vector<uint32_t> offsets, ids;
+    neighbor_detail::Axes axes;
     std::vector<std::pair<uint32_t,uint32_t>> row;
-    auto d2=[&](uint32_t i,uint32_t j){uint32_t s=0;for(int a=0;a<3;++a){const uint32_t dd=uint32_t(std::abs(points[i][a]-points[j][a]));s+=dd*dd;}return s;};
+    GpuNeighborScratch() = default;
+    GpuNeighborScratch(const GpuNeighborScratch&) {}
+    GpuNeighborScratch& operator=(const GpuNeighborScratch&) { return *this; }
+    GpuNeighborScratch(GpuNeighborScratch&&) = default;
+    GpuNeighborScratch& operator=(GpuNeighborScratch&&) = default;
+};
+inline void gpuNeighborReferenceInto(const std::vector<neighbor_detail::Point>& points,
+        const GpuNeighborParams& p, std::vector<uint32_t>& out, GpuNeighborScratch& scratch,
+        bool nearest=false, simd::SimdBackend backend=simd::SimdBackend::Auto) {
+    if(!validGpuNeighborParams(p)||points.size()!=p.info[0]||(nearest&&p.info[3]>kGpuNeighborMaxNearest)){
+        out.clear();
+        return;
+    }
+    auto& row=scratch.row;
+    row.clear();
     auto flush=[&](uint32_t i){
         const uint32_t stride=p.info[3]+1;
-        if(nearest)std::sort(row.begin(),row.end());
+        if(!nearest)return;
+        std::sort(row.begin(),row.end());
         for(uint32_t k=0;k<row.size()&&k<p.info[3];++k)out[size_t(i)*stride+1+k]=row[k].second;
         out[size_t(i)*stride]=uint32_t(row.size());
         row.clear();
@@ -68,14 +85,17 @@ inline std::vector<uint32_t> gpuNeighborReference(const std::vector<std::array<i
     const uint32_t stride=p.info[3]+1;
     out.assign(size_t(p.info[0])*stride,0);
     const uint32_t r=p.info[2];
-    auto near=[&](uint32_t i,uint32_t j){
+    auto consider=[&](uint32_t i,uint32_t j){
+        if(i==j)return;
         uint32_t sum=0;
-        for(int a=0;a<3;++a){
-            const uint32_t dd=uint32_t(std::abs(points[i][a]-points[j][a]));
-            if(dd>r)return false;
-            sum+=dd*dd;
+        for(int k=0;k<3;++k){
+            const auto delta=uint32_t(points[i][k])-uint32_t(points[j][k]);
+            sum+=delta*delta;
         }
-        return sum<=r*r;
+        if(sum>r*r)return;
+        if(nearest){row.emplace_back(sum,j);return;}
+        auto* dst=out.data()+size_t(i)*stride;
+        if(++dst[0]<=p.info[3])dst[dst[0]]=j;
     };
     if(p.origin[3]==1){
         // Unbounded cells; iteration order = neighbour cell (z,y,x) then index.
@@ -87,28 +107,72 @@ inline std::vector<uint32_t> gpuNeighborReference(const std::vector<std::array<i
             for(int z=-1;z<=1;++z)for(int y=-1;y<=1;++y)for(int x=-1;x<=1;++x){
                 const auto it=cells.find({c[0]+x,c[1]+y,c[2]+z});
                 if(it==cells.end())continue;
-                for(uint32_t j:it->second)if(j!=i&&near(i,j))row.emplace_back(d2(i,j),j);
+                for(uint32_t j:it->second)if(neighbor_detail::inside(points[i],points[j],r))consider(i,j);
             }
             flush(i);
         }
-        return out;
+        return;
     }
-    auto cellOf=[&](const std::array<int32_t,4>& q,int axis){
-        const int32_t d=q[axis]-p.origin[axis];
+    using simd::SimdBackend;
+    backend=simd::simdResolve(backend);
+    auto cellOf=[&](const neighbor_detail::Point& q,int axis){
+        const int64_t d=int64_t(q[axis])-p.origin[axis];
         return d<0?0u:std::min<uint32_t>(uint32_t(d)/p.info[1],p.dims[axis]-1);
     };
-    std::vector<std::vector<uint32_t>> cells(p.dims[3]);
-    for(uint32_t i=0;i<p.info[0];++i)
-        cells[cellOf(points[i],0)+p.dims[0]*(cellOf(points[i],1)+p.dims[1]*cellOf(points[i],2))].push_back(i);
+    auto key=[&](const neighbor_detail::Point& q){
+        return cellOf(q,0)+p.dims[0]*(cellOf(q,1)+p.dims[1]*cellOf(q,2));
+    };
+    auto& offsets=scratch.offsets;
+    auto& ids=scratch.ids;
+    auto& axes=scratch.axes;
+    offsets.assign(size_t(p.dims[3])+1,0);
+    ids.resize(points.size());
+    if(backend!=SimdBackend::Scalar)for(auto& axis:axes)axis.resize(points.size());
+    // SIMD: exempt — histogram scatter, dependent prefix sums and stable reverse scatter.
+    for(const auto& q:points)++offsets[key(q)];
+    for(size_t k=1;k<offsets.size();++k)offsets[k]+=offsets[k-1];
+    for(uint32_t i=p.info[0];i>0;--i){
+        const auto& q=points[i-1];
+        const uint32_t slot=--offsets[key(q)];
+        ids[slot]=i-1;
+        if(backend!=SimdBackend::Scalar)for(int k=0;k<3;++k)axes[k][slot]=q[k];
+    }
     for(uint32_t i=0;i<p.info[0];++i){
-        uint32_t c[3];
-        for(int a=0;a<3;++a)c[a]=cellOf(points[i],a);
-        for(uint32_t z=c[2]?c[2]-1:0;z<=std::min(c[2]+1,p.dims[2]-1);++z)
-        for(uint32_t y=c[1]?c[1]-1:0;y<=std::min(c[1]+1,p.dims[1]-1);++y)
-        for(uint32_t x=c[0]?c[0]-1:0;x<=std::min(c[0]+1,p.dims[0]-1);++x)
-            for(uint32_t j:cells[x+p.dims[0]*(y+p.dims[1]*z)])if(j!=i&&near(i,j))row.emplace_back(d2(i,j),j);
+        const auto& q=points[i];
+        const uint32_t cx=cellOf(q,0),cy=cellOf(q,1),cz=cellOf(q,2);
+        // All x cells in this row form one contiguous ordered candidate span.
+        for(uint32_t z=cz?cz-1:0;z<=std::min(cz+1,p.dims[2]-1);++z)
+        for(uint32_t y=cy?cy-1:0;y<=std::min(cy+1,p.dims[1]-1);++y){
+            const auto base=p.dims[0]*(y+p.dims[1]*z);
+            uint32_t pos=offsets[base+(cx?cx-1:0)];
+            const auto end=offsets[base+std::min(cx+2,p.dims[0])];
+            // SIMD: exempt — compact surviving indices in the exact GPU traversal order.
+            [[maybe_unused]] auto emit=[&](unsigned mask){
+                while(mask){
+                    consider(i,ids[pos+std::countr_zero(mask)]);
+                    mask&=mask-1;
+                }
+            };
+#if defined(AIVERSE_SIMD_AVX2)
+            if(backend==SimdBackend::Avx2)
+                for(;end-pos>=8;pos+=8)emit(neighbor_detail::cube8(q,axes,pos,r));
+#endif
+#if defined(AIVERSE_SIMD_SSE2) || defined(AIVERSE_SIMD_NEON) || defined(AIVERSE_SIMD_WASM128)
+            if(backend!=SimdBackend::Scalar)
+                for(;end-pos>=4;pos+=4)emit(neighbor_detail::cube4(q,axes,pos,r));
+#endif
+            for(;pos<end;++pos)
+                if(neighbor_detail::inside(q,points[ids[pos]],r))consider(i,ids[pos]);
+        }
         flush(i);
     }
+}
+
+inline std::vector<uint32_t> gpuNeighborReference(const std::vector<neighbor_detail::Point>& points,
+                                                  const GpuNeighborParams& p,bool nearest=false){
+    GpuNeighborScratch scratch;
+    std::vector<uint32_t> out;
+    gpuNeighborReferenceInto(points,p,out,scratch,nearest);
     return out;
 }
 

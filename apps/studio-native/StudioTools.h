@@ -32,9 +32,10 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"localization", {"i18n_status", "i18n_languages_add", "i18n_pending", "i18n_apply", "i18n_fonts", "i18n_fit_estimate", "i18n_fit_check"}},
         {"time_travel", {"timetravel_open", "timetravel_status", "timetravel_seek", "timetravel_state", "timetravel_commands", "timetravel_find_divergence",
                          "timetravel_trace_write", "timetravel_trace_compare", "timetravel_restore_check", "timetravel_close"}},
+        {"splats", {"rules_list", "splat_list", "splat_info", "splat_preview", "splat_convert", "splat_proxy", "splat_light", "splat_place"}},
         {"pulse_profiler", {"pulse_summary", "pulse_hotspots", "pulse_situations", "pulse_frame", "pulse_compare", "pulse_experiment_report", "pulse_survey_report", "pulse_reproduction_report"}},
         {"feature_readiness", {"feature_readiness_get", "feature_readiness_query", "feature_readiness_status_get", "feature_readiness_refresh"}},
-        {"terrain", {"terraweave_clipmap_get", "terraweave_clipmap_set", "map_info", "planet_info", "terrain_sculpt", "terraweave_sparse_paint", "terrain_level", "terrain_height", "terrain_heights", "terrain_paint",
+        {"terrain", {"terrain_season_get", "terrain_season_set", "terraweave_clipmap_get", "terraweave_clipmap_set", "map_info", "planet_info", "terrain_sculpt", "terraweave_sparse_paint", "terrain_level", "terrain_height", "terrain_heights", "terrain_paint",
                      "terraweave_meadow_get", "terraweave_meadow_set", "terrain_paint_material", "terrain_material", "terrain_layer_tiling", "terrain_detail", "heightmap_import", "heightmap_export"}},
         {"caverns", {"terraweave_caverns_paint","terraweave_caverns_pick"}},
         {"water", {"water_types", "water_network", "water_set", "water_delete", "water_shores", "water_bake", "nereid_water_state"}},
@@ -124,6 +125,7 @@ inline bool studioToolReadOnly(const std::string& op) {
     if(op=="editor_select"||op=="ai_policy_train")return true;
     if(op=="motion_providers")return true;
     if(op=="mocap_estimators"||op=="mocap_frame"||op=="mocap_estimate_picture")return true; // video mocap: reads, nothing in undo history
+    if (op == "xr_bindings" || op == "xr_ar_recording_info" || op == "xr_ar_recording_hit") return true;
     if(op=="i18n_pending"||op=="i18n_fonts")return true; // localization reads (i18n_status/_estimate/_check match the suffixes)
     if(op=="building_graph_diagnostics" || op=="view_postfx")return true;
     if(op=="building_module_simulate")return true; // headless sandbox, writes nothing

@@ -1,0 +1,38 @@
+AIVERSE_NUMERIC_FLOAT=0
+601 ticks, two systems, one field, watch off: 14 us
+601 ticks, two systems, one field, watch on: 61 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+Pulse v1/v2 syntax passed
+AIVERSE_NUMERIC_FLOAT=1
+601 ticks, two systems, one field, watch off: 26 us
+601 ticks, two systems, one field, watch on: 416 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+Pulse v1/v2 syntax passed
+compute_twin_catalog: OK, 207 algorithms (57 bit-exact, 58 tolerance/conservative, 92 exempt), 39 support headers
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+Validated 340 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+299 entries, 0 errors
+Ran 50 tests in 104.710s
+OK
+PASS Agent Bridge MCP: five MARKUP tools, synthetic roundtrip, session isolation and role refusal
+Host-only Bridge SDK closure OK, pinned packages with license files 28
+# tests 50
+# pass 50
+# fail 0
+# skipped 0
+Packager rejected protected MARKUP and standard Release Bridge
+markup_clip: all checks passed

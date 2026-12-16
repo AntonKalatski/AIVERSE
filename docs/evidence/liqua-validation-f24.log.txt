@@ -1,0 +1,62 @@
+ 1/10 Test #1002: liqua_render_metal ...............   Passed   75.56 sec
+ 2/10 Test  #995: liqua_cpu ........................   Passed   82.16 sec
+ 3/10 Test  #999: liqua_ecs ........................   Passed    8.72 sec
+ 4/10 Test #1001: liqua_data .......................   Passed   22.34 sec
+ 5/10 Test #1000: liqua_nereid .....................   Passed   20.25 sec
+ 6/10 Test  #998: liqua_flip .......................   Passed   15.34 sec
+ 7/10 Test  #996: liqua_mesh .......................   Passed    0.26 sec
+ 8/10 Test  #997: liqua_lattice ....................   Passed    5.24 sec
+ 9/10 Test #1004: liqua_game_view ..................   Passed   10.69 sec
+10/10 Test #1003: liqua_gamecore ...................   Passed   26.13 sec
+100% tests passed, 0 tests failed out of 10
+LIQUA resident geometry: 1 particles, 228 triangles, exact indices, max error 8.36813e-07
+LIQUA resident geometry: 3 particles, 364 triangles, exact indices, max error 5.6209487e-06
+LIQUA resident geometry: 1 particles, 228 triangles, exact indices, max error 8.36813e-07
+LIQUA render PASS: water/mud/lava surfaces on metal
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+LIQUA tank: 240 particles, 658 vertices, 1312 triangles
+liqua game view: 1968 particles (water 672, lava 576, mud 720), radius 0.045 m, half-tick shift up to 0.0205 m
+test_complete (__main__.GateTest.test_complete) ... ok
+test_device_evidence (__main__.GateTest.test_device_evidence) ... ok
+test_each_row_required (__main__.GateTest.test_each_row_required) ... ok
+test_linux_runs_both_even_on_failure (__main__.GateTest.test_linux_runs_both_even_on_failure) ... ok
+test_private_diagnostics_not_printed (__main__.GateTest.test_private_diagnostics_not_printed) ... ok
+test_reject_invalid_or_out_of_tolerance (__main__.GateTest.test_reject_invalid_or_out_of_tolerance) ... ok
+test_wrong_backend_repetitions_or_generic_pass (__main__.GateTest.test_wrong_backend_repetitions_or_generic_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK
+metal LIQUA flood fixed 385 exact masks
+metal LIQUA flood float 385 exact masks
+metal D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+metal D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+metal LIQUA mesh 184 edges, exact topology, max error 5.62095e-06
+metal FLIP 12 steps, 288 particles, bit-exact, max error 0
+metal APIC 12 steps, 288 particles, bit-exact, max error 0
+metal FLIP 4 steps, 288 particles, float, max error 3.79945e-07
+metal APIC 4 steps, 288 particles, float, max error 5.66253e-07
+metal COMPUTE GPU liqua-5 PASS metal
+compute_twin_catalog: OK, 211 algorithms (62 bit-exact, 59 tolerance/conservative, 90 exempt), 40 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+LIQUA tank fixed PBF: 1000 particles, 0.244140625 m3, front 0.67329 m, 3.7513 ms/step (12)
+LIQUA tank fixed FLIP: 512 particles, 0.244140625 m3, front 0.64792 m, 0.0671 ms/step (12)
+LIQUA tank fixed APIC: 512 particles, 0.244140625 m3, front 0.64377 m, 0.3154 ms/step (12)
+LIQUA tank float PBF: 1000 particles, 0.244140625 m3, front 0.67334 m, 1.3827 ms/step (12)
+LIQUA tank float FLIP: 512 particles, 0.244140625 m3, front 0.64795 m, 0.0257 ms/step (12)
+LIQUA tank float APIC: 512 particles, 0.244140625 m3, front 0.64379 m, 0.0957 ms/step (12)
+APIC Fixed: analytic shear 0.375, removal, insertion, 24 steps PASS
+APIC FloatReal: analytic shear 0.375, removal, insertion, 24 steps PASS
+liqua flip ECS: scene selection, v3/v4 migration, v5 FLIP/APIC continuation, refused batch rollback and retry PASS
+LIQUA smoke fixed: 8192 cells, 2654208 payload bytes, 6.6800 ms/step (8), sealed
+LIQUA smoke float: 8192 cells, 2654208 payload bytes, 3.2131 ms/step (8), sealed
+D3Q19 Fixed: 97 steps, mass 168.100006103516 -> 168.100006103516, partition sealed
+D3Q19 FloatReal: 97 steps, mass 168.100000000000 -> 168.100000000000, partition sealed
+liqua lattice ECS: smoke conservation, sealed wall, migration, access audit, save/load, rollback, truncation PASS
+LIQUA flood: 16384 cells, 2304 column cm moved, 0.8423 ms/step (8), conserved
+LIQUA flood PASS: transfer, routing, return, save and replay
+liqua->nereid PASS: hand-over, volume balance, save/load continuity (286 handed after 80 ticks)

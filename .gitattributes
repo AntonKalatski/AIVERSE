@@ -18,6 +18,8 @@ tests/xr/fixtures/*.json text eol=lf
 # Plugin files are checked by sha256: keep the bytes the digests were made from (no CRLF on checkout).
 examples/studio-plugins/** text=auto eol=lf
 tools/studio-plugins/*.json text eol=lf
+docs/evidence/markup-entity-trace-*.log.txt text eol=lf
+docs/evidence/markup-causal-*.log.txt text eol=lf
 
 docs/evidence/device-balance-tuning.log.txt text eol=lf
 docs/evidence/detail-curve-*.log.txt text eol=lf

@@ -79,7 +79,7 @@ def icon(path, colour, glyph, px=128):
 
 def apply_rules(project, rules):
     types = rules['types']
-    heroes = rules.get('topDown', {}).get('heroes', ['player'])
+    heroes = rules.get('directControl', rules.get('topDown', {})).get('heroes', ['player'])
     for h in heroes:
         t = types[h]
         mine = {w[0] for w in WEAPONS}

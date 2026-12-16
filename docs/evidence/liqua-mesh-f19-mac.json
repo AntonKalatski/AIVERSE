@@ -1,0 +1,11 @@
+{
+  "sha": "4f544f0cc1217a501560b3e6fcabb44cb9f81f96",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n./run-tests.sh --no-build --build-dir \"$D/mac\" --filter \"^(liqua_ecs|liqua_nereid|liqua_mesh|liqua_flip|liqua_lattice|liqua_data|liqua_cpu)$\" >\"$D/f19-proof.log\" 2>&1\ngrep -E \"Test +#|tests passed\" \"$D/f19-proof.log\"\n\"$D/flood_metal\" >\"$D/f19-metal.log\" 2>&1\ngrep \"^LIQUA flood\" \"$D/f19-metal.log\"\nfor mode in fixed float; do\n \"$D/floodshader\" \"$mode\" > \"$D/flood-$mode.comp\"\n glslangValidator -V \"$D/flood-$mode.comp\" -o \"$D/flood-$mode.spv\" >\"$D/flood-$mode.log\" 2>&1\n \"$D/floodshader\" \"$mode\" es > \"$D/flood-$mode-es.comp\"\n glslangValidator -S comp \"$D/flood-$mode-es.comp\" >\"$D/flood-$mode-es.log\" 2>&1\n echo \"Flood SPIR-V and GLES 3.1 syntax $mode passed\"\ndone\n\"$D/mac/engine/fluid/aiverse_liqua_mesh_tests\"\n\"$D/mesh_metal\" >\"$D/f19-mesh-parity.log\" 2>&1\ngrep \"^LIQUA mesh\" \"$D/f19-mesh-parity.log\"\nfor mode in field extract; do\n \"$D/meshshader\" \"$mode\" > \"$D/mesh-$mode.comp\"\n glslangValidator -V \"$D/mesh-$mode.comp\" -o \"$D/mesh-$mode.spv\" >\"$D/mesh-$mode.log\" 2>&1\n \"$D/meshshader\" \"$mode\" es > \"$D/mesh-$mode-es.comp\"\n glslangValidator -S comp \"$D/mesh-$mode-es.comp\" >\"$D/mesh-$mode-es.log\" 2>&1\n echo \"Mesh SPIR-V and GLES 3.1 syntax $mode passed\"\ndone\n\"$D/studio_liqua_test\" >\"$D/f19-studio.log\" 2>&1\ngrep \"^LIQUA native StudioSession PASS\" \"$D/f19-studio.log\"\n\"$D/flip_metal\" >\"$D/f19-flip.log\" 2>&1\ngrep -E \"^APIC |^FLIP \" \"$D/f19-flip.log\"\n\"$D/liqua_metal\" >\"$D/f19-lattice.log\" 2>&1\ngrep \"^D3Q19 \" \"$D/f19-lattice.log\"\npython3 tests/liqua_mcp.py \"$D/aiversemcp\" . > \"$D/f19-mcp.log\" 2>&1\ngrep \"^liqua mcp\" \"$D/f19-mcp.log\"\npython3 tools/layers/check_layers.py\npython3 tools/ecs/check_ecs.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/skills/audit.py --strict\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-mesh-f19-mac.log.txt",
+  "sha256": "9229abb94fa70363ba1cbc20dc58255d681e9d1793e289b9b24693375ae877a1"
+}

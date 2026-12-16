@@ -517,3 +517,11 @@ the same predicate directly, preserving the standalone test link and both
 public headers. The reported sub-0.2 s pass came from the original scene.
 A separate 640 × 360 GLES3 pbuffer run measured roughly 0.7 s including
 glFinish. The workloads and timing boundaries differ.
+
+### PhysicalSky native mobile targets (2026-12-16)
+
+The sky adds a native cap for Android Vulkan and iOS/iPadOS Metal in
+MobileGlslPolicy.h. Keep mobileGlslBackend unchanged for unrelated passes.
+GPU-TWIN: exempt — draw-time selection of an existing shader budget.
+The physical_sky test checks the budget and shaft flags on every upload.
+Mobile hardware evidence remains separate from target compilation.

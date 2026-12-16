@@ -6,13 +6,13 @@
 namespace aiverse::game::script {
 namespace {
 bool flatGrid(Vm& vm) {
-    if (vm.module->state(*vm.sim).grid.surf) { vm.err = "territory brush/formation API requires a flat map"; return false; }
+    if (vm.sim->world().resourceConst<GameState>()->grid.surf) { vm.err = "territory brush/formation API requires a flat map"; return false; }
     return true;
 }
 bool player(lua_State* L, Vm& vm, int arg, uint8_t& out) {
     int64_t p;
     if (!argInt(L, vm, arg, p, "player")) return false;
-    if (p < 0 || p > 254 || (p && !vm.sim->player(uint8_t(p)))) { vm.err = "unknown territory player"; return false; }
+    if (p < 0 || p > 254 || (p && !playerInfoAt(vm.sim->world(), p))) { vm.err = "unknown territory player"; return false; }
     out = uint8_t(p); return true;
 }
 void field(lua_State* L, const char* key, int64_t value) { lua_pushinteger(L, value); lua_setfield(L, -2, key); }
@@ -24,7 +24,7 @@ int safeCell(const MapGrid& g, Vec3 p) {
 int territoryAt(lua_State* L, Vm& vm) {
     Vec3 p{};
     if (!flatGrid(vm) || !argFx(L, vm, 1, p.x, "x") || !argFx(L, vm, 2, p.z, "z")) return -1;
-    const auto& g = vm.module->state(*vm.sim).grid;
+    const auto& g = vm.sim->world().resourceConst<GameState>()->grid;
     const int c = safeCell(g,p);
     if (c < 0 || size_t(c) >= g.territory.size() || !(g.flags[size_t(c)] & kCellGround)) lua_pushnil(L);
     else lua_pushinteger(L, g.territory[size_t(c)]);
@@ -33,7 +33,7 @@ int territoryAt(lua_State* L, Vm& vm) {
 int orderTarget(lua_State* L, Vm& vm) {
     Entity e; auto& w = vm.sim->world();
     if (argEntity(L,1,e) && w.alive(e)) {
-        if (auto* orders=w.tryGet<Orders>(e); orders && !orders->queue.empty()) {
+        if (auto* orders=w.tryGetConst<Orders>(e); orders && !orders->queue.empty()) {
             const auto& o=orders->queue.front();
             if (o.type==OrderType::Move || o.type==OrderType::AttackMove) {
                 pushFx(L,o.point.x); pushFx(L,o.point.z); return 2;
@@ -45,12 +45,12 @@ int orderTarget(lua_State* L, Vm& vm) {
 int territoryCount(lua_State* L, Vm& vm) {
     uint8_t p;
     if (!player(L, vm, 1, p)) return -1;
-    lua_pushinteger(L, vm.module->territoryOf(*vm.sim, p)); return 1;
+    lua_pushinteger(L, territoryCellCount(vm.sim->world(), p)); return 1;
 }
 int frontier(lua_State* L, Vm& vm) {
     uint8_t p;
     if (!flatGrid(vm) || !player(L, vm, 1, p)) return -1;
-    const auto& g = vm.module->state(*vm.sim).grid;
+    const auto& g = vm.sim->world().resourceConst<GameState>()->grid;
     lua_newtable(L);
     int n = 0;
     static constexpr int dx[] = {1, 0, -1, 0}, dz[] = {0, 1, 0, -1};
@@ -124,8 +124,8 @@ int setPosition(lua_State* L, Vm& vm) {
 }
 }
 void openTerritoryApi(Vm& vm) {
-    static const luaL_Reg queries[] = {{"order_target", bind<orderTarget>}, {"territory_at", bind<territoryAt>}, {"territory_count", bind<territoryCount>},
-        {"frontier", bind<frontier>}, {nullptr, nullptr}};
+    static const luaL_Reg queries[] = {{"order_target", bindQ<orderTarget>}, {"territory_at", bindQ<territoryAt>}, {"territory_count", bindQ<territoryCount>},
+        {"frontier", bindQ<frontier>}, {nullptr, nullptr}};
     static const luaL_Reg actions[] = {{"paint_territory", bind<paint>}, {"set_position", bind<setPosition>}, {nullptr, nullptr}};
     luaL_setfuncs(vm.L, queries, 0);
     if (vm.mode == Mode::Sim) luaL_setfuncs(vm.L, actions, 0);

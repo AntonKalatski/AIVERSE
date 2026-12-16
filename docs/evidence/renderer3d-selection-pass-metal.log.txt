@@ -1,0 +1,25 @@
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+selection-base
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[render] slow frame: 653.5 ms CPU in render/resolve: main.opaqueMeshes 653.4
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal RGBA8 96x96: 6 frames, 400 edge pixels, depth unchanged, occlusion and repeat OK
+Metal RGBA16F 128x128: 6 frames, 528 edge pixels, depth unchanged, occlusion and repeat OK
+cd1b2390b357e08efec0dc4a14cbceca5ad00f495b73ea676213da674e44d3db
+selection-new
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal RGBA8 96x96: 6 frames, 400 edge pixels, depth unchanged, occlusion and repeat OK
+Metal RGBA16F 128x128: 6 frames, 528 edge pixels, depth unchanged, occlusion and repeat OK
+cd1b2390b357e08efec0dc4a14cbceca5ad00f495b73ea676213da674e44d3db
+selection-x86
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[render] slow frame: 650.2 ms CPU in render/resolve: main.opaqueMeshes 649.7
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal RGBA8 96x96: 6 frames, 400 edge pixels, depth unchanged, occlusion and repeat OK
+Metal RGBA16F 128x128: 6 frames, 528 edge pixels, depth unchanged, occlusion and repeat OK
+cd1b2390b357e08efec0dc4a14cbceca5ad00f495b73ea676213da674e44d3db
+Color and depth, 12 frames per build, 1622016 bytes identical.

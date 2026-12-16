@@ -1,0 +1,31 @@
+x86_64-w64-mingw32
+16.2.0
+windows/VideoCodecWindows MinGW object current
+windows/VideoEncoderWindows MinGW object current
+CodecConfig MinGW object current
+VideoCodec MinGW object current
+Mp4 MinGW object current
+PE32+ executable (console) x86-64, for MS Windows
+Media Foundation linked for Windows x64, no Windows runtime execution
+	DLL Name: MFPlat.DLL
+	000694d8  <none>  0049  MFCreateMediaType
+	000694f8  <none>  00d5  MFStartup
+	00069500  <none>  00d9  MFTEnumEx
+	DLL Name: ole32.dll
+Mach-O 64-bit executable arm64
+Private arm64 client linked with current REEL and Metal objects
+Metal late drawable 0
+  ffprobe: h264,45 | aac,73
+  captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+  captures/clips/match.mp4: 45 pictures 480x270, 821654 bytes
+REEL clip ops: PASS
+Metal late drawable 1
+  ffprobe: h264,45 | aac,73
+  captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+  captures/clips/match.mp4: 45 pictures 480x270, 821654 bytes
+REEL clip ops: PASS
+  left screen mean 104.1 -> 115.8, per-pixel change 28.0
+  right screen mean 115.7 -> 96.5, per-pixel change 36.1
+  mix rms 484
+  intro: bar 0.0, picture 85.5; after it the start screen 31.0 at the top
+REEL demo frames: PASS

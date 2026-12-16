@@ -92,8 +92,12 @@ void GameCore::setTerritory(Simulation& sim, int cell, uint8_t owner) {
     sim.emit({kEvTerritory, owner, kNullEntity, kNullEntity, cell, g.cellCenter(cell % g.w, cell / g.w)});
 }
 
+int territoryCellCount(const World& w, uint8_t player) {
+    return player < game::sideCount<game::SideTerritory>(w) ? game::sideOf<game::SideTerritory>(w, player).cells : 0;
+}
+
 int GameCore::territoryOf(Simulation& sim, uint8_t player) const {
-    return player < game::sideCount<game::SideTerritory>(sim.world()) ? game::sideOf<game::SideTerritory>(sim.world(), player).cells : 0;
+    return territoryCellCount(sim.world(), player);
 }
 
 int GameCore::roomCellsOf(Simulation& sim, uint8_t player, int room) const {
@@ -109,19 +113,26 @@ std::vector<Amount> GameCore::techCost(Simulation& sim, uint8_t player, uint16_t
     return cost;
 }
 
-bool GameCore::canUsePlayerAbility(Simulation& sim, uint8_t player, int index) const {
-    if (index < 0 || size_t(index) >= rules_->playerAbilities.size() || player == 0 || player >= game::sideCount<game::SideAbilities>(sim.world())) return false;
-    if (rules_->mech.deck && !mechInHand(sim, player, index)) return false;   // agent-mech: card deck
-    const PlayerAbilityState& st = game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)];
-    const PlayerAbilityDef& a = rules_->advancedEffects ? playerAbilityFor(sim, player, index) : rules_->playerAbilities[size_t(index)];
-    if (rules_->advancedEffects) {
+bool abilityAvailable(const World& w, uint32_t tick, uint8_t player, int index) {
+    const Rules& rules = *gameRules(w);
+    if (index < 0 || size_t(index) >= rules.playerAbilities.size() || player == 0 || player >= game::sideCount<game::SideAbilities>(w)) return false;
+    if (rules.mech.deck && !abilityInHand(w, player, index)) return false;   // agent-mech: card deck
+    const auto& list = game::sideOf<game::SideAbilities>(w, player).list;
+    if (size_t(index) >= list.size()) return false;
+    const PlayerAbilityState& st = list[size_t(index)];
+    const PlayerAbilityDef& a = rules.advancedEffects ? abilityDefinition(w, player, index) : rules.playerAbilities[size_t(index)];
+    if (rules.advancedEffects) {
         if (!st.owned || a.passive || st.pendingAt) return false;
-        if (player < sideEconomySlots(sim.world()) && (sideEconomy(sim.world(), player).statusFlags & kStSilence) && silencedFor(sim, player, index)) return false;
-        for (int rq : a.requires_) if (!requirementsMet(sim, player, {Requirement{(rq & 0x8000) != 0, uint16_t(rq & 0x7FFF)}})) return false;
+        if (player < sideEconomySlots(w) && (sideEconomy(w, player).statusFlags & kStSilence) && abilitySilenced(w, tick, player, index)) return false;
+        for (int rq : a.requires_) if (!meetsRequirements(w, player, {Requirement{(rq & 0x8000) != 0, uint16_t(rq & 0x7FFF)}})) return false;
     }
-    if (st.readyAt > sim.tick()) return false;
+    if (st.readyAt > tick) return false;
     if (a.chargesMax > 0 && st.charges <= 0) return false;
-    return canAfford(sim, player, a.cost);
+    return canPayCost(w, player, a.cost);
+}
+
+bool GameCore::canUsePlayerAbility(Simulation& sim, uint8_t player, int index) const {
+    return abilityAvailable(sim.world(), sim.tick(), player, index);
 }
 
 // ================================================================= setup

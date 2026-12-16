@@ -1,0 +1,11 @@
+{
+  "sha": "6377bf7987310246e723dd6675366635f604ea7c",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\nexport AIVERSE_AGENT_LINK_DIR=\"$ARM/agent-links\"\nexport HOME=\"$ARM/home\" CFFIXED_USER_HOME=\"$ARM/home\"\n\"$ARM/aiverse_project_migrate_tests\"\n\"$ARM/aiversebuild\" --version --json\npython3.12 tests/project_migrate_template.py --build-tool \"$ARM/aiversebuild\" --template \"$T/fps_survival\"\n\"$ARM/aiverse_studio_session_tests\" --project-migration >\"$X/session-final.log\" 2>&1\ngrep 'Studio project migration PASS' \"$X/session-final.log\"\n\"$ARM/aiverse_studio_plugin_loader_tests\" \"$ARM/aiverse_fake_plugin_base\" \"$ARM/aiverse_fake_plugin_dependent\" >\"$X/loader.log\" 2>&1\necho \"PASS native plugin loader and dependencies\"\n\"$ARM/aiverse_studio_plugin_op_calls_tests\"\n\"$ARM/aiverse_studio_frame_policy_tests\"\npython3.12 -B tests/studio_plugin_manager.py\npython3.12 -B tests/studio_plugins/bundle_tools.py --resources \"$PACK/Resources\"\npython3.12 tools/mcp/audit_registry.py \"$MCP\" --engine . > \"$X/audit-arm.log\" 2>&1\ngrep -E '^registered=|tools/list ==|PASS difficulty|MISSING|^AIVERSE MCP' \"$X/audit-arm.log\"\npython3.12 tools/studio/migration_audit.py --strict\n(cd \"$W\"; node --experimental-strip-types --test --test-concurrency=1 tests/projectMigration.test.mjs tests/pluginRuntime.test.mjs tests/pluginSandbox.test.mjs tests/pluginOps.test.mjs tests/pluginCatalog.test.mjs > \"$X/web-again.log\" 2>&1)\ntail -8 \"$X/web-again.log\"\nset -euo pipefail\nfor mode in standalone linked; do\n for project in harbor template; do\n  set -- --packaged --mcp \"$MCP\" --log \"$ARM/$mode-$project.log\"\n  if test \"$project\" = template; then set -- \"$@\" --template \"$T/fps_survival\"; fi\n  if test \"$mode\" = linked; then set -- \"$@\" --studio \"$STUDIO\"; fi\n  echo \"Testing $mode $project\"\n  python3.12 tests/studio_plugins/project_compatibility.py \"$@\"\n done\ndone\nAIVERSE_STUDIO_WEB_DIST=\"$PACK/Resources/studio-web\" python3.12 -B -m unittest discover -s tools/studio -p 'test_*.py' >\"$X/studio-suite.log\" 2>&1\ngrep -E '^(Ran |OK)' \"$X/studio-suite.log\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-compat-1216.log.txt",
+  "sha256": "cda89a547b373cf02be7f8697fb3afcdac5b815198936053eb0676cb7cc30d09"
+}

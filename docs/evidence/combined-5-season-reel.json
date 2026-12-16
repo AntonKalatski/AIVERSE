@@ -1,0 +1,11 @@
+{
+  "sha": "150358f839981e31f92993066c1a74ee1ecc49fc",
+  "argv": [
+    "bash",
+    "-ec",
+    "\ngit diff --quiet 0eabb63f67 HEAD -- \":!docs/**\"\ngit diff --quiet 904183760b HEAD -- \":!docs/**\"\ncd \"$R\"\n\"$B/aiverse_physis_integration_test\"\nfor tier in low medium high; do\n  echo \"terrain quality $tier\"\n  mkdir -p \"$R/$tier\"\n  AIVERSE_TERRAIN=\"$tier\" AIVERSE_SEASON_CAPTURE=\"$R/$tier\" \"$B/aiverse_season_cover_frame\"\n  cmp \"$R/$tier/bare.png\" \"$R/$tier/thaw.png\"\ndone\n\"$B/aiverse_video_clip_test\" --require-mp4 >\"$R/clip-release.log\" 2>&1 || { tail -4 \"$R/clip-release.log\"; exit 1; }\ngrep -E \"platform encoders|platform: .*pictures|mixer|all checks\" \"$R/clip-release.log\"\n\"$B/aiverse_video_player_test\" >\"$R/play.log\" 2>&1 || { tail -4 \"$R/play.log\"; exit 1; }\ntail -2 \"$R/play.log\"\n\"$B/aiverse_pulse_recovery_test\"\necho \"PULSE recovery passed with the combined Mac binary\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-season-reel.log.txt",
+  "sha256": "8b517b8e981a05ef9a012a8b89978a78bf67b08f46fd32422b0a6e1c9587c209"
+}

@@ -1,0 +1,94 @@
+Units InputFlow semantic input / context routing passed
+InputFlow config/schema/profile roundtrip passed
+project migrate: 0 failures
+PASS map_rules_direct_control_mixed_versions isolated case
+Cross-compiled only migrate.exe PE32+ executable (console) x86-64, for MS Windows
+Cross-compiled only plugin-loader.exe PE32+ executable (console) x86-64, for MS Windows
+Cross-compiled only base.dll PE32+ executable (DLL) (console) x86-64, for MS Windows
+Cross-compiled only dependent.dll PE32+ executable (DLL) (console) x86-64, for MS Windows
+Cross-compiled only plugin-ops.exe PE32+ executable (console) x86-64, for MS Windows
+Cross-compiled only frame-policy.exe PE32+ executable (console) x86-64, for MS Windows
+project migrate: 0 failures
+{"engine": "4.2.0", "apiVersion": "5.0", "projectFormat": 5}
+PASS Linux Studio plugin loader, dependency ordering and minimum API
+PASS fps_survival copy, 108 files, 3 reviewed changes, byte-stable second run
+PASS perk_arena copy, 7 files, 3 reviewed changes, byte-stable second run
+PASS road_race copy, 11 files, 3 reviewed changes, byte-stable second run
+PASS topdown_arena copy, 5 files, 3 reviewed changes, byte-stable second run
+PASS boss_arena copy, 6 files, 3 reviewed changes, byte-stable second run
+Linux standalone MCP harbor
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+Linux standalone MCP fps_survival
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS catalog copy, 108 files, two rule edits and one new descriptor
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+Linux standalone MCP perk_arena
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS perk_arena copy, exact control keys and new descriptor
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+Linux standalone MCP road_race
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS road_race copy, exact control keys and new descriptor
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+Linux standalone MCP topdown_arena
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS topdown_arena copy, exact control keys and new descriptor
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+Linux standalone MCP boss_arena
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS API 5.0 preview, notices and refusal of invalid writes
+PASS boss_arena copy, exact control keys and new descriptor
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS installed template preview only
+legacy_window_cpp_files: 51
+legacy_imgui_source_files: 77
+legacy_imgui_calls: 5148
+new_react_component_count: 43
+new_native_imgui_violations: none
+Counts are static source metrics, not an indication of rendering or feature parity.
+ℹ tests 94
+ℹ suites 0
+ℹ pass 94
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8853.980958
+Ran 77 tests in 0.296s
+OK
+0 error(s), 0 warning(s)
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK
+Validated 340 skills, 26 intents and isolated library mappings
+Skill routing, ownership and dependency validation passed
+Skill audit multiline registration regression passed
+Skill intent glossary passed
+Skill plan threshold passed
+Skill short list passed
+Skill intent corpus v2 passed
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 219 algorithms (62 bit-exact, 59 tolerance/conservative, 98 exempt), 39 support headers
+Feature gate: 1 manifest(s), 0 error(s)
+Feature gate: 1 manifest(s), 0 error(s)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+300 entries, 0 errors

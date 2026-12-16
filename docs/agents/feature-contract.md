@@ -13,7 +13,7 @@ Run:
 python3 tools/agents/check_feature.py docs/features/<id>.json --ready
 ```
 
-The integrator must run this for each new/changed feature manifest before main, and reject feature PRs with no manifest. Existing main gate (Mac quick suite on merged tree) remains mandatory. No automatic waiver for unavailable platforms; explicitly document scope and blockers. See docs/agents/mcp-coverage.md, AGENTS.md, and skills/workflow/aiverse-new-feature/SKILL.md.
+The integrator must run this for each new/changed feature manifest before main, and reject feature PRs with no manifest. Run Mac quick on the merged tree except for [documentation and site metadata only](contracts/build-testing.md#documentation-and-site-metadata-only). No automatic waiver for unavailable platforms; explicitly document scope and blockers. See docs/agents/mcp-coverage.md, AGENTS.md, and skills/workflow/aiverse-new-feature/SKILL.md.
 
 ## Pull request coverage
 

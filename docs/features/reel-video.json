@@ -3,6 +3,22 @@
   "id": "reel-video",
   "owner": "render",
   "changed_paths": [
+    "docs/evidence/reel-5-arm-metal.json",
+    "docs/evidence/reel-5-arm-metal.log.txt",
+    "docs/evidence/reel-5-arm-metal-f150.png",
+    "docs/evidence/reel-5-arm-metal-f330.png",
+    "docs/evidence/reel-5-verified.json",
+    "docs/evidence/reel-5-verified.log.txt",
+    "docs/evidence/reel-5-interop.json",
+    "docs/evidence/reel-5-interop.log.txt",
+    "docs/devlog/entries/2026-12-16-reel-metal-recording.json",
+    "docs/evidence/reel-5-metal-demo.json",
+    "docs/evidence/reel-5-metal-demo.log.txt",
+    "docs/evidence/reel-5-metal-demo-f150.png",
+    "docs/evidence/reel-5-metal-demo-f330.png",
+    "docs/evidence/reel-5-metal-demo-intro60.png",
+    "docs/evidence/reel-5-native-arm.json",
+    "docs/evidence/reel-5-native-arm.log.txt",
     "CMakeLists.txt",
     "apps/client/ClientClip.cpp",
     "apps/client/ClientClip.h",
@@ -32,6 +48,7 @@
     "demos/video-screen/models/screen.gltf",
     "demos/video-screen/rules.json",
     "demos/video-screen/videos/reel-demo.mov",
+    "docs/agent-handoffs/reel-android-sync.md",
     "docs/agent-handoffs/reel-video-initial.md",
     "docs/agent-handoffs/reel-video-v1.md",
     "docs/agent-handoffs/reel-video-v2a.md",
@@ -48,6 +65,8 @@
     "docs/devlog/live/site.json",
     "docs/devlog/releases.json",
     "docs/devlog/systems.json",
+    "docs/evidence/reel-android-sync.json",
+    "docs/evidence/reel-android-sync.log.txt",
     "docs/evidence/reel-video-v2b-demo-linux.json",
     "docs/evidence/reel-video-v2b-demo-linux.log.txt",
     "docs/evidence/reel-video-v2b-linux.json",
@@ -157,7 +176,8 @@
     "tools/aiversebuild/Plugins.cpp",
     "tools/aiversebuild/Plugins.h",
     "tools/mcp/workspace_stdio.py",
-    "tools/skills/catalog.py"
+    "tools/skills/catalog.py",
+    "engine/gfx/metal/GfxMetal.mm"
   ],
   "traits": {
     "editable": true,
@@ -169,7 +189,9 @@
     "implementation": {
       "status": "not_run",
       "note": "V1 core, V2 playback (player, texture, sound voice, ECS VideoSystem, in-world screens, map components.VideoSource, MCP video_*, Studio Video window, demo) and V3 code (CodecConfig, VideoToolbox/AudioToolbox, AMediaCodec, WebCodecs, Media Foundation opt-in, CameraCapture with AVFoundation/Camera2/V4L2/web/file backends, camera permission, MCP camera_*) and V4a clip recording (ClipRecorder, ClipCapture, AudioEngine output tap, Clip.Record in the game client, MCP clip_record / clip_list, Studio Record a clip) implemented. Run: Linux and headless Chromium (WebCodecs decode, web camera). Pending: Mac VideoToolbox/AVFoundation, phone MediaCodec/Camera2, real V4L2 webcam, Media Foundation; V4b platform H.264/AAC encoders, V5 instant replay.",
-      "evidence": []
+      "evidence": [
+        "docs/evidence/reel-5-arm-metal.json"
+      ]
     },
     "architecture": {
       "status": "not_run",
@@ -180,8 +202,10 @@
     },
     "native_api": {
       "status": "not_run",
-      "note": "Public headers engine/video/*.h exercised by tests/video/video_core_test.cpp and video_player_test.cpp (player, system with audio, stalled mixer, persistence v2, VideoSource document, host.open). V3: CodecConfig.h (video_codec_config + ffmpeg interop video_codec_interop), CameraCapture.h (video_camera). V4a: ClipRecorder.h / ClipCapture.h / ClipInput.h, AudioEngine::outputTap (video_clip: sync, trim, padding, drops, threaded == unthreaded, tap).",
-      "evidence": []
+      "note": "Public headers engine/video/*.h exercised by tests/video/video_core_test.cpp and video_player_test.cpp (player, system with audio, stalled mixer, persistence v2, VideoSource document, host.open). V3: CodecConfig.h (video_codec_config + ffmpeg interop video_codec_interop), CameraCapture.h (video_camera). V4a: ClipRecorder.h / ClipCapture.h / ClipInput.h, AudioEngine::outputTap (video_clip: sync, trim, padding, drops, threaded == unthreaded, tap). The arm64 playback and export checks passed. Camera APIs were outside the run, so the complete native API remains unverified.",
+      "evidence": [
+        "docs/evidence/reel-5-interop.json"
+      ]
     },
     "skill": {
       "status": "pass",
@@ -195,6 +219,7 @@
       "status": "pass",
       "note": "video_codecs, video_info, video_frame, video_preview, video_list, camera_list, camera_grab, clip_record, clip_list registered in aiversemcp (audit_registry --feature-manifest) and exercised end to end by tests/video/video_ops.py (camera_grab through the file camera). clip_record / clip_list run the real game client in tests/video/video_clip_ops.py.",
       "evidence": [
+        "docs/evidence/reel-5-arm-metal.json",
         "docs/evidence/reel-video-v2a-linux.json",
         "docs/evidence/reel-video-v4a-linux.json",
         "tests/video/video_clip_ops.py",
@@ -216,9 +241,10 @@
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
+      "status": "pass",
       "note": "VideoSource v2 / VideoPlayback v1 Archive round trip and PersistentEcs registration tested (video_player); map components.VideoSource read/write (VideoSourceDocument.h) tested and loaded by the game in demos/video-screen. Studio scene save of the component through the inspector pending.",
       "evidence": [
+        "docs/evidence/reel-5-interop.json",
         "docs/evidence/reel-video-v2a-linux.json"
       ]
     },
@@ -234,8 +260,15 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux: built-in codec + Vulkan (lavapipe) twin verified. Metal/GLES twin and VideoToolbox/MediaCodec/Media Foundation/WebCodecs backends untested (V3/V4, Mac/Android via the coordinator).",
-      "evidence": []
+      "note": "Physical ARM64 Android API 35 and macOS passed H.264 + AAC recording, replay and playback sync tests. Android platform probe uses API 26 linkage. Windows Media Foundation and full game device runs are still pending. See the device report for the exact scope. Windows x64 cross-link passed. Device run still pending. Mac required MP4 mode passed and rejected the built-in fallback. MinGW-w64 compiled the Media Foundation codecs and linked an x64 executable with the expected Windows imports. No Windows runtime execution.",
+      "evidence": [
+        "docs/evidence/reel-5-arm-metal.json",
+        "docs/evidence/reel-5-interop.json",
+        "docs/evidence/reel-5-metal-demo.json",
+        "docs/evidence/reel-5-native-arm.json",
+        "docs/evidence/reel-android-sync.json",
+        "docs/evidence/reel-strict-mp4.json"
+      ]
     },
     "dependencies": {
       "status": "not_run",
@@ -243,9 +276,10 @@
       "evidence": []
     },
     "headless": {
-      "status": "not_run",
+      "status": "pass",
       "note": "VideoFrameReader, VideoPlayer (threaded=false) and VideoSystem without a device run headless in tests; MCP ops headless.",
       "evidence": [
+        "docs/evidence/reel-5-interop.json",
         "docs/evidence/reel-video-v1-linux.json"
       ]
     },
@@ -253,22 +287,43 @@
       "status": "pass",
       "note": "demos/video-screen: two in-world screens from map components.VideoSource, one positional with sound, one muted at half speed; run in AiverseGame on Linux (Vulkan lavapipe), frames in docs/devlog/media.",
       "evidence": [
+        "docs/evidence/reel-5-arm-metal-f150.png",
+        "docs/evidence/reel-5-arm-metal-f330.png",
+        "docs/evidence/reel-5-metal-demo.json",
+        "docs/evidence/reel-5-metal-demo-f150.png",
+        "docs/evidence/reel-5-metal-demo-f330.png",
+        "docs/evidence/reel-5-metal-demo-intro60.png",
         "docs/evidence/reel-video-v2b-demo-linux.json"
       ]
     },
     "tests": {
       "status": "not_run",
-      "note": "video_core, video_ffmpeg_interop, compute_gpu_vulkan video twins, video_player (incl. stalled mixer, VideoSource document, host.open), video_ops (MCP incl. preview/list), studio-web typecheck + test:web pass on Linux; device runs pending.",
+      "note": "Mac arm64 core, player and strict H.264/AAC clip and replay checks passed. The earlier 29–30 of 45 game-clock result was repaired in 8886780e17. Verified 45/45 frames and 31 replay frames on both Metal drawable paths, moving video textures, mix and full-screen intro with the cached integration client. Earlier Linux and Android results retain their original scope. Full matrix including Windows playback remains open. Mac FFmpeg interoperability passed for MOV and MP4, including 275 identical frames across 11 H.264 and HEVC clips. A private arm64 client repeated both Metal paths with 45/45 pictures. Camera and Windows runtime coverage remains separate.",
       "evidence": [
-        "docs/evidence/reel-video-v2b-linux.json"
+        "docs/evidence/reel-5-arm-metal.json",
+        "docs/evidence/reel-5-interop.json",
+        "docs/evidence/reel-5-metal-demo.json",
+        "docs/evidence/reel-5-native-arm.json",
+        "docs/evidence/reel-video-v2b-linux.json",
+        "docs/evidence/reel-android-sync.json",
+        "docs/evidence/reel-video-v1-linux.json",
+        "docs/evidence/reel-video-v2a-linux.json",
+        "docs/evidence/reel-video-v2b-demo-linux.json",
+        "docs/evidence/reel-video-v3-linux.json",
+        "docs/evidence/reel-video-v4a-linux.json",
+        "docs/evidence/reel-video-v4b-linux.json",
+        "docs/evidence/reel-video-v5-merged-linux.json",
+        "docs/evidence/reel-strict-mp4.json"
       ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Stage handoffs: initial, V1, V2a, V2b.",
+      "status": "pass",
+      "note": "Stage records V1-V5, Android sync and strict device follow-up.",
       "evidence": [
         "docs/agent-handoffs/reel-video-v1.md",
-        "docs/agent-handoffs/reel-video-v2a.md"
+        "docs/agent-handoffs/reel-video-v2a.md",
+        "docs/agent-handoffs/reel-android-sync.md",
+        "docs/agent-handoffs/reel-video-v5.md"
       ]
     },
     "documentation": {
@@ -280,8 +335,10 @@
     },
     "publishing": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Bilingual materials and three Mac frames prepared locally. Publication belongs to the integrator.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-16-reel-metal-recording.json"
+      ]
     }
   },
   "integrations": {
@@ -307,13 +364,7 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/reel-video-v1-linux.json",
-    "docs/evidence/reel-video-v2a-linux.json",
-    "docs/evidence/reel-video-v2b-demo-linux.json",
-    "docs/evidence/reel-video-v2b-linux.json",
-    "docs/evidence/reel-video-v3-linux.json",
-    "docs/evidence/reel-video-v4a-linux.json",
-    "docs/evidence/reel-video-v4b-linux.json",
-    "docs/evidence/reel-video-v5-merged-linux.json"
+    "docs/evidence/reel-5-arm-metal.json",
+    "docs/evidence/reel-5-interop.json"
   ]
 }

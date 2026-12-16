@@ -1,0 +1,11 @@
+{
+  "sha": "def13e016fa7c73f651283cb1f22d864fc4d0daa",
+  "argv": [
+    "bash",
+    "-ec",
+    "\"$M/migrate\"; \"$M/session_tests\" --project-migration; python3 -m unittest discover -s tools/studio -p \"test_*.py\"; cd apps/studio-web; npm run typecheck; npm run test:bridge"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/project-migrate-5-studio.log.txt",
+  "sha256": "b9c88101405d6a305f37a59fb21329ea4d1cfa57ef2c7ef3febea7d47ebe0130"
+}

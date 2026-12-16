@@ -144,8 +144,19 @@ void io(Archive& a, VictoryRules& x) { a(x.mode, x.tickets, x.ticketDrain, x.sur
 void io(Archive& a, ScriptData& x) { a(x.blob, x.hash); x.serial = 0; }   // scripting: game.data (serial: VM-side only)
 void io(Archive& a, ScriptStats::Entry& x) { a(x.stat, x.base); }   // scripting: game.set_stat_base
 void io(Archive& a, ScriptStats& x) { a(x.list); }
-void io(Archive& a, ScriptStore::Timer& x) { a(x.tick, x.seq, x.fn, x.arg); }   // scripting (Script.h)
-void io(Archive& a, ScriptStore& x) { a(x.state, x.started, x.disabled, x.disabledFns, x.inside, x.timers, x.timerSeq, x.cmdReady); }
+void io(Archive& a, ScriptTimer& x) { a(x.tick, x.seq, x.fn, x.arg); }   // scripting (Script.h)
+static void ioScripts(Archive& a, World& w, ScriptStore& x) {
+    const auto handlers = x.disabled.size();
+    auto& areas = scriptPart<ScriptAreaMembership>(w, x);
+    auto& timers = scriptPart<ScriptTimers>(w, x);
+    // Keep the original module stream exactly, including slots for non-area handlers.
+    a(x.state, x.started, x.disabled, x.disabledFns, areas.inside, timers.pending, timers.nextSeq, x.cmdReady);
+    if (!a.ok() || a.writing()) return;
+    if (x.disabled.size() != handlers || areas.inside.size() != handlers ||
+        !std::is_sorted(timers.pending.begin(), timers.pending.end(), ScriptTimer::earlier)) a.fail();
+    for (const auto& row : areas.inside)
+        if (!std::is_sorted(row.begin(), row.end()) || std::adjacent_find(row.begin(), row.end()) != row.end()) a.fail();
+}
 void io(Archive& a, TriggerState& x) { a(x.enabled, x.fired, x.inside, x.edge, x.vars, x.messages, x.started); }
 void io(Archive& a, RoadGraph& x) { a(x.nodes, x.adj); }
 void io(Archive& a, SpatialHash& x) { a(x.cell, x.w, x.h, x.buckets, x.used); }
@@ -291,6 +302,7 @@ using kPools = PoolList<Transform, Owner, Unit, Orders, Mobile, Combat, Cargo, P
 // seat entity: the allocator is restored before the pools, so any live entity can carry a pool row)
 // Per-side components on the seat entities, saved by ioState (ECS-only E1.2/E1.3) and by the Career, Prompts and Raid
 // module streams (E1.4).
+using kScriptPools = PoolList<ScriptTimers, ScriptAreaMembership>;  // serialized by ioScripts
 using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, SideFogMemory, SideAutoBuilt, SideTerritory,
                                SideRoomCells, SideHand, SidePossessed, SideAbilities, SideCareer, SidePrompt, RaidPlayer,
                                SideFogSeen, SideDeck, SideAllyRequests, SideProgression, SideMatch,
@@ -320,7 +332,9 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
         collectAvoidance(sim);              // pipelined ORCA batch in flight: into Mobile::plan (save version 17)
         // every component type the world has must be in kPools (+1: the GameState resource is not a pool)
         kPools::touch(w);   // creates the listed pools that don't exist yet
+        (void)w.pool<PlayerInfo>();  // kCorePools counts the seat pool even on maps with no players
         kSidePoolList::touch(w);
+        kScriptPools::touch(w);
         kModulePoolList::touch(w);
     }
     const bool gameplayData = a.writing() ? usesGameplayData(w) : a.formatVersion >= 18;
@@ -338,7 +352,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     pools &= ~cadenceHash;
     // Native C++ extra pools are allowed only when registered for deterministic persistence.
     // Simulation-owned pools (player seats) are saved by the Simulation itself.
-    if (a.writing() && w.poolCount() != kPools::count + kSidePools + kModulePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
+    if (a.writing() && w.poolCount() != kPools::count + kSidePools + kScriptPools::count + kModulePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
     const size_t expect = a.writing() ? size_t(pools) : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8
                         : a.formatVersion < 18 ? kPoolsBefore18 : kPools::count;
     if (!a.writing() && pools != expect) { a.fail(); return false; }
@@ -460,7 +474,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     if (!native_.serialize(sim, a)) return false;
     // Lua state of games with their own scripts (the standard library keeps its state in GameState)
     if (auto* ss = w.resource<ScriptStore>(); ss && ss->userScripts) {
-        io(a, *ss);
+        ioScripts(a, w, *ss);
         if (!a.writing()) ss->serial = 0;   // never a VM write stamp: the VM restores `state` from it
     }
     if (gridFieldsData(sim.world())) ioGridFields(sim, a);   // grid fields (games with rules / map fields only)

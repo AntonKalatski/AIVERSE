@@ -4,29 +4,36 @@
   "system": "lighting",
   "title": "Облака и атмосфера на мобильных GPU",
   "titleEn": "Clouds and atmosphere on mobile GPUs",
-  "summary": "На телефоне можно оставить физическое небо и облака, даже если проект настроен на более высокое качество.",
-  "summaryEn": "Phones can keep the atmosphere and clouds when a project requests higher sky quality.",
+  "summary": "На Galaxy A05s в сцене GENESIS с HDR экран перестал замирать. Облака и атмосфера остались в кадре.",
+  "summaryEn": "The HDR scene in GENESIS stopped freezing on the Galaxy A05s. Clouds and atmosphere remained visible.",
   "body": [
     "Для мобильных GPU движок ограничивает качество неба уровнем Low и отключает объёмные солнечные лучи. Это уменьшает число расчётов для каждого пикселя.",
-    "Настройки проекта сохраняются. На компьютере небо отображается с выбранным качеством и лучами, если они включены."
+    "Настройки проекта сохраняются. На компьютере с Metal небо отображается с выбранным качеством и лучами, если они включены. В WebGL 2 и WebGPU с 16 слотами текстур действует мобильный лимит.",
+    "В первом тесте игры на Adreno 610 экран обновился лишь 5 раз за 900 кадров. С ограничением качества система показала 398 кадров из 400 без сбоев GPU. Скорость оставалась низкой — 2,3 кадра/с."
   ],
   "bodyEn": [
     "On mobile GPUs the renderer caps sky quality at Low and turns off volumetric sun shafts. This reduces the work per pixel.",
-    "The project keeps its original settings. Desktop devices use the selected sky quality and show shafts when enabled."
+    "The project keeps its original settings. Desktop Metal uses the selected sky quality and shows shafts when enabled. WebGL 2 and WebGPU with 16 texture slots use the mobile limit.",
+    "In the first Adreno 610 game test, only 5 of 900 frames reached the display. With the limit in place, the system presented 398 of 400 frames with no GPU faults. Frame rate remained low at 2.3 fps."
   ],
   "status": "in-progress",
-  "verified": "На Galaxy A05s с Adreno 610 через GLES3 сравнили десять HDR-кадров. При запросе Medium с лучами пиксели совпали с режимом Low без лучей.",
-  "verifiedEn": "Ten HDR frames on a Galaxy A05s with Adreno 610 and GLES3 matched pixel for pixel when alternating between Medium with shafts requested and Low with shafts off.",
-  "limits": "На этом телефоне отрисовка HDR остаётся медленной. Проверка отдельного прохода не измеряет частоту кадров в игре.",
-  "limitsEn": "HDR rendering remains slow on this phone. The isolated sky pass does not measure game frame rate.",
-  "branch": "claude/gles-prisma-present",
-  "commit": "bdde905cfc",
+  "verified": "В отдельной проверке на Galaxy A05s через GLES3 десять HDR-кадров совпали попиксельно при чередовании Medium с запросом лучей и Low без лучей. В Chrome на Mac с Low без лучей совпали четыре сцены WebGL 2 и 40 пар HDR-кадров WebGPU с 16 слотами.",
+  "verifiedEn": "In a separate Galaxy A05s GLES3 test, ten HDR frames matched pixel for pixel when alternating between Medium with shafts requested and Low with shafts off. In Chrome on Mac, four WebGL 2 scenes and 40 HDR frame pairs on 16-slot WebGPU matched Low with shafts off.",
+  "limits": "Результаты телефона относятся к первой версии исправления. В ней отдельный проход неба при 640 × 360 вместе с ожиданием GPU занимал около 0,7 с. Для обновлённой версии нужны замеры на устройствах с Android GLES3, Android Vulkan и iOS Metal.",
+  "limitsEn": "The phone results cover the initial fix. The isolated sky pass at 640 × 360 took about 0.7 seconds including the GPU wait. The updated version still needs device measurements on Android GLES3, Android Vulkan and iOS Metal.",
+  "branch": "feature/aiv616_device_report",
+  "commit": "5f5c59414f",
   "author": "lighting",
   "media": [
     {
       "src": "docs/devlog/media/2026-12-16-lighting-mobile-sky/01.png",
       "caption": "Физическое небо с облаками на Adreno 610, GLES3, 640 × 360",
       "captionEn": "Physical sky with clouds on Adreno 610, GLES3, 640 × 360"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-lighting-mobile-sky/02.png",
+      "caption": "Демо WebGL 2 в Chrome на Mac. При запросе High с лучами действует Low без лучей.",
+      "captionEn": "WebGL 2 demo in Chrome on Mac. Requesting High with shafts renders Low without shafts."
     }
   ],
   "links": [

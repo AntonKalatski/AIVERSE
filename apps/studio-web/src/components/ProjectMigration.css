@@ -1,0 +1,15 @@
+.au-dialog.project-migration[open] {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--au-canvas) 75%, transparent);
+}
+.project-migration .au-panel {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--au-line);
+  border-radius: var(--au-radius-md);
+  overflow-wrap: anywhere;
+}
+.project-migration .au-panel__body { overflow-y: auto; }
+.project-migration .au-panel__footer { flex-wrap: wrap; }
+.project-migration .au-button { white-space: normal; }

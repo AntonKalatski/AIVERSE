@@ -1,0 +1,13 @@
+276: speech MCP: ok
+1/4 Test #276: speech_mcp .......................   Passed   10.73 sec
+319: online_backend: ok
+2/4 Test #319: online_backend ...................   Passed   15.33 sec
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+3/4 Test #508: video_clip_ops ...................   Passed   16.44 sec
+711: online_mcp: ok (project block, https rule, lockstep refusal, parties and voice, config written and accepted by server.py)
+4/4 Test #711: online_mcp .......................   Passed    7.60 sec
+The following tests passed:
+100% tests passed, 0 tests failed out of 4
+Total Test time (real) =  50.36 sec

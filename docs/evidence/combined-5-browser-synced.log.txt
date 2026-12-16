@@ -1,0 +1,72 @@
+Extended pack: 195 programs, 192 modules, 1850639 bytes
+runtime flags: 382 listed, 0 problems
+Validated 339 skills, 26 intents and isolated library mappings
+Skill routing, ownership and dependency validation passed
+Skill audit multiline registration regression passed
+Skill intent glossary passed
+Skill plan threshold passed
+Skill short list passed
+Skill intent corpus v2 passed
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.003s
+
+OK
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 2.004s
+
+OK
+webgpu chrome flags: ok
+webgpu record_pack python: ok
+WebGPU twin result checks passed
+Feature gate: 20 manifest(s), 0 error(s)
+Feature compliance: 20 manifest(s), 0 error(s)
+compute_twin_catalog: OK, 216 algorithms (62 bit-exact, 59 tolerance/conservative, 95 exempt), 39 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+294 entries, 0 errors
+tests/fluid/liqua_mesh_test.cpp syntax passed
+tests/fluid/liqua_nereid_test.cpp syntax passed
+tests/render/splat_proxy_scene.cpp syntax passed
+tests/video/video_clip_test.cpp syntax passed
+tests/render/compute_gpu_liqua_fixture.h syntax passed
+tests/fluid/liqua_mesh_test.cpp syntax passed
+tests/fluid/liqua_nereid_test.cpp syntax passed
+tests/render/splat_proxy_scene.cpp syntax passed
+tests/video/video_clip_test.cpp syntax passed
+tests/render/compute_gpu_liqua_fixture.h syntax passed
+misses this run: 0, new pairs written: 0
+TWINS device: WebGPU apple metal-3
+TWIN noise PASS 744 ms
+TWIN grid-fields PASS 1213 ms
+TWIN bc PASS 723 ms
+TWIN gen PASS 276 ms
+TWIN bake-sdf PASS 1527 ms
+TWIN vision PASS 83 ms
+TWIN caves PASS 5701 ms
+TWIN modeling-sdf PASS 4924 ms
+TWIN modeling-bake PASS 686 ms
+TWIN terrain-brush PASS 348 ms
+TWIN modeling-image PASS 107 ms
+TWIN fx-evolution PASS 514 ms
+TWIN video-color PASS 1164 ms
+TWIN speech PASS 360 ms
+TWIN audio-notes PASS 2135 ms
+TWIN neural PASS 384 ms
+TWIN destruction PASS 981 ms
+TWIN voice-denoise PASS 127 ms
+TWIN liqua PASS 4609 ms
+TWIN liqua   LIQUA flood fixed 385 exact masks
+TWIN liqua   LIQUA flood float 385 exact masks
+TWIN liqua   D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+TWIN liqua   D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+TWIN liqua   LIQUA mesh 184 edges, exact topology, max error 3.09008e-06
+TWIN liqua   FLIP 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   APIC 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   FLIP 4 steps, 288 particles, float, max error 4.74656e-07
+TWIN liqua   APIC 4 steps, 288 particles, float, max error 6.50114e-07
+TWIN gi PASS 62 ms
+TWIN orca PASS 48 ms
+TWINS 21/21 passed, 0 skipped

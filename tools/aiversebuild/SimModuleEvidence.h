@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/data/ProjectKeys.h"
 #include "engine/data/Json.h"
 #include "engine/game/UserScriptEvidence.h"
 
@@ -29,7 +30,7 @@ inline bool drivingMapModuleUsed(const Json& map) {
     return false;
 }
 inline bool directControlModuleUsed(const Json& rules) {
-    return !rules.isObject()||!rules["topDown"].isNull();
+    return !rules.isObject()||!project_keys::control(rules).isNull();
 }
 inline bool progressionModuleUsed(const Json& rules) {
     return !rules["progression"].isNull();

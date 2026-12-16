@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIVERSE · Seasonal terrain</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101918;color:#f2f7f5;font:16px system-ui}
+main{width:min(100%,1000px);padding:4vw;margin:auto}header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,36px);font-weight:550;margin:.5em 0}small{color:#93cab8;letter-spacing:.1em}
+canvas{display:block;width:100%;height:auto;border-radius:8px}p{color:#c8d7d4;line-height:1.55}
+</style>
+<main><small>AIVERSE / TERRAIN</small><header><h1>Seasonal terrain</h1><strong id="phase"></strong></header>
+<canvas width="640" height="360"></canvas><p id="note">Loading the native scene…</p></main>
+<script type="module">
+// Replay the native fixture with the unmodified GLES terrain shaders. The
+// second draw is a plain water mesh, not a reconstruction of NEREID optics.
+const ru = new URLSearchParams(location.search).get('lang') === 'ru';
+const labels = ru ? ['Лето','Снег','Лёд','Оттепель','Паводок','Спад'] :
+                    ['Summer','Snow','Ice','Thaw','Flood','Recession'];
+const note = document.querySelector('#note');
+if (ru) {
+  document.documentElement.lang = 'ru';
+  document.title = 'AIVERSE · Сезонный покров';
+  note.textContent = 'Загрузка сцены…';
+  document.querySelector('h1').textContent = 'Сезонный покров';
+}
+const canvas = document.querySelector('canvas'), W = canvas.width, H = canvas.height;
+function check(ok, reason) { if (!ok) throw Error(reason); }
+async function load(path) {
+  const res = await fetch(path);
+  check(res.ok, path);
+  return res.text();
+}
+async function run() {
+  const [json, vertex, fragment] = await Promise.all(['season.json','es300-terrain-t0-nogrid.vert',
+    'es300-terrain-t0-nogrid.frag'].map(load));
+  const map = JSON.parse(json), N = map.width;
+  const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, preserveDrawingBuffer:true});
+  check(gl,'WebGL2 required');
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    check(gl.getShaderParameter(shader,gl.COMPILE_STATUS),gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+  }
+  gl.linkProgram(program);
+  check(gl.getProgramParameter(program,gl.LINK_STATUS),gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  const blocks = {};
+  for (let i=0; i<gl.getProgramParameter(program,gl.ACTIVE_UNIFORM_BLOCKS); i++) {
+    const name=gl.getActiveUniformBlockName(program,i);
+    const size=gl.getActiveUniformBlockParameter(program,i,gl.UNIFORM_BLOCK_DATA_SIZE);
+    const buffer=gl.createBuffer();
+    gl.uniformBlockBinding(program,i,i);
+    gl.bindBuffer(gl.UNIFORM_BUFFER,buffer);
+    gl.bufferData(gl.UNIFORM_BUFFER,size,gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER,i,buffer);
+    blocks[name]={buffer,values:new Float32Array(size/4)};
+  }
+  function upload(name) {
+    gl.bindBuffer(gl.UNIFORM_BUFFER,blocks[name].buffer);
+    gl.bufferSubData(gl.UNIFORM_BUFFER,0,blocks[name].values);
+  }
+  const u=blocks.U1.values, t=blocks.U0.values;
+  // Planar orthographic view, depth decreases toward higher ground.
+  u.set([1/25,0,0,0, 0,0,-1/32,0, 0,-1/14,0,0, -N/50,N/28,0,1]);
+  u.set([.65,.66,.37,1, 1,.98,.92,0, .74,.82,.92,0, .32,.36,.33,0],48);
+  u.set([32,72,48,1],68);
+  upload('U1');
+  t.set([1000,2000,N,N]);
+  t.set([.92,.94,.97,.08, .63,.75,.80,.55],68);
+  t.set([0,.25,-.06,.06],80);
+  const rgba=new Uint8Array(N*N*4);
+  map.cover.forEach((v,i)=>rgba[i*4+3]=v);
+  for (let unit=0;unit<2;unit++) {
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    const dim=unit?N:1;
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,dim,dim,0,gl.RGBA,gl.UNSIGNED_BYTE,unit?rgba:new Uint8Array(4));
+  }
+  gl.uniform1i(gl.getUniformLocation(program,'tex3'),1);
+  function mesh(cells,water) {
+    const vao=gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const pos=[], idx=[];
+    const h=(x,z)=>map.corners[Math.min(N,Math.max(0,z))*(N+1)+Math.min(N,Math.max(0,x))]/16;
+    for (let z=0;z<=N;z++) for (let x=0;x<=N;x++) {
+      pos.push(x,water?0:h(x,z),z, water?0:h(x-1,z)-h(x+1,z),2,water?0:h(x,z-1)-h(x,z+1));
+    }
+    for (const cell of cells) {
+      const i=cell+Math.floor(cell/N);
+      idx.push(i,i+N+1,i+N+2,i,i+N+2,i+1);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+    for(let i=0;i<2;i++) {
+      gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12);
+      gl.enableVertexAttribArray(i);
+    }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+    return () => {
+      gl.bindVertexArray(vao);
+      gl.vertexAttrib4f(2,...(water?[.11,.42,.63,1]:[.34,.52,.24,1]));
+      gl.drawElements(gl.TRIANGLES,idx.length,gl.UNSIGNED_SHORT,0);
+    };
+  }
+  const land=mesh(map.cover.keys(),false), lake=mesh(map.water,true);
+  function draw(index) {
+    const {snow,ice,rise}=map.phases[index];
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    u[14]=0; upload('U1');
+    t.set([1,.15,map.level+rise+.034,.7],64);
+    t.set([snow,ice,2,2],76); upload('U0');
+    land();
+    t[64]=0; upload('U0');
+    u[14]=-(map.level+rise)/32; upload('U1');
+    lake();
+    check(gl.getError()===gl.NO_ERROR,'WebGL draw');
+  }
+  function capture(i) {
+    draw(i);
+    const frame=new Uint8Array(W*H*4);
+    gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,frame);
+    check(gl.getError()===gl.NO_ERROR,'WebGL readback');
+    return frame;
+  }
+  function changes(a,b,x0,width=W/4) {
+    let count=0;
+    for(let y=H/4;y<3*H/4;y++) for(let x=x0;x<x0+width;x++) {
+      const k=(y*W+x)*4;
+      if(Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2])>32) count++;
+    }
+    return count;
+  }
+  function verify() {
+    const bare=capture(0), snow=capture(1), frozen=capture(2), flood=capture(4);
+    const counts=[changes(bare,snow,W/8),changes(bare,snow,5*W/8),
+      changes(snow,frozen,W/8),changes(snow,frozen,5*W/8),
+      changes(bare,flood,3*W/8),changes(bare,flood,W/8,W/8)];
+    const same=(a,b)=>a.every((v,i)=>v===b[i]);
+    check(counts[0]>19200 && counts[1]<100 && counts[2]<100 && counts[3]>19200 &&
+      counts[4]>7200 && counts[5]<100, 'Regions '+counts);
+    check(same(bare,capture(3)) && same(bare,capture(6)) && same(flood,capture(5)),'Thaw or cap');
+    check(changes(flood,capture(10),5*W/8)>19200,'Raised ice');
+    return counts;
+  }
+  const diagnostics = new URLSearchParams(location.search).has('verify');
+  const ready = performance.now();
+  const counts = diagnostics ? verify() : undefined;
+  note.textContent=ru?'Снег и лёд зависят от PHYSIS. При подъёме воды на метр затапливается низкий берег.':
+    'PHYSIS supplies snow and ice. A one metre rise in water level floods the low bank.';
+  const indices=[0,1,2,3,4,6];
+  let step=0;
+  function show(n) {
+    draw(indices[n]);
+    document.querySelector('#phase').textContent=labels[n];
+  }
+  show(0);
+  window.seasonResult={counts,readyMs:Math.round(ready),verifiedMs:Math.round(performance.now()),pass:true};
+  if (diagnostics) window.showSeason=show;
+  else setInterval(()=>show(step=(step+1)%indices.length),2500);
+}
+run().catch(e=>{note.textContent=e.message; window.seasonResult={pass:false,error:e.message};});
+</script></html>

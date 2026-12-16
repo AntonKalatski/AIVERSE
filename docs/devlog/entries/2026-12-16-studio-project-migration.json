@@ -1,0 +1,50 @@
+{
+  "id": "2026-12-16-studio-project-migration",
+  "date": "2026-12-16",
+  "system": "studio",
+  "status": "in-progress",
+  "branch": "claude/project-thread-3z25bf",
+  "commit": "c4f56d50dc",
+  "author": "studio",
+  "title": "Проверка проекта перед переходом на формат 5",
+  "titleEn": "Review a project before moving to format 5",
+  "summary": "Studio показывает, какие файлы проекта 4.x изменятся при обновлении. Можно отложить переход и вернуться к нему из панели проекта.",
+  "summaryEn": "Studio previews the files that will change when upgrading a 4.x project. You can postpone the update and reopen the review from the Project panel.",
+  "body": [
+    "Откройте копию проекта и проверьте список изменений. Если в карте есть и старое, и новое название одного поля, мастер укажет на конфликт. Исправьте его и нажмите «Проверить заново».",
+    "Перед записью сделайте резервную копию и подтвердите изменения. Если файл успел измениться, Studio потребует повторной проверки. После обновления проект откроется снова.",
+    "Авторы плагинов могут задать минимальную версию API в поле minApiVersion. Studio проверяет её перед запуском. Плагины без этого поля по-прежнему получают прежнее значение studio.apiVersion."
+  ],
+  "bodyEn": [
+    "Open a project copy and review the proposed edits. If a map contains both the old and new names for one field, the dialog flags the conflict. Resolve it and choose Review again.",
+    "Make a backup and approve the edits. If a file changed since the preview, Studio asks for a fresh review. The project reopens after the update.",
+    "Plugin authors can declare a minimum API in minApiVersion. Studio checks it before startup. Plugins without this field keep their previous studio.apiVersion value."
+  ],
+  "verified": "В Studio на Mac проект Harbor прошёл обновление после устранения конфликта. Через MCP проверили версию API у доверенных плагинов и плагина в песочнице.",
+  "verifiedEn": "On Mac, Studio upgraded the Harbor project after the conflict was resolved. MCP reported the negotiated API for trusted and sandboxed plugins.",
+  "limits": "Сохранения и повторы 4.x не переносятся. Работа мастера на Windows и Linux пока не проверена.",
+  "limitsEn": "The update does not convert 4.x saves or replays. The dialog still needs verification on Windows and Linux.",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-16-studio-project-migration/review.png",
+      "caption": "В копии проекта Harbor мастер показывает два файла, которые изменятся при переходе на формат 5.",
+      "captionEn": "Studio lists two files to update in the Harbor project copy."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-studio-project-migration/conflict.png",
+      "caption": "В файле district.json есть оба названия одного поля. Запись недоступна, пока автор не устранит конфликт.",
+      "captionEn": "The district.json file contains both names for the same field. Studio blocks the update until the author resolves the conflict."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-studio-project-migration/confirm.png",
+      "caption": "После новой проверки и подтверждения проект можно обновить и открыть снова.",
+      "captionEn": "After reviewing and confirming the new plan, the author can apply the changes and reopen the project."
+    }
+  ],
+  "links": [
+    {
+      "title": "API versions and migration",
+      "href": "docs/api-versioning.md"
+    }
+  ]
+}

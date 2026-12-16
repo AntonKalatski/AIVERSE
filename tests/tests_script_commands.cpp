@@ -674,6 +674,60 @@ view.on_frame(function() if frame == 3 then error('bug') end; view.notice('fails
     CHECK(sim.checksum() == before);
 }
 
+TEST(view_visual_position_follows_presented_unit) {
+    Json rules = Json::parse(R"({"types":{"scout":{"health":{"max":10}}},"viewScripts":["scripts/view/follow.lua"]})");
+    Json sources = Json::object();
+    sources.set("scripts/view/follow.lua", Json::string(R"LUA(
+view.on_frame(function()
+ local hero = view.selection()[1]
+ local x,z,y = view.visual_position(hero)
+ if not x then return end
+ local sx,sz = game.pos(hero)
+ assert(fx.num(sx) == 5 and fx.num(sz) == 3)
+ view.set_camera{x=x,z=z,zoom=10+y}
+end)
+)LUA"));
+    rules.set("$scriptSources", sources);
+    Json map = Json::parse(flatMap(8,8,R"(,"entities":[{"type":"scout","owner":1,"pos":[3,3]}])"));
+    Simulation sim(SimConfig{}, std::make_unique<game::GameCore>()); sim.setup(rules, map);
+    Entity scout;
+    sim.world().each<game::Unit>([&](Entity e, game::Unit&) { scout = e; });
+    CHECK(scout.valid());
+    if (!scout.valid()) return;
+    auto& t = sim.world().get<Transform>(scout);
+    t.prevPos = t.pos;
+    t.pos.x = Real::fromInt(5);
+    const auto before = sim.checksum();
+    game::GameScene scene;
+    game::ViewScripts view; CHECK(view.load(sim, rules, map, 1));
+    view.setSelection({scout});
+    game::ViewCameraRequest cr{};
+    auto frame = [&] { view.update(sim, 1.f / 60); return view.takeCameraRequest(cr); };
+    CHECK(!frame());
+    view.setVisualPositionReader([&](uint64_t key, render::float3& p) {
+        const auto* o = scene.visibleObject(Entity::fromPacked(key));
+        if (!o) return false;
+        p = o->pos;
+        return true;
+    });
+    for (float alpha : {0.f, .25f, .5f, .75f, 1.f}) {
+        game::sceneFromSim(sim, scene, alpha, 0);
+        CHECK(frame() && cr.x == 3 + 2 * alpha && cr.z == 3);
+    }
+    CHECK(!scene.visibleObject({scout.index, scout.gen + 1}));
+    CHECK(!scene.visibleObject({}));
+    CHECK(scene.objects.size() == 1);
+    if (scene.objects.size() != 1) return;
+    auto& object = scene.objects.front();
+    object.pos = {5.25f, 2.f, 3.5f}; // final local prediction offset
+    CHECK(frame() && cr.x == 5.25f && cr.z == 3.5f && cr.zoom == 12);
+    object.visible = false; CHECK(!frame());
+    object.visible = true; object.remembered = true; CHECK(!frame());
+    object.remembered = false; object.blip = true; CHECK(!frame());
+    object.blip = false; view.setVisualPositionReader({}); CHECK(!frame());
+    CHECK(sim.checksum() == before);
+}
+
 TEST(view_screen_host_state) {
     // view.screen() reports the host's screen over the match (setScreen): "playing" by default, "paused", "over";
     // reading it never touches the simulation

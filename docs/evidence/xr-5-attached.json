@@ -1,0 +1,11 @@
+{
+  "sha": "d1efd2fb6333557c0ab403b4e6597d342b7f2f73",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail; \"$M/inputflow\"; for n in rig grab teleport world_ui panel_view haptics ar_session ar_native_mapping ar_probe; do \"$B/aiverse_xr_${n}_tests\"; done; \"$B/aiverse_xr_webxr_protocol_tests\" tests/xr/fixtures/webxr_frames.json; node tests/xr/webxr_pack.mjs; \"$M/xr_tools_fixed\"; \"$M/xr_tools_float\"; \"$M/session_tests\" --xr; python3 tests/xr/mcp_recording.py \"$M/mcp\"; ctest --test-dir \"$M/cmake\" --no-tests=error -R \"^xr_mcp_recording$\" | grep -E \"Test #|tests passed\"; python3 tools/mcp/audit_registry.py \"$M/mcp\" --engine . --feature-manifest docs/features/xr-tools.json | grep -E \"registered=|^PASS xr:|^PASS tools/list|^PASS feature\"; xcrun --sdk iphoneos --show-sdk-version; xcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot \"$(xcrun --sdk iphoneos --show-sdk-path)\" -std=c++20 -Wall -Wextra -Werror -fobjc-arc -I. -Ilibraries/include -c engine/xr/ArKitBackend.mm -o \"$M/ArKitBackend.o\"; file \"$M/ArKitBackend.o\" | cut -d: -f2-; python3 tools/compute/check_twin_catalog.py; python3 tools/numeric/check_numeric_mode.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-5-attached.log.txt",
+  "sha256": "c18504eeaf4bc45a8503f21e25ca447bd851a5ce93cfeefa1361e181687721ef"
+}

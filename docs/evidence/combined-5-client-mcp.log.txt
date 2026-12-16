@@ -1,0 +1,2 @@
+[100%] Built target aiverse_client
+[100%] Built target aiversemcp

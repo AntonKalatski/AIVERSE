@@ -1,6 +1,20 @@
 {
   "schema": 1,
   "features": {
+    "docs-only-main-gate": {"requires": [], "roadmap": {"system": "build", "id": "docs-only-main-gate"}, "api_paths": []},
+    "ci-windows-5": {"requires": [], "roadmap": {"system": "build", "id": "ci-windows-5"}, "api_paths": []},
+    "api-version-policy": {"requires": [], "roadmap": {"system": "build", "id": "api-version-policy"}, "api_paths": ["engine/core/ApiVersion.h", "apps/studio-web/src/types.ts"]},
+    "legacy-removal-5": {"requires": ["project-migrate-5"], "roadmap": {"system": "build", "id": "legacy-removal-5"}, "api_paths": ["tools/migrate/ProjectMigrate.h"]},
+    "gpu-twins-webgpu": {"requires": ["compute-gpu-twins", "webgpu-web"], "roadmap": {"system": "render", "id": "gpu-twins-webgpu"}, "api_paths": []},
+    "webgpu-note-phase": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "audio", "id": "webgpu-note-phase"}, "api_paths": []},
+    "genesis-sdk-reference": {"requires": [], "roadmap": {"system": "agents", "id": "genesis-sdk-reference"}, "api_paths": []},
+    "liqua-flip-apic": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "physics", "id": "liqua-flip-apic"}, "api_paths": ["engine/fluid/LiquaFlip.h", "engine/fluid/GpuLiquaFlip.h"]},
+    "liqua-mesh-surface": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "physics", "id": "liqua-mesh-surface"}, "api_paths": ["engine/fluid/LiquaMesh.h", "engine/fluid/GpuLiquaMesh.h"]},
+    "liqua-shallow-water": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "physics", "id": "liqua-shallow-water"}, "api_paths": ["engine/fluid/LiquaFlood.h", "engine/fluid/GpuLiquaFlood.h"]},
+    "liqua-lattice-boltzmann": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "physics", "id": "liqua-lattice-boltzmann"}, "api_paths": ["engine/fluid/LiquaLattice.h", "engine/fluid/LiquaLatticeEcs.h", "engine/fluid/GpuLiquaLattice.h"]},
+    "rollback-view-clock": {"requires": ["lockstep-module"], "roadmap": {"system": "network", "id": "rollback-view-clock"}, "api_paths": ["engine/net/Rollback.h"]},
+    "markup-entity-trace": {"requires": ["aiverse-markup"], "roadmap": {"system": "markup", "id": "markup-causal-chains"}, "api_paths": ["engine/markup/MarkupRepro.h", "engine/markup/MarkupCauses.h", "engine/sim/ExecutionTrace.h", "engine/sim/Simulation.h"]},
+    "renderer3d-selection-pass": {"requires": [], "roadmap": {"system": "render", "id": "renderer3d-split"}, "api_paths": []},
     "simd-hot-loops": {"requires": [], "roadmap": {"system": "compute", "id": "simd-hot-loops"}, "api_paths": []},
     "roadmap-acceptance": {"requires": [], "roadmap": {"system": "build", "id": "roadmap-acceptance"}, "api_paths": []},
     "difficulty-telemetry": {"requires": ["difficulty-profiles"], "roadmap": {"system": "gameplay", "id": "difficulty-telemetry"}, "api_paths": []},
@@ -1060,6 +1074,11 @@
         "id": "engine-layer-ownership"
       },
       "api_paths": []
+    },
+    "native-lua-api-v2": {
+      "requires": ["ecs-only-migration"],
+      "roadmap": {"system": "ecs", "id": "native-lua-api-v2"},
+      "api_paths": ["engine/game/Script.h", "engine/game/GameQueries.h"]
     },
     "ecs-only-migration": {
       "requires": [],

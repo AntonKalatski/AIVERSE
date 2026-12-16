@@ -1,0 +1,47 @@
+Extended pack: 195 programs, 192 modules, 1850639 bytes
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.909s
+
+OK
+WebGPU twin result checks passed
+Feature gate: 19 manifest(s), 0 error(s)
+Feature compliance: 19 manifest(s), 0 error(s)
+compute_twin_catalog: OK, 216 algorithms (62 bit-exact, 59 tolerance/conservative, 95 exempt), 39 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+294 entries, 0 errors
+misses this run: 0, new pairs written: 0
+TWINS device: WebGPU apple metal-3
+TWIN noise PASS 814 ms
+TWIN grid-fields PASS 1211 ms
+TWIN bc PASS 731 ms
+TWIN gen PASS 273 ms
+TWIN bake-sdf PASS 1520 ms
+TWIN vision PASS 82 ms
+TWIN caves PASS 5730 ms
+TWIN modeling-sdf PASS 5002 ms
+TWIN modeling-bake PASS 693 ms
+TWIN terrain-brush PASS 343 ms
+TWIN modeling-image PASS 106 ms
+TWIN fx-evolution PASS 503 ms
+TWIN video-color PASS 1150 ms
+TWIN speech PASS 365 ms
+TWIN audio-notes PASS 2120 ms
+TWIN neural PASS 391 ms
+TWIN destruction PASS 981 ms
+TWIN voice-denoise PASS 126 ms
+TWIN liqua PASS 4575 ms
+TWIN liqua   LIQUA flood fixed 385 exact masks
+TWIN liqua   LIQUA flood float 385 exact masks
+TWIN liqua   D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+TWIN liqua   D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+TWIN liqua   LIQUA mesh 184 edges, exact topology, max error 3.09008e-06
+TWIN liqua   FLIP 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   APIC 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   FLIP 4 steps, 288 particles, float, max error 4.74656e-07
+TWIN liqua   APIC 4 steps, 288 particles, float, max error 6.50114e-07
+TWIN gi PASS 58 ms
+TWIN orca PASS 47 ms
+TWINS 21/21 passed, 0 skipped

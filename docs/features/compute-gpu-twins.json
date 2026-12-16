@@ -143,7 +143,7 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Mac headless CPU, physical Metal, cloth, general compute and light bake checks. Historical Linux reports document prior Vulkan/GLES coverage.",
+      "note": "Mac headless CPU, physical Metal, cloth, general compute and light bake checks. Historical Linux reports document prior Vulkan/GLES coverage. The shared audio documentation changed. Rebuilt and retested the three cloth CPU tests, Metal cloth parity, general Metal Compute, policy, profiler and catalog. Earlier hardware and light bake reports retain their original scope.",
       "evidence": [
         "tests/render/compute_gpu_noise_fixture.h",
         "docs/evidence/compute-tuning-metal.json",
@@ -152,7 +152,8 @@
         "docs/evidence/compute-gpu-twins-s10-gles.json",
         "docs/evidence/compute-twins-tuning-mac.log.txt",
         "docs/evidence/compute-twins-tuning-mac.json",
-        "docs/evidence/tuning-main-mac.json"
+        "docs/evidence/tuning-main-mac.json",
+        "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
       ]
     },
     "handoff": {
@@ -195,6 +196,6 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/tuning-main-mac.json"
+    "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "sha": "7f7ae6b468ad1d4897903ece7a7d9d8a0738022d",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nfor mode in 0 1;do\n  echo \"AIVERSE_NUMERIC_FLOAT=$mode\"\n  \"$D/markup_causes-$mode\"\n  \"$D/markup_repro-$mode\"\n  \"$D/profile-$mode\"\n  echo \"simulation_profile passed\"\n  clang++ -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -Ithird_party/lua -Ithird_party/imgui -Ilibraries/include -I\"$b\" -Ithird_party/rmlui/Include -DNDEBUG -DAIVERSE_NUMERIC_FLOAT=\"$mode\" -fsyntax-only tests/livepatch/generated/PulseModule.cpp tests/livepatch/generated/v2/PulseModule.cpp\n  echo \"Pulse v1/v2 syntax passed\"\ndone\n\"$PYBRIDGE\" -B tools/ecs/check_ecs.py .\n\"$PYBRIDGE\" -B -m unittest discover -s tests/agent_bridge -p \"test_*.py\" >\"$D/bridge-recorded.log\" 2>&1\ngrep -E \"^Ran [0-9]+ tests|^OK$\" \"$D/bridge-recorded.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-causal-e42b.log.txt",
+  "sha256": "ba6047f29f4f0f21da2dac11841074052865980881165e0c4940ca1b084f1f74"
+}

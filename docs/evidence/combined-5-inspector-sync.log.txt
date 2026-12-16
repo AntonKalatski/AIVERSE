@@ -1,0 +1,16 @@
+Inspector and test sources match the two compiled G6f inputs.
+G6f StudioSession --splats passed against the integrated garden.
+PASS studio bundle tools: staged Plugin Manager Python imports and runs in isolation
+test_complete (__main__.GateTest.test_complete) ... ok
+test_device_evidence (__main__.GateTest.test_device_evidence) ... ok
+test_each_row_required (__main__.GateTest.test_each_row_required) ... ok
+test_linux_runs_both_even_on_failure (__main__.GateTest.test_linux_runs_both_even_on_failure) ... ok
+test_private_diagnostics_not_printed (__main__.GateTest.test_private_diagnostics_not_printed) ... ok
+test_reject_invalid_or_out_of_tolerance (__main__.GateTest.test_reject_invalid_or_out_of_tolerance) ... ok
+test_wrong_backend_repetitions_or_generic_pass (__main__.GateTest.test_wrong_backend_repetitions_or_generic_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK
+295 entries, 0 errors

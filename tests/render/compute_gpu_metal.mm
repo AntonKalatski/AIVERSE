@@ -4,7 +4,7 @@
 namespace aiverse::platform {
 bool readContentFile(const std::string&,std::string& out){out.clear();return false;}
 }
-int main() {
+int main(int argc, char** argv) {
     @autoreleasepool {
         auto layer=[CAMetalLayer layer];
         layer.device=MTLCreateSystemDefaultDevice();
@@ -12,6 +12,6 @@ int main() {
         layer.drawableSize=CGSizeMake(8,8);
         auto d=aiverse::gfx::createMetalDevice((__bridge void*)layer);
         if(!d)return 1;
-        return aiverse::computegpu::test::run(*d);
+        return aiverse::computegpu::test::run(*d, argc, argv);
     }
 }

@@ -1,0 +1,11 @@
+{
+  "sha": "8f46f39ff212fa1e2119d18c2ddde3e95716658e",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\ngit diff --exit-code 6f878b6cd0 HEAD -- engine/xr tests/xr libraries/include/aiverse/xr apps/editor/core/XrOps.cpp apps/studio-native/StudioTools.h apps/studio-native/StudioSession.cpp\nexport AIVERSE_ENGINE_DIR=\"$PWD\"\n\"$D/xr-test\"\npython3 tests/xr/mcp_recording.py \"$D/xr-mcp\"\npython3 tools/mcp/audit_registry.py \"$D/xr-mcp\" --engine . --feature-manifest docs/features/xr-tools.json | grep -E '^PASS xr:|^PASS tools/list|^registered='\nfor mode in 0 1; do\n echo \"AIVERSE_NUMERIC_FLOAT=$mode\"\n for x in xr_tools ar_session ar_native_mapping ar_probe webxr_protocol xr_rig xr_grab xr_teleport xr_world_ui xr_panel_view xr_haptics; do\n  if test \"$x\" = webxr_protocol; then \"$D/$x-$mode\" tests/xr/fixtures/webxr_frames.json; else \"$D/$x-$mode\"; fi\n done\ndone\nnode tests/xr/webxr_pack.mjs\nxcrun --sdk iphoneos clang++ -target arm64-apple-ios16.0 -isysroot \"$(xcrun --sdk iphoneos --show-sdk-path)\" -std=c++20 -Wall -Wextra -Werror -fobjc-arc -I. -Ilibraries/include -c engine/xr/ArKitBackend.mm -o \"$D/ArKitBackend.o\"\necho \"ARKit compile only\"\npython3 tools/compute/check_twin_catalog.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/site/build.py check\n\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-5-combined.log.txt",
+  "sha256": "6d8e83f8741df397e2f9d1422d3fa9a60ba41ab161b2b244b4b0f11c9894c6df"
+}

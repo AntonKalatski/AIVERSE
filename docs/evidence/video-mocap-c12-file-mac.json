@@ -1,0 +1,11 @@
+{
+  "sha": "c0c8e7de711f2b9a64cb4b6989e0f284e9edb73e",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$BUILD_ROOT/estimate\" --files-only\npython3 tests/animation/video_mocap_ops.py \"$BUILD_ROOT/modeling\" . \"$MIMIC_TEST_BIN/aiverse_video_core_test\" \"$BUILD_ROOT/estimate\" --files-only\n\"$BUILD_ROOT/metal\" >\"$BUILD_ROOT/metal.log\" 2>&1\ngrep -E \"^  video mocap|^VIDEO MOCAP GPU twins PASS\" \"$BUILD_ROOT/metal.log\"\nfor part in core feet solve lift fingers face; do\n  \"$MIMIC_TEST_BIN/aiverse_video_mocap_${part}_tests\" >\"$BUILD_ROOT/$part.log\" 2>&1\n  echo \"video mocap $part PASS\"\ndone\npython3 tools/mcp/audit_registry.py \"$BUILD_ROOT/aiversemcp\" --engine . --feature-manifest docs/features/video-mocap.json >\"$BUILD_ROOT/registry.log\" 2>&1\ngrep \"^FEATURE \" \"$BUILD_ROOT/registry.log\"\nfor f in src/panels/VideoMocapPanel.tsx src/panels/videoMocapModel.ts tests/videoMocap.test.mjs; do cmp \"apps/studio-web/$f\" \"$BUILD_ROOT/apps/studio-web/$f\"; done\n(cd \"$BUILD_ROOT/apps/studio-web\" && node --test tests/videoMocap.test.mjs >\"$BUILD_ROOT/node.log\" 2>&1 && node node_modules/typescript/bin/tsc --noEmit >\"$BUILD_ROOT/tsc.log\" 2>&1 && node node_modules/vite/bin/vite.js build --configLoader runner >\"$BUILD_ROOT/vite.log\" 2>&1)\necho \"TypeScript and Vite passed\"\ntail -6 \"$BUILD_ROOT/node.log\"\npython3 tools/layers/check_layers.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c12-file-mac.log.txt",
+  "sha256": "66479deb76a993b5ad0caea9d301a0df706dda7ef57f9a912070de091dc436d4"
+}

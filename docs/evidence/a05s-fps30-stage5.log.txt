@@ -1,0 +1,17 @@
+test_cleanup_if_interrupted (__main__.Device.test_cleanup_if_interrupted) ... ok
+test_do_not_take_over (__main__.Device.test_do_not_take_over) ... ok
+test_locked_or_unknown_display (__main__.Device.test_locked_or_unknown_display) ... ok
+test_measure_and_restore (__main__.Device.test_measure_and_restore) ... ok
+test_no_map_no_pass (__main__.Device.test_no_map_no_pass) ... ok
+test_partial_property_failure (__main__.Device.test_partial_property_failure) ... ok
+test_installed_reference (__main__.Scoring.test_installed_reference) ... ok
+test_late_first_frame (__main__.Scoring.test_late_first_frame) ... ok
+test_minimum_and_stalls (__main__.Scoring.test_minimum_and_stalls) ... ok
+test_mixed_invalid_and_short (__main__.Scoring.test_mixed_invalid_and_short) ... ok
+test_no_log_text_in_output (__main__.Scoring.test_no_log_text_in_output) ... ok
+test_warmup_and_boundary (__main__.Scoring.test_warmup_and_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.002s
+
+OK

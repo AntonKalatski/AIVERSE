@@ -1,0 +1,25 @@
+mocap file: rotated trim 3 samples, exact pictures, invalid ranges rejected, REEL demo [0.1, 0.25, 0.4, 0.55, 0.7]
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 415.991
+PASS cut 0.00 s · frame 1/3 exact source 0.100000 s
+PASS cut 0.07 s · frame 2/3 exact source 0.166666 s
+PASS cut 0.00 s · frame 1/3 exact source 0.100000 s
+PASS cut 0.13 s · frame 3/3 exact source 0.233333 s
+PASS cut playback stopped on final sample
+PASS wide 0.00 s · frame 1/3 exact source 0.100000 s
+PASS wide 0.07 s · frame 2/3 exact source 0.166666 s
+PASS wide 0.00 s · frame 1/3 exact source 0.100000 s
+PASS wide 0.13 s · frame 3/3 exact source 0.233333 s
+PASS wide playback stopped on final sample
+PASS cut 0.00 s · frame 1/3 exact source 0.100000 s
+PASS cut 0.07 s · frame 2/3 exact source 0.166666 s
+PASS cut 0.00 s · frame 1/3 exact source 0.100000 s
+PASS cut 0.13 s · frame 3/3 exact source 0.233333 s
+PASS cut playback stopped on final sample

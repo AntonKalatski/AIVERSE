@@ -9,6 +9,7 @@
     "engine/character/vivid/GpuMorphSharedAsset.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",
     "engine/compute/GpuReal.h": "shared shader helper or buffer layout used by twins, not an algorithm",
     "engine/core/GpuInt64.h": "shared shader helper or buffer layout used by twins, not an algorithm",
+    "engine/fluid/GpuLiquaSurface.h": "render buffer lifetime and vertex/index layout conversion for the LIQUA marching cubes twin",
     "engine/gfx/GpuAllocationBudget.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",
     "engine/gfx/GpuBackgroundWorkBudget.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",
     "engine/gfx/GpuIcbMacroContract.h": "presentation or render pipeline GPU code with no CPU compute reference (render contract, not a compute twin)",

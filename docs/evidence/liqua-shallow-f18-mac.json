@@ -1,0 +1,11 @@
+{
+  "sha": "6b30e489cb9d7d7abcb77af8fd5c706b123cec9a",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n./run-tests.sh --no-build --build-dir \"$D/mac\" --filter \"^(liqua_ecs|liqua_nereid|liqua_flip|liqua_cpu)$\" >\"$D/f18-proof.log\" 2>&1\ngrep -E \"Test +#|tests passed\" \"$D/f18-proof.log\"\n\"$D/flood_metal\" >\"$D/f18-metal.log\" 2>&1\ngrep \"^LIQUA flood\" \"$D/f18-metal.log\"\nfor mode in fixed float; do\n \"$D/floodshader\" \"$mode\" > \"$D/flood-$mode.comp\"\n glslangValidator -V \"$D/flood-$mode.comp\" -o \"$D/flood-$mode.spv\" >\"$D/flood-$mode.log\" 2>&1\n \"$D/floodshader\" \"$mode\" es > \"$D/flood-$mode-es.comp\"\n glslangValidator -S comp \"$D/flood-$mode-es.comp\" >\"$D/flood-$mode-es.log\" 2>&1\n echo \"Flood SPIR-V and GLES 3.1 syntax $mode passed\"\ndone\npython3 tools/layers/check_layers.py\npython3 tools/ecs/check_ecs.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/skills/audit.py --strict\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-shallow-f18-mac.log.txt",
+  "sha256": "6bea4a276e558b632473d312f48a1b44a186bbf71a3fe745531b31f36afb698f"
+}

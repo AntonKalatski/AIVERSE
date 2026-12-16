@@ -20,21 +20,31 @@
     "engine/platform/input/XrInput.h",
     "skills/ui/aiverse-input/SKILL.md",
     "tests/libraries/CMakeLists.txt",
-    "tests/libraries/inputflow_xr_tests.cpp"
+    "tests/libraries/inputflow_xr_tests.cpp",
+    "apps/studio-web/src/panels/ContextBindingWarnings.tsx",
+    "apps/studio-web/src/panels/ProjectToolPanels.css",
+    "tests/studio_plugins/input_context_warnings.py",
+    "docs/studio-html5-parity.md",
+    "docs/handoff/studio-html5/input-context-warnings-5.md",
+    "docs/evidence/inputflow-xr-contexts.json",
+    "docs/evidence/inputflow-xr-contexts.log.txt",
+    "docs/handoff/studio-html5/captures/mac-input-xr-context.png"
   ],
   "traits": {
     "editable": false,
     "simulation": false,
-    "visible": false,
+    "visible": true,
     "runtime": true
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Stage X1 (InputFlow Stage 69): XR devices, gestures, preset, simulator. OpenXR/WebXR hosts, rig, grab, teleport, UI and AR are later stages of roadmap xr-ar.",
+      "status": "pass",
+      "note": "Native InputFlow XR simulator, controller and hand paths passed. HTML5 Input checks same-context assignments on an isolated draft using InputFlow.",
       "evidence": [
         "engine/platform/input/XrInput.h",
-        "engine/platform/XrSimulator.h"
+        "engine/platform/XrSimulator.h",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md"
       ]
     },
     "architecture": {
@@ -46,10 +56,12 @@
       ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "XrInput, XrFrame, evaluateHandGestures, xrReference, XrSimulator public; no runtime host consumer yet (X2).",
+      "status": "pass",
+      "note": "XrInput, XrSimulator and xrReference exercised in the native InputFlow test on Mac.",
       "evidence": [
-        "engine/platform/input/InputFlowCore.h"
+        "engine/platform/input/InputFlowCore.h",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md"
       ]
     },
     "skill": {
@@ -60,15 +72,21 @@
       ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "XR controls are edited in input/actions.json through the existing input tools; XR MCP tools come in stage X10.",
-      "evidence": []
+      "status": "pass",
+      "note": "Built standalone MCP returned all three XR contexts. The linked MCP checked inactive duplicate controls in the actual Studio WebView.",
+      "evidence": [
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md"
+      ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Studio Web Input panel lists xrButton/xrAxis codes, hand selector and 'Use XR defaults'; tsc --noEmit passed; native Studio build not run.",
+      "status": "pass",
+      "note": "Native macOS WKWebView auto-warned for inactive XR.UI. Checked separate hands, narrow layout, active-only report, Revert and explicit Save.",
       "evidence": [
-        "apps/studio-web/src/panels/ProjectToolPanels.tsx"
+        "apps/studio-web/src/panels/ProjectToolPanels.tsx",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md",
+        "docs/handoff/studio-html5/captures/mac-input-xr-context.png"
       ]
     },
     "inspector": {
@@ -80,7 +98,8 @@
       "status": "pass",
       "note": "input/actions.json XR controls and the XR preset round-trip (tests/libraries/inputflow_xr_tests.cpp).",
       "evidence": [
-        "tests/libraries/inputflow_xr_tests.cpp"
+        "tests/libraries/inputflow_xr_tests.cpp",
+        "docs/evidence/inputflow-xr-contexts.json"
       ]
     },
     "graphs": {
@@ -90,12 +109,12 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Per frame: 2 \u00d7 26 joint distances and 46 setControl calls; no benchmark.",
+      "note": "Per frame: 2 × 26 joint distances and 46 setControl calls; no benchmark.",
       "evidence": []
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux GCC/Clang only; no headset runtime; macOS, Windows, Android, iOS, HTML5 not run.",
+      "note": "Mac simulator, HTML5 Studio on macOS and the native bridge verified. Other desktop platforms, mobile devices and headsets remain untested here.",
       "evidence": []
     },
     "dependencies": {
@@ -111,25 +130,35 @@
       "evidence": []
     },
     "examples": {
-      "status": "not_run",
-      "note": "Docs example and xrReference preset; sample scene in stage X11.",
+      "status": "pass",
+      "note": "The complete two-hand example and repeatable native test use an inactive XR.UI context without hardware.",
       "evidence": [
-        "docs/enhanced-input.md"
+        "docs/enhanced-input.md",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md"
       ]
     },
     "tests": {
       "status": "pass",
-      "note": "library_inputflow_xr on Linux GCC -Werror -pedantic recorded by tools/agents/evidence.py at 312d7e74; full tests/libraries ctest for InputFlow (6 tests), Clang 18 and GCC ASan/UBSan run manually; macOS not run.",
+      "note": "At 2f3aa5322f, Studio XR session contract passed. Older evidence retains its original scope. Recorded native simulator, standalone MCP, linked WebView, Studio migration audit, TypeScript, 38 input and bridge tests and 76 Python passes with one skip. Mac a161f04800 passed xr_tools, xr_mcp_recording. See the combined handoff for scope and historical reports.",
       "evidence": [
         "docs/evidence/inputflow-xr-stage69-linux.json",
-        "tests/libraries/inputflow_xr_tests.cpp"
+        "tests/libraries/inputflow_xr_tests.cpp",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-studio-proof-1216.json",
+        "docs/evidence/combined-5-session-refresh.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage 69 entry in docs/enhanced-input-agent-handoff.md.",
+      "note": "Stage 69 and the 5.0 Input panel follow-up have separate handoffs and exact verification records.",
       "evidence": [
-        "docs/enhanced-input-agent-handoff.md"
+        "docs/enhanced-input-agent-handoff.md",
+        "docs/evidence/inputflow-xr-contexts.json",
+        "docs/handoff/studio-html5/input-context-warnings-5.md"
       ]
     },
     "documentation": {
@@ -140,20 +169,30 @@
       ]
     },
     "publishing": {
-      "status": "not_applicable",
-      "note": "Not visible in this stage; simulator captures and devlog come with X3-X11.",
-      "evidence": []
+      "status": "not_run",
+      "note": "Native Input capture available for the integration devlog. No publication from this branch.",
+      "evidence": [
+        "docs/handoff/studio-html5/captures/mac-input-xr-context.png"
+      ]
     }
   },
   "integrations": {
     "skills": [
       "aiverse-input"
     ],
-    "mcp_tools": [],
-    "studio_panels": [],
-    "studio_methods": []
+    "mcp_tools": [
+      "xr_bindings"
+    ],
+    "studio_panels": [
+      "input"
+    ],
+    "studio_methods": [
+      "studio.inputConflicts",
+      "studio.inputGet",
+      "studio.inputSet"
+    ]
   },
   "test_reports": [
-    "docs/evidence/inputflow-xr-stage69-linux.json"
+    "docs/evidence/combined-5-session-refresh.json"
   ]
 }

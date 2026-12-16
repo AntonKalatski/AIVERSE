@@ -190,6 +190,7 @@ JNIEnv* gameThreadEnv() {
 }
 detail::FrameClock g_clock;
 
+#if defined(AIVERSE_WITH_VULKAN)
 // The GPU name is known only once the device exists: a weak one gets the lower resolution right away
 // (before the renderer allocates its targets). True when the window buffers changed.
 bool lowerResolutionForWeakGpu(ANativeWindow* win) {
@@ -200,6 +201,7 @@ bool lowerResolutionForWeakGpu(ANativeWindow* win) {
     applyRenderScale(win);
     return true;
 }
+#endif
 
 bool initEGL() {
     if (g_dpy == EGL_NO_DISPLAY) {

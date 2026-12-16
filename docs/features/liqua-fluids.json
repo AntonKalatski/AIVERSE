@@ -8,11 +8,17 @@
     "apps/editor/core/LiquaOps.cpp",
     "apps/editor/core/Workspace.cpp",
     "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioLiquaTests.cpp",
     "apps/studio-web/src/nestedDock.ts",
     "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
     "apps/studio-web/src/panels/toolPanels.ts",
     "apps/studio-web/src/windowGroups.ts",
     "apps/studio-web/src/workspaces.ts",
+    "demos/liqua-optics/Checker.h",
+    "demos/liqua-optics/README.md",
+    "demos/liqua-optics/build.sh",
+    "demos/liqua-optics/index.html",
+    "demos/liqua-optics/main.cpp",
     "demos/liqua-pools/README.md",
     "demos/liqua-pools/game.json",
     "demos/liqua-pools/maps/lake.json",
@@ -20,11 +26,26 @@
     "demos/liqua-pools/maps/pools.json",
     "demos/liqua-pools/maps/slope.json",
     "demos/liqua-pools/rules.json",
+    "docs/agent-handoffs/liqua-authoring-f25.md",
     "docs/agent-handoffs/liqua-fluids-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/liqua.md",
     "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-16-liqua-optics.json",
+    "docs/devlog/live/entries/2026-12-16.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-16-liqua-optics/metal.png",
+    "docs/devlog/media/2026-12-16-liqua-optics/post.png",
+    "docs/devlog/media/2026-12-16-liqua-optics/wave.png",
     "docs/devlog/systems.json",
+    "docs/evidence/liqua-alloc-f27.json",
+    "docs/evidence/liqua-alloc-f27.log.txt",
+    "docs/evidence/liqua-authoring-f25.json",
+    "docs/evidence/liqua-authoring-f25.log.txt",
+    "docs/evidence/liqua-authoring-f26.json",
+    "docs/evidence/liqua-authoring-f26.log.txt",
+    "docs/evidence/liqua-base-f27.json",
+    "docs/evidence/liqua-base-f27.log.txt",
     "docs/evidence/liqua-f11-open-vulkan.png",
     "docs/evidence/liqua-f12-lake-zone-vulkan.png",
     "docs/evidence/liqua-f6-gles-lava.png",
@@ -35,7 +56,19 @@
     "docs/evidence/liqua-f9-half-vulkan.png",
     "docs/evidence/liqua-f9-slope-vulkan.png",
     "docs/evidence/liqua-f9-walls-vulkan.png",
+    "docs/evidence/liqua-game-f30.json",
+    "docs/evidence/liqua-game-f30.log.txt",
+    "docs/evidence/liqua-mesh-f23-metal-75.png",
+    "docs/evidence/liqua-mesh-f23-splats-75.png",
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-neighbors-f30.log.txt",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-optics-f30.log.txt",
+    "docs/evidence/liqua-pbf-f28.json",
+    "docs/evidence/liqua-pbf-f28.log.txt",
+    "docs/features/liqua-fluids.json",
     "docs/liqua.md",
+    "docs/simd.md",
     "engine/compute/ComputeTwinCatalog.h",
     "engine/compute/GpuReal.h",
     "engine/core/Fixed.cpp",
@@ -45,6 +78,7 @@
     "engine/fluid/LiquaBox3D.h",
     "engine/fluid/LiquaData.h",
     "engine/fluid/LiquaEcs.h",
+    "engine/fluid/LiquaFloodScene.h",
     "engine/fluid/LiquaGpuStep.h",
     "engine/fluid/LiquaInstall.h",
     "engine/fluid/LiquaNereid.h",
@@ -55,6 +89,10 @@
     "engine/game/Avoidance.cpp",
     "engine/game/GameCore.cpp",
     "engine/game/GameCore.h",
+    "engine/render/CompositeMesh.h",
+    "engine/render/Renderer3D.cpp",
+    "engine/spatial/GpuNeighborGrid.h",
+    "engine/spatial/NeighborDistance.h",
     "engine/view/game/GameLiquids.cpp",
     "engine/view/game/GameLiquids.h",
     "engine/view/game/GameTerrain.cpp",
@@ -68,16 +106,20 @@
     "tests/fluid/liqua_game_view_test.cpp",
     "tests/fluid/liqua_gamecore_test.cpp",
     "tests/fluid/liqua_nereid_test.cpp",
+    "tests/fluid/liqua_pass_fixture.h",
     "tests/fluid/liqua_render_fixture.h",
     "tests/fluid/liqua_render_gles.cpp",
     "tests/fluid/liqua_render_metal.mm",
     "tests/fluid/liqua_render_vulkan.cpp",
     "tests/fluid/liqua_test.cpp",
+    "tests/fluid/liqua_web.cjs",
     "tests/liqua_mcp.py",
     "tests/render/compute_gpu_fixture.h",
     "tests/render/compute_gpu_liqua_fixture.h",
+    "tests/simd/neighbor_simd_tests.cpp",
     "tools/compute/gpu_support_headers.json",
     "tools/mcp/audit_registry.py",
+    "tools/simd/run_parity.sh",
     "tools/skills/catalog.py"
   ],
   "traits": {
@@ -88,103 +130,199 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "F1-F5 done: CPU solver, GPU twin, colliders and bodies, materials, ECS and persistence, Box3D bridge; rendering, Studio/MCP/skill, performance pending (F6-F8).",
+      "status": "pass",
+      "note": "The shared CPU solver, game host, ECS and native Metal render fixtures passed. This review covers the solver and appearance API changes in the LIQUA branch. F29 feeds indexed front depth into the optical composite, retains particle thickness and routes auxiliary meshes via View. Default splats and the existing game WebGPU fallback are preserved.",
       "evidence": [
-        "engine/fluid/Liqua.h"
+        "engine/fluid/Liqua.h",
+        "engine/fluid/LiquaEcs.h",
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "engine/fluid/LiquaRender.cpp",
+        "engine/view/game/GameLiquids.cpp"
       ]
     },
     "architecture": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Shared ECS volume and look, existing NEREID water and SPATIUM neighbours. Layer check passed with zero inversions.",
+      "evidence": [
+        "docs/agents/liqua.md",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Exercised BasicLiquaSolver, LiquaVolume, LiquaLook, installation, map loading and scene snapshots.",
+      "evidence": [
+        "tests/fluid/liqua_test.cpp",
+        "tests/fluid/liqua_gamecore_test.cpp",
+        "tests/fluid/liqua_game_view_test.cpp",
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Shared LIQUA skill covers volume setup, rendering and port exchange. Catalog and skill audits passed.",
+      "evidence": [
+        "skills/world/aiverse-liqua/SKILL.md",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Standalone Liquids protocol tested with isolated map fixtures, validation, history and reload.",
+      "evidence": [
+        "tests/liqua_mcp.py",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Native StudioSession through the existing Liquids panel. No linked GUI capture.",
+      "evidence": [
+        "apps/studio-native/tests/StudioLiquaTests.cpp",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Read-back via liqua_get before and after saving and reopening through the Liquids panel operations.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
     },
     "persistence": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Verified volume continuations, v1/v2 appearance migration and v3 round trip, plus live flood replay.",
+      "evidence": [
+        "tests/fluid/liqua_data_test.cpp",
+        "tests/fluid/liqua_flip_test.cpp",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/evidence/liqua-authoring-f25.json"
+      ]
     },
     "graphs": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
+      "status": "not_applicable",
+      "note": "Map volumes use the existing typed Liquids section. No graph fields or operations were added.",
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Measured CPU step distribution, main-thread ordinary C++ allocations and process memory for 1000 PBF particles. At 120 Hz both medians fit, but Fixed p95 and both worst cases exceeded the interval. No production guarantee. F28 removes all ordinary new/new[] requests in 120 measured steps after ten warmup steps with 1000 bounded particles. Five interleaved runs include wall and thread CPU peaks. At step 36 the WebGL2 demo drew 3,296 triangles. Its three build files total 221,687 bytes. Web load times are local only.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-validation-f24.md",
+        "docs/agent-handoffs/liqua-mesh-surface.md",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/evidence/liqua-alloc-f27.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-pbf-f28.json",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Mac CPU and Metal render tests. Narrow 5.0 Compute tests on Metal. No Box3D or other device rerun here. F30 Chrome WebGPU on Apple Metal and native Metal passed. Earlier F22 device results are historical. No fresh Android run.",
+      "evidence": [
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Compute catalog, layer check and host profiler policy fixtures passed. No new dependencies. The seven LIQUA catalogue keys have independent profiler counters. Exact kernels and mesh tolerance were checked separately.",
+      "evidence": [
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/evidence/liqua-neighbors-f30.json"
+      ]
     },
     "headless": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Solver, map loader, GameCore checksum continuation, repeatable tool previews and rejection paths passed.",
+      "evidence": [
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Map 0 of liqua-pools rendered with splats and native mesh. F25 verified a saved per-tank selection. WebGL2 optical comparison, 1,000 particles.",
+      "evidence": [
+        "demos/liqua-pools/README.md",
+        "docs/evidence/liqua-mesh-f23-metal-75.png",
+        "docs/evidence/liqua-mesh-f23-splats-75.png",
+        "docs/evidence/liqua-authoring-f25.json",
+        "demos/liqua-optics/README.md"
+      ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "F26 and F27 checked the scene API, solver, native rendering and related host operations. Earlier device runs retain their own scope. F30 reran the bounded CPU and Metal neighbour cases, full LIQUA solver fixture and nine browser compute comparisons. No skipped WebGPU family. The frozen 294-particle Metal A/B changed 4539 sun-depth texels and 5467 reflection pixels with no duplicate opaque draw.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/evidence/liqua-base-f27.json",
+        "docs/evidence/liqua-alloc-f27.json",
+        "docs/evidence/liqua-neighbors-f30.json",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json"
+      ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Original F1–F12 log plus current API verification, revisions and limits. F29 and F30 cover optical depth, CPU and browser parity and staged site materials.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-fluids-initial.md",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/agent-handoffs/liqua-mesh-surface.md"
+      ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Units, map options, compatibility, GPU limitations and examples.",
+      "evidence": [
+        "docs/liqua.md"
+      ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Local publishing materials verified. RU and EN entry with real frames and regenerated feed. WebGL2 demo built and checked through the site packaging code with a cold load, repeat visit, two surface modes, a refraction comparison, a second simulation step and reset. First deployment belongs to the main integrator. Nothing published from this branch.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-16-liqua-optics.json",
+        "docs/devlog/media/2026-12-16-liqua-optics/metal.png",
+        "docs/devlog/media/2026-12-16-liqua-optics/post.png",
+        "docs/devlog/media/2026-12-16-liqua-optics/wave.png",
+        "demos/liqua-optics/README.md",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json",
+        "site/manifest.json"
+      ]
     }
   },
   "integrations": {
-    "skills": [],
-    "mcp_tools": [],
-    "studio_panels": [],
-    "studio_methods": []
+    "skills": [
+      "aiverse-liqua"
+    ],
+    "mcp_tools": [
+      "liqua_presets",
+      "liqua_set",
+      "liqua_get",
+      "liqua_list",
+      "liqua_preview",
+      "liqua_delete"
+    ],
+    "studio_panels": [
+      "liqua"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-game-f30.json"
+  ]
 }

@@ -172,7 +172,9 @@ inline fs::path safeTarget(const fs::path& root,const std::string& relative,bool
         filename.substr(mapPrefix.size(),64).find_first_not_of("0123456789abcdef")==std::string::npos;
     if(allowCreation){
         const auto ext=rel.extension().string();
-        if(!rootMapCheckpoint && !aiAssetRelative(relative) && relative!=".aiverse-cache/asset-history.json"&&
+        // A confirmed project migration may create only the root descriptor.
+        const bool descriptor=rel.parent_path().empty() && ext==".aiverse" && !rel.stem().empty();
+        if(!descriptor && !rootMapCheckpoint && !aiAssetRelative(relative) && relative!=".aiverse-cache/asset-history.json"&&
            !(relative.starts_with("scripts/")&&ext==".lua")&&
            (!relative.starts_with("maps/")||(ext!=".json"&&ext!=".r16"&&ext!=".splat")))
             throw std::runtime_error("Unsupported new save output");

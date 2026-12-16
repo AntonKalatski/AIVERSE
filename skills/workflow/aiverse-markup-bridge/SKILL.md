@@ -9,7 +9,7 @@ Reference: `docs/agent-bridge.md` "Run it on your computer" (RU: `docs/ru/agent-
 
 ## 0. Ask, then state the limits (before anything else)
 
-When the user builds a device/desktop game for testing, ask: "Use MARKUP (bug reports from the build with Send to Agent)?" MARKUP exists only in Debug/dev builds and is never compiled into Release: offer it only for those. If yes, tell the user, in their language:
+When the user builds a device/desktop game for testing, ask: "Use MARKUP (bug reports from the build with Send to Agent)?" Offer a Debug build. Standard Release excludes MARKUP. A private tester Release requires explicit opt-in via `--markup-release` or `markup.release`, is incompatible with protection and must never be published. If yes, tell the user, in their language:
 - a **Debug** build with the bridge flags is needed (`--markup`);
 - the computer running the bridge must stay **on and awake** during testing;
 - the device must be on the **same Wi-Fi/LAN** as that computer; **mobile data does not work**; guest Wi-Fi, client/AP isolation, VPNs and corporate firewalls block it;
@@ -23,7 +23,7 @@ If no, build as usual (Release or Debug without bridge flags).
 
 ## 2. Build
 
-`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (refused for Release). Explicit flags: `run_bridge.py build-args`. Bridge started with `run_bridge.py --home DIR`: add `--bridge-home DIR` (or set `AIVERSE_BRIDGE_HOME=DIR`). The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
+`aiversebuild --project "$PROJECT_ROOT" --target <platform> --config Debug --markup` or MCP `build_start {"target": "...", "markup": true}` (standard Release refuses these flags). Explicit flags: `run_bridge.py build-args`. Bridge started with `run_bridge.py --home DIR`: add `--bridge-home DIR` (or set `AIVERSE_BRIDGE_HOME=DIR`). The build id is the engine commit at bridge start; after switching checkouts restart the bridge and rebuild. Install on the device (release-build skill step 5).
 
 ## 3. Pair and send (user, on the device)
 
@@ -58,8 +58,28 @@ Use the local Studio Game/Scene MARKUP tool and MARKUP History when the feedback
 4. After the process exits, use Arm fresh native capture and confirm. Reproduce the same scenario, start a new capture on the same surface, review and save within the allowed time. In History refresh and compare the exact original/candidate images. A receipt is not a verdict; the user explicitly confirms Pass, Fail or Unresolved. Manual archive selection is a separate provenance.
 5. For retention remove local links/verdicts/receipts/run metadata only after the native confirmation. Remove dependent verdicts before receipts, and unlink all dependent runs/evidence before deleting an archive. Never delete or close remote GitHub objects as a side effect. Never remove an active tracked run or pending intent to work around protection.
 
-Standalone Debug client shortcuts default to F9/F10/Escape. Stage 12I-C6A maps these to canonical InputFlow actions with stable context/mapping IDs; optionally load a separate local `markup-input-profile.json` using the existing InputFlow profile format (see `docs/markup.md`). Do not modify gameplay input profiles or hardcode raw physical events. Native annotation drawing and HTML5 gesture migration/acceptance remain pending; do not claim new input tests passed until run. Local Studio and the device Agent Bridge are distinct integration surfaces; verify each against its actual owner.
+Standalone Debug client shortcuts default to F9/F10/Escape. Stage 12I-C6A maps these to canonical InputFlow actions with stable context/mapping IDs; optionally load a separate local `markup-input-profile.json` using the existing InputFlow profile format (see `docs/markup.md`). Do not modify gameplay input profiles or hardcode raw physical events. Native drawing and HTML5 gestures use InputFlow. Check focus loss, rebinding and gesture cancellation in each actual host before claiming interactive acceptance. Local Studio and the device Agent Bridge are distinct integration surfaces; verify each against its actual owner.
 
 Report honestly: what was sent, proposed, previewed and accepted on which device; never claim a device result you did not see.
 
 Runtime library: none. Workflow over the Agent Bridge tools, MCP server and the MARKUP/LivePatch owners.
+
+## Local evidence for a marked object
+
+If the user supplies a local MARKUP bundle saved with **Include repro**, read `repro.json` → `entityTrace`
+as data. Confirm the last mark and generation, verify a projected candidate visually, and check how many
+commands and events were skipped. Use the command index, tick, role and any LivePatch field names to
+identify what to replay. A command reference or a capture event alone never proves causality. Verify
+the checksum by opening the local match slot as described in `docs/markup.md`. This trace stays local,
+outside the bridge feedback. Never upload the replay or request a new recording without consent.
+
+For a local **Trace field changes** watch, check whether the optional `causalTrace` names
+the exact same generational handle. Follow `parent` from the change to the actual invocation,
+delivered event and producer. `context` identifies the surrounding handler or system.
+An earlier queued command can point back to its submitter on another tick. Report an unknown
+or expired edge explicitly. `previousValue` is historical order only. The reader samples net
+changes, so avoid claims about intermediate writes. The 600-tick watch is armed explicitly
+with **Use last mark** and a field. Local watches never enable remote inspection.
+When cross-checking feedback, compare its epoch, serial and tick with the local manifest.
+The agent receives the reviewed task and the original and marked PNGs. Keep both the replay
+and the trace JSON on the local machine. Never attach them to a Bridge request.

@@ -1,0 +1,11 @@
+{
+  "sha": "ee8e46b6255136dd9cf3e77a8ca09e1cf10f24d6",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\n./run-tests.sh --no-build --build-dir \"$L/mac\" --ctest-jobs 3 --filter \"^(liqua_flip|liqua_lattice|liqua_nereid|liqua_ecs|liqua_mesh|liqua_gamecore|liqua_game_view|liqua_mcp|liqua_data|studio_liqua_session)$\" >\"$B/gate26.log\" 2>&1 || { grep -E \"Test +#|tests passed|FAIL|AssertionError\" \"$B/gate26.log\" | cut -c1-95 | head -15; exit 1; }\ngrep -E 'Test +#|tests passed' \"$B/gate26.log\"\ntest \"$(grep -cE 'Test +#.*Passed' \"$B/gate26.log\")\" = 10\nfor pattern in '^LIQUA authored flood PASS' '^liqua mcp: flood' '^liqua mcp: mesh' '^LIQUA flood Studio PASS' '^LIQUA surface Studio PASS' '^LIQUA tank:' '^LIQUA flood: ' '^LIQUA smoke ' '^LIQUA tank (fixed|float)' '^LIQUA mesh PASS'; do\n grep -E \"$pattern\" \"$L/mac/Testing/Temporary/LastTest.log\"\ndone\npython3 tools/mcp/audit_registry.py \"$L/mac/aiversemcp\" --engine . >\"$B/final-registry.log\" 2>&1\ngrep -E 'registered=|^PASS liqua|^PASS tools/list' \"$B/final-registry.log\"\npython3 tests/fluid/liqua_gpu_runner_test.py -v\npython3 tools/compute/check_liqua_gpu.py \"$L/mac\" --metal\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/skills/audit.py --strict\npython3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-authoring-f26.log.txt",
+  "sha256": "b653f3f3f1e95fd75913fe1aded966525382e46e158266a7698da7ea637256d9"
+}

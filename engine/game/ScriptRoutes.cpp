@@ -7,21 +7,21 @@ namespace aiverse::game::script {
 namespace {
 int screen(lua_State* L, Vm& vm) {
     Vec3 c{}; Vec2 sz{};
-    if (!vm.module->screenView(*vm.sim, c, sz)) { lua_pushnil(L); return 1; }
+    if (!matchScreen(vm.sim->world(), c, sz)) { lua_pushnil(L); return 1; }
     pushFx(L, c.x); pushFx(L, c.z); pushFx(L, sz.x); pushFx(L, sz.y);
     return 4;
 }
 int onScreen(lua_State* L, Vm& vm) {
     Vec3 p{};
     if (!argFx(L, vm, 1, p.x, "x") || !argFx(L, vm, 2, p.z, "z")) return -1;
-    lua_pushboolean(L, vm.module->onScreen(*vm.sim, p));
+    lua_pushboolean(L, withinScreen(vm.sim->world(), p));
     return 1;
 }
 int setScreen(lua_State* L, Vm& vm) {
     Vec3 p{};
     if (!argFx(L, vm, 1, p.x, "x") || !argFx(L, vm, 2, p.z, "z")) return -1;
     Vec3 c{}; Vec2 sz{};
-    if (!vm.module->screenView(*vm.sim, c, sz)) return fail(vm, "set_screen: the map has no \"screen\" or map scroller");
+    if (!matchScreen(vm.sim->world(), c, sz)) return fail(vm, "set_screen: the map has no \"screen\" or map scroller");
     vm.module->setScreenCenter(*vm.sim, p);
     return 0;
 }
@@ -29,13 +29,13 @@ int canSend(lua_State* L, Vm& vm) {
     Entity a, b;
     if (!argEntity(L, 1, a) || !argEntity(L, 2, b)) return fail(vm, "can_send: expected two entities");
     auto& w = vm.sim->world();
-    lua_pushboolean(L, w.alive(a) && w.alive(b) && w.has<Garrison>(a) && w.has<Garrison>(b) && vm.module->canSend(*vm.sim, a, b));
+    lua_pushboolean(L, w.alive(a) && w.alive(b) && w.has<Garrison>(a) && w.has<Garrison>(b) && maySend(vm.sim->world(), a, b));
     return 1;
 }
 int routeLength(lua_State* L, Vm& vm) {
     Entity a, b;
     if (!argEntity(L, 1, a) || !argEntity(L, 2, b)) return fail(vm, "route_length: expected two entities");
-    const Real l = vm.module->routeLength(*vm.sim, a, b);
+    const Real l = laneLength(vm.sim->world(), a, b);
     if (l < Real{}) lua_pushnil(L); else pushFx(L, l);
     return 1;
 }

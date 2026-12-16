@@ -1,0 +1,11 @@
+{
+  "sha": "cb682bece8efe007c27d30c08642478a6a9f18a2",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$V/native\" --require-mp4 >\"$V/verify-native.log\" 2>&1\ngrep -E \"platform encoders|platform: .*pictures|mixer|all checks\" \"$V/verify-native.log\"\n\"$V/fallback\" >\"$V/verify-fallback.log\" 2>&1\ngrep -E \"platform encoders|all checks\" \"$V/verify-fallback.log\"\nif \"$V/fallback\" --require-mp4 >\"$V/verify-negative.log\" 2>&1; then echo \"unexpected fallback pass\"; exit 1; fi\ngrep -F \"rejected built-in Motion-JPEG fallback\" \"$V/verify-negative.log\"\nx86_64-w64-mingw32-g++ -std=c++20 -Wall -Wextra -Werror -I. -DAIVERSE_VIDEO_WINDOWS=1 -shared engine/video/{Mp4,VideoCodec,VideoFrameReader,VideoPlayer,CodecConfig,CameraCapture,ClipRecorder}.cpp engine/video/windows/{VideoCodecWindows,VideoEncoderWindows}.cpp -lmfplat -lmfuuid -lole32 -o \"$V/reel-check.dll\" >\"$V/verify-cross.log\" 2>&1\nx86_64-w64-mingw32-objdump -p \"$V/reel-check.dll\" | grep -iE \"DLL Name: (mf|ole)\"\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-strict-mp4.log.txt",
+  "sha256": "6027663ddaeb3dc928b0f6e3cd9ac907e0b3a56f5d041b83efa06f512a48561d"
+}

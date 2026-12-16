@@ -410,3 +410,41 @@ The feature's strict validation including Git evidence passed. Repository
 with 205 on the base, no new errors. The removed issue was PULSE.
 No release tag or device benchmark reference change. Site workflow to check
 after the 5.0.0 main squash.
+
+## Linux recovery checkpoint regression
+
+CI run 49663552458, Linux x64 GCC job 152968418917 on
+d22de2c3a6e00e4f4e1d817e99d4fdf1d6eabc13 failed pulse_recovery at
+tests/pulse/recovery.cpp:55 (1.13 s, one failure in 998). The first
+checkpoint may be dropped when the worker takes its lock on startup.
+No later interval is submitted while this check waits. Reproduce the
+schedule and synchronize initialization in apps/client/ClientPulseRecovery.h.
+Keep the client nonblocking during frame offers, preserve the original
+assertion and timeout and test draining an immediate shutdown.
+
+## PULSE worker initialization 52abae29fa45142808d469ac75623190d5c9a6fb
+
+On codex/verify-5-next-1216 synced with main 7e311614fe, the initial
+writer lock could defeat the first nonblocking offer before the worker
+had begun waiting. In a throwaway test copy, pausing the writer for 80 ms
+immediately after its initial lock and submitting after 15 ms reproduced
+the exact Linux assertion on d22de2c3a6. No retry can succeed if there
+is no subsequent frame. The same schedule passed after startup fencing.
+
+- apps/client/ClientPulseRecovery.h uses the existing condition variable
+  to acknowledge writer startup while holding the mutex. The constructor
+  reacquires it after the writer enters its wait. Frame submission still
+  uses try_lock. Publication, snapshot bounds and shutdown remain unchanged.
+- tests/pulse/recovery.cpp additionally offers just one frame, immediately
+  closes the writer and requires exactly one recovered row. Original live
+  assertion and timeout unchanged. See docs/pulse.md.
+- docs/evidence/pulse-first-checkpoint.json and log record Mac release
+  recovery 50/50, client validation, NDK arm64 API 26 and MinGW x64 strict
+  syntax, site, skill and flags checks. Invalid-threshold diagnostics are
+  intentional negative client cases. Native Linux rerun still required.
+
+Other changes from main include 6288c56e14 and 3736e2aa3c (GENESIS scope,
+Windows clock macros and exported tools), and 7e311614fe (ECS E3.10).
+Regenerated docs/runtime-flags.md from the merged catalog, 382 flags with
+zero problems. The focused MinGW check used small, near and far as locals
+after including ThreadCpuClock.h. No force update or release.

@@ -1,0 +1,237 @@
+{
+  "schema": 1,
+  "id": "liqua-lattice-boltzmann",
+  "owner": "liqua",
+  "changed_paths": [
+    "apps/editor/core/LiquaOps.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/tests/StudioLiquaTests.cpp",
+    "docs/agent-handoffs/liqua-authoring-f25.md",
+    "docs/agent-handoffs/liqua-gpu-f22.md",
+    "docs/agent-handoffs/liqua-lattice-boltzmann-initial.md",
+    "docs/agent-handoffs/liqua-validation-f24.md",
+    "docs/agent-handoffs/native-ecs-persistence.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/liqua.md",
+    "docs/devlog/systems.json",
+    "docs/ecs-mechanic-composition.md",
+    "docs/editor-unification-handoff.md",
+    "docs/evidence/liqua-apic-f17-mac.json",
+    "docs/evidence/liqua-apic-f17-mac.log.txt",
+    "docs/evidence/liqua-authoring-f26.json",
+    "docs/evidence/liqua-authoring-f26.log.txt",
+    "docs/evidence/liqua-game-f30.json",
+    "docs/evidence/liqua-game-f30.log.txt",
+    "docs/evidence/liqua-gpu-f22-device.json",
+    "docs/evidence/liqua-gpu-f22.json",
+    "docs/evidence/liqua-gpu-f22.log.txt",
+    "docs/evidence/liqua-lattice-f13-mac.json",
+    "docs/evidence/liqua-lattice-f13-mac.log.txt",
+    "docs/evidence/liqua-mesh-f19-mac.json",
+    "docs/evidence/liqua-mesh-f19-mac.log.txt",
+    "docs/evidence/liqua-mesh-f23-compute.json",
+    "docs/evidence/liqua-mesh-f23-compute.log.txt",
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-neighbors-f30.log.txt",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-optics-f30.log.txt",
+    "docs/evidence/liqua-smoke-f16-mac.json",
+    "docs/evidence/liqua-smoke-f16-mac.log.txt",
+    "docs/evidence/liqua-studio-f15-mac.json",
+    "docs/evidence/liqua-studio-f15-mac.log.txt",
+    "docs/evidence/liqua-validation-f24.json",
+    "docs/evidence/liqua-validation-f24.log.txt",
+    "docs/features/liqua-lattice-boltzmann.json",
+    "docs/liqua.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/fluid/CMakeLists.txt",
+    "engine/fluid/GpuLiquaLattice.h",
+    "engine/fluid/LiquaLattice.h",
+    "engine/fluid/LiquaLatticeEcs.h",
+    "skills/world/aiverse-liqua/SKILL.md",
+    "tests/fluid/liqua_gpu_runner_test.py",
+    "tests/fluid/liqua_lattice_test.cpp",
+    "tests/liqua_mcp.py",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_gles.cpp",
+    "tests/render/compute_gpu_liqua_fixture.h",
+    "tests/render/compute_gpu_liqua_lattice_fixture.h",
+    "tests/render/compute_gpu_metal.mm",
+    "tests/render/compute_gpu_vulkan.cpp",
+    "tools/compute/check_liqua_gpu.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Bounded D3Q19 and passive smoke with no wall leakage, full Fixed mass conservation.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No new ECS or numeric mode debt. Layer check found zero inversions.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Both scalar modes and entity installation exercised in liqua_lattice.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Updated aiverse-liqua. Catalog and strict audit passed.",
+      "evidence": [
+        "skills/world/aiverse-liqua/SKILL.md",
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Read-only pressure and smoke probes, conserved marker mass and rejected invalid seeds.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native StudioSession through the existing Liquids operations. Verified smoke, pressure probe, FLIP/APIC selection, undo, redo, save and reopen. No GUI capture.",
+      "evidence": [
+        "apps/studio-native/tests/StudioLiquaTests.cpp",
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No editable scene or inspector component in this native pressure probe.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "v1 migration, v2 smoke continuation, save/load, rollback and truncation checks passed.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph-owned data or operations.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "F24 ran eight timed CPU steps on 8192 cells in both numeric modes. Live and scratch payload 2654208 bytes. Sealed tracer and mass checks passed.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/agent-handoffs/liqua-validation-f24.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "F22 passed this compute fixture on physical Galaxy A05s Vulkan and GLES and macOS Metal. Linux execution and full-game acceptance remain separate. F23 passed Chrome WebGPU over Metal. F24 repeated native Metal. F30 Chrome WebGPU on Apple Metal and native Metal passed. Earlier F22 device results are historical. No fresh Android run.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json",
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Shared compute twin catalog and layer checks passed with no new dependencies. The seven LIQUA catalogue keys have independent profiler counters. Exact kernels and mesh tolerance were checked separately.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json",
+        "docs/evidence/liqua-neighbors-f30.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "CPU and standalone MCP preview worked without a map edit or renderer.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Documented pulse and obstacle probe exercised in tests/liqua_mcp.py.",
+      "evidence": [
+        "docs/liqua.md",
+        "tests/liqua_mcp.py",
+        "docs/evidence/liqua-apic-f17-mac.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "F24 passed ten selected Mac CTests, the Metal fixtures and seven GPU runner checks. F23 browser evidence covers the unchanged Compute fixtures only. F26 reran the shared host tests and Metal fixtures. F30 reran the bounded CPU and Metal neighbour cases, full LIQUA solver fixture and nine browser compute comparisons. No skipped WebGPU family.",
+      "evidence": [
+        "docs/evidence/liqua-apic-f17-mac.json",
+        "docs/evidence/liqua-mesh-f19-mac.json",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-neighbors-f30.json",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Implementation SHA, exact test scope and remaining steps recorded. F22 records successful Galaxy A05s Vulkan and GLES and macOS Metal parity. F24 records CPU scale and separate native and browser device coverage. F25 and F26 record the shared scene verification.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-lattice-boltzmann-initial.md",
+        "docs/agent-handoffs/liqua-gpu-f22.md",
+        "docs/agent-handoffs/liqua-validation-f24.md",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Native setup, units, limits, solver and preview documented.",
+      "evidence": [
+        "docs/liqua.md",
+        "docs/agents/liqua.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Nonvisual simulation. No frame or demo output in this stage.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-liqua"
+    ],
+    "mcp_tools": [
+      "liqua_preview"
+    ],
+    "studio_panels": [
+      "liqua"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-game-f30.json"
+  ]
+}

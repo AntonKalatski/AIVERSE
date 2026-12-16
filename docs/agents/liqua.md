@@ -292,3 +292,120 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
   gives back behind, zone over a NEREID body in a Simulation with save/load checksum), compute_gpu `runZoneBatched`
   (moving zone, batched substeps, bit-identical), liqua_mcp zone preview.
 - Limits: still water only (no NEREID flow carried in), surface ~0.1 m below the mesh level, camera zones CPU only.
+
+## F13 · Local D3Q19 lattice · 5.0 in progress
+
+`liqua-lattice-boltzmann` is separate from the particle solver. The entity holds the
+only authoritative post-collision state. `liqua.lattice` v1 runs in simulation.fluid
+and serializes no derived buffers. Lattice units, closed stationary boundaries, BGK
+relaxation in (0,1]. Each cell pulls its previous neighbours or opposite populations
+at walls. Restore rounded momentum on axial directions and remaining mass at rest.
+If collision would produce negative populations keep the streamed distribution.
+Both arithmetic paths must match that rule in `GpuLiquaLattice.h`. The catalog twin
+`fluid.liqua_lattice` uses three buffers, one dispatch, no atomic operations.
+Fixture acceptance compares all populations at every tick, bitwise for Fixed and
+absolute error at most 2e-5 for FloatReal. Check `liqua_lattice`, the shared GPU
+fixture and `tests/liqua_mcp.py`. A probe via `liqua_preview` has stricter limits than
+native runtime. It cannot change a map, NEREID water, an AETHER field or PBF particles.
+See `docs/agent-handoffs/liqua-lattice-boltzmann-initial.md` before extending it.
+
+## F14 · Bounded FLIP for boxes · 5.0 in progress
+
+`engine/fluid/LiquaFlip.h` reuses `BasicLiquaSolver` and the existing substep
+hook. The transient MAC grid holds positive faces and cell occupancy. Linear normal
+weights and piecewise constant tangential weights in both transfer directions.
+No through-flow on container faces, zero air pressure, damped Jacobi pressure solve,
+95% FLIP and 5% PIC damping. No separate heat, viscosity or body pass. No APIC yet.
+A failed host batch restores positions and velocities before the normal emitter
+rollback. No persistent grid or second particle store. Reinstall the same runner
+after loading. `liquaRunWith` lets headless previews exercise the same emit/drain
+sequence. The preview rejects unsupported input before reporting a FLIP result.
+
+`fluid.liqua_flip` has three shaders in `GpuLiquaFlip.h`. Stable particle-order
+gather trades traversal time for deterministic results. Keep the product cap in
+`flipGrid` until a sorted particle index replaces this gather. Use `liqua_flip`,
+the shared GPU fixtures (Fixed exact and float absolute 2e-5 in kernel units)
+and `tests/liqua_mcp.py`. See `docs/agent-handoffs/liqua-flip-apic.md`.
+
+## F15 · Native Studio and solver persistence
+
+`liqua.volume` v4 persists flip and solverBlocked. The v1–3 readers restore PBF.
+Use `install(sim)` for scene-controlled FLIP. Explicit FLIP volumes run the CPU
+reference, with reuse of the simulation scratch. Refused batches are restored
+and paused for a retry without advancing emitters or tick counters. The existing
+host hook remains the PBF execution path. Map `volume.solver` selects pbf or flip.
+A preview override never edits that field. Keep `liqua_flip`, `tests/liqua_mcp.py`
+and `studio_liqua_session` together for mutation and save/reopen coverage.
+
+## F16 · Passive smoke marker
+
+`liqua.lattice` v2 stores optional smoke mass and migrates v1 as marker-free.
+`latticeSeedSmoke` opts a grid into an additional scalar and scratch vector.
+Transport reads the previous velocity and mass on each side of the six axial
+faces. Only open faces exchange flux. Diffusion is 1/32 per face per tick and
+outward advection is capped at 1/8, bounding total outgoing flux by 9/16.
+Preserve the operation order in the four-buffer `fluid.liqua_smoke` twin. Tests
+compare the full mass vector, require exact Fixed conservation and verify no
+transport across an obstacle partition. AETHER remains the gas simulation owner.
+
+## F17 · APIC
+
+`liqua.volume` v5 appends the affine flag and nine gradient coefficients per
+APIC particle. The v4 reader retains the FLIP choice and has no matrix. V1–3
+remain PBF. The pressure-grid path is selected by `LiquaVolume::flip`, with
+`solver.apic()` selecting affine transfer. Keep the matrix aligned on particle
+insertion, removal, rollback and save/load. GPU packing is 15 scalar values
+for APIC and 6 for FLIP. `fluid.liqua_apic` reuses the MAC pressure solver.
+
+The transfer interpolates each face component on its own staggered lattice,
+with zero normal wall velocity and constant tangential extension. The derivative
+of that basis updates all nine components. The GPU gathers in particle order.
+Compare the analytic affine field on an interior face, tangential derivative
+at the wall, state and matrix parity across odd/even pressure sweeps.
+
+### F18 · particle and heightfield exchange
+
+`engine/fluid/LiquaFlood.h` adds an opt-in ECS adapter to the existing NEREID
+flood resource. `GpuLiquaFlood.h` classifies the half-open intake volume in
+one shader for Metal, Vulkan and GLES. The fixture compares 385 selected
+and rejected positions in both numeric modes. Single-port reservoir
+reservations and entity mutations are serial ownership operations, exempt
+from a GPU twin. Existing NEREID routing remains CPU-owned. See
+`docs/agent-handoffs/liqua-shallow-water.md` before extending it.
+
+### F19 · mesh reconstruction
+
+`engine/fluid/LiquaMesh.h` and `GpuLiquaMesh.h` evaluate a velocity-aligned
+anisotropic density, its analytic gradient and marching cubes in render
+floats. Two device kernels use the same generated face-connectivity table
+as the CPU. The mixed-particle fixture requires identical triangle indices
+and summed position plus normal error at most 2e-4 per active edge.
+The CPU test checks all 256 masks, renderer mesh assembly, winding and
+closure. This preview does not replace the splat path. See
+`docs/agent-handoffs/liqua-mesh-surface.md`.
+
+### F23 · resident scene mesh
+
+`engine/fluid/GpuLiquaSurface.h` reuses F19, then packs the indexed
+streams in a single GLSL/MSL body. Match every index (including zero
+padding) and packed color exactly. Sum of position and normal errors
+per referenced vertex must stay at or below 2e-4. See the shared
+`tests/fluid/liqua_surface_fixture.h` and the game view range test.
+Never suppress the original particles on a failed upload or dispatch.
+The refractive mesh remains opt-in. See docs/liqua.md for its caps and limits.
+
+### F25–F26 · scene settings and ports
+
+The Liquids operation panel and GameCore share the volume parser.
+liqua.look v3 stores mesh selection. Versions 1 and 2 use splats.
+LiquaFloodScene.h is bounded map I/O, validation and resource setup,
+outside the compute catalog. Use the existing LIQUA
+classification twin and NEREID routing owner. Never bind a surface
+by array index. Only the live ECS grid stores water and fractional
+carry after setup. See docs/agent-handoffs/liqua-authoring-f25.md.
+
+F29 uses the indexed surface for optical depth and keeps the original
+particle positions for thickness. Depth splats of other volumes coexist.
+The mesh stays in reflection and shadow passes via the conventional View
+packet. The renderer suppresses its duplicate main colour draw. See
+`demos/liqua-optics` for the CPU extraction / WebGL2 renderer comparison.

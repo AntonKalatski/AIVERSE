@@ -177,6 +177,8 @@ Turn a video or a keypoint file into a skeleton clip on any humanoid authoring m
   `mocap_solve`, `mocap_frame` (a video picture as PNG for overlays), `mocap_estimate_picture` (one PNG/JPEG picture,
   e.g. a webcam frame; nothing written), `mocap_record_camera` (records a capture live from a REEL camera: a device
   from `camera_list`, or `file:<video>` to replay a clip as a camera). The Studio "Video mocap" panel drives the same operations.
+- For file estimates, use inclusive `start` / `end` seconds, a positive integer `stride` and optional `maxFrames`.
+  Inspect `mocap_get.frameData` and pass the selected frame's `videoTime` to `mocap_frame`. Older data uses `t`.
 - Workflow: get keypoints, either `mocap_estimate` (project video, `estimator: "neural"`, `options.model` = the
   project's own ONNX pose model, `options.preset` e.g. `rtmpose-coco17`) or an external file through `mocap_import`
   (MediaPipe via `tools/mocap/mediapipe_landmarks.py`, OpenPose, raw sets) → `mocap_get` to check coverage →

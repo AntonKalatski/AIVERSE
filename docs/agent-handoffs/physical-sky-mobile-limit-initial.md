@@ -85,3 +85,72 @@ SHA-256 `2287b19576c74371f6ced06f5a4516b7f77c6ff5a727bcff83b848c5c040af2d`.
 
 Next, verify CI and repeat the Mac gate on the exact new tree.
 Physical Vulkan, WebGPU and demo publication remain outstanding.
+
+## 2026-12-16 · 5.0 verification scope
+
+Continuing PRISMA area physical-sky-mobile-limit on feature/aiv616_device_report.
+The tree at c917ea6e0f matches the #616 squash cec3f65ba5. Sync
+3b208ada8147d6664c7e7c113c97bf6a42fdb5ca matches origin/main 25a0faacfc
+including the newer registry and generated feed. No active sky PR or sky
+changes in the combined verification branch. The Scans and XR queue tracks
+hardware coverage. This continuation checks the existing sky pass only.
+
+The shared GLSL classifier excludes Metal and requires a known Vulkan name.
+Check native iOS Metal and Android Vulkan independently of adapter strings,
+keep desktop Metal and explicit desktop WebGPU, and verify all subpasses
+with repeated daytime and moonlit draws. Keep shared Renderer3D policy
+unchanged. No phone run scheduled. The earlier A05s GLES3 result covers
+a small daytime view on a previous revision. The PULSE and LIQUA Vulkan
+results in verify-5-stages-dec16.md exercise other workloads.
+
+### Native target verification result
+
+On feature/aiv616_device_report, implementation and tested commit
+5f5c59414f5ec7fcd4746fbb9dd6f853b9a35395 fixes iOS Metal and
+unrecognized Android Vulkan names. See the [PRISMA handoff](../handoffs/prisma-stage-mobile-sky-616.md)
+for paths, failed pre-fix probe, commands, Mac Metal pixel deltas and remaining
+GPU matrix. The [test report](../evidence/physical-sky-native-mobile-5.json)
+records CTest 1/1, Android and iOS compilation and the Mac profile experiment.
+Next coordinate actual Adreno Vulkan and GLES3 presentation checks. No mobile
+hardware, combined Mac suite, CI or publishing run for this revision.
+
+### 2026-12-16 · WebGL2 follow-up
+
+Continuation on feature/aiv616_device_report at ef579c7a1b. Fresh origin/main
+25a0faacfc is included. Reuse PhysicalSky::draw, GfxGL and CameraHdrResolve.
+Compare fixed High and Medium requests against Low without shafts. Change
+the lighting and cloud cover between runs to reject stale images. Verify
+cold and repeat loads with no publishing or phone use. The earlier night
+viewer uses only celestial helpers and cannot validate the budget.
+
+### Browser result
+
+Tested `dacece374817ac35bd5c7668a5cfc6b01c0f7722` on feature/aiv616_device_report.
+The [PRISMA handoff](../handoffs/prisma-stage-mobile-sky-616.md) covers the demo
+in `demos/physical-sky-mobile/web/`, the pixel regression in
+`tests/render/physical_sky_web.cjs`, WebGPU experiment and local bundle.
+The [report](../evidence/physical-sky-browser-5.json) records Mac CTest 1/1,
+web tests 11/11 and 40 matching 16-slot WebGPU comparisons. Next arrange
+physical device coverage with the integrator. Deployment is still pending.
+
+### Android slot and SIMD follow-up
+
+Synced `feature/aiv616_device_report` with `origin/main` at `67f600ec70` in
+`0dc24f30e34326212eea690e28ffd61161fcddff`. Regenerated the conflicting
+`docs/devlog/live/site.json` from the merged sources. No renderer changes.
+The allocated A05s reported Dozing and a visible keyguard on both checks.
+Slot released without upload, execution or settings changes. Both external
+ARM64 drivers linked. Require a new coordinated slot and an unlocked phone
+before any further hardware work. Keep Android device results open.
+Verify the standalone web build against the new SIMD128 default and the
+fallback. Keep historical #616 performance figures distinct from current
+checks in the bilingual entry.
+
+### Android slot released · web build parity confirmed
+
+On `feature/aiv616_device_report`, tested `1f8f25c61f67f5e3746ec15424ecc772a1c9b1bf`.
+See [PRISMA handoff](../handoffs/prisma-stage-mobile-sky-616.md) and
+[report](../evidence/physical-sky-android-web-5.json) for the updated
+`demos/physical-sky-mobile/web/build.sh`, site materials, eight exact
+WebGL 2 digest matches and both arm64 executable hashes. The A05s was
+locked. No new device measurements. A fresh coordinated slot is required.

@@ -1,0 +1,11 @@
+{
+  "sha": "a8c496424c751a59a11e7d640fd408956f1bcb27",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nexport AIVERSE_BACKGROUND=1\n\"$OUT/aiverse_physis_integration_test\"\nfor filter in game_season_cover terrain_map_water_authored_level terrain_full_map terrain_detail_ terrain_external_ terrain_chunk_rebuild; do\n  \"$OUT/aiverse_tests\" \"$filter\"\ndone\nfor tier in low medium high; do\n  echo \"terrain quality $tier\"\n  export AIVERSE_TERRAIN=\"$tier\" AIVERSE_SEASON_CAPTURE=\"$OUT/$tier\"\n  \"$OUT/aiverse_season_cover_frame\"\n  cmp \"$OUT/$tier/bare.png\" \"$OUT/$tier/thaw.png\"\n  cmp \"$OUT/$tier/bare.png\" \"$OUT/$tier/receded.png\"\n  cmp \"$OUT/$tier/frozen.png\" \"$OUT/$tier/prepared-frozen.png\"\n  cmp \"$OUT/$tier/flood.png\" \"$OUT/$tier/prepared-flood.png\"\n  cmp \"$OUT/$tier/flood.png\" \"$OUT/$tier/capped.png\"\ndone\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/terrain-season-bank-metal.log.txt",
+  "sha256": "141af92eeb4e7869822856311494317a4501e4b7a287aad9f00fef6ca761c62a"
+}

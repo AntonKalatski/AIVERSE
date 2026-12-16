@@ -1,0 +1,11 @@
+{
+  "sha": "ecadda9a6902be9f253b22f294d88a2f27f6072b",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\n\"$B/script_data\"\nfor seed in 1 2 3; do\n \"$B/updated\" --project tests/checksums/games/lua_lab --seed \"$seed\" --quiet --checksum-log \"$B/b$seed.log\" | grep \"^Checksum:\"\n cmp -s \"$B/b$seed.log\" \"$B/control$seed.log\"\n echo \"seed $seed matches control\"\ndone\n\"$B/updated\" --project tests/checksums/games/lua_lab --seed 1 --quiet --record \"$B/labb.rpl\" --verify-restore-at 2 --verify-restore-ticks 100 | grep -E \"^(Restore OK|Checksum:)\"\n\"$B/updated\" --replay \"$B/labb.rpl\"\npython3 tools/ecs/check_ecs.py\npython3 tools/genre/check_registry.py\npython3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ecs-e43b-schedule-mac.log.txt",
+  "sha256": "c821e7d29233562554932da943b3f011204ae5f6ed325e9548208d486804e4c3"
+}

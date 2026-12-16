@@ -1,0 +1,11 @@
+{
+  "sha": "cd4709838038eed4d004065777c87ca9bd1a4d93",
+  "argv": [
+    "python3",
+    "tests/perf/a05s_fps30_test.py",
+    "-v"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/a05s-fps30-stage8.log.txt",
+  "sha256": "997474106e89126340d218c5acc63847dd4c9118c1812159d7d63892dca7feea"
+}

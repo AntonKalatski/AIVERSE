@@ -100,9 +100,10 @@ struct ScriptEngine::Impl {
         }
         lua_pop(L, 2);
     }
-    // Lazy, incremental persistence: scripts change `state` and entity data freely; flush() writes them into
-    // the world only when the world is observed (checksum, rollback snapshot, save). A world that was
-    // replaced in between (rollback / load) is detected by the epoch stamp and read back (enter()).
+    // Incremental persistence: scripts change `state` and entity data in the VM; flush() writes the changed ones into
+    // the world at the end of every tick (system "scripts.flush", ECS-only E4.3) and before the world is observed
+    // outside a tick (checksum, rollback snapshot, save). A world that was replaced in between (rollback / load) is
+    // detected by the epoch stamp and read back (enter()).
     void flushState(Simulation& sim) {
         if (!stateDirty) return;
         stateDirty = false;
@@ -151,6 +152,8 @@ struct ScriptEngine::Impl {
             }
         }
         dataDirty.clear();
+        // Normally all components have a cached table. Avoid a full scan on every observation.
+        if (dataCache.size() <= w.count<ScriptData>()) return;
         for (auto it = dataCache.begin(); it != dataCache.end();) {   // entities that died: forget their tables
             if (w.has<ScriptData>(Entity::fromPacked(it->first))) { ++it; continue; }
             dropData(it->first);
@@ -170,6 +173,7 @@ struct ScriptEngine::Impl {
     void enter(Simulation& sim) {
         vm.sim = &sim; vm.spatialOk = false;
         ScriptStore& st = store(sim);
+        // A failed deserialize restores the old stamp, including any pending global writes.
         if (st.serial != lastEpoch) resetFromWorld(sim);
         if (budgetTick != sim.tick()) {
             budgetTick = sim.tick(); vm.used = 0; vm.exceeded = false; cmdUsed.clear();
@@ -199,12 +203,14 @@ struct ScriptEngine::Impl {
         if (!c.dirty) { c.dirty = true; dataDirty.push_back(pk); }
         return true;
     }
-    // filter {has = key}: current table when cached, else the stored blob
+    // Only uncommitted edits need the Lua table. Clean reads use the native ECS query.
     bool dataHas(Simulation& sim, Entity e, const char* key) {
-        auto* sd = sim.world().tryGet<ScriptData>(e);
-        if (!sd) return false;
+        const World& world = sim.world();
         auto it = dataCache.find(e.packed());
-        if (it != dataCache.end() && it->second.valid && it->second.serial == sd->serial) {
+        if (it == dataCache.end() || !it->second.dirty) return hasScriptDataKey(world, e, key);
+        const auto* sd = world.tryGetConst<ScriptData>(e);
+        if (!sd) return false;
+        if (it->second.valid && it->second.serial == sd->serial) {
             lua_State* L = vm.L;
             const int top = lua_gettop(L);
             dataTable(e.packed());
@@ -379,6 +385,7 @@ struct ScriptEngine::Impl {
     void tickAreas(Simulation& sim) {
         World& w = sim.world();
         ScriptStore& st = store(sim);
+        auto& inside = scriptPart<ScriptAreaMembership>(w, st).inside;
         const TriggerSet& ts = m.triggers();
         for (size_t hi = 0; hi < handlers.size(); ++hi) {
             const Handler& h = handlers[hi];
@@ -388,11 +395,11 @@ struct ScriptEngine::Impl {
             w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) { if (u.hp > Real{} && ar.contains(t.pos)) now.push_back(e.packed()); });
             std::sort(now.begin(), now.end());
             std::vector<uint64_t> fire;
-            const std::vector<uint64_t>& prev = st.inside[hi];
+            const std::vector<uint64_t>& prev = inside[hi];
             const auto& a = h.ev == EvEnterArea ? now : prev;
             const auto& b = h.ev == EvEnterArea ? prev : now;
             std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(fire));
-            st.inside[hi].swap(now);
+            inside[hi].swap(now);
             for (uint64_t pk : fire) {
                 Entity e = Entity::fromPacked(pk);
                 if (!w.alive(e) || !w.has<Unit>(e) || store(sim).disabled[hi]) continue;
@@ -520,15 +527,14 @@ int addHandler(lua_State* L, Vm& vm, Ev ev, int fnIdx, uint32_t period, int area
     std::string arg, where;
     if (!lua_isnoneornil(L, 3) && !serialize(L, 3, arg, where)) return fail(vm, "after: argument can't be stored: " + where);
     ScriptStore& st = implOf(vm).store(*vm.sim);
-    ScriptStore::Timer t;
+    auto& timers = scriptPart<ScriptTimers>(vm.sim->world(), st);
+    ScriptTimer t;
     t.tick = vm.sim->tick() + uint32_t(std::max<int64_t>(1, (s * int64_t(vm.sim->tickRate())).toInt()));
-    t.seq = st.timerSeq++;
+    t.seq = timers.nextSeq++;
     t.fn = fn;
     t.arg = std::move(arg);
-    auto it = std::upper_bound(st.timers.begin(), st.timers.end(), t, [](const ScriptStore::Timer& a, const ScriptStore::Timer& b) {
-        return a.tick != b.tick ? a.tick < b.tick : a.seq < b.seq;
-    });
-    st.timers.insert(it, std::move(t));
+    auto& queue = timers.pending;
+    queue.insert(std::upper_bound(queue.begin(), queue.end(), t, ScriptTimer::earlier), std::move(t));
     return 0;
 }
 // on_field_threshold("fire", 50, function(e) ... end [, "rise" | "fall"]): a grid field cell crosses the value
@@ -588,7 +594,8 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     im.cmdBudget = std::max<int64_t>(1000, rules.getInt("commandBudget", 200000));
     if constexpr (kUserScriptDispatch) {
         std::vector<std::string> errs;
-        commands_ = parseScriptCommands(rules, im.m.rules(), &errs);
+        commands_ = std::make_shared<const ScriptCommands>(parseScriptCommands(rules, im.m.rules(), &errs));
+        sim.world().setResource<ScriptCommandsConfig>(ScriptCommandsConfig{commands_});
         for (auto& e : errs) im.logLine(true, "rules " + e);
     }
 
@@ -615,6 +622,18 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     lua_newtable(L);
     lua_pushvalue(L, -1); lua_setfield(L, LUA_REGISTRYINDEX, "game.state");
     lua_setglobal(L, "state");
+
+    const auto files = scriptFiles(rules, map);
+    if (!files.empty() || !vm.sources.empty()) {
+        st.scheduleSeat = sim.playerEntity(1);
+        if (st.scheduleSeat.valid()) {
+            sim.world().add<ScriptTimers>(st.scheduleSeat);
+            sim.world().add<ScriptAreaMembership>(st.scheduleSeat);
+        } else {
+            sim.world().setResource<ScriptTimers>();
+            sim.world().setResource<ScriptAreaMembership>();
+        }
+    }
 
     // the standard library first (engine code: no budget); scripts/std/<name>.lua of the game replaces a module
     vm.loading = true;
@@ -653,7 +672,7 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     vm.budget = tickBudget * 20;
     vm.used = 0;
     if constexpr (kUserScriptDispatch) {
-    for (const std::string& f : scriptFiles(rules, map)) {
+    for (const std::string& f : files) {
         if (f.rfind("scripts/std/", 0) == 0) continue;   // standard library overrides: loaded above
         userScripts_ = true;
         auto it = vm.sources.find(f);
@@ -708,24 +727,33 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     }
     st.userScripts = userScripts_;
     st.disabled.assign(im.handlers.size(), 0);
-    st.inside.assign(im.handlers.size(), {});
+    if (userScripts_) scriptPart<ScriptAreaMembership>(sim.world(), st).inside.resize(im.handlers.size());
     im.stateDirty = true;
     im.flushState(sim);
+    im.flushData(sim);
     st.serial = im.lastEpoch = ++im.epochCounter;
 }
 
 void ScriptEngine::flush(Simulation& sim) {
     if (!impl_->vm.L || !userScripts_) return;
+    // A disk load checks the restored world before entering Lua again. Never write
+    // the old VM's dirty tables over it, even when validating a rejected save.
+    const auto* st = sim.world().resourceConst<ScriptStore>();
+    if (!st || st->serial != impl_->lastEpoch) return;
     impl_->flushState(sim);
     impl_->flushData(sim);
 }
 
 bool ScriptEngine::peekData(Simulation& sim, Entity e, std::string& blob) {
-    const auto* sd = sim.world().tryGet<ScriptData>(e);
+    const auto* sd = sim.world().tryGetConst<ScriptData>(e);
     if (!sd) return false;
     Impl& im = *impl_;
     auto it = im.dataCache.find(e.packed());
-    if (!im.vm.L || it == im.dataCache.end() || !it->second.dirty) { blob = sd->blob; return true; }   // the world copy is current
+    const auto* st = sim.world().resourceConst<ScriptStore>();
+    if (!im.vm.L || !st || st->serial != im.lastEpoch || it == im.dataCache.end() || !it->second.dirty) {
+        blob = sd->blob;
+        return true;
+    }
     blob.clear();
     im.dataTable(e.packed());
     std::string where;
@@ -748,7 +776,7 @@ bool ScriptEngine::hasFunction(const std::string& name) const {
 void ScriptEngine::tick(Simulation& sim) {
     if constexpr (!kUserScriptDispatch) return;
     Impl& im = *impl_;
-    if (!im.vm.L) return;
+    if (!im.vm.L || !userScripts_) return;
     lua_State* L = im.vm.L;
     im.enter(sim);
     ScriptStore& st = im.store(sim);
@@ -759,10 +787,14 @@ void ScriptEngine::tick(Simulation& sim) {
         st.started = true;
         for (size_t hi = 0; hi < im.handlers.size(); ++hi) if (active(hi, EvStart)) im.callHandler(sim, hi, 0);
     }
-    // timers (handlers may add more: re-read the store each time)
-    while (!im.store(sim).timers.empty() && im.store(sim).timers.front().tick <= tick) {
-        ScriptStore::Timer t = std::move(im.store(sim).timers.front());
-        im.store(sim).timers.erase(im.store(sim).timers.begin());
+    // Pop before calling Lua. A callback may enqueue further timers.
+    const World& world = sim.world();
+    while (true) {
+        const auto& pending = scriptPart<ScriptTimers>(world, st).pending;
+        if (pending.empty() || pending.front().tick > tick) break;
+        auto& queue = scriptPart<ScriptTimers>(sim.world(), st).pending;
+        ScriptTimer t = std::move(queue.front());
+        queue.erase(queue.begin());
         if (t.arg.empty()) lua_pushnil(L); else deserialize(L, t.arg);
         im.callGlobal(sim, t.fn, 0);
     }
@@ -776,24 +808,26 @@ void ScriptEngine::tick(Simulation& sim) {
     const uint32_t eventBits = im.evMask & ~((1u << EvStart) | (1u << EvTick) | (1u << EvEvery) | (1u << EvEnterArea) | (1u << EvLeaveArea) | (1u << EvFieldThreshold));
     if (eventBits) {
         const std::vector<SimEvent> evs = sim.events();
-        for (const SimEvent& ev : evs) {
+        for (size_t eventIndex=0;eventIndex<evs.size();++eventIndex) {
+            const SimEvent& ev=evs[eventIndex];
             int k = evFromSim(ev.type);
             if (k < 0 || !(eventBits & (1u << k))) continue;
             for (size_t hi = 0; hi < im.handlers.size(); ++hi) {
                 if (!active(hi, Ev(k))) continue;
                 im.pushEvent(sim, ev, k);
-                im.callHandler(sim, hi, 1);
+                sim.deliverEvent(eventIndex,[&]{im.callHandler(sim, hi, 1);});
             }
         }
     }
     if (im.evMask & (1u << EvSim)) {   // on("<any event>", fn): generic tables
         const std::vector<SimEvent> evs = sim.events();
-        for (const SimEvent& ev : evs) {
+        for (size_t eventIndex=0;eventIndex<evs.size();++eventIndex) {
+            const SimEvent& ev=evs[eventIndex];
             if (ev.type >= im.simWanted.size() || !im.simWanted[ev.type]) continue;
             for (size_t hi = 0; hi < im.handlers.size(); ++hi) {
                 if (!active(hi, EvSim) || im.handlers[hi].simType != ev.type) continue;
                 im.pushSimEvent(sim, ev);
-                im.callHandler(sim, hi, 1);
+                sim.deliverEvent(eventIndex,[&]{im.callHandler(sim, hi, 1);});
             }
         }
     }
@@ -819,6 +853,7 @@ void ScriptEngine::tick(Simulation& sim) {
         if (p.args) { pushJson(L, *p.args); lua_setfield(L, -2, "args"); }
         im.callGlobal(sim, p.fn, 0);
     }
+    im.flushData(sim);
 }
 
 void ScriptEngine::callStd(Simulation& sim, StdFn fn, std::initializer_list<int64_t> args) {
@@ -954,16 +989,32 @@ bool ScriptEngine::allowCast(Simulation& sim, Entity caster, int index, Entity t
     return im.hookAllows(sim, "can_cast", 5, owner);
 }
 
-int ScriptEngine::findCommand(const std::string& id) const {
-    for (size_t i = 0; i < commands_.size(); ++i) if (commands_[i].id == id) return int(i);
+const ScriptCommands& scriptCommands(const World& world) {
+    static const ScriptCommands empty;
+    const auto* config = world.resourceConst<ScriptCommandsConfig>();
+    return config && config->definitions ? *config->definitions : empty;
+}
+
+int scriptCommandIndex(const ScriptCommands& commands, const std::string& id) {
+    for (size_t i = 0; i < commands.size(); ++i) if (commands[i].id == id) return int(i);
     return -1;
 }
 
+int ScriptEngine::findCommand(const std::string& id) const {
+    return scriptCommandIndex(commands(), id);
+}
+
+Real scriptCommandCooldown(const World& world, uint32_t tick, uint32_t rate, uint8_t player, int index) {
+    const auto* st = world.resourceConst<ScriptStore>();
+    const size_t count = scriptCommands(world).size();
+    if (!st || !rate || index < 0 || size_t(index) >= count) return Real{};
+    const size_t k = size_t(player) * count + size_t(index);
+    if (k >= st->cmdReady.size() || st->cmdReady[k] <= tick) return Real{};
+    return Real::fromRatio(int64_t(st->cmdReady[k] - tick), int64_t(rate));
+}
+
 Real ScriptEngine::commandCooldown(Simulation& sim, uint8_t player, int index) const {
-    auto* st = sim.world().resource<ScriptStore>();
-    const size_t k = size_t(player) * commands_.size() + size_t(index);
-    if (!st || index < 0 || size_t(index) >= commands_.size() || k >= st->cmdReady.size() || st->cmdReady[k] <= sim.tick()) return Real{};
-    return Real::fromRatio(int64_t(st->cmdReady[k] - sim.tick()), int64_t(sim.tickRate()));
+    return scriptCommandCooldown(sim.world(), sim.tick(), sim.tickRate(), player, index);
 }
 
 // kCmdScript: validate, cooldown, cost, then the handler fn(player, id, args) with the player's own
@@ -971,12 +1022,12 @@ Real ScriptEngine::commandCooldown(Simulation& sim, uint8_t player, int index) c
 void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
     if constexpr (!kUserScriptDispatch) return;
     Impl& im = *impl_;
-    if (!im.vm.L || in.param < 0 || size_t(in.param) >= commands_.size() || in.player == 0 || in.player > sim.players().size()) return;
-    const ScriptCommandDef& d = commands_[size_t(in.param)];
+    if (!im.vm.L || in.param < 0 || size_t(in.param) >= commands().size() || in.player == 0 || in.player > sim.players().size()) return;
+    const ScriptCommandDef& d = commands()[size_t(in.param)];
     Command c = in;
     if (!validateScriptCommand(im.m, sim, d, c)) return;
     ScriptStore& st = sim.world().resource<ScriptStore>() ? *sim.world().resource<ScriptStore>() : sim.world().setResource<ScriptStore>();
-    const size_t slot = size_t(c.player) * commands_.size() + size_t(c.param);
+    const size_t slot = size_t(c.player) * commands().size() + size_t(c.param);
     if (slot < st.cmdReady.size() && st.cmdReady[slot] > sim.tick()) return;
     if (c.player >= sideEconomySlots(sim.world())) return;
     auto& stock = sideEconomy(sim.world(), c.player).stock;
@@ -1025,23 +1076,26 @@ void ScriptEngine::payScriptCommand(Simulation& sim, ScriptStore& st, const Scri
     auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) stock[r] -= a;
     if (d.cooldown > Real{}) {
-        const size_t need = (sim.players().size() + 1) * commands_.size();
+        const size_t need = (sim.players().size() + 1) * commands().size();
         if (st.cmdReady.size() < need) st.cmdReady.resize(need, 0);
         const int64_t ticks = (q16((d.cooldown * int64_t(sim.tickRate()))) + (q16(Real::fromInt(1)) - 1)) >> kQ16FracBits;
         st.cmdReady[slot] = sim.tick() + uint32_t(std::max<int64_t>(1, ticks));
     }
 }
 
-void ScriptStore::hash(Hasher& h) const {
+void ScriptStore::hash(const World& world, Hasher& h) const {
     if (!userScripts) return;   // only the standard library: its state lives in GameState (hashed there)
     h.str(state);
     h.u32(started);
     for (auto d : disabled) h.u32(d);
     for (auto& f : disabledFns) h.str(f);
-    for (auto& in : inside) { h.u32(uint32_t(in.size())); for (auto e : in) h.u64(e); }
+    const auto& inside = scriptPart<ScriptAreaMembership>(world, *this).inside;
+    const auto& queue = scriptPart<ScriptTimers>(world, *this);
+    const auto& timers = queue.pending;
+    for (const auto& in : inside) { h.u32(uint32_t(in.size())); for (auto e : in) h.u64(e); }
     h.u32(uint32_t(timers.size()));
     for (auto& t : timers) { h.u32(t.tick); h.u32(t.seq); h.str(t.fn); h.str(t.arg); }
-    h.u32(timerSeq);
+    h.u32(queue.nextSeq);
     if (!cmdReady.empty()) for (uint32_t t : cmdReady) h.u32(t);   // games with script commands only
 }
 

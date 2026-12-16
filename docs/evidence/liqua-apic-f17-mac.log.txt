@@ -1,0 +1,56 @@
+LIQUA native StudioSession PASS: panel schema, lattice and smoke probe, FLIP and APIC selection, undo, redo, save, reopen, preview
+1/6 Test #988: liqua_data .......................   Passed   27.18 sec
+2/6 Test #986: liqua_ecs ........................   Passed    3.24 sec
+3/6 Test #987: liqua_nereid .....................   Passed    2.07 sec
+4/6 Test #984: liqua_lattice ....................   Passed    2.21 sec
+5/6 Test #985: liqua_flip .......................   Passed    0.59 sec
+6/6 Test #983: liqua_cpu ........................   Passed   86.85 sec
+100% tests passed, 0 tests failed out of 6
+D3Q19 Fixed: 97 steps, mass 168.100006103516 -> 168.100006103516, partition sealed
+D3Q19 FloatReal: 97 steps, mass 168.100000000000 -> 168.100000000000, partition sealed
+liqua lattice ECS: smoke conservation, sealed wall, migration, access audit, save/load, rollback, truncation PASS
+        0.81 real         0.47 user         0.01 sys
+             4407296  maximum resident set size
+FLIP Fixed: divergence squared 3.84755 -> 0.1366717, 60 steps, 288 particles, front 6.750
+FLIP FloatReal: divergence squared 3.849444 -> 0.1365658, 60 steps, 288 particles, front 6.750
+APIC Fixed: analytic shear 0.375, removal, insertion, 24 steps PASS
+APIC FloatReal: analytic shear 0.375, removal, insertion, 24 steps PASS
+liqua flip ECS: scene selection, v3/v4 migration, v5 FLIP/APIC continuation, refused batch rollback and retry PASS
+        0.94 real         0.49 user         0.01 sys
+             7405568  maximum resident set size
+FLIP 12 steps, 288 particles, bit-exact, max error 0
+APIC 12 steps, 288 particles, bit-exact, max error 0
+FLIP 4 steps, 288 particles, float, max error 3.79945e-07
+APIC 4 steps, 288 particles, float, max error 5.66253e-07
+D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+Vulkan SPIR-V and GLES 3.1 syntax fixed passed
+Vulkan SPIR-V and GLES 3.1 syntax float passed
+Smoke SPIR-V and GLES 3.1 syntax fixed passed
+Smoke SPIR-V and GLES 3.1 syntax float passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax fixed0 passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax fixed1 passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax fixed2 passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax float0 passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax float1 passed
+FLIP/APIC SPIR-V and GLES 3.1 syntax float2 passed
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "liqua-flip-apic", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["liqua_get", "liqua_list", "liqua_preview", "liqua_set"]}
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "liqua-lattice-boltzmann", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["liqua_preview"]}
+liqua mcp: open volume, 512 particles removed at the limit
+liqua mcp: repeatable FLIP, PBF comparison, bounds and invalid solver passed
+liqua mcp: saved FLIP, undo, redo, reload, preview override, invalid scenes passed
+liqua mcp: APIC save, reopen, repeatable preview and FLIP override passed
+liqua mcp: passive smoke reaches probe and preserves total mass
+liqua mcp: bounded lattice flow, deterministic hash, probe, invalid inputs and no map mutation passed
+liqua mcp: zone pond, 1032 spawned from its level, 1032 after 0.5 s
+liqua mcp: preset table, set/list/get, validation, preview hash 16559730967960310273 (333 particles, emitted 45), undo/redo, save/reload, delete passed
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 208 algorithms (61 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)

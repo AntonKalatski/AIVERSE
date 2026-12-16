@@ -1,0 +1,11 @@
+{
+  "sha": "5f5c59414f5ec7fcd4746fbb9dd6f853b9a35395",
+  "argv": [
+    "bash",
+    "-ec",
+    "./run-tests.sh --no-build --build-dir \"$OUT/debug\" --filter \"^physical_sky$\" > \"$OUT/focused.log\" 2>&1\ngrep -E \"physical_sky .*Passed|100% tests passed\" \"$OUT/focused.log\"\n\"$OUT/debug/aiverse_physical_sky_tests\"\necho \"Mac host with Android preprocessor flag, NDEBUG\"\n\"$OUT/android-profile\"\n\"$NDK_CXX\" -std=c++20 -I. -Wall -Wextra -Werror -fsyntax-only engine/render/PhysicalSky.cpp tests/render/physical_sky.cpp >\"$OUT/ndk.log\" 2>&1\necho \"Android arm64 API 26 syntax and native target assertion passed\"\nclang++ -target arm64-apple-ios15.0 -isysroot \"$IOS_SDK\" -std=c++20 -I. -Wall -Wextra -Werror -fsyntax-only engine/render/PhysicalSky.cpp tests/render/physical_sky.cpp >\"$OUT/ios.log\" 2>&1\necho \"iOS arm64 syntax and native target assertion passed\"\ngit diff --exit-code 25a0faacfc HEAD -- engine/render/PhysicalSky.h engine/render/Renderer3D.h engine/render/Renderer3D.cpp\necho \"Public headers and Renderer3D implementation unchanged\"\necho \"Offscreen Metal, GLES3 profile via DeviceInfo only, no phone\"\nAIVERSE_METAL_SHADER_CACHE=off \"$OUT/metal\"\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/physical-sky-native-mobile-5.log.txt",
+  "sha256": "59a52f145357fc250ca3390965f460e7a19c24b3f003b75bde36572950de1137"
+}

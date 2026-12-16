@@ -29,10 +29,61 @@ static std::unique_ptr<Simulation> make(const std::string& base, bool liquid) {
     return sim;
 }
 
+static void authoredFlood(const std::string& base) {
+    namespace nw = lib::nereid;
+    const auto rules = readComposedJson(base+"rules.json",fileReader());
+    auto map = Json::parseFile(base+"maps/duel.json");
+    map.set("liqua",Json::parse(R"({"volumes":[{"id":"sluice","box":{"lo":[0,0,0],"hi":[0.6,0.5,0.4]},"gravity":[0,0,0],"fills":[{"lo":[0,0,0],"hi":[0.2,0.2,0.2]}],"flood":{"surfaceId":17,"gridCm":25,"cells":[[0,0,0],[1,0,-2]],"ports":[{"kind":"inflow","x":0,"z":0,"maxCmPerTick":6,"maxIntake":25,"lipCm":25},{"kind":"outflow","x":1,"z":0,"maxCmPerTick":1,"jetCmPerSec":20}]}}]})"));
+    auto start = [&] {
+        auto sim = std::make_unique<Simulation>(SimConfig{7,20,0,true},std::make_unique<game::GameCore>());
+        sim->setup(rules,map);
+        return sim;
+    };
+    map.set("nereidWater",Json::parse(R"({"surfaces":[]})"));
+    bool refused = false;
+    try { (void)start(); } catch (const std::exception& e) { refused = std::string(e.what()).find("surfaceId")!=std::string::npos; }
+    check(refused,"unbound flood rejected");
+    map.set("nereidWater",Json::parse(R"({"surfaces":[{"id":17,"kind":"lake","shape":"box","center":[0.25,0,0.125],"halfExtents":[0.25,0.125],"surfaceY":0.1,"bottomY":-1}]})"));
+    auto sim = start();
+    auto& w = sim->world();
+    check(w.countExisting<fluid::LiquaFloodLink>()==2,"two authored ports");
+    const auto total = [&] {
+        const auto& g = *w.resourceConst<nw::WaterFloodResource>();
+        uint64_t volume = g.externalVolumeCm*625000;
+        for (const auto& c : g.cells) volume += c.volumeCm*625000ull;
+        w.eachExistingConst<fluid::LiquaVolume>([&](Entity,const auto& v) { volume+=125000*v.solver.size(); });
+        w.eachExistingConst<fluid::LiquaFloodLink>([&](Entity,const auto& link) { volume+=link.carryMm3; });
+        return volume;
+    };
+    const auto initial = total();
+    check(initial==64*125000,"initial flood particle count");
+    bool routed = false, returned = false;
+    for (int i=0;i<6;++i) {
+        sim->step();
+        check(total()==initial,"map flood volume");
+        const auto& grid = *w.resourceConst<nw::WaterFloodResource>();
+        // Routing moves one column cm per step here. The outlet drains
+        // that cm in the same step. Flow records the actual edge crossing.
+        routed |= grid.cells[0].flowXcmPerSec>0 && grid.cells[1].flowXcmPerSec>0;
+        w.eachExistingConst<fluid::LiquaFloodLink>([&](Entity,const auto& l) { returned |= l.release && l.carryMm3>0; });
+    }
+    check(routed,"positive flow across the authored edge");
+    check(returned,"particle released from the authored outlet");
+    auto copy = start();
+    std::string error;
+    check(copy->deserialize(sim->serialize(),&error),"flood reload "+error);
+    for (int i=0;i<10;++i) {
+        sim->step(); copy->step();
+        check(total()==initial && sim->checksum()==copy->checksum(),"map flood replay");
+    }
+    std::printf("LIQUA authored flood PASS: two ports, routed and returned, 8000000 mm3 conserved, 10 replay ticks\n");
+}
+
 int main() {
     const std::string base = std::string(AIVERSE_TEMPLATES_DIR) + "/mushrooms/";
     if (!std::filesystem::exists(base + "rules.json")) { std::printf("SKIP no mushrooms template\n"); return 77; }
     try {
+        authoredFlood(base);
         auto plain = make(base, false), wet = make(base, true);
         size_t volumes = 0, particles = 0;
         wet->world().eachExistingConst<fluid::LiquaVolume>([&](Entity, const fluid::LiquaVolume& v) { ++volumes; particles = v.solver.size(); });

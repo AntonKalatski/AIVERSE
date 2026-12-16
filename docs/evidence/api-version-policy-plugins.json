@@ -1,0 +1,11 @@
+{
+  "sha": "8c28656ed31d8a97a5421f05bb3a43cd1da53202",
+  "argv": [
+    "bash",
+    "-ec",
+    "bash tests/studio_plugins/run_standalone.sh; python3 tests/studio_plugin_manager.py; python3 tools/skills/catalog.py check; \"$M/migrate\"; \"$M/session_tests\" --project-migration; python3 -m unittest discover -s tools/studio -p \"test_*.py\"; cd apps/studio-web; npm run typecheck; npm run test:dock; npm run test:bridge"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/api-version-policy-plugins.log.txt",
+  "sha256": "6b534596fb6fa907209494f29f5c2932a999a131e9a0751798588e7fbee34010"
+}

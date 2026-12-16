@@ -1,0 +1,26 @@
+0 error(s), 0 warning(s)
+runtime flags: 382 listed, 0 problems
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.007s
+
+OK
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 217 algorithms (62 bit-exact, 59 tolerance/conservative, 96 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+294 entries, 0 errors
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+604: LENS Metal pixels: primary/replay mismatch=0 other-camera changes=25920 nonuniform=38713
+1/1 Test #604: lens_metal_frame .................   Passed    5.38 sec
+508:   ffprobe: h264,45 | aac,73
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+99% tests passed, 2 tests failed out of 997
+Total Test time (real) = 2074.09 sec

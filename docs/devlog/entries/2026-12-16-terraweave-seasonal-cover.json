@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-16-terraweave-seasonal-cover",
+  "date": "2026-12-16",
+  "system": "terraweave",
+  "title": "Снег на склоне, лёд на озере и весенний паводок",
+  "summary": "В Studio можно выбрать, где на карте ляжет снег и где замёрзнет вода. Когда уровень озера растёт, вода выходит на низкий берег и отступает при спаде.",
+  "body": [
+    "Откройте Seasonal cover на панели Terrain. Для снега и льда можно выбрать разные поля карты. Одно поле задаёт толщину покрова напрямую, другое может задавать порог замерзания для PHYSIS.",
+    "Высоту подъёма воды задаёт игра через NEREID. В Studio автор карты указывает предел подъёма. На кадрах с одного ракурса видно, как после оттепели вода поднимается на метр и скрывает узкую полосу берега."
+  ],
+  "status": "in-progress",
+  "verified": "На Mac сняли озеро на возвышенности в Metal и панель Terrain в Studio. В Chromium проверили смену сезонов в WebGL2 на данных той же сцены.",
+  "limits": "Тестовая сцена использует простую поверхность воды. Паводок меняет вид берега, но не перестраивает маршруты на карте.",
+  "branch": "claude/taiga-engine-hooks",
+  "commit": "a8c496424c",
+  "media": [
+    {
+      "src": "docs/evidence/terrain-season-frames/snow.png",
+      "caption": "Снег покрыл склон. Озеро ещё открыто.",
+      "captionEn": "Snow covers the slope while the lake remains open."
+    },
+    {
+      "src": "docs/evidence/terrain-season-frames/frozen.png",
+      "caption": "Лёд на озере повторяет контур берега.",
+      "captionEn": "Ice follows the shoreline."
+    },
+    {
+      "src": "docs/evidence/terrain-season-frames/flood.png",
+      "caption": "Вода поднялась на метр и затопила пологий берег.",
+      "captionEn": "A one-metre rise floods the low bank."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-terraweave-seasonal-cover/04.png",
+      "caption": "Поля снега и льда, источники и предел подъёма воды в Studio.",
+      "captionEn": "Snow and ice fields, sources and water rise limit in Studio."
+    }
+  ],
+  "links": [
+    {
+      "title": "Настройки рельефа и воды",
+      "titleEn": "Terrain and water settings",
+      "href": "docs/game-format.md"
+    }
+  ],
+  "author": "terraweave",
+  "titleEn": "Snow on the slope, ice on the lake and spring floods",
+  "summaryEn": "Choose where snow settles and water freezes in Studio. As the lake rises, water spreads onto low ground and retreats when the level drops.",
+  "bodyEn": [
+    "Open Seasonal cover in the Terrain panel. Snow and ice can use separate map fields. One field can specify cover directly while another sets the freezing threshold for PHYSIS.",
+    "The game sets the water rise through NEREID. The map author sets its limit in Studio. The fixed view shows a one-metre rise covering a strip of shoreline after the thaw."
+  ],
+  "verifiedEn": "Metal captures on Mac show an elevated lake. A Studio capture shows its Terrain controls. Chromium rendered the seasonal cycle in WebGL2 using the same terrain data.",
+  "limitsEn": "The test scene uses a simple water surface. Flooding changes the visible shoreline and leaves navigation routes unchanged."
+}

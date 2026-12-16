@@ -1,0 +1,74 @@
+PHYSIS integration: PASS
+[ OK ] game_season_cover
+
+41 checks, 0 failed
+[ OK ] terrain_map_water_authored_level_is_atomic_and_clears_on_switch
+
+9 checks, 0 failed
+[ OK ] terrain_full_map_stages_all_chunks_apron_and_water_before_publish
+[ OK ] terrain_full_map_texture_allocation_and_upload_failure_preserve_old_frame
+
+35 checks, 0 failed
+[ OK ] terrain_detail_synthesis_is_deterministic_and_keeps_corners
+[ OK ] terrain_detail_levels_bevels_cliffs_and_samples_like_the_mesh
+[ OK ] terrain_detail_codec_roundtrip
+[ OK ] terrain_detail_stage_rolls_back_late_lod_and_normal_splat_failures
+[ OK ] terrain_detail_incremental_rebuild_only_uploads_dirty_chunk_and_rolls_back
+[ OK ] terrain_detail_incremental_explicit_splat_edit_keeps_all_chunk_buffers
+
+324 checks, 0 failed
+[ OK ] lens_stage47b_terrain_external_map_candidate_rolls_back_late_owner_failure
+[ OK ] lens_stage47b_terrain_external_detail_candidate_keeps_published_surface
+
+29 checks, 0 failed
+[ OK ] terrain_chunk_rebuild_preserves_old_gpu_mesh_on_index_failure
+
+12 checks, 0 failed
+terrain quality low
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+CPU rebuild 1024x1024 amount bytes=1048576 us=64447
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover
+terrain quality medium
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+CPU rebuild 1024x1024 amount bytes=1048576 us=64219
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover
+terrain quality high
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+CPU rebuild 1024x1024 amount bytes=1048576 us=64777
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover
+148 variants: PASS
+238/238 terrain GLSL programs compile and link
+PASS
+Chromium 160.0.8195.19 loopback
+cold {"counts":[28800,0,0,28800,15101,0],"readyMs":114,"verifiedMs":11104,"pass":true,"android":false,"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","bytes":135051,"dataTransfers":[40901,5751,80176]}
+repeat {"counts":[28800,0,0,28800,15101,0],"readyMs":21,"verifiedMs":9564,"pass":true,"android":false,"renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)","bytes":0,"dataTransfers":[0,0,0]}
+PASS WebGL2 seasonal replay, cached revisit and automatic RU/EN demo
+PASS Terrain form validation, guarded submit, error handling and refresh
+registered=728, required_families=36
+PASS terrain: terrain_season_get, terrain_season_set, terrain_sculpt, terrain_material, terraweave_meadow_get, terraweave_meadow_set
+PASS seasonal bindings, seven rejected edits, history, paint, reopen and unbind
+selected {'Snow field': 'snow', 'Ice field': 'ice', 'Snow source': 'physis', 'Ice source': 'physis'}
+PASS Studio dropdowns, background capture and MCP save through Studio
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.007s
+
+OK
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.003s
+
+OK
+299 entries, 0 errors

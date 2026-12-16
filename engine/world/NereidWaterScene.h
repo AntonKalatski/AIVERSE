@@ -268,7 +268,7 @@ public:
     // 0 disables distance culling. Uses horizontal source bounds (not
     // a camera frustum); infinite oceans are always eligible.
     // Presentation-only vertical offset of every drawn surface (metres): a game's tide or flood
-    // surge (terrain.water.levelVar). Not simulation state; queries keep the authored surfaceY.
+    // surge from MapWaterLevel, bounded by terrain.water.floodMax. Queries keep the authored surfaceY.
     void setPresentationLift(float metres) {presentationLift_=std::isfinite(metres)?std::clamp(metres,-50.0f,50.0f):0.0f;}
     float presentationLift() const {return presentationLift_;}
     void setVisibilityRange(float metres) {

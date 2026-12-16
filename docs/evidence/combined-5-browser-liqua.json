@@ -1,0 +1,11 @@
+{
+  "sha": "d21476436240847399782f159df27e21364719a8",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$G/fluid-wgsl\" --base-pack \"$G/extended.pack\" --out \"$G/build6/shaders.wgslpack\"\ncmp -s \"$G/fluid.pack\" \"$G/build6/shaders.wgslpack\"\npython3 tests/web/webgpu_pack_extend_test.py\nnode tests/web/webgpu_twin_results_test.mjs\npython3 tools/agents/check_feature.py $(git diff --name-only origin/main HEAD -- docs/features)\npython3 tools/agents/audit_compliance.py --base 5e16bb0805 --allow-partial\npython3 tools/compute/check_twin_catalog.py\npython3 tools/layers/check_layers.py\npython3 tools/site/build.py check\nnode tools/webgpu/record_misses.mjs --dir \"$G/build6\" --corpus \"$G/late-corpus\" --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 360 > \"$G/late.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)\" \"$G/late.log\" | cut -c1-192; exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run|LIQUA flood|LIQUA mesh|D3Q19|APIC |FLIP \" \"$G/late.log\"\nfor marker in \"LIQUA flood\" \"LIQUA mesh\" \"D3Q19\" \"APIC \" \"FLIP \"; do grep -q \"$marker\" \"$G/late.log\" || { echo \"missing $marker\"; exit 1; }; done\n"
+  ],
+  "exit_code": 1,
+  "log": "docs/evidence/combined-5-browser-liqua.log.txt",
+  "sha256": "d7af0674702518a571fdcfeee49a9af870bcc7557e09e21312060d761d8a1d3b"
+}

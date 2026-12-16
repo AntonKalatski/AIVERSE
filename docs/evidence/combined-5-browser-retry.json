@@ -1,0 +1,11 @@
+{
+  "sha": "dd3538ff897af143c4fd5e2b33a59269115ece0d",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$G/fluid-wgsl\" --base-pack \"$G/extended.pack\" --out \"$G/build6/shaders.wgslpack\"\ncmp -s \"$G/fluid.pack\" \"$G/build6/shaders.wgslpack\"\npython3 tests/web/webgpu_pack_extend_test.py\nnode tests/web/webgpu_twin_results_test.mjs\npython3 tools/agents/check_feature.py $(git diff --name-only origin/main HEAD -- docs/features)\npython3 tools/agents/audit_compliance.py --base 5e16bb0805 --allow-partial\npython3 tools/compute/check_twin_catalog.py\npython3 tools/layers/check_layers.py\npython3 tools/site/build.py check\nnode tools/webgpu/record_misses.mjs --dir \"$G/build6\" --corpus \"$G/late-corpus\" --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 360 > \"$G/late-retry.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)\" \"$G/late-retry.log\" | cut -c1-192; exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run|LIQUA flood|LIQUA mesh|D3Q19|APIC |FLIP \" \"$G/late-retry.log\"\nfor marker in \"LIQUA flood\" \"LIQUA mesh\" \"D3Q19\" \"APIC \" \"FLIP \"; do grep -q \"$marker\" \"$G/late-retry.log\" || { echo \"missing $marker\"; exit 1; }; done\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-browser-retry.log.txt",
+  "sha256": "54fd9283bb0db3410761a865ed07dc6c597b58c5a90d99a10baada2f3c9f58dd"
+}

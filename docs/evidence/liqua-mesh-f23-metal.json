@@ -1,0 +1,11 @@
+{
+  "sha": "6316937d93e0ec38bd93a6bf1db276320111ad31",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\nexport AIVERSE_NO_FOCUS=1 AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=off AIVERSE_SPLASH=off AIVERSE_CAM=\"1.95,1.27,8.6,32,28\" AIVERSE_FRAME_TRACE=1 AIVERSE_BENCH_UNCAPPED=1\nfor tick in 75 245; do\n export AIVERSE_EXIT_AFTER_FRAMES=\"$tick\"\n for mode in 1 0; do\n  file=\"$B/qa-$tick-$mode\"\n  echo \"frame=$tick AIVERSE_LIQUA_MESH=$mode\"\n  AIVERSE_LIQUA_MESH=\"$mode\" AIVERSE_SCREENSHOT=\"$file.ppm\" \"$L/mac/AiverseGame.app/Contents/MacOS/AiverseGame\" --project \"$PWD/demos/liqua-pools\" --map 0 --spectate >\"$file.log\" 2>&1\n  grep -m1 '^\\[gfx\\] Metal' \"$file.log\"\n  if test \"$mode\" = 1; then grep '^LIQUA resident mesh' \"$file.log\"; else ! grep -q '^LIQUA resident mesh' \"$file.log\" || exit 1; fi\n  if test \"$tick\" = 245; then grep '^\\[mac-frame\\] avg/120' \"$file.log\"; fi\n  ffmpeg -y -loglevel error -i \"$file.ppm\" -map_metadata -1 -frames:v 1 \"$file.png\"\n  shasum -a 256 \"$file.png\" | cut -d' ' -f1\n done\n python3 - \"$B/qa-$tick\" <<'PY'\nfrom tools.visual.compare import compare, read_image, write_png\nimport sys\na=sys.argv[1]\ns,d=compare(read_image(a+'-0.png'),read_image(a+'-1.png'),16)\nprint(s)\nassert (s['width'],s['height'])==(1280,760) and 0.03<s['ratio']<0.15\nx,y,X,Y=s['box']\nassert x>=370 and y>=95 and X<=850 and Y<=620\nwrite_png(a+'-diff.png',s['width'],s['height'],d)\nPY\ndone"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-mesh-f23-metal.log.txt",
+  "sha256": "3719cad3fdcf289a17713b75924782e3dc04c0556483993669e18cd4f6a949f4"
+}

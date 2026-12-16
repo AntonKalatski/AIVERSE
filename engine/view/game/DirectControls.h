@@ -1,6 +1,6 @@
 // directly controlled hero controls on the client (presentation only; the sim side is engine/game/DirectControl.h).
 //
-// game.json "topDown" configures a floating or fixed virtual joystick (left), an optional aim stick (right), ability
+// game.json "directControl" configures a floating or fixed virtual joystick (left), an optional aim stick (right), ability
 // buttons, keyboard / mouse and gamepad equivalents and the follow camera. Every frame the host feeds the pointer
 // events and the held keys / pad axes; compose() turns them into one camera-relative move vector + aim, quantized
 // exactly as the sim re-quantizes it (rules directControl.input), and changed() says when a kCmdDirectControl command is due
@@ -80,7 +80,7 @@ struct DirectControlControlConfig {
     std::vector<ModuleAction> moduleActions;
 };
 
-// game.json "topDown" (absent: enabled = false). Ability ids resolve against `heroAbilities` (missing ids: -1).
+// game.json "directControl" (absent: enabled = false). Ability ids resolve against `heroAbilities` (missing ids: -1).
 // mapCamera: the map's "camera" block (keys of directControl.camera: pitch, yaw, distance, fov, ...), null: none
 DirectControlControlConfig parseDirectControls(const Json& gameJson, const std::vector<std::string>& heroAbilities, const Json& mapCamera = Json());
 

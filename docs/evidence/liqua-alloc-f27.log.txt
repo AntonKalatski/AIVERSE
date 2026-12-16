@@ -1,0 +1,4 @@
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.273 ms, p95 13.695 ms, max 58.792 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.339 ms, p95 5.179 ms, max 14.350 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            25247744  maximum resident set size
+            25660736  peak memory footprint

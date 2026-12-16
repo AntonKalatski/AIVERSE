@@ -3,12 +3,14 @@
 #include "apps/studio-native/StudioPulseMap.h"
 #include "apps/studio-native/StudioWorldProcessesEditing.h"
 #include "apps/editor/AuthoringComponents.h"
+#include "StudioXrContract.h"
 #include "apps/editor/core/ProjectFileEdits.h"
 #include "apps/editor/core/ProjectDocumentJournal.h"
 #include "tests/TestCheck.h"
 #include "apps/studio-native/StudioGameLaunch.h"
 #include "apps/studio-native/StudioNetworkPlay.h"
 #include "engine/actor/Project.h"
+#include "engine/bake/LightmapData.h"
 #include "engine/game/gen/MapGen.h"
 #include "apps/studio-native/StudioGameInput.h"
 #include "apps/studio-native/StudioGameDevice.h"
@@ -359,6 +361,88 @@ void projectHistoryContract(){
     AIVERSE_TEST_CHECK(session.workspace().project.rulesJson["types"]["tree"]["health"]["max"].integer()==200);
     removeFixtureRoot(root);
 }
+void projectMigrationContract() {
+    using namespace aiverse;
+    namespace fs = std::filesystem;
+    const auto root = fs::canonical(fs::temp_directory_path()) /
+        ("studio-migrate-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(root);
+    fixtureFile(root/"game.json") << R"({"name":"Fixture","module":"game","rules":"rules.json"})";
+    fixtureFile(root/"rules.json") << R"({"types":{"unit":{"health":{"max":100}}}})";
+    fixtureFile(root/"Fixture.aiverse") << R"({"name":"Fixture","format":1,"manifest":"game.json"})";
+    const auto cmake = root/"CMakeLists.txt";
+    fixtureFile(cmake) << "target_link_libraries(game aiverse_fps)";
+    studio::StudioSession session(root.string(), root.string());
+    Json params = Json::object();
+    auto call = [&](const char* method) {
+        Json req = Json::parse(R"({"id":1})");
+        req.set("method", Json::string(method));
+        req.set("params", params);
+        return session.dispatch(req);
+    };
+    const auto scope = [&] {
+        const auto project = call("studio.snapshot")["result"]["project"];
+        params.set("expectedProject", project["path"]);
+        params.set("expectedLifetime", project["migrationLifetime"]);
+    };
+    auto preview = [&] {
+        const auto report = call("studio.projectMigration")["result"];
+        AIVERSE_TEST_CHECK(report.getBool("dryRun") && report["changes"].size()==2);
+        params.set("ticket", report["ticket"]);
+    };
+    const auto apply = [&] { return call("studio.projectMigrationApply"); };
+    scope();
+    preview();
+    AIVERSE_TEST_CHECK(apply().has("error")); // no explicit confirmation
+    params.set("confirmed", Json::fromBool(true));
+    preview();
+    session.openProject(root.string());
+    AIVERSE_TEST_CHECK(apply().has("error")); // same path, different session lifetime
+    scope();
+    preview();
+    fixtureFile(cmake) << "# changed\n" << "target_link_libraries(game aiverse_fps)";
+    AIVERSE_TEST_CHECK(apply().has("error")); // same displayed summary, different file
+    AIVERSE_TEST_CHECK(migrate::projectFormat(root)==4);
+    fixtureFile(root/"both.json") << R"({"royale":{},"lastStanding":{}})";
+    const auto conflict = call("studio.projectMigration")["result"];
+    AIVERSE_TEST_CHECK(conflict["errors"].size() && !conflict.has("ticket"));
+    fs::remove(root/"both.json");
+    preview();
+    session.workspace().map.dirty = true;
+    AIVERSE_TEST_CHECK(apply().has("error"));
+    session.workspace().map.dirty = false;
+    preview();
+    AIVERSE_TEST_CHECK(apply()["result"].getBool("applied"));
+    AIVERSE_TEST_CHECK(migrate::projectFormat(root)==5);
+    AIVERSE_TEST_CHECK(editor::readProjectFileBytes(cmake)=="# changed\ntarget_link_libraries(game aiverse_actor)");
+    AIVERSE_TEST_CHECK(apply().has("error"));
+    AIVERSE_TEST_CHECK(!session.openProject(root.string())["project"].has("migrationLifetime"));
+
+    // No implicit writes for projects predating descriptors. A file created
+    // between review and confirmation belongs to the other writer.
+    const auto descriptor = root/"Fixture.aiverse";
+    fs::remove(descriptor);
+    fixtureFile(cmake) << "target_link_libraries(game aiverse_fps)";
+    session.openProject(root.string());
+    scope();
+    preview();
+    AIVERSE_TEST_CHECK(!fs::exists(descriptor));
+    auto& ws = session.workspace();
+    AIVERSE_TEST_CHECK(ws.call("project_migrate", Json::parse(R"({"dryRun":"true"})")).has("error"));
+    AIVERSE_TEST_CHECK(!fs::exists(descriptor));
+    fixtureFile(descriptor) << R"({"format":1,"custom":42})";
+    AIVERSE_TEST_CHECK(apply().has("error"));
+    AIVERSE_TEST_CHECK(Json::parseFile(descriptor.string()).getInt("custom")==42);
+    AIVERSE_TEST_CHECK(editor::readProjectFileBytes(cmake)=="target_link_libraries(game aiverse_fps)");
+    fs::remove(descriptor);
+    preview();
+    AIVERSE_TEST_CHECK(apply()["result"].getBool("applied"));
+    AIVERSE_TEST_CHECK(migrate::projectFormat(root)==5);
+    AIVERSE_TEST_CHECK(!session.openProject(root.string())["project"].has("migrationLifetime"));
+    AIVERSE_TEST_CHECK(editor::readProjectFileBytes(cmake)=="target_link_libraries(game aiverse_actor)");
+    removeFixtureRoot(root);
+}
+
 void projectHistoryPersistenceContract(){
     using namespace aiverse;using namespace aiverse::editor;namespace fs=std::filesystem;
     const auto root=fs::canonical(fs::temp_directory_path())/("studio-persistent-history-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -1221,6 +1305,132 @@ void worldPersistenceWorkflow() {
         retention.set("expectedGenerations",plan["removeGenerations"]);
         auto result=job("world_save_retention_apply",retention);
         AIVERSE_TEST_CHECK(result.getBool("ok") && result["removed"].dump(-1)==R"(["1"])");
+    }
+    removeFixtureRoot(root);
+}
+
+void splatWorkflow(const char* engine) {
+    using namespace aiverse;
+    namespace fs = std::filesystem;
+    const auto root = fs::temp_directory_path() / ("studio-splats-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::copy(fs::path(engine) / "demos/splat-scene", root, fs::copy_options::recursive);
+    {
+        studio::StudioSession session(engine, root.string());
+        const auto panel = session.dispatch(Json::parse(R"({"id":1,"method":"studio.ops","params":{"panel":"splats"}})"));
+        AIVERSE_TEST_CHECK(panel["result"]["ops"].size() == 8);
+        auto request = Json::parse(R"({"id":2,"method":"studio.op","params":{"op":"splat_list","params":{}}})");
+        AIVERSE_TEST_CHECK(session.dispatch(request).has("error"));
+        auto& params = request.member("params");
+        params.set("expectedProject", Json::string(session.workspace().project.dir));
+        const auto scans = session.dispatch(request);
+        AIVERSE_TEST_CHECK(scans["result"]["result"]["scans"].size() == 1 && !scans["result"].getBool("changed", true));
+        params.set("op", Json::string("rules_list"));
+        AIVERSE_TEST_CHECK(session.dispatch(request)["result"]["result"]["types"].size() > 0);
+        params.set("op", Json::string("splat_proxy"));
+        params.set("params", Json::parse(R"({"path":"scans/garden.aspl","out":"scans/floor.proxy.json"})"));
+        const auto baked = session.dispatch(request);
+        AIVERSE_TEST_CHECK(baked["result"].getBool("changed") && fs::is_regular_file(root/"scans/floor.proxy.json"));
+        params.set("op", Json::string("splat_info"));
+        params.set("params", Json::parse(R"({"path":"scans/garden.aspl"})"));
+        const auto info = session.dispatch(request);
+        const auto token = info["result"]["result"]["placements"][0].getStr("token");
+        AIVERSE_TEST_CHECK(!token.empty());
+        params.set("op", Json::string("splat_proxy"));
+        params.member("params").set("placement", Json::string(token));
+        params.member("params").set("out", Json::string("scans/world.proxy.json"));
+        params.set("expectedDocumentEpoch", Json::string("stale"));
+        AIVERSE_TEST_CHECK(session.dispatch(request).has("error") && !fs::exists(root/"scans/world.proxy.json"));
+        params.erase("expectedDocumentEpoch");
+        const auto placed = session.dispatch(request);
+        AIVERSE_TEST_CHECK(placed["result"]["result"].getStr("space") == "world");
+        const auto doc = Json::parseFile((root/"scans/world.proxy.json").string());
+        AIVERSE_TEST_CHECK(doc["bodies"][0].getStr("id") == "scan-0");
+        params.set("op", Json::string("lightbake_get"));
+        params.set("params", Json::object());
+        const auto initial = session.dispatch(request);
+        const auto folder = initial["result"]["result"]["bake"].getStr("folder");
+        AIVERSE_TEST_CHECK(folder == "maps/garden.bake");
+        params.set("op", Json::string("splat_light"));
+        params.set("params", Json::parse(R"({"path":"scans/garden.aspl","at":[2.5,1,0]})"));
+        params.member("params").set("bakeFolder", Json::string(folder));
+        const auto saved = session.dispatch(request);
+        AIVERSE_TEST_CHECK(saved["result"]["result"].getStr("bakeFolder") == folder);
+        AIVERSE_TEST_CHECK(session.dispatch(request).has("error"));
+        bake::LightmapData data;
+        std::string error;
+        auto read = [&](const std::string& path, std::string& bytes) {
+            std::ifstream input(root / path, std::ios::binary);
+            if (!input) return false;
+            bytes.assign(std::istreambuf_iterator<char>(input), {});
+            return !input.bad();
+        };
+        AIVERSE_TEST_CHECK(bake::loadLightmapData(folder, read, data, error));
+        AIVERSE_TEST_CHECK(data.pages.empty() && data.mode == bake::BakedMode::Indirect && data.probes.coeffs.size() == 12);
+        const auto up = data.probes.irradiance({5, 0, 3}, {0, 1, 0});
+        const auto& expected = saved["result"]["result"]["irradiance_up"];
+        AIVERSE_TEST_CHECK(expected.size() == 3 && std::abs(up.x - expected[0].toDouble()) < 0.002 &&
+                          std::abs(up.y - expected[1].toDouble()) < 0.002 && std::abs(up.z - expected[2].toDouble()) < 0.002);
+        params.set("op", Json::string("splat_preview"));
+        params.member("params").set("out", Json::string("scans/preview.png"));
+        AIVERSE_TEST_CHECK(session.dispatch(request).has("error") && !fs::exists(root/"scans/preview.png"));
+
+        auto call = [&](const char* method, Json args = Json::object()) {
+            Json message = Json::object();
+            message.set("id", Json::number(int64_t(3)));
+            message.set("method", Json::string(method));
+            message.set("params", std::move(args));
+            return session.dispatch(message);
+        };
+        auto scan = [&] { return session.workspace().map.data.entities.at(0).extra["components"]["SplatScene"]; };
+        const auto before = scan();
+        const auto selected = call("studio.inspect", Json::parse(R"({"entityId":"entity:0"})"));
+        Json component;
+        for (const auto& item : selected["result"]["components"].items())
+            if (item.getStr("id") == "SplatScene") component = item;
+        AIVERSE_TEST_CHECK(component["scope"].isObject() && component["properties"].size() == 10);
+        for (const auto& field : component["properties"].items()) {
+            const auto key = field.getStr("key");
+            AIVERSE_TEST_CHECK(field.getBool("editable") == (key != "path"));
+            if (key == "visible") AIVERSE_TEST_CHECK(field.getBool("value"));
+        }
+
+        auto edit = Json::parse(R"({"entityId":"entity:0","componentId":"SplatScene"})");
+        edit.set("values", Json::parse(R"({"scale":2})"));
+        AIVERSE_TEST_CHECK(call("studio.setProperties", edit).has("error"));
+        edit.set("scope", component["scope"]);
+        for (const auto* invalid : {R"({"scale":0})", R"({"scale":2,"yaw":3601})", R"({"visible":1})",
+                                    R"({"lodBias":-1})", R"({"offsetZ":"1"})", R"({"path":"scans/other.aspl"})"}) {
+            edit.set("values", Json::parse(invalid));
+            AIVERSE_TEST_CHECK(call("studio.setProperties", edit).has("error") && scan() == before);
+        }
+        edit.set("values", Json::parse(R"({"offsetX":1.125,"offsetY":-0.25,"offsetZ":3,"yaw":90,"pitch":-15,"roll":8,"scale":2,"lodBias":0,"visible":false})"));
+        auto batch = edit;
+        batch.set("entityIds", Json::parse(R"(["entity:0","entity:1"])"));
+        AIVERSE_TEST_CHECK(call("studio.setProperties", batch).has("error") && scan() == before);
+        AIVERSE_TEST_CHECK(!call("studio.setProperties", edit).has("error"));
+        const auto changed = scan();
+        AIVERSE_TEST_CHECK(changed.getStr("path") == before.getStr("path") && !changed.getBool("visible", true));
+        AIVERSE_TEST_CHECK(changed["scale"].toDouble() == 2 && changed["lodBias"].toDouble() == 0);
+        AIVERSE_TEST_CHECK(changed["offset"][0].toDouble() == 1.125 && changed["offset"][1].toDouble() == -.25 &&
+                          changed["offset"][2].toDouble() == 3 && changed["rotation"][0].toDouble() == 90 &&
+                          changed["rotation"][1].toDouble() == -15 && changed["rotation"][2].toDouble() == 8);
+        AIVERSE_TEST_CHECK(call("studio.setProperties", edit).has("error")); // stale revision
+        AIVERSE_TEST_CHECK(!call("studio.undo").has("error") && scan() == before);
+        AIVERSE_TEST_CHECK(!call("studio.redo").has("error") && scan() == changed);
+        params.set("op", Json::string("splat_proxy"));
+        params.set("params", Json::parse(R"({"path":"scans/garden.aspl","out":"scans/stale.proxy.json"})"));
+        params.member("params").set("placement", Json::string(token));
+        AIVERSE_TEST_CHECK(session.dispatch(request).has("error") && !fs::exists(root/"scans/stale.proxy.json"));
+        AIVERSE_TEST_CHECK(!call("studio.save").has("error"));
+    }
+    {
+        studio::StudioSession reopened(engine, root.string());
+        const auto& entities = reopened.workspace().map.data.entities;
+        const auto& saved = entities.at(0).extra["components"]["SplatScene"];
+        AIVERSE_TEST_CHECK(saved.getStr("path") == "scans/garden.aspl" && saved["scale"].toDouble() == 2 &&
+                          saved["lodBias"].toDouble() == 0 && !saved.getBool("visible", true) &&
+                          saved["offset"][0].toDouble() == 1.125 && saved["rotation"][1].toDouble() == -15);
+        AIVERSE_TEST_CHECK(entities.size() == 2 && entities[1].type == "soldier");
     }
     removeFixtureRoot(root);
 }
@@ -3371,6 +3581,8 @@ static int runStudioSessionTests() {
     planetWorldProcessAuthoringWorkflow();
     authoredEntityWorkflow();
     entityWorkflow();
+    projectMigrationContract();
+    studioXrContract();
     regionOverviewContract();mapCompoundHistoryContract();mapHistoryPersistenceContract();projectFileEditContract();projectDocumentJournalContract();projectOwnerSaveContract();projectHistoryContract();projectHistoryPersistenceContract();projectHistoryBudgetContract();assetHistorySessionContract();modelFolderHistoryContract();agentScopedHistoryContract();projectFileRecoveryWorkflow();
     uiSpritesWorkflow();
     worldPersistenceWorkflow();
@@ -3394,8 +3606,21 @@ int main(int argc, char** argv) {
             std::cout << "PULSE_MAP_JSON " << summary.dump(-1) << "\n";
             return 0;
         }
+        if(argc==3 && std::string(argv[1])=="--splats"){
+            splatWorkflow(argv[2]);
+            return 0;
+        }
         if(argc==3 && std::string(argv[1])=="--pulse"){
             pulseWorkflow(argv[2]);
+            return 0;
+        }
+        if(argc==2 && std::string(argv[1])=="--project-migration"){
+            projectMigrationContract();
+            std::cout << "Studio project migration PASS\n";
+            return 0;
+        }
+        if(argc==2 && std::string(argv[1])=="--xr"){
+            studioXrContract();
             return 0;
         }
         if(argc==2 && std::string(argv[1])=="--asset-history-scale"){

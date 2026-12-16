@@ -1,0 +1,11 @@
+{
+  "sha": "16a88e70fb81e1a8edf2912cf507fc90deca45b2",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$BUILD_ROOT/studio-tests\" --splats \"$PWD\" >\"$BUILD_ROOT/gs-studio-test.log\" 2>&1\necho \"StudioSessionTests --splats passed\"\n(cd \"$BUILD_ROOT/gs-web-pack/apps/studio-web\" && node node_modules/typescript/bin/tsc --noEmit >\"$BUILD_ROOT/gs-tsc.log\" 2>&1 && node node_modules/vite/bin/vite.js build --configLoader runner >\"$BUILD_ROOT/gs-vite.log\" 2>&1)\necho \"Studio typecheck and Vite build passed\"\n\"$BUILD_ROOT/mac/aiverse_splat_gpu_metal\" >\"$BUILD_ROOT/gs-metal.log\" 2>&1\ngrep -E \"^splat render aspl|^splat depth from alpha [(]|^splat proxy random-200k|^splat GPU projection\" \"$BUILD_ROOT/gs-metal.log\"\n\"$BUILD_ROOT/mac/aiverse_splat_proxy_scene_tests\"\nctest --test-dir \"$BUILD_ROOT/mac\" --output-on-failure -R \"^splat_(import|scene|project|proxy_scene)$\" >\"$BUILD_ROOT/gs7-ctest.log\" 2>&1\ngrep -E \"^ *[1-4]/4 Test|^100% tests passed|^Total Test time\" \"$BUILD_ROOT/gs7-ctest.log\"\ngrep -q \"100% tests passed, 0 tests failed out of 4\" \"$BUILD_ROOT/gs7-ctest.log\"\npython3 tools/mcp/audit_registry.py \"$BUILD_ROOT/aiversemcp\" --engine . --feature-manifest docs/features/gaussian-splat-scenes.json >\"$BUILD_ROOT/g7-reg.log\" 2>&1\ngrep \"^FEATURE \" \"$BUILD_ROOT/g7-reg.log\"\npython3 tests/render/splat_ops.py \"$BUILD_ROOT/aiversemcp\" >\"$BUILD_ROOT/g7-ops.log\" 2>&1\ngrep \"splat ops: PASS\" \"$BUILD_ROOT/g7-ops.log\"\npython3 tools/layers/check_layers.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g4b-stream.log.txt",
+  "sha256": "9e2219c988f6915dfd51348d275f0000dca5738d628b1851afad6268a80a72a9"
+}

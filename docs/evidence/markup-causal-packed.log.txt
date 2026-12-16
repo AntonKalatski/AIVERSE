@@ -1,0 +1,49 @@
+Passed 11 ecs_only_engine markup_causes markup_causes_game markup_causes_metal markup_drawing_input markup_edits markup_redact markup_repro markup_shortcut_input markup_view simulation_profile_test
+AIVERSE_NUMERIC_FLOAT=0
+601 ticks, two systems, one field, watch off: 14 us
+601 ticks, two systems, one field, watch on: 61 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+Pulse v1/v2 syntax passed
+AIVERSE_NUMERIC_FLOAT=1
+601 ticks, two systems, one field, watch off: 13 us
+601 ticks, two systems, one field, watch on: 60 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+Pulse v1/v2 syntax passed
+compute_twin_catalog: OK, 207 algorithms (57 bit-exact, 58 tolerance/conservative, 92 exempt), 39 support headers
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+299 entries, 0 errors
+Ran 50 tests in 51.779s
+OK
+PASS Agent Bridge MCP: five MARKUP tools, synthetic roundtrip, session isolation and role refusal
+Owner.player 2 -> 1 via scripts, captured, command 28763 at tick 1. Replay matched.
+Deterministic command to Lua event and replay passed
+sample matches 36 skirmish/mushrooms restore 2 winners 2
+pack 3274023 client status 0 log bytes 766
+813: [markup-e2e] step 0: local field armed
+813: [markup-e2e] step 1: local trace saved
+813: Packed client, two pauses, same generation, projectedCandidate Unit.hp script writes 6 tick 11
+813: Bridge MCP device submit, retry, exact agent task, frame and both PNGs passed
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =  16.57 sec
+status 0 log bytes 1167
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 0: local field armed
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 1: local trace saved
+Metal late drawable passed

@@ -1,0 +1,11 @@
+{
+  "sha": "55987851fd705667a07d40f0a431cc8a22e554b9",
+  "argv": [
+    "bash",
+    "-ec",
+    "echo repro; clang++ -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -DNDEBUG -ffile-prefix-map=\"$PWD\"=. -fdebug-prefix-map=\"$b\"=. tests/markup/markup_repro.cpp engine/sim/Simulation.cpp engine/sim/Replay.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp engine/core/Fixed.cpp -o \"$b/markup_repro\" && \"$b/markup_repro\"\necho host; clang++ -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -Ithird_party/imgui -Ilibraries/include -x c++ -fsyntax-only -include apps/client/MarkupDebugHost.h /dev/null\necho bridge; clang++ -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -Ithird_party/imgui -Ilibraries/include -x c++ -fsyntax-only -include apps/client/MarkupDebugHost.h /dev/null '-DAIVERSE_BRIDGE_ORIGIN=\"test\"' '-DAIVERSE_BRIDGE_BUILD=\"test\"' '-DAIVERSE_BRIDGE_PROJECT=\"test\"'\necho release; clang++ -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -Ithird_party/imgui -Ilibraries/include -x c++ -fsyntax-only -include apps/client/MarkupDebugHost.h /dev/null -DNDEBUG -DAIVERSE_MARKUP_RELEASE=1\necho float; clang++ -DAIVERSE_NUMERIC_FLOAT=1 -std=c++20 -Wall -Wextra -Werror -I. -Iengine -Ithird_party -DNDEBUG -ffile-prefix-map=\"$PWD\"=. -fdebug-prefix-map=\"$b\"=. tests/markup/markup_repro.cpp engine/sim/Simulation.cpp engine/sim/Replay.cpp engine/data/Json.cpp engine/data/JsonCompose.cpp engine/core/Fixed.cpp -o \"$b/markup_repro_float\" && \"$b/markup_repro_float\"\necho verified"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-entity-trace-verified.log.txt",
+  "sha256": "3cd38c755e6830329ec772b399f9c30b75f49b1a315f37829c53c885fee17589"
+}

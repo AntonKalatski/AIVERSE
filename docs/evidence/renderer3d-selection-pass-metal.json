@@ -1,0 +1,11 @@
+{
+  "sha": "d7cc309ce94b6a3e44c7f125a16152edef7d2d6a",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eu\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\nfor variant in selection-base selection-new selection-x86; do\n  echo \"$variant\"\n  \"$STAGE/$variant\" --dump \"$STAGE/$variant.raw\"\n  test \"$(wc -c < \"$STAGE/$variant.raw\")\" -eq 1622016\n  cmp \"$STAGE/selection-base.raw\" \"$STAGE/$variant.raw\"\n  shasum -a 256 \"$STAGE/$variant.raw\" | cut -c1-64\ndone\necho \"Color and depth, 12 frames per build, 1622016 bytes identical.\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/renderer3d-selection-pass-metal.log.txt",
+  "sha256": "45f274034568f642013fc5daeb5e3aab5800a4eaa4fad694d5e311455307f72c"
+}

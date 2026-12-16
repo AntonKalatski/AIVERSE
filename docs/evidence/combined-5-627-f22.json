@@ -1,0 +1,11 @@
+{
+  "sha": "6b2e409f6b429d469e277781a839613b41751243",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\ngit diff --quiet cf28df0a740d44cb4b205f396edf310a1765e498 HEAD -- engine/net/Rollback.h engine/net/Rollback.cpp tests/ecs_cow_rollback_session_test.cpp\ngit diff --quiet d4d3580da5360dd9aade40b4afbfcc9f21044153 HEAD -- tests/render/compute_gpu_fixture.h tests/render/compute_gpu_liqua_fixture.h tests/render/compute_gpu_gles.cpp tests/render/compute_gpu_vulkan.cpp tests/render/compute_gpu_metal.mm tools/compute/check_liqua_gpu.py tests/fluid/liqua_gpu_runner_test.py docs/evidence/liqua-gpu-f22-device.json\npython3 -B tests/fluid/liqua_gpu_runner_test.py -v\npython3 tools/compute/check_twin_catalog.py\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^ecs_cow_rollback_session_test$\" >\"$Q/cow-627.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/cow-627.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/cow-627.log\"\ngrep -q \"ecs_cow_rollback_session_test .*Passed\" \"$Q/cow-627.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-627-f22.log.txt",
+  "sha256": "b0a2538656903d98cc81becfea173dcc9a7b73962f86f74384a789005c0d6980"
+}

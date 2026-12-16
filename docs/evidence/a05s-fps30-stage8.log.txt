@@ -1,0 +1,31 @@
+test_candidate_rejects_unknown_build (__main__.Device.test_candidate_rejects_unknown_build) ... ok
+test_candidate_uses_isolated_identity (__main__.Device.test_candidate_uses_isolated_identity) ... ok
+test_cleanup_if_interrupted (__main__.Device.test_cleanup_if_interrupted) ... ok
+test_diagnostics_are_comparisons (__main__.Device.test_diagnostics_are_comparisons) ... ok
+test_do_not_take_over (__main__.Device.test_do_not_take_over) ... ok
+test_live_results_gate_keeps_fps_independent (__main__.Device.test_live_results_gate_keeps_fps_independent) ... ok
+test_locked_or_unknown_display (__main__.Device.test_locked_or_unknown_display) ... ok
+test_measure_and_restore (__main__.Device.test_measure_and_restore) ... ok
+test_no_map_no_pass (__main__.Device.test_no_map_no_pass) ... ok
+test_only_bounded_governor_transitions (__main__.Device.test_only_bounded_governor_transitions) ... ok
+test_partial_property_failure (__main__.Device.test_partial_property_failure) ... ok
+test_recooked_uses_separate_sphere_package (__main__.Device.test_recooked_uses_separate_sphere_package) ... ok
+test_reject_stale_or_partial_geometry (__main__.Device.test_reject_stale_or_partial_geometry) ... ok
+test_results_step_needs_real_postmatch_feedback (__main__.Device.test_results_step_needs_real_postmatch_feedback) ... ok
+test_slow_fallback_waits_for_real_counters (__main__.Device.test_slow_fallback_waits_for_real_counters) ... ok
+test_strata_trace_is_numeric_only (__main__.Device.test_strata_trace_is_numeric_only) ... ok
+test_triangle_budget (__main__.Device.test_triangle_budget) ... ok
+test_current_engine_and_cook_replay (__main__.Scoring.test_current_engine_and_cook_replay) ... ok
+test_installed_reference (__main__.Scoring.test_installed_reference) ... ok
+test_late_first_frame (__main__.Scoring.test_late_first_frame) ... ok
+test_minimum_and_stalls (__main__.Scoring.test_minimum_and_stalls) ... ok
+test_mixed_invalid_and_short (__main__.Scoring.test_mixed_invalid_and_short) ... ok
+test_no_log_text_in_output (__main__.Scoring.test_no_log_text_in_output) ... ok
+test_results_screen_device_regression (__main__.Scoring.test_results_screen_device_regression) ... ok
+test_sphere_diagnostics (__main__.Scoring.test_sphere_diagnostics) ... ok
+test_warmup_and_boundary (__main__.Scoring.test_warmup_and_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.008s
+
+OK

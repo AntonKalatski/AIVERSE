@@ -24,6 +24,7 @@
 #include "apps/studio-native/StudioLuaPanel.h"
 #include "apps/studio-native/StudioSpectraErrorReport.h"
 #include "apps/studio-native/StudioPluginOpCalls.h"
+#include "apps/studio-native/StudioProjectMigration.h"
 namespace aiverse::studio {
 struct StudioHumanCreatorState;   // StudioHumanCreator.h
 struct StudioHumanCreatorStateDeleter { void operator()(StudioHumanCreatorState*) const noexcept; };
@@ -192,6 +193,9 @@ private:
     std::string hierarchyPreviewVersion_;
     Json selectedPreviewIds_,previewInspector_;
     uint64_t graphDocumentEpoch_=1;
+    StudioProjectMigration migration_;
+    std::string migrationLifetime_;
+    void checkProjectFormat();
     std::string estimateProject_, estimateTarget_, estimateManifest_;
     int estimateRun_ = -1;
     Json buildRequest(const std::string& method, const Json& params);

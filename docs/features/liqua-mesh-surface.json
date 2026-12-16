@@ -1,0 +1,290 @@
+{
+  "schema": 1,
+  "id": "liqua-mesh-surface",
+  "owner": "liqua",
+  "changed_paths": [
+    "apps/editor/core/LiquaOps.cpp",
+    "apps/studio-native/tests/StudioLiquaTests.cpp",
+    "demos/liqua-optics/Checker.h",
+    "demos/liqua-optics/README.md",
+    "demos/liqua-optics/build.sh",
+    "demos/liqua-optics/index.html",
+    "demos/liqua-optics/main.cpp",
+    "demos/liqua-pools/README.md",
+    "docs/agent-handoffs/liqua-authoring-f25.md",
+    "docs/agent-handoffs/liqua-gpu-f22.md",
+    "docs/agent-handoffs/liqua-mesh-surface.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/liqua.md",
+    "docs/devlog/entries/2026-12-16-liqua-optics.json",
+    "docs/devlog/live/entries/2026-12-16.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-16-liqua-optics/metal.png",
+    "docs/devlog/media/2026-12-16-liqua-optics/post.png",
+    "docs/devlog/media/2026-12-16-liqua-optics/wave.png",
+    "docs/devlog/systems.json",
+    "docs/evidence/liqua-authoring-f25.json",
+    "docs/evidence/liqua-authoring-f25.log.txt",
+    "docs/evidence/liqua-authoring-f26.json",
+    "docs/evidence/liqua-authoring-f26.log.txt",
+    "docs/evidence/liqua-game-f30.json",
+    "docs/evidence/liqua-game-f30.log.txt",
+    "docs/evidence/liqua-gpu-f22-device.json",
+    "docs/evidence/liqua-gpu-f22.json",
+    "docs/evidence/liqua-gpu-f22.log.txt",
+    "docs/evidence/liqua-mesh-f19-mac.json",
+    "docs/evidence/liqua-mesh-f19-mac.log.txt",
+    "docs/evidence/liqua-mesh-f20-constexpr.json",
+    "docs/evidence/liqua-mesh-f20-constexpr.log.txt",
+    "docs/evidence/liqua-mesh-f21-portability.json",
+    "docs/evidence/liqua-mesh-f21-portability.log.txt",
+    "docs/evidence/liqua-mesh-f23-compute.json",
+    "docs/evidence/liqua-mesh-f23-compute.log.txt",
+    "docs/evidence/liqua-mesh-f23-metal-245.png",
+    "docs/evidence/liqua-mesh-f23-metal-75.png",
+    "docs/evidence/liqua-mesh-f23-metal.json",
+    "docs/evidence/liqua-mesh-f23-metal.log.txt",
+    "docs/evidence/liqua-mesh-f23-splats-245.png",
+    "docs/evidence/liqua-mesh-f23-splats-75.png",
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-neighbors-f30.log.txt",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-optics-f30.log.txt",
+    "docs/evidence/liqua-validation-f24.json",
+    "docs/evidence/liqua-validation-f24.log.txt",
+    "docs/features/liqua-mesh-surface.json",
+    "docs/liqua.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/fluid/CMakeLists.txt",
+    "engine/fluid/GpuLiquaMesh.h",
+    "engine/fluid/GpuLiquaSurface.h",
+    "engine/fluid/LiquaData.h",
+    "engine/fluid/LiquaEcs.h",
+    "engine/fluid/LiquaInstall.h",
+    "engine/fluid/LiquaMesh.h",
+    "engine/fluid/LiquaRender.cpp",
+    "engine/fluid/LiquaRender.h",
+    "engine/fluid/LiquaShaders.h",
+    "engine/render/CompositeMesh.h",
+    "engine/render/Renderer3D.cpp",
+    "engine/view/game/GameLiquids.cpp",
+    "engine/view/game/GameLiquids.h",
+    "skills/world/aiverse-liqua/SKILL.md",
+    "tests/fluid/liqua_data_test.cpp",
+    "tests/fluid/liqua_game_view_test.cpp",
+    "tests/fluid/liqua_gpu_runner_test.py",
+    "tests/fluid/liqua_mesh_test.cpp",
+    "tests/fluid/liqua_pass_fixture.h",
+    "tests/fluid/liqua_profile_test.cpp",
+    "tests/fluid/liqua_render_fixture.h",
+    "tests/fluid/liqua_surface_fixture.h",
+    "tests/fluid/liqua_web.cjs",
+    "tests/liqua_mcp.py",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_gles.cpp",
+    "tests/render/compute_gpu_liqua_fixture.h",
+    "tests/render/compute_gpu_liqua_mesh_fixture.h",
+    "tests/render/compute_gpu_metal.mm",
+    "tests/render/compute_gpu_vulkan.cpp",
+    "tools/compute/check_liqua_gpu.py",
+    "tools/compute/gpu_support_headers.json"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "F23 extends F19 with GPU-only vertex and index packing and the initial bounded opaque View preview. Splats remain the default. F29 feeds indexed front depth into the optical composite, retains particle thickness and routes auxiliary meshes via View. Default splats and the existing game WebGPU fallback are preserved.",
+      "evidence": [
+        "tests/fluid/liqua_mesh_test.cpp",
+        "engine/fluid/GpuLiquaSurface.h",
+        "engine/view/game/GameLiquids.cpp",
+        "engine/fluid/LiquaRender.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-only snapshot, reused compute and MeshBuilder interfaces.",
+      "evidence": [
+        "engine/fluid/LiquaMesh.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "liquaMeshParticles, buildLiquaMesh, GpuLiquaMesh::encode, LiquaMesh::append, GpuLiquaSurface::encode and the mesh overload of liquidsFromWorld. LiquaRenderer::WaterSurface and prepare(camera, surface).",
+      "evidence": [
+        "tests/fluid/liqua_mesh_test.cpp",
+        "tests/fluid/liqua_game_view_test.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-liqua native mesh setup and limitations.",
+      "evidence": [
+        "skills/world/aiverse-liqua/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Verified standalone Liquids read, edit, invalid selection, undo, redo, save, reopen and preview hash.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f25.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Rebuilt native StudioSession. Liquids operations passed with history and reload. GUI capture pending.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f25.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "liqua_get reports the selected surface through the existing Liquids panel before and after reload.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f25.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Map round trip and v1/v2 look migration to v3 passed. GPU buffers remain transient.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f25.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The existing Liquids volume owns appearance. No graph ports, graph data or graph operation changed.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Measured two 120-frame windows per mode on Metal Debug. The first surface needs 8625760 bytes of grid streams plus table and points. GPU timings are samples. No production performance claim. At step 36 the WebGL2 demo drew 3,296 triangles. Its three build files total 221,687 bytes. Web load times are local only.",
+      "evidence": [
+        "docs/evidence/liqua-mesh-f23-metal.json",
+        "docs/agent-handoffs/liqua-mesh-surface.md",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "F22 passed this compute fixture on physical Galaxy A05s Vulkan and GLES and macOS Metal. Linux execution and full-game acceptance remain separate. F23 verified WebGPU extraction on Apple Metal and native Metal vertex/index packing. F23 captured native Metal gameplay. The new draw path has no Vulkan or GLES hardware run. F30 Chrome WebGPU on Apple Metal and native Metal passed. Earlier F22 device results are historical. No fresh Android run.",
+      "evidence": [
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "docs/evidence/liqua-mesh-f23-metal.json",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Existing render::MeshBuilder and spatial::GpuKernelSet only. Layer and twin audits passed. The seven LIQUA catalogue keys have independent profiler counters. Exact kernels and mesh tolerance were checked separately.",
+      "evidence": [
+        "docs/evidence/liqua-mesh-f19-mac.log.txt",
+        "docs/evidence/liqua-neighbors-f30.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "A closed manifold was checked using the renderer mesh builder without a window.",
+      "evidence": [
+        "tests/fluid/liqua_mesh_test.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Map 0 in demos/liqua-pools with and without AIVERSE_LIQUA_MESH=1 at frames 75 and 245. WebGL2 optical comparison, 1,000 particles.",
+      "evidence": [
+        "tests/render/compute_gpu_liqua_mesh_fixture.h",
+        "docs/evidence/liqua-mesh-f23-metal-75.png",
+        "docs/evidence/liqua-mesh-f23-splats-75.png",
+        "docs/evidence/liqua-mesh-f23-metal-245.png",
+        "docs/evidence/liqua-mesh-f23-splats-245.png",
+        "demos/liqua-optics/README.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "All 256 masks, native Metal vertex and index readback, scene snapshot and two paired real Metal frames passed. WebGPU tested extraction separately. F26 reran the shared host tests and Metal fixtures. F30 reran the bounded CPU and Metal neighbour cases, full LIQUA solver fixture and nine browser compute comparisons. No skipped WebGPU family. The frozen 294-particle Metal A/B changed 4539 sun-depth texels and 5467 reflection pixels with no duplicate opaque draw.",
+      "evidence": [
+        "docs/evidence/liqua-mesh-f21-portability.json",
+        "tests/fluid/liqua_mesh_test.cpp",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "tests/fluid/liqua_surface_fixture.h",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/evidence/liqua-mesh-f23-metal.json",
+        "tests/fluid/liqua_game_view_test.cpp",
+        "docs/evidence/liqua-authoring-f25.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-neighbors-f30.json",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "F23 records the implementation, Compute support correction, game geometry, native captures and remaining pass coverage. F25 and F26 record the shared scene verification. F29 and F30 cover optical depth, CPU and browser parity and staged site materials.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-mesh-surface.md",
+        "docs/agent-handoffs/liqua-gpu-f22.md",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "API, support radius, buffers, units and caps.",
+      "evidence": [
+        "docs/liqua.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Local publishing materials verified. RU and EN entry with real frames and regenerated feed. WebGL2 demo built and checked through the site packaging code with a cold load, repeat visit, two surface modes, a refraction comparison, a second simulation step and reset. First deployment belongs to the main integrator. Nothing published from this branch.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-16-liqua-optics.json",
+        "docs/devlog/media/2026-12-16-liqua-optics/metal.png",
+        "docs/devlog/media/2026-12-16-liqua-optics/post.png",
+        "docs/devlog/media/2026-12-16-liqua-optics/wave.png",
+        "demos/liqua-optics/README.md",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json",
+        "site/manifest.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-liqua"
+    ],
+    "mcp_tools": [
+      "liqua_set",
+      "liqua_get",
+      "liqua_list",
+      "liqua_preview"
+    ],
+    "studio_panels": [
+      "liqua"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-game-f30.json"
+  ]
+}

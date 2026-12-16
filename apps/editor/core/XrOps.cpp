@@ -6,7 +6,9 @@
 #include "engine/xr/XrTools.h"
 #include "WorldInspect.h"
 
+#include <cmath>
 #include <filesystem>
+#include <limits>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -30,7 +32,12 @@ std::string readRecording(const Workspace& w, const std::string& relative) {
 }
 
 xr::XrVec3 vec3(const Json& a, const char* name) {
-    if (a.size() != 3) throw std::runtime_error(std::string(name) + " must be [x, y, z]");
+    if (!a.isArray() || a.size() != 3) throw std::runtime_error(std::string(name) + " must be [x, y, z]");
+    for (const auto& coordinate : a.items()) {
+        if (!coordinate.isNumber() || !std::isfinite(coordinate.toDouble()) ||
+            std::abs(coordinate.toDouble()) > std::numeric_limits<float>::max())
+            throw std::runtime_error(std::string(name) + " must contain three finite numbers");
+    }
     return {float(a[0].toDouble()), float(a[1].toDouble()), float(a[2].toDouble())};
 }
 } // namespace
@@ -61,6 +68,7 @@ void registerXrOps(Workspace& ws) {
     registerXrInspector<xr::XrHeld>("XrHeld", "XR held");
     registerXrInspector<xr::XrTeleporter>("XrTeleporter", "XR teleporter");
     registerXrInspector<xr::XrWorldPanel>("XrWorldPanel", "XR panel");
+    registerXrInspector<xr::ArAttached>("ArAttached", "AR attachment");
     Workspace* w = &ws;
     auto add = [&ws](const char* name, const char* desc, const char* schema, Workspace::OpFn fn) {
         ws.registerOp({name, desc, Json::parse(schema), std::move(fn), false});
@@ -89,8 +97,12 @@ void registerXrOps(Workspace& ws) {
             "direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},
             "required":["path","origin","direction"],"additionalProperties":false})",
         [w](const Json& p) {
-            return xr::arRecordingHit(readRecording(*w, p.getStr("path")), p.has("time") ? p["time"].toDouble() : 1e9,
-                                      vec3(p["origin"], "origin"), vec3(p["direction"], "direction"));
+            const double time = p.has("time") ? p["time"].toDouble() : 1e9;
+            if (p.has("time") && (!p["time"].isNumber() || !std::isfinite(time) || time < 0))
+                throw std::runtime_error("time must be a non-negative number of seconds");
+            const auto origin = vec3(p["origin"], "origin");
+            const auto direction = vec3(p["direction"], "direction");
+            return xr::arRecordingHit(readRecording(*w, p.getStr("path")), time, origin, direction);
         });
 }
 

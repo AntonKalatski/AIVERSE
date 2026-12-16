@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIQUA · AIVERSE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#141210;background:#f3efe8;font:16px/1.5 system-ui,sans-serif}
+main{width:min(94%,900px);margin:4vh auto}header,form{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.05em;margin:0}header span{font:600 14px monospace}
+canvas{display:block;width:100%;height:auto;background:#292622;border-radius:10px}
+form{padding:20px 0;align-items:end}label{display:grid;gap:6px;flex:1;min-width:126px}
+select,input,button,a{color:inherit;font:inherit;border:1px solid #938b7c;border-radius:6px;padding:8px 12px;background:transparent}
+input{width:100%}button{background:#141210;color:#fff;cursor:pointer}a{text-decoration:none}
+#fail,[data-result] #wait{display:none}[data-result="failed"] #fail{display:block}
+small{display:block;margin:10px 0;color:#5a5248}p{margin-top:0}
+</style>
+<main>
+<header><h1>LIQUA</h1><span>◆ AIVERSE &nbsp; / &nbsp; PBF · 1 000</span></header>
+<p id="lead">Compare the waterline and the tiles seen through the tank at the same simulation step.</p>
+<canvas id="tank" width="800" height="500" aria-label="LIQUA"></canvas>
+<small id="wait">Rendering…</small><small id="fail">WebGL2 + EXT_color_buffer_float required</small>
+<form method="get">
+<label><span id="shape">Surface</span><select id="surface" name="surface"><option value="mesh">Mesh</option><option value="splats">Splats</option></select></label>
+<label><span id="step">Step</span><input id="tick" name="tick" type="number" value="36" min="0" max="120" required></label>
+<label><span id="power">Refraction, px</span><input id="bend" name="bend" type="number" value="18" min="0" max="48" required></label>
+<button id="apply">Render</button><a id="reset" href="./">Reset</a>
+</form>
+<small id="info">WebGL2 · WebAssembly computes the mesh. The GPU renders the surface. Set refraction to zero to compare.</small>
+</main>
+<script>
+const params=new URLSearchParams(location.search);
+for (const id of ["surface","tick","bend"]) {
+  const field=document.getElementById(id);
+  if(params.has(id)) field.value=params.get(id);
+  if(!field.value || !field.checkValidity()) field.value=field.defaultValue || "mesh";
+}
+if(navigator.language.startsWith("ru")){
+  document.documentElement.lang="ru";
+  for(const [id,value] of Object.entries({
+    lead:"Сравните кромку воды и плитку сквозь воду на одном и том же шаге симуляции.",
+    wait:"Отрисовка…",fail:"Нужен WebGL2 с EXT_color_buffer_float",shape:"Поверхность",step:"Шаг",
+    power:"Преломление, пикс.",apply:"Показать",reset:"Сбросить",
+    info:"WebGL2 · WebAssembly строит меш, а видеокарта рисует поверхность. Для сравнения задайте нулевое преломление."
+  })) document.getElementById(id).textContent=value;
+  const options=document.getElementById("surface").options;
+  options[0].textContent="Меш"; options[1].textContent="Сферы";
+}
+var Module={canvas:document.getElementById("tank"),onAbort(){document.body.dataset.result="failed"}};
+</script>
+<script src="index.js"></script>
+</html>

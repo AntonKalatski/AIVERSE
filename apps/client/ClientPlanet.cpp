@@ -15,7 +15,6 @@ namespace aiverse::client {
 
 using platform::Event;
 using platform::EventType;
-using platform::Key;
 
 bool GameClient::objectScreen(const SceneObject& o, float lift, float2& sp) const {
     const float W = platform::windowWidth(), H = platform::windowHeight();
@@ -90,26 +89,12 @@ void GameClient::planetCameraKeys(double dt) {
                       float(edges&&mouseY_<3)-float(edges&&mouseY_>H-3);
         pc.move(std::clamp(x,-1.0f,1.0f)*speed,
                 std::clamp(y,-1.0f,1.0f)*speed);
-    } else {
-        // Old complete project assets without semantic camera bindings.
-        auto key=[&](Key k){return keys_[int(k)];};
-        if(key(Key::Up)||(noSel&&key(Key::W))||(edges&&mouseY_<3))pc.move(0,speed);
-        if(key(Key::Down)||(noSel&&key(Key::S))||(edges&&mouseY_>H-3))pc.move(0,-speed);
-        if(key(Key::Right)||(noSel&&key(Key::D))||(edges&&mouseX_>W-3))pc.move(speed,0);
-        if(key(Key::Left)||(noSel&&key(Key::A))||(edges&&mouseX_<3))pc.move(-speed,0);
     }
     if(const auto* rotation=controls.state("PlanetRotate")){
         if(noSel)pc.rotate(rotation->value.x*float(dt)*1.6f);
-    }else{
-        if(noSel&&keys_[int(Key::Q)])pc.rotate(float(dt)*1.6f);
-        if(noSel&&keys_[int(Key::E)])pc.rotate(-float(dt)*1.6f);
     }
     if(const auto* pitch=controls.state("PlanetPitch"))
         pc.pitch=std::clamp(pc.pitch+pitch->value.x*float(dt),0.25f,1.55f);
-    else{
-        if(keys_[int(Key::PageUp)])pc.pitch=std::min(pc.pitch+float(dt),1.55f);
-        if(keys_[int(Key::PageDown)])pc.pitch=std::max(pc.pitch-float(dt),0.25f);
-    }
 }
 
 // Returns true when the event was consumed by the camera.
@@ -117,25 +102,30 @@ bool GameClient::planetCameraEvent(const Event& e, bool uiWants,
                                    const std::vector<std::string>& actions) {
     PlanetCamera& pc = view_->planetCamera();
     const float H = platform::windowHeight();
+    const auto* held = inputShortcuts_.system().state("CameraDragHold");
     switch (e.type) {
+    case EventType::FocusLost:
+        panning_ = false;
+        return false;
     case EventType::MouseDown:
-        if (uiWants || e.button != 2) return false;
-        downX_ = e.x; downY_ = e.y; panning_ = true;
+        if (uiWants || !held || !held->active) return false;
+        panning_ = true;
         return true;
     case EventType::MouseMove:
         if (!panning_) return false;
-        pc.pan(e.x - downX_, e.y - downY_, H);
-        downX_ = e.x; downY_ = e.y;
+        if (!held || !held->active) { panning_ = false; return false; }
+        if (const auto* drag=inputShortcuts_.system().state("CameraDrag"))
+            pc.pan(drag->value.x, drag->value.y, H);
         hover_ = kNullEntity;
         return true;
     case EventType::MouseUp:
-        if (e.button != 2 || !panning_) return false;
+        if (!panning_ || (held && held->active)) return false;
         panning_ = false;
         return true;
     case EventType::MouseWheel: {
         if (uiWants) return true;
         const auto* wheel=inputShortcuts_.system().state("CameraZoom");
-        const float value=wheel?wheel->value.x:e.wheelY;
+        const float value=wheel?wheel->value.x:0.0f;
         if(value!=0.0f)pc.zoom(std::pow(0.88f,value));
         return true;
     }
@@ -144,8 +134,7 @@ bool GameClient::planetCameraEvent(const Event& e, bool uiWants,
         const auto fired=[&](const char* name){
             return std::find(actions.begin(),actions.end(),name)!=actions.end();
         };
-        if (fired("PlanetNextBody") ||
-            (!inputShortcuts_.system().context("Units.Planet") && e.key==Key::Tab)) {
+        if (fired("PlanetNextBody")) {
             // Next planet with a surface; skip stars. Rebinding is supported.
             const auto& W = view_->planets().world();
             for (size_t k = 1; k <= W.bodies.size(); ++k) {
@@ -154,8 +143,7 @@ bool GameClient::planetCameraEvent(const Event& e, bool uiWants,
             }
             return true;
         }
-        if(fired("FocusCamera") ||
-           (!inputShortcuts_.system().state("FocusCamera") && e.key==Key::Space)){
+        if(fired("FocusCamera")) {
             fitCamera();return true;
         }
         return false;
@@ -163,44 +151,31 @@ bool GameClient::planetCameraEvent(const Event& e, bool uiWants,
     case EventType::TouchMove: {
         if (!touches_.count(e.touchId)) return false;
         if (touches_.size() == 1 && !sendDrag_) {
-            const auto prev = touches_[e.touchId];
             touches_[e.touchId] = {e.x, e.y};
             if (std::hypot(e.x - downX_, e.y - downY_) > 12) touchMoved_ = true;
             mouseX_ = e.x; mouseY_ = e.y;
             if(touchMoved_) {
                 const auto* drag=inputShortcuts_.system().state("CameraTouchDrag");
-                pc.pan(drag?drag->value.x:e.x-prev.first,
-                       drag?drag->value.y:e.y-prev.second,H);
+                if (drag) pc.pan(drag->value.x, drag->value.y, H);
             }
             return true;
         }
         if (touches_.size() == 2) {
-            auto it = touches_.begin();
-            const auto a0 = it->second, b0 = std::next(it)->second;
             touches_[e.touchId] = {e.x, e.y};
-            it = touches_.begin();
+            auto it = touches_.begin();
             const auto a = it->second, b = std::next(it)->second;
             const float d=std::hypot(a.first-b.first,a.second-b.second);
             const auto& input=inputShortcuts_.system();
             const auto* pinch=input.state("CameraPinch");
-            const float delta=pinch?pinch->value.x:d-pinchDist_;
+            const float delta=pinch?pinch->value.x:0.0f;
             if(pinchDist_>1&&d>1)
                 pc.zoom(pinchDist_/std::max(1.0f,pinchDist_+delta));
             pinchDist_=d;
             const auto* twist=input.state("CameraTwist");
             if(twist)pc.rotate(twist->value.x);
-            else {
-                const float start=std::atan2(b0.second-a0.second,b0.first-a0.first);
-                const float end=std::atan2(b.second-a.second,b.first-a.first);
-                float da=end-start;
-                if(da>3.14159f)da-=6.28318f;
-                if(da< -3.14159f)da+=6.28318f;
-                pc.rotate(da);
-            }
             const float cx=(a.first+b.first)*0.5f,cy=(a.second+b.second)*0.5f;
             const auto* pan=input.state("CameraTouchPan");
-            pc.pan(pan?pan->value.x:cx-downX_,
-                   pan?pan->value.y:cy-downY_,H);
+            if (pan) pc.pan(pan->value.x, pan->value.y, H);
             downX_=cx;downY_=cy;
             touchMoved_ = true;
             return true;
