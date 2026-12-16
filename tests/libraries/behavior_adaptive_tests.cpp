@@ -5,7 +5,68 @@
 #include <iostream>
 using namespace aiverse::lib;
 static void check(bool ok){if(!ok)std::abort();}
+static void difficultyProfiles() {
+    DifficultyPower power;
+    for (auto& metric:power.metrics) metric={100,100};
+    check(difficultyPowerPercent(power)==100);
+    power.metrics[0]={150,100};
+    power.metrics[4]={0,100};
+    check(difficultyPowerPercent(power)==105);
+    power.metrics[1].reference=0;
+    check(!difficultyPowerPercent(power));
+    DifficultyPolicy policy;
+    DifficultyObservation o;
+    AiDirectorState state;
+    auto advice=[&](DifficultyMode mode,int base=500){
+        policy.mode=mode;
+        auto r=adviseDifficulty(policy,state,o,base,state.lastTick+1);
+        check(bool(r));
+        return *r;
+    };
+    o.levelPercent=200;
+    check(advice(DifficultyMode::Off).target==500 && !state.initialized);
+    for(int i=1;i<=6;++i) check(advice(DifficultyMode::Level).offset==std::min(200,i*50));
+    check(!adviseDifficulty(policy,state,o,500,state.lastTick));
+    o.ranked=true;
+    check(advice(DifficultyMode::Level).offset==0 && state.lastTick==6);
+    o.ranked=false;o.excluded=true;
+    check(advice(DifficultyMode::Level).offset==0 && state.lastTick==6);
+    o.excluded=false;
+    state={};policy.step=500;o.powerPercent=110;
+    check(advice(DifficultyMode::Power).offset==60);
+    check(advice(DifficultyMode::Power,980).target==1000);
+    o.wins=o.games=9;
+    check(!advice(DifficultyMode::WinRate).calibrated && state.difficulty==500);
+    o.games=10;
+    check(advice(DifficultyMode::WinRate).offset==100);
+    o.ratingGap=-900;
+    check(advice(DifficultyMode::Rating).offset==-250);
+    o.failures=3;
+    auto hint=advice(DifficultyMode::Assistance);
+    check(hint.hint && !hint.resource && hint.offset==0);
+    o.failures=4;
+    check(advice(DifficultyMode::Assistance).resource);
+    o.failures=5;
+    check(advice(DifficultyMode::Assistance).offset==-50);
+    o.failures=7;
+    check(advice(DifficultyMode::Assistance).offset==-100);
+    o.failures=10;
+    auto help=advice(DifficultyMode::Assistance);
+    check(help.offerEasy && help.offset==-200);
+    o.performance=700;
+    check(advice(DifficultyMode::Performance).offset==100);
+    o.pressure=850;
+    check(advice(DifficultyMode::Director).cue==AiDirectorCue::Rest);
+    o.pressure=50;
+    check(advice(DifficultyMode::Director).cue==AiDirectorCue::None);
+    check(advice(DifficultyMode::Director).cue==AiDirectorCue::None);
+    check(advice(DifficultyMode::Director).cue==AiDirectorCue::Challenge);
+    check(advice(DifficultyMode::Smart).offset==37);
+    policy.weights[0]++;
+    check(!validDifficultyPolicy(policy));
+}
 int main(){
+    difficultyProfiles();
     AiDirectorConfig c;
     AiDirectorState s;
     auto d=stepAiDirector(c,s,{900,900},0);

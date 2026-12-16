@@ -1,0 +1,7 @@
+    Test #198: collab_studio_tests ..............   Passed    9.16 sec
+    Test #198: collab_studio_tests ..............   Passed    2.88 sec
+    Test #198: collab_studio_tests ..............   Passed    2.82 sec
+    Test #198: collab_studio_tests ..............   Passed    2.90 sec
+1/1 Test #198: collab_studio_tests ..............   Passed    2.90 sec
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =  20.85 sec

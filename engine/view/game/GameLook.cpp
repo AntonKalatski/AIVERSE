@@ -3,6 +3,7 @@
 // overrides, clip mapping and procedural animation presets. Problems become warnings with the
 // type id, never errors: a broken model must not stop a game from starting.
 #include "GameView.h"
+#include "ModelLodOverride.h"
 #include "Game2DView.h"
 #include "engine/animation/ModelPoseRetarget.h"
 #include "engine/view/ModelPublicationEpoch.h"
@@ -318,7 +319,7 @@ void GameView::buildLook(gfx::Device& dev, const UnitType& t, TypeLook& L) {
         for (const auto& lj : v["lod"].items()) {
             ModelChoice lc;
             if (!loadChoice(dev, t, v, lj.getStr("model"), lc)) continue;
-            lc.lodDistance = num(lj["distance"], 30);
+            lc.lodDistance = num(lj["distance"], 30) * modelLodOverride(1.f);
             const Model& base = *L.models[0].model;
             for (const auto& c0 : base.clips) lc.clipMap.push_back(lc.model->findClip(c0.name));
             // Every game uses the same name-based authoring helper;

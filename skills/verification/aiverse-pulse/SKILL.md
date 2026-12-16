@@ -62,3 +62,16 @@ per-tick detail or compute twin selection. A 4.2 capture may lack these observat
    The native recorder lives in engine/pulse/Recorder.h (C++20 AIVERSE::Pulse). See docs/pulse.md for limits.
 
 This is a workflow recipe with no additional runtime library.
+
+For an operator-requested quality search on a local device, use the automatic
+selection example in docs/pulse.md. Supply an explicit quality floor and FPS
+target. Inspect both repeats and the memory sample counts in tuning.json.
+Keep the project unchanged pending visual review. Never launch a client remotely.
+
+For a model LOD or material texture detail search use the local autotune.py
+recipe in docs/pulse.md with --setting lod or --setting textures, high to low.
+Check sampled process memory separately from texture allocation. Compare both
+paired changed pixel ratios with both repeat ratios in pulse_experiment_report.
+Review the original PPM frames and diff PNGs before applying an override.
+A null recommendation means no supported decision. Do not silently lower
+quality in this case.

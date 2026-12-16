@@ -1,0 +1,19 @@
+Mirrored easy ['timeout', 'timeout']
+Mirrored normal ['timeout', 'timeout']
+Mirrored hard ['timeout', 'timeout']
+PASS curve and rules, 1024 levels, validation, save, undo/redo, stale and external conflicts
+PASS difficulty fitting Ran 8 tests in 0.070s
+PASS PULSE Python Ran 76 tests in 11.465s
+PASS native recorder
+PASS native difficulty policies
+PASS PULSE capture, CLI and MCP Ran 3 tests in 2.441s
+PASS Workspace curve, rules, history and conflicts
+PASS MCP registry
+PASS Studio difficulty
+PASS Studio pulse
+PASS pulse_recorder
+PASS pulse_client
+PASS pulse_route
+PASS pulse_recovery
+PASS pulse_source
+PASS pulse_match

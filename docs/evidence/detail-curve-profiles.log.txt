@@ -1,0 +1,24 @@
+PASS difficulty fitting Ran 8 tests in 0.026s
+PASS PULSE Python Ran 76 tests in 6.971s
+PASS native recorder
+PASS native difficulty policies
+PASS PULSE capture, CLI and MCP Ran 3 tests in 4.051s
+PASS Workspace curve, rules, history and conflicts
+PASS MCP registry
+PASS Studio difficulty
+PASS Studio pulse
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+runtime flags: 384 listed, 0 problems
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors
+compute_profile: OK (205 catalogued algorithms)
+compute_policy: OK
+PASS pulse_recorder
+PASS pulse_client
+PASS pulse_route
+PASS pulse_recovery
+PASS pulse_source
+PASS pulse_match

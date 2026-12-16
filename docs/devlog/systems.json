@@ -435,6 +435,75 @@
           "titleEn": "Seasonal terrain cover: snow on land and ice on water from grid fields, water level from a variable",
           "text": "terrain.cover рисует снег (подъём вершин, рваные края) и лёд (ровная замёрзшая поверхность) из двух полей карты, которые пишет симуляция; в пороговом режиме поле хранит постоянный порог клетки, а сезон задаёт одна переменная. terrain.water.levelVar поднимает воду (обычная сетка и NEREID) для приливов и паводков.",
           "textEn": "terrain.cover draws snow (lifted vertices, ragged edges) and ice (a flat frozen surface) from two grid fields the simulation writes; in threshold mode the field keeps a static per-cell threshold and one variable drives the season. terrain.water.levelVar raises the water (legacy mesh and NEREID) for tides and floods."
+        },
+        {
+          "id": "living-ecosystem-traits",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Рост и наследование в экосистемах",
+          "titleEn": "Growth and inheritance in ecosystems",
+          "text": "Связать рост растений и смену поколений с условиями среды и наследуемыми признаками.",
+          "textEn": "Link plant growth and generational changes to environmental conditions and inherited traits."
+        },
+        {
+          "id": "accept-terraweave-geometry-clipmap",
+          "acceptanceOf": "terraweave-geometry-clipmap",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — GPU Geometry Clipmap для рельефа",
+          "titleEn": "Verification — GPU Geometry Clipmap for terrain",
+          "text": "Проверить реализацию, архитектуру, нативный API, работу в Studio, инспектор, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры и документацию.",
+          "textEn": "Verify implementation, architecture, native API, Studio workflows, inspector, graphs, performance, target platforms, dependencies, headless execution, examples and documentation."
+        },
+        {
+          "id": "accept-world-processes-planet-authoring",
+          "acceptanceOf": "planet-forest-authoring",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Планетарный лес: объёмная Live-визуализация",
+          "titleEn": "Verification — Planetary forest: live mesh visualization",
+          "text": "Измерить время работы GPU и нагрузку при одновременном редактировании нескольких растений.",
+          "textEn": "Measure GPU time and load when editing several plants at once."
+        },
+        {
+          "id": "accept-museum-macro",
+          "acceptanceOf": "museum-macro",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Микрорельеф растений и земли в музее и запуск WebGL на Retina",
+          "titleEn": "Verification — Plant and soil micro-relief in the museum and WebGL start on Retina displays",
+          "text": "Проверить навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, change report, documentation and publication materials."
+        },
+        {
+          "id": "accept-terrain-editor",
+          "acceptanceOf": "terrain-editor",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Редактор ландшафта в Studio: кисти высоты, материалы, растительность, правка на паузе",
+          "titleEn": "Verification — Studio terrain editor: height brushes, materials, vegetation, edits on pause",
+          "text": "Проверить работу в Studio, быстродействие, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify Studio workflows, performance, target platforms and publication materials."
+        },
+        {
+          "id": "accept-museum-oak-moss",
+          "acceptanceOf": "museum-oak-moss",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Три формы мха на дубе в атриуме",
+          "titleEn": "Verification — Three moss forms on the atrium oak",
+          "text": "Проверить работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify target platforms and publication materials."
+        },
+        {
+          "id": "accept-studio-forest-stream",
+          "acceptanceOf": "studio-forest-stream",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Стриминг и коллизии деревьев в сценах из генератора Studio",
+          "titleEn": "Verification — Tree streaming and collisions in scenes from the Studio generator",
+          "text": "Проверить реализацию, архитектуру, нативный API, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, documentation and publication materials."
         }
       ],
       "taglineEn": "Procedural terrain and nature",
@@ -592,6 +661,25 @@
           "titleEn": "Realistic fire",
           "textEn": "Ground fires and fire whirls use animated flames.",
           "date": "2026-12-06"
+        },
+        {
+          "id": "heat-phase-change",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Перенос тепла и фазовые переходы",
+          "titleEn": "Heat transfer and phase changes",
+          "text": "Связать нагрев и охлаждение материалов с плавлением и замерзанием в мире.",
+          "textEn": "Connect heating and cooling to melting and freezing in the world."
+        },
+        {
+          "id": "accept-physis-fire-detail",
+          "acceptanceOf": "physis-fire-detail",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Реалистичный огонь",
+          "titleEn": "Verification — Realistic fire",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
         }
       ],
       "taglineEn": "A living environment: wind, fire, earth",
@@ -760,6 +848,16 @@
           "titleEn": "RTS map water in NEREID",
           "textEn": "The converter keeps water levels intact. Ten templates use NEREID. Existing maps retain the legacy default.",
           "date": "2026-11-22"
+        },
+        {
+          "id": "accept-nereid-ocean-acceptance",
+          "acceptanceOf": "nereid-ocean-acceptance",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Уровни детализации океана в больших мирах",
+          "titleEn": "Verification — Ocean detail levels in large worlds",
+          "text": "Проверить быстродействие и результаты тестов.",
+          "textEn": "Verify performance and test results."
         }
       ],
       "taglineEn": "Water that behaves like water",
@@ -1193,6 +1291,37 @@
           "text": "В веб-сборке кодер WebCodecs дописывает файл клипа ещё несколько кадров после остановки. Если в это время снова нажать запись, новый клип заменял незаконченный: первый файл оставался без индекса moov (не воспроизводится) и не предлагался к скачиванию, хотя статус был ok. Теперь новый клип в эти кадры не начинается, игрок видит сообщение «the previous clip is still finishing», а первый файл дописывается и сохраняется.",
           "textEn": "In the web build the WebCodecs encoder completes a clip file a few frames after the stop. Pressing record again in that window replaced the unfinished clip: the first file was left without its moov index (it does not play) and was never offered for download, although its status said ok. A new clip now does not start in those frames, the player sees \"the previous clip is still finishing\", and the first file is completed and saved.",
           "displaySystem": "reel"
+        },
+        {
+          "id": "accept-clip-restart-while-finishing",
+          "acceptanceOf": "clip-restart-while-finishing",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Новый клип сразу после остановки не портит предыдущий файл в браузере",
+          "titleEn": "Verification — A clip started right after a stop no longer spoils the previous file in the browser",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results.",
+          "displaySystem": "reel"
+        },
+        {
+          "id": "accept-lens-openxr",
+          "acceptanceOf": "lens-openxr",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Стерео и OpenXR",
+          "titleEn": "Verification — Stereo and OpenXR",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
+        },
+        {
+          "id": "accept-lens-shoulder",
+          "acceptanceOf": "lens-shoulder",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Камера от третьего лица для персонажей",
+          "titleEn": "Verification — Third-person camera for characters",
+          "text": "Проверить реализацию, архитектуру, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
         }
       ],
       "taglineEn": "Cameras and cinematic frames",
@@ -1593,6 +1722,36 @@
           "text": "Редактор персонажей ставится из каталога как доверенный плагин, а его окна живут только в репозитории плагина; рантайм VIVID, MCP и нативный фасад остаются в движке.",
           "textEn": "Human Creator installs from the catalog as a trusted plugin, and its windows live only in the plugin repository; the VIVID runtime, MCP and the native facade stay in the engine.",
           "target": "4.1.0"
+        },
+        {
+          "id": "accept-human-creator-plugin",
+          "acceptanceOf": "human-creator-plugin",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Редактор персонажей как плагин Studio",
+          "titleEn": "Verification — Human Creator as a Studio plugin",
+          "text": "Проверить операции MCP, работу в Studio, инспектор, быстродействие, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify MCP tools, Studio workflows, inspector, performance, target platforms and publication materials."
+        },
+        {
+          "id": "accept-museum-vivid-shading",
+          "acceptanceOf": "museum-vivid-shading",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Волосы и глаза персонажей в музее",
+          "titleEn": "Verification — Museum character hair and eyes",
+          "text": "Проверить быстродействие и материалы для публикации.",
+          "textEn": "Verify performance and publication materials."
+        },
+        {
+          "id": "accept-vivid-layers-facade",
+          "acceptanceOf": "vivid-layers-facade",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Слои VIVID и фасад редактора персонажей",
+          "titleEn": "Verification — VIVID layers and Human Creator facade",
+          "text": "Проверить работу в Studio, инспектор, быстродействие и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows, inspector, performance and target platforms."
         }
       ],
       "taglineEn": "Digital humans",
@@ -1766,6 +1925,26 @@
           "titleEn": "Physical sky for other planets",
           "text": "Радиус планеты, высота атмосферы, высоты рассеяния, цвет пыли и альбедо земли в настройках физического неба; CPU-двойник цвета неба.",
           "textEn": "Planet radius, atmosphere height, scattering scale heights, dust colour and ground albedo in the physical sky settings; a CPU twin of the sky colour."
+        },
+        {
+          "id": "accept-renderbench-gi-webgl2",
+          "acceptanceOf": "renderbench-gi-webgl2",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Динамический GI на WebGL2: прогресс, лимит проб, множитель",
+          "titleEn": "Verification — Dynamic GI on WebGL2: progress, probe cap, indirect multiplier",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-planar-mirrors",
+          "acceptanceOf": "planar-mirrors",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Плоские зеркала на стенах и потолках",
+          "titleEn": "Verification — Planar mirrors on walls and ceilings",
+          "text": "Проверить архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials."
         }
       ],
       "taglineEn": "Lighting and global illumination",
@@ -2018,6 +2197,48 @@
           "date": "2026-12-04",
           "text": "Движок повторно использует расчёт того, сколько света проходит сквозь облака. На тестовом маршруте в Metal при 1920 × 1080 время GPU на кадр по 95-му процентилю снизилось с 48,32 до 32,96 мс.",
           "textEn": "The engine reuses calculations of how much sunlight passes through the clouds. On the Metal benchmark route at 1920 × 1080, the 95th percentile of GPU frame time fell from 48.32 to 32.96 ms."
+        },
+        {
+          "id": "accept-terrain-staged-shader-error-log",
+          "acceptanceOf": "terrain-staged-shader-error-log",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Отклонённый при компиляции шейдер рельефа не пересобирается каждый кадр",
+          "titleEn": "Verification — A terrain shader rejected at compile time is not rebuilt every frame",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-prisma-bright-sun-defaults",
+          "acceptanceOf": "prisma-bright-sun-defaults",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Яркое солнце: autoScale линзы и подсказки для бликов",
+          "titleEn": "Verification — Bright sun: lens autoScale and flare hints",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials.",
+          "displaySystem": "sky"
+        },
+        {
+          "id": "accept-sediment-stochastic-tiling",
+          "acceptanceOf": "sediment-stochastic-tiling",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Устранить метрический повтор карт гравия",
+          "titleEn": "Verification — Remove the tile-period response of sediment PBR maps",
+          "text": "Проверить работу в Studio, инспектор, сохранение и загрузку, быстродействие и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows, inspector, save and load, performance and target platforms."
+        },
+        {
+          "id": "accept-prisma-sun-shafts-offscreen",
+          "acceptanceOf": "prisma-sun-shafts-offscreen",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Лучи солнца без ступенек при солнце за кадром",
+          "titleEn": "Verification — Sun shafts without steps when the sun is off screen",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results.",
+          "displaySystem": "sky"
         }
       ],
       "taglineEn": "Post-processing and atmosphere",
@@ -2212,6 +2433,26 @@
           "titleEn": "VFX editor: particle GPU twin on every GPU and object effects on pause, release 4.1.0",
           "text": "Ядро движения частиц теперь одно для Metal, Vulkan и GLES и сверяется с CPU по допуску. В MARKUP на паузе можно дать объекту новый эффект или убрать старый без пересборки.",
           "textEn": "The particle motion kernel is now one body for Metal, Vulkan and GLES and is checked against the CPU within a tolerance. On a MARKUP pause an object can get a new effect or lose one without a rebuild."
+        },
+        {
+          "id": "accept-spectrafx-evolution-parity",
+          "acceptanceOf": "spectrafx-evolution-parity",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Одинаковое воспроизведение эффектов на CPU и GPU",
+          "titleEn": "Verification — Consistent CPU and GPU effect playback",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
+        },
+        {
+          "id": "accept-vfx-editor-gpu-twin-markup",
+          "acceptanceOf": "vfx-editor-gpu-twin-markup",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Редактор VFX: GPU-двойник частиц на всех GPU и эффекты объектов на паузе, релиз 4.1.0",
+          "titleEn": "Verification — VFX editor: particle GPU twin on every GPU and object effects on pause, release 4.1.0",
+          "text": "Проверить быстродействие и работу на целевых платформах.",
+          "textEn": "Verify performance and target platforms."
         }
       ],
       "taglineEn": "Particle effects",
@@ -2377,6 +2618,26 @@
           "text": "Анимация из ролика с телефона или с веб-камеры без костюма и маркеров: позы тела, кистей и лица по кадрам, сглаживание без дрожания, стопы без скольжения, перенос на любой скелет проекта и правка результата в Motion Director. Работает с готовыми ключевыми точками, внешним распознавателем или нейросетью на устройстве; у каждого вычислительного шага есть GPU-двойник.",
           "textEn": "Animation from a phone clip or a webcam with no suit or markers: body, hand and face poses per frame, jitter-free smoothing, feet that do not slide, retargeting to any project skeleton and editing the result in Motion Director. Works from ready keypoints, an external estimator or an on-device neural network; every computational step has a GPU twin.",
           "displaySystem": "mimic"
+        },
+        {
+          "id": "accept-motionweave-walk-cycle-loop",
+          "acceptanceOf": "motionweave-walk-cycle-loop",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Генерация цикла ходьбы по скелету",
+          "titleEn": "Verification — Generate a walk cycle from a skeleton",
+          "text": "Проверить быстродействие и материалы для публикации.",
+          "textEn": "Verify performance and publication materials."
+        },
+        {
+          "id": "accept-motionweave-review-metrics-open",
+          "acceptanceOf": "motionweave-review-metrics-open",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Инструмент обзора локомоции MotionWeave проверяет открытие metrics.json",
+          "titleEn": "Verification — The MotionWeave locomotion review tool checks that metrics.json opened",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
         }
       ],
       "taglineEn": "Character animation",
@@ -2739,6 +3000,36 @@
           "titleEn": "Planet navigation: levels of detail and smooth routes",
           "text": "Поиск по грубому уровню сферы с уточнением на мелком, обновление только изменённых кластеров, плавное движение по дугам большого круга с поворотами, всё с двойниками на GPU. Проверено на Linux, Vulkan и OpenGL ES; Metal и Android впереди.",
           "textEn": "Search on a coarse sphere level refined on the fine one, refresh of changed clusters only, smooth motion along great-circle arcs with turns, all with GPU twins. Verified on Linux, Vulkan and OpenGL ES; Metal and Android are still ahead."
+        },
+        {
+          "id": "accept-nav-werror-vialink",
+          "acceptanceOf": "nav-werror-vialink",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — NAV снова собирается с -Werror в gcc и clang",
+          "titleEn": "Verification — NAV builds again with gcc and clang -Werror",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-nav-circles-msvc-pi",
+          "acceptanceOf": "nav-circles-msvc-pi",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест NAV circles собирается в MSVC",
+          "titleEn": "Verification — NAV circles test builds with MSVC",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-nav-raycast-corner-exit",
+          "acceptanceOf": "nav-raycast-corner-exit",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — NAV raycast проходит через углы прямоугольников",
+          "titleEn": "Verification — NAV raycast passes rectangle corners",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
         }
       ],
       "group": "simulation"
@@ -2845,6 +3136,107 @@
           "titleEn": "Odd numbers in an online server reply no longer break the client frame",
           "text": "Целые поля ответов онлайн-сервера (слот матчмейкинга, размер группы, ревизия сохранения и другие) читались так, что число с экспонентой (1e2) или целое вне int64 бросало исключение из pump(), то есть из кадра клиента; остаток пачки ответов терялся, а опрос матчмейкинга останавливался навсегда. Теперь такое поле читается как значение по умолчанию, а в Lua слишком большое целое приходит как число с плавающей точкой.",
           "textEn": "Integer fields of online server replies (matchmaking slot, party size, save revision and others) were read so that a number with an exponent (1e2) or an integer outside int64 threw out of pump(), that is out of the client frame; the rest of the reply batch was lost and matchmaking polling stopped for good. Such a field now reads as its default, and in Lua an integer that is too large arrives as a float."
+        },
+        {
+          "id": "distributed-world-sim",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Распределённая симуляция одного мира",
+          "titleEn": "Distributed world simulation",
+          "text": "Передавать регионы между серверами с единственным владельцем каждой сущности и проверкой восстановления после сбоя.",
+          "textEn": "Transfer regions between servers with one authority per entity and verify recovery after interruptions."
+        },
+        {
+          "id": "accept-battle-load-bot-member-order",
+          "acceptanceOf": "battle-load-bot-member-order",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Battle load: симуляция бота живёт дольше его сетевого клиента",
+          "titleEn": "Verification — Battle load: a bot's simulation outlives its network client",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-devicelink",
+          "acceptanceOf": "devicelink",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — DeviceLink: подключение любых беспроводных устройств",
+          "titleEn": "Verification — DeviceLink: connect any wireless device",
+          "text": "Проверить реализацию, нативный API, операции MCP, работу в Studio, быстродействие, работу на целевых платформах, работу без графического интерфейса и примеры.",
+          "textEn": "Verify implementation, native API, MCP tools, Studio workflows, performance, target platforms, headless execution and examples.",
+          "displaySystem": "devicelink"
+        },
+        {
+          "id": "accept-http-dechunk-overflow",
+          "acceptanceOf": "http-dechunk-overflow",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — HTTP-клиент: огромный размер chunk больше не зацикливает разбор",
+          "titleEn": "Verification — HTTP client: a huge chunk size no longer hangs the parser",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-lockstep-module",
+          "acceptanceOf": "lockstep-module",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Lockstep-мультиплеер как готовый модуль",
+          "titleEn": "Verification — Lockstep multiplayer as a ready module",
+          "text": "Проверить работу в Studio, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify Studio workflows, target platforms and publication materials."
+        },
+        {
+          "id": "accept-online-reply-int-no-throw",
+          "acceptanceOf": "online-reply-int-no-throw",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Странные числа в ответе онлайн-сервера не роняют кадр клиента",
+          "titleEn": "Verification — Odd numbers in an online server reply no longer break the client frame",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-online-backend",
+          "acceptanceOf": "online-backend",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Готовый онлайн-бэкенд",
+          "titleEn": "Verification — Ready-made online backend",
+          "text": "Проверить работу в Studio, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify Studio workflows, target platforms and publication materials."
+        },
+        {
+          "id": "accept-server-dockerfile-templates",
+          "acceptanceOf": "server-dockerfile-templates",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Docker-образ сервера снова собирается",
+          "titleEn": "Verification — Server Docker image builds again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-voice-chat",
+          "acceptanceOf": "voice-chat",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Голосовой чат в мультиплеере",
+          "titleEn": "Verification — Voice chat in multiplayer",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "voice"
+        },
+        {
+          "id": "accept-voxel-admit-null-conn",
+          "acceptanceOf": "voxel-admit-null-conn",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Хост voxel не падает, когда отказывает подключающемуся клиенту",
+          "titleEn": "Verification — Voxel host no longer crashes when it refuses a joining client",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
         }
       ],
       "name": "Сеть и сервер",
@@ -3170,6 +3562,68 @@
           "titleEn": "SHATTER: the frame building demo and the destruction GPU tests build with gcc -Werror again",
           "text": "Неиспользуемая переменная top в демо каркасного здания и копия при структурной привязке в цикле GPU-теста разрушения останавливали сборку gcc с -Werror. Обе строки исправлены, поведение не меняется.",
           "textEn": "An unused variable top in the frame building demo and a structured-binding copy in the destruction GPU test loop stopped the gcc -Werror build. Both lines are fixed; behaviour is unchanged."
+        },
+        {
+          "id": "deformable-matter",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Остаточная деформация материалов",
+          "titleEn": "Permanent material deformation",
+          "text": "Моделировать следы и изменение формы снега, грязи, песка и мягких тел под нагрузкой.",
+          "textEn": "Model tracks and lasting shape changes in snow, mud, sand and soft bodies under load."
+        },
+        {
+          "id": "accept-shatter-destruction",
+          "acceptanceOf": "shatter-destruction",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Полная разрушаемость: отдельная система SHATTER",
+          "titleEn": "Verification — Full destructibility: the SHATTER system",
+          "text": "Проверить реализацию, нативный API, операции MCP, работу в Studio, инспектор, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, native API, MCP tools, Studio workflows, inspector, graphs, performance, target platforms, dependencies, headless execution, examples, test results, documentation and publication materials.",
+          "displaySystem": "shatter"
+        },
+        {
+          "id": "accept-haptic-feedback",
+          "acceptanceOf": "haptic",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тактильные сигналы",
+          "titleEn": "Verification — Haptic feedback",
+          "text": "Проверить работу в Studio, инспектор, быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify Studio workflows, inspector, performance, target platforms and test results."
+        },
+        {
+          "id": "accept-liqua-heatpass-unused-pi",
+          "acceptanceOf": "liqua-heatpass-unused-pi",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — LIQUA: без неиспользуемой переменной в heatPass",
+          "titleEn": "Verification — LIQUA: drop the unused particle position in heatPass",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results.",
+          "displaySystem": "liqua"
+        },
+        {
+          "id": "accept-shatter-gcc-werror",
+          "acceptanceOf": "shatter-gcc-werror",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — SHATTER: демо каркасного здания и GPU-тесты разрушения снова собираются в gcc с -Werror",
+          "titleEn": "Verification — SHATTER: the frame building demo and the destruction GPU tests build with gcc -Werror again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-liqua-fluids",
+          "acceptanceOf": "liqua-volumetric-liquids",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Объёмные жидкости: система LIQUA",
+          "titleEn": "Verification — Volumetric liquids: the LIQUA system",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "liqua"
         }
       ],
       "name": "Физика и ткань",
@@ -3466,6 +3920,99 @@
           "titleEn": "Game code: GameState references left unused by the side-component migration are removed, so the clang -Werror build passes again",
           "text": "После переноса экономики и данных сторон в компоненты (E1.2, E1.3) в 67 местах осталась локальная ссылка gs на GameState, которую больше никто не читает. Clang считает это ошибкой при -Werror (unused-variable), и engine/game, ядро редактора, клиент, headless, bunker-wars и тесты игры не собирались. Ссылки удалены; эти системы больше не обращаются к ресурсу GameState.",
           "textEn": "After side economies and per-side match data moved to components (E1.2, E1.3), 67 places kept a local GameState reference gs that nothing reads. Clang treats it as an error under -Werror (unused-variable), so engine/game, the editor core, the client, headless, bunker-wars and the game tests failed to build. The references are removed; those systems no longer touch the GameState resource."
+        },
+        {
+          "id": "accept-json-unicode-escape",
+          "acceptanceOf": "json-unicode-escape",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Ошибка JSON вместо аварийного выхода на плохом \\u",
+          "titleEn": "Verification — A JSON error instead of a crash on a bad \\u escape",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-process-simulation",
+          "acceptanceOf": "process-simulation",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Дискретно-событийная симуляция процессов",
+          "titleEn": "Verification — Discrete-event process simulation",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials."
+        },
+        {
+          "id": "accept-system-access-stage-default",
+          "acceptanceOf": "system-access-stage-default",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — ECS: поле stageName в SystemAccess с инициализатором по умолчанию, тесты ECS снова собираются в clang",
+          "titleEn": "Verification — ECS: SystemAccess::stageName has a default initializer, so the ECS tests build with clang again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-game-unused-gamestate-refs",
+          "acceptanceOf": "game-unused-gamestate-refs",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Игровой код: удалены неиспользуемые ссылки на GameState после переноса данных сторон в компоненты, сборка clang с -Werror снова проходит",
+          "titleEn": "Verification — Game code: GameState references left unused by the side-component migration are removed, so the clang -Werror build passes again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-fixed-parse-range",
+          "acceptanceOf": "fixed-parse-range",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Числа вне диапазона Fixed отклоняются",
+          "titleEn": "Verification — Numbers outside the Fixed range are rejected",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-neural-inference",
+          "acceptanceOf": "neural-inference",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Нейросети на устройстве: рантайм SYNAPSE",
+          "titleEn": "Verification — On-device neural networks: the SYNAPSE runtime",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, работу без графического интерфейса, примеры, результаты тестов, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, headless execution, examples, test results, documentation and publication materials.",
+          "displaySystem": "synapse"
+        },
+        {
+          "id": "accept-numeric-mode",
+          "acceptanceOf": "fixed-point-optional",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Fixed point по выбору",
+          "titleEn": "Verification — Optional fixed point",
+          "text": "Проверить архитектуру, нативный API, навык агента, операции MCP, работу в Studio, быстродействие, работу на целевых платформах, зависимости, примеры, отчёт об изменениях и документацию.",
+          "textEn": "Verify architecture, native API, agent skill, MCP tools, Studio workflows, performance, target platforms, dependencies, examples, change report and documentation."
+        },
+        {
+          "id": "accept-spatial-tree-loose-region-overflow",
+          "acceptanceOf": "spatial-tree-loose-region-overflow",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — SPATIUM: свободное дерево без знакового переполнения у границ int64",
+          "titleEn": "Verification — SPATIUM: loose tree regions without signed overflow at the int64 limits",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results.",
+          "displaySystem": "spatium"
+        },
+        {
+          "id": "accept-spatium-adaptive-queries",
+          "acceptanceOf": "spatium-adaptive-queries",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — SPATIUM: новые пространственные алгоритмы",
+          "titleEn": "Verification — SPATIUM: new spatial algorithms",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "spatium"
         }
       ],
       "group": "simulation"
@@ -4176,6 +4723,38 @@
           "titleEn": "Road and shore textures are made only when the map has roads or shores",
           "text": "Набор текстур дорог (с атласами разметки и обочин) и набор текстур берегов генерируются и загружаются на GPU при первой сборке дорожной сети, призрака дороги в редакторе или водной сети, а не при каждой загрузке карты. Карта без roadNetwork и waterNetwork не создаёт ни одной такой текстуры. Первая дорога или первый берег, появившиеся посреди сессии, один раз дают задержку на генерацию.",
           "textEn": "The road kit textures (with the marking and verge atlases) and the shore kit textures are generated and uploaded when a road network, an editor road ghost or a water network is first built, not on every map load. A map without roadNetwork and waterNetwork creates none of these textures. The first road or shore that appears mid-session costs a one-time generation hitch."
+        },
+        {
+          "id": "accept-building-graph-integration",
+          "acceptanceOf": "building-graph-integration",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Building StructureGraph: точные координаты проёмов, опоры и стабильные сокеты",
+          "titleEn": "Verification — Building StructureGraph: explicit opening positions and stable sockets",
+          "text": "Проверить реализацию, архитектуру, быстродействие, работу на целевых платформах и зависимости.",
+          "textEn": "Verify implementation, architecture, performance, target platforms and dependencies.",
+          "displaySystem": "archon"
+        },
+        {
+          "id": "accept-building-runtime-modules",
+          "acceptanceOf": "building-runtime-modules",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Независимые функциональные модули здания (ворота, входы, раскрываемая крыша)",
+          "titleEn": "Verification — Independent building functional modules (gates, doors, retractable roof)",
+          "text": "Проверить материалы для публикации.",
+          "textEn": "Verify publication materials.",
+          "displaySystem": "archon"
+        },
+        {
+          "id": "accept-lazy-road-shore-kits",
+          "acceptanceOf": "lazy-road-shore-kits",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Текстуры дорог и берегов создаются, только когда на карте есть дороги или берега",
+          "titleEn": "Verification — Road and shore textures are made only when the map has roads or shores",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
         }
       ],
       "core": true,
@@ -4461,6 +5040,166 @@
           "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема.",
           "textEn": "Controller and hand input through InputFlow, grabbing and throwing objects, teleport and in-world UI for OpenXR and WebXR headsets. Phones get AR with planes, anchors and real-depth occlusion through ARKit and ARCore. An XR simulator lets you test everything without a headset.",
           "displaySystem": "xr"
+        },
+        {
+          "id": "accept-inputflow-voice",
+          "acceptanceOf": "inputflow-voice",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Голосовые команды в InputFlow",
+          "titleEn": "Verification — Voice commands in InputFlow",
+          "text": "Проверить реализацию, нативный API, операции MCP, работу в Studio, быстродействие, работу на целевых платформах и примеры.",
+          "textEn": "Verify implementation, native API, MCP tools, Studio workflows, performance, target platforms and examples."
+        },
+        {
+          "id": "inputflow-xr",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Устройства и жесты XR в InputFlow",
+          "titleEn": "XR devices and gestures in InputFlow",
+          "text": "Проверить действия контроллеров, распознавание жестов рук и те же сценарии в симуляторе.",
+          "textEn": "Check controller actions and hand gestures on devices and in the simulator.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-openxr-input",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Ввод через OpenXR",
+          "titleEn": "OpenXR input",
+          "text": "Проверить профили контроллеров, положение суставов кисти и вибрацию в сеансе OpenXR.",
+          "textEn": "Verify controller profiles, hand joint poses and vibration in an OpenXR session.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-haptics",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Тактильная отдача контроллеров XR",
+          "titleEn": "XR controller haptics",
+          "text": "Проверить выбор контроллера и соответствие импульсов назначенной руке.",
+          "textEn": "Check controller selection and verify that pulses reach the assigned hand.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-rig",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Положение головы и рук",
+          "titleEn": "Head and hand tracking",
+          "text": "Проверить обновление поз в XrRig и восстановление параметров после загрузки.",
+          "textEn": "Check pose updates in XrRig and restore its settings after loading.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-grab",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Захват и бросок предметов",
+          "titleEn": "Grabbing and throwing objects",
+          "text": "Проверить захват, отпускание и передачу скорости предмета физическому движку.",
+          "textEn": "Check grabbing, release and transfer of throw velocity to physics.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-teleport",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Телепортация в XR",
+          "titleEn": "XR teleportation",
+          "text": "Проверить дугу, выбор безопасной точки приземления и паузу между перемещениями.",
+          "textEn": "Check the arc, landing validation and delay between jumps.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-world-ui",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Управление панелями в пространстве",
+          "titleEn": "Interacting with spatial panels",
+          "text": "Сравнить выбор лучом и касание рукой на одной панели.",
+          "textEn": "Compare ray selection and direct hand interaction on the same panel.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-panel-view",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Отрисовка панелей XR",
+          "titleEn": "XR panel rendering",
+          "text": "Проверить совпадение курсора и луча с элементами интерфейса на панели.",
+          "textEn": "Check that the cursor and ray align with controls on the rendered panel.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-ar-session",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Сеанс дополненной реальности",
+          "titleEn": "Augmented reality sessions",
+          "text": "Проверить плоскости, якоря, оценку освещения и воспроизведение записанного сеанса.",
+          "textEn": "Verify planes, anchors, light estimation and recorded session playback.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-native-ar",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "ARKit и ARCore на телефонах",
+          "titleEn": "ARKit and ARCore on phones",
+          "text": "Проверить привязку объектов и работу с глубиной на устройствах iOS и Android.",
+          "textEn": "Check object placement and depth handling on iOS and Android devices.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-webxr-protocol",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Передача кадров WebXR",
+          "titleEn": "WebXR frame transport",
+          "text": "Проверить передачу поз и данных дополненной реальности из браузера в движок.",
+          "textEn": "Verify that poses and AR data reach the engine from the browser.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-webxr-host",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Запуск сеанса WebXR",
+          "titleEn": "Running a WebXR session",
+          "text": "Проверить запуск сеанса, вывод для обоих глаз и завершение сеанса в браузере.",
+          "textEn": "Check session start, presentation to both eyes and shutdown in the browser.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-tools",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Инструменты XR для агентов",
+          "titleEn": "XR tools for agents",
+          "text": "Проверить через MCP привязки ввода, чтение записей AR и выбор точки на поверхности.",
+          "textEn": "Check input bindings, AR recording metadata and surface hit tests through MCP.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-inspectors",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Компоненты XR в инспекторе",
+          "titleEn": "XR components in the inspector",
+          "text": "Проверить отображение параметров захвата, перемещения и панелей у выбранного объекта.",
+          "textEn": "Check grab, teleport and panel properties on the selected entity.",
+          "displaySystem": "xr"
+        },
+        {
+          "id": "xr-room",
+          "partOf": "xr-ar",
+          "status": "in-progress",
+          "title": "Демонстрационная комната XR",
+          "titleEn": "XR demo room",
+          "text": "Пройти в одной сцене захват предмета, перемещение и управление панелью в браузере и симуляторе.",
+          "textEn": "Try grabbing, moving and using a panel in one scene in the browser and simulator.",
+          "displaySystem": "xr"
         }
       ],
       "name": "InputFlow",
@@ -4646,6 +5385,57 @@
           "titleEn": "Closing a UI document without undefined behavior",
           "text": "При уничтожении документа RmlUi деструктор Element вызывал ElementDocument::GetContext у уже разрушенного документа; UBSan сообщал об ошибке vptr в тестах viewport. Перенесено исправление из RmlUi (b744eb855b): документ отсоединяет потомков до выхода из своего деструктора.",
           "textEn": "When an RmlUi document was destroyed, ~Element called ElementDocument::GetContext on the already destroyed document; UBSan reported a vptr error in the viewport tests. Backported the RmlUi fix (b744eb855b): the document detaches its descendants before its own destructor returns."
+        },
+        {
+          "id": "accept-rmlui-document-destruction",
+          "acceptanceOf": "rmlui-document-destruction",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Закрытие документа интерфейса без неопределённого поведения",
+          "titleEn": "Verification — Closing a UI document without undefined behavior",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-rmlui-scroll-destruction",
+          "acceptanceOf": "rmlui-scroll-destruction",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Уничтожение прокручиваемого элемента интерфейса без неопределённого поведения",
+          "titleEn": "Verification — Destroying a scrolling UI element without undefined behavior",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-ui-touch-scroll",
+          "acceptanceOf": "ui-touch-scroll",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Прокрутка пальцем с инерцией в меню и списках",
+          "titleEn": "Verification — Finger scrolling with inertia in menus and lists",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-rmlui-6-3",
+          "acceptanceOf": "rmlui-6-3",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Интерфейс игры на RmlUi 6.3",
+          "titleEn": "Verification — Game UI on RmlUi 6.3",
+          "text": "Проверить быстродействие.",
+          "textEn": "Verify performance."
+        },
+        {
+          "id": "accept-game-localization",
+          "acceptanceOf": "game-localization",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Локализация игр: 9 языков, перевод агентом, CJK и RTL, проверка, что текст влезает",
+          "titleEn": "Verification — Game localization: 9 languages, agent translation, CJK and RTL, text fit check",
+          "text": "Проверить инспектор, быстродействие и работу на целевых платформах.",
+          "textEn": "Verify inspector, performance and target platforms.",
+          "displaySystem": "localization"
         }
       ],
       "group": "interaction"
@@ -4745,6 +5535,55 @@
           "titleEn": "Neural speech test: waits with std::this_thread instead of nanosleep, so it builds with MinGW again",
           "text": "Тест нейронных голосов ждал асинхронный результат через POSIX nanosleep, которого нет в MinGW, и сборка под Windows (MinGW) падала. Теперь пауза делается через std::this_thread::sleep_for с тем же интервалом 5 мс.",
           "textEn": "The neural voice test waited for the asynchronous result with POSIX nanosleep, which MinGW does not declare, so the MinGW build failed. It now waits with std::this_thread::sleep_for, with the same 5 ms interval."
+        },
+        {
+          "id": "material-contact-sound",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Звук контакта из свойств предметов",
+          "titleEn": "Sound from physical contact",
+          "text": "Синтезировать звук удара и трения с учётом материала, формы и скорости контакта.",
+          "textEn": "Synthesize impact and friction sounds from material, shape and contact speed."
+        },
+        {
+          "id": "spatial-sound-propagation",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Распространение звука в пространстве",
+          "titleEn": "Spatial sound propagation",
+          "text": "Учитывать путь звука через помещения, проёмы и открытые пространства при изменении геометрии.",
+          "textEn": "Track acoustic paths through rooms, openings and outdoor areas as geometry changes."
+        },
+        {
+          "id": "accept-speech-test-portable-sleep",
+          "acceptanceOf": "speech-test-portable-sleep",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест нейронной речи: пауза через std::this_thread вместо nanosleep, тест снова собирается в MinGW",
+          "titleEn": "Verification — Neural speech test: waits with std::this_thread instead of nanosleep, so it builds with MinGW again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-sound-generation",
+          "acceptanceOf": "sound-generation",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Генерация звука и музыки по описанию",
+          "titleEn": "Verification — Sound and music generated from a description",
+          "text": "Проверить инспектор, быстродействие, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify inspector, performance, target platforms and publication materials."
+        },
+        {
+          "id": "accept-speech-synthesis",
+          "acceptanceOf": "speech-synthesis",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Синтез речи: голоса персонажей с синхронными губами",
+          "titleEn": "Verification — Speech synthesis: character voices with synced lips",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "voce"
         }
       ],
       "group": "interaction"
@@ -5720,6 +6559,327 @@
           "textEn": "Coats on model surfaces in modeling: per-node editing, a baked undercoat, LOD support and a brown bear sample for PC and mobile.",
           "target": "4.2.0",
           "date": "2026-12-15"
+        },
+        {
+          "id": "accept-studio-windows-gl",
+          "acceptanceOf": "studio-windows-gl",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Режим без Vulkan на Windows",
+          "titleEn": "Verification — A mode without Vulkan on Windows",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, documentation and publication materials."
+        },
+        {
+          "id": "accept-aiverse-agent-bridge",
+          "acceptanceOf": "aiverse-agent-bridge",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Agent Bridge — связь Debug-билдов с AI-агентами",
+          "titleEn": "Verification — Agent Bridge — connect Debug builds to AI agents",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials."
+        },
+        {
+          "id": "accept-studio-windows-early-close-exit",
+          "acceptanceOf": "studio-windows-early-close-exit",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Закрытие Studio до готовности WebView2 завершается с кодом 0",
+          "titleEn": "Verification — Closing Studio before WebView2 is ready exits with code 0",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-studio-collab",
+          "acceptanceOf": "studio-collab",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Совместное редактирование в Studio",
+          "titleEn": "Verification — Collaborative editing in Studio",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "collab"
+        },
+        {
+          "id": "accept-studio-windows-drop",
+          "acceptanceOf": "studio-windows-drop",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Перетаскивание файлов и ассетов на Windows",
+          "titleEn": "Verification — Dragging files and assets on Windows",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, documentation and publication materials."
+        },
+        {
+          "id": "accept-studio-entity-debugger",
+          "acceptanceOf": "studio-entity-debugger",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Отладчик ECS-сущностей",
+          "titleEn": "Verification — Entity Debugger",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-modeling-fur",
+          "acceptanceOf": "modeling-fur",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — FUR — шерсть на поверхности модели",
+          "titleEn": "Verification — FUR — coats on model surfaces",
+          "text": "Проверить быстродействие, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify performance, target platforms and publication materials."
+        },
+        {
+          "id": "accept-studio-world-explorer",
+          "acceptanceOf": "studio-world-explorer-live",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Обзор регионов живого мира",
+          "titleEn": "Verification — Live World Explorer",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-aiverse-livepatch",
+          "acceptanceOf": "aiverse-livepatch",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — LivePatch — обновление запущенного Debug-билда",
+          "titleEn": "Verification — LivePatch — update a running Debug build",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "livepatch"
+        },
+        {
+          "id": "accept-livepatch-web-code",
+          "acceptanceOf": "livepatch-web-code",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — LivePatch: подгрузка C++-модулей в веб-сборке Debug",
+          "titleEn": "Verification — LivePatch: loading C++ modules into a web Debug build",
+          "text": "Проверить работу в Studio, инспектор, быстродействие, работу на целевых платформах, работу без графического интерфейса и результаты тестов.",
+          "textEn": "Verify Studio workflows, inspector, performance, target platforms, headless execution and test results.",
+          "displaySystem": "livepatch"
+        },
+        {
+          "id": "accept-aiverse-markup",
+          "acceptanceOf": "aiverse-markup",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — MARKUP — визуальные задачи агентам",
+          "titleEn": "Verification — MARKUP — visual feedback for agents",
+          "text": "Разобрать замечание по обработке клавиш через InputFlow. Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, графы, быстродействие, работу на целевых платформах, зависимости, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Review the reported InputFlow key handling issue. Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, graphs, performance, target platforms, dependencies, examples, test results and publication materials.",
+          "displaySystem": "markup"
+        },
+        {
+          "id": "accept-modeling-asset-pack-warnings-dangling",
+          "acceptanceOf": "modeling-asset-pack-warnings-dangling",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Пакет моделей: предупреждения describeModel без чтения освобождённой памяти",
+          "titleEn": "Verification — Modeling asset pack: copy describeModel warnings without reading freed memory",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-modeling-library",
+          "acceptanceOf": "modeling-library",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Библиотека моделирования: от простых предметов до сложных объектов",
+          "titleEn": "Verification — Modeling library: from simple props to complex objects",
+          "text": "Проверить реализацию, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-text-logos",
+          "acceptanceOf": "modeling-text-logos",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: объёмный текст и логотипы",
+          "titleEn": "Verification — Modeling: 3D text and logos",
+          "text": "Проверить работу в Studio и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows and target platforms.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-texture-bake",
+          "acceptanceOf": "modeling-bake",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: запекание нормалей, AO и износа",
+          "titleEn": "Verification — Modeling: baking normals, AO and wear",
+          "text": "Проверить работу в Studio, инспектор, работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify Studio workflows, inspector, target platforms and publication materials.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-sculpt",
+          "acceptanceOf": "modeling-sculpt",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: скульптинг кистями в Studio",
+          "titleEn": "Verification — Modeling: brush sculpting in Studio",
+          "text": "Проверить быстродействие и работу на целевых платформах.",
+          "textEn": "Verify performance and target platforms.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-packages",
+          "acceptanceOf": "modeling-packages",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: экспорт наборами в AIVERSE-PACKAGES",
+          "titleEn": "Verification — Modeling: exporting sets to AIVERSE-PACKAGES",
+          "text": "Проверить работу в Studio и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows and target platforms.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-from-image",
+          "acceptanceOf": "modeling-from-image",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: модель по картинке или скетчу",
+          "titleEn": "Verification — Modeling: models from an image or sketch",
+          "text": "Проверить работу в Studio и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows and target platforms.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-modeling-joints",
+          "acceptanceOf": "modeling-joints",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моделирование: подвижные части и шарниры",
+          "titleEn": "Verification — Modeling: moving parts and joints",
+          "text": "Проверить быстродействие и работу на целевых платформах.",
+          "textEn": "Verify performance and target platforms.",
+          "displaySystem": "modeling"
+        },
+        {
+          "id": "accept-studio-play-mode-review",
+          "acceptanceOf": "studio-play-review",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Безопасный перенос изменений из Play",
+          "titleEn": "Verification — Play Mode change review",
+          "text": "Проверить реализацию и работу на целевых платформах.",
+          "textEn": "Verify implementation and target platforms."
+        },
+        {
+          "id": "accept-project-history-utf8-label",
+          "acceptanceOf": "project-history-utf8-label",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Подписи истории проекта обрезаются по целым символам UTF-8",
+          "titleEn": "Verification — Project history labels are cut at whole UTF-8 characters",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-rules-edit-load-error",
+          "acceptanceOf": "rules-edit-load-error",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Правка правил сообщает ошибку загрузки, а не «непрочитанные» ключи",
+          "titleEn": "Verification — Rules edits report the loader error instead of every later key as unread",
+          "text": "Проверить операции MCP, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify MCP tools, target platforms and test results."
+        },
+        {
+          "id": "accept-studio-runtime-debugger",
+          "acceptanceOf": "studio-runtime-debugger",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Редактирование состояния локальной игры",
+          "titleEn": "Verification — Runtime Debugger",
+          "text": "Проверить работу на целевых платформах и зависимости.",
+          "textEn": "Verify target platforms and dependencies."
+        },
+        {
+          "id": "accept-studio-win-webview-controller-hresult",
+          "acceptanceOf": "studio-win-webview-controller-hresult",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Studio на Windows сообщает о сбое создания WebView2 вместо пустого окна",
+          "titleEn": "Verification — Studio on Windows reports a failed WebView2 control instead of an empty window",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-studio-surface-tests-actor-client",
+          "acceptanceOf": "studio-surface-tests-actor-client",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тесты Studio на Windows снова конфигурируются",
+          "titleEn": "Verification — Studio tests configure on Windows again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-studio-close-during-build",
+          "acceptanceOf": "studio-close-during-build",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Studio: закрытие во время сборки спрашивает, что делать со сборкой",
+          "titleEn": "Verification — Studio: closing during a build asks what to do with it",
+          "text": "Проверить работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-ui-geometry-buffer-reuse",
+          "acceptanceOf": "ui-geometry-buffer-reuse",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Интерфейс переиспользует буферы геометрии на GL",
+          "titleEn": "Verification — The UI reuses its geometry buffers on the GL backends",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-wizard-utf8-idea-cut",
+          "acceptanceOf": "wizard-utf8-idea-cut",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Мастер режет идею по целым символам UTF-8",
+          "titleEn": "Verification — The wizard cuts the idea at whole UTF-8 characters",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-ui-font-weight-range",
+          "acceptanceOf": "ui-font-weight-range",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — UI не падает при font-weight вне диапазона в RCSS",
+          "titleEn": "Verification — UI no longer crashes on an out-of-range font-weight in RCSS",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-wizard-agent-utf8-clip",
+          "acceptanceOf": "wizard-agent-utf8-clip",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Строки агента мастера обрезаются по целым символам UTF-8",
+          "titleEn": "Verification — Wizard agent lines are cut at whole UTF-8 characters",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-wizard-unmatched-idea-reason",
+          "acceptanceOf": "wizard-unmatched-idea-reason",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Мастер не пишет «идея не задана», когда идея есть",
+          "titleEn": "Verification — Wizard no longer says the idea is missing when it is given",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
         }
       ],
       "enablesEn": [
@@ -5964,6 +7124,85 @@
           "titleEn": "Studio UI checks in the background",
           "text": "Агент проверяет интерфейс Studio, не выводя её на передний план и не забирая фокус. MCP editor_ui открывает панель или вкладку дока, переключает вид (Graph / Workbench в Modeling), выбирает модель и пункты выпадающих списков, editor_ui_state отвечает, что получилось и какие варианты есть. На macOS вкладки дока, разделители и перетаскивания работают от фонового щелчка.",
           "textEn": "An agent checks Studio's interface without bringing it to the front or taking focus. MCP editor_ui opens a panel or dock tab, switches a view (Graph / Workbench in Modeling) and picks the model and dropdown options; editor_ui_state reports the outcome and the available choices. On macOS dock tabs, splitters and drags work from a background click."
+        },
+        {
+          "id": "description-to-mechanics",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Сборка механик по описанию",
+          "titleEn": "Compose mechanics from a description",
+          "text": "Подбирать существующие компоненты и системы ECS, показывать изменения правил и проверять поведение в сценарии.",
+          "textEn": "Select existing ECS systems and components, preview rule changes and verify behavior in a scenario."
+        },
+        {
+          "id": "pulse-autotune",
+          "status": "done",
+          "target": null,
+          "title": "PULSE подбирает настройки под устройство",
+          "titleEn": "PULSE device quality tuning",
+          "text": "Сравнить варианты на одном маршруте и подобрать максимальное качество в заданных пределах времени кадра и памяти. Проверить результат до применения.",
+          "textEn": "Compare settings along one route and select the highest quality within frame time and memory limits. Review before applying.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "pulse-autotune-lod-textures",
+          "status": "done",
+          "target": "5.0.0",
+          "title": "PULSE подбирает LOD и качество текстур",
+          "titleEn": "PULSE tuning for LOD and texture quality",
+          "text": "Сравнивайте уровни детализации геометрии и параметры текстур на одном маршруте. Учитывайте время кадра, расход памяти и видимые изменения на контрольных кадрах.",
+          "textEn": "Compare geometry detail levels and texture settings along the same route. Check frame time, memory use and visible changes in matched frames.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "accept-agent-feature-reach",
+          "acceptanceOf": "agent-feature-reach",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Агент находит готовые фичи движка",
+          "titleEn": "Verification — Agent reaches ready engine features",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-agent-windows-no-focus",
+          "acceptanceOf": "agent-windows-no-focus",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Окна тестов агентов не забирают фокус",
+          "titleEn": "Verification — Agent test windows do not steal focus",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-agent-onboarding-discovery",
+          "acceptanceOf": "agent-onboarding-discovery",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Агенты из других проектов находят правила и готовые фичи",
+          "titleEn": "Verification — Agents from other projects find the rules and ready features",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-feature-gate",
+          "acceptanceOf": "feature-gate",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Отчёты о готовности функций в Studio",
+          "titleEn": "Verification — Feature readiness reports in Studio",
+          "text": "Проверить архитектуру и работу на целевых платформах.",
+          "textEn": "Verify architecture and target platforms."
+        },
+        {
+          "id": "accept-skill-search-gameplay",
+          "acceptanceOf": "skill-search-gameplay",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Поиск навыков по словам игрока для геймплея",
+          "titleEn": "Verification — Skill search for gameplay wordings",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
         }
       ],
       "group": "studio"
@@ -6026,6 +7265,26 @@
           "text": "Импортёр переносит уровни воды, проходимость и параметры юнитов. Движок на Mac загружает импортированную прямоугольную карту с водой и проходимостью, пути по ней находятся.",
           "textEn": "The importer transfers water levels, pathing and unit properties. On Mac the engine loads an imported rectangular map with its water and pathing, and finds paths across it.",
           "date": "2026-12-06"
+        },
+        {
+          "id": "accept-bim-ifc",
+          "acceptanceOf": "bim-ifc",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Импорт семантических данных IFC",
+          "titleEn": "Verification — IFC semantic data import",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials."
+        },
+        {
+          "id": "accept-warcraft3-world",
+          "acceptanceOf": "warcraft3-world",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Игровые правила, вода, растительность и проходимость Warcraft III",
+          "titleEn": "Verification — Warcraft III gameplay rules, water, vegetation and pathing",
+          "text": "Проверить реализацию, архитектуру, нативный API, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
         }
       ],
       "includes": [
@@ -7336,6 +8595,707 @@
           "titleEn": "The Android bench finds a working Python on Windows",
           "text": "android-bench.sh брал python3, который на Windows часто отсутствует или оказывается заглушкой Microsoft Store, и загрузка шаблона skirmish не выполнялась. Теперь берётся первый работающий интерпретатор из $PYTHON, python3, python и py -3, а если ни один не запускается, скрипт останавливается с понятным сообщением.",
           "textEn": "android-bench.sh used python3, which on Windows is often missing or the Microsoft Store stub, so the skirmish template was never fetched. It now uses the first interpreter that runs among $PYTHON, python3, python and py -3, and stops with a clear message if none runs."
+        },
+        {
+          "id": "collab-studio-file-tick-test",
+          "status": "done",
+          "date": "2026-12-16",
+          "title": "Проверка сохранений COLLAB с одинаковой меткой времени",
+          "titleEn": "Testing COLLAB saves with identical timestamps",
+          "text": "Тест проверяет, что Studio замечает две последовательные правки файла, даже если его размер и время изменения совпадают. Для этого сценария тест задаёт метку времени независимо от скорости предыдущих операций.",
+          "textEn": "The test checks that Studio detects two consecutive edits with identical file size and modification time. It sets the timestamp for this scenario independently of earlier disk operations."
+        },
+        {
+          "id": "roadmap-acceptance",
+          "status": "done",
+          "target": null,
+          "title": "Поставка и приёмка в роадмапе",
+          "titleEn": "Delivery and verification on the roadmap",
+          "text": "Даты поставки сохраняются в истории. Для каждой функции отдельно видно, какие проверки ещё предстоят. Длинные списки можно развернуть.",
+          "textEn": "The roadmap keeps delivery dates and lists outstanding checks separately for each feature. Expand long lists to see every item.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "accept-games-bunker-wars-ai",
+          "acceptanceOf": "games-bunker-wars-ai",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — ИИ Bunker Wars вынесен из движка в games/bunker-wars",
+          "titleEn": "Verification — Bunker Wars computer player moved out of the engine into games/bunker-wars",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-emscripten-6-ci-release",
+          "acceptanceOf": "emscripten-6-ci-release",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — CI и релиз: веб собирается Emscripten 6.0.13 вместо 3.1.74",
+          "titleEn": "Verification — CI and release: the web target builds with Emscripten 6.0.13 instead of 3.1.74",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-gamecore-view-modules",
+          "acceptanceOf": "gamecore-view-modules",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка клиента: вид дорог и 2D-вид только при данных",
+          "titleEn": "Verification — Client build: road view and 2D view only when the data uses them",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-disabled-sim-adapters-build",
+          "acceptanceOf": "disabled-sim-adapters-build",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка клиента с выключенными системами симуляции",
+          "titleEn": "Verification — Client builds with simulation systems turned off",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-direct-control-naming",
+          "acceptanceOf": "direct-control-naming",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Прямое управление героем названо по возможности, а не по виду сверху",
+          "titleEn": "Verification — Direct hero control is named by capability, not by the top-down view",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-engine-game-names-scrub",
+          "acceptanceOf": "engine-game-names-scrub",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — В коде движка больше нет названий игр",
+          "titleEn": "Verification — Engine code no longer names concrete games",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-engine-refactor-4-1",
+          "acceptanceOf": "engine-refactor-4-1",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Рефакторинг движка: одна копия общих алгоритмов и проверки слоёв",
+          "titleEn": "Verification — Engine refactor: one copy of shared algorithms and layer checks",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-web-walk-starter",
+          "acceptanceOf": "web-walk-starter",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Шаблон внешнего веб-проекта и статический хостинг",
+          "titleEn": "Verification — External web project template and static hosting",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-pack-unreferenced-fx-sheets",
+          "acceptanceOf": "pack-unreferenced-fx-sheets",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Листы эффектов полного разрешения ушли из движка в пакет каталога",
+          "titleEn": "Verification — Full-resolution effect sheets moved from the engine to a catalog package",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-export-sources-configure",
+          "acceptanceOf": "export-sources-configure",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Экспорт игры снова конфигурируется на всех платформах",
+          "titleEn": "Verification — Game exports configure again on every platform",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-studio-template-kits",
+          "acceptanceOf": "studio-template-kits",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Жанры только в студии: наборы шаблонов стали данными студии",
+          "titleEn": "Verification — Genres only in Studio: template kits are Studio data",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-http-resume-large-files-windows",
+          "acceptanceOf": "http-resume-large-files-windows",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Докачка файлов от 2 ГиБ по HTTP на Windows",
+          "titleEn": "Verification — HTTP resume of files over 2 GiB on Windows",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-input-contexts-firer",
+          "acceptanceOf": "input-contexts-firer",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Контексты ввода и роли без жанровых имён",
+          "titleEn": "Verification — Input contexts and roles without genre names",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-build-msvc-shared-pch",
+          "acceptanceOf": "build-msvc-shared-pch",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка MSVC: общие предкомпилированные стандартные заголовки",
+          "titleEn": "Verification — MSVC build: shared precompiled standard headers",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-msvc-interest-iterator",
+          "acceptanceOf": "msvc-interest-iterator",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — MSVC: SPATIUM InterestManagement.h снова собирается",
+          "titleEn": "Verification — MSVC: SPATIUM InterestManagement.h builds again",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-msvc-pcg32-c4146",
+          "acceptanceOf": "msvc-pcg32-c4146",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — MSVC: сборка с предупреждениями как ошибками снова проходит (Pcg32)",
+          "titleEn": "Verification — MSVC: targets with warnings as errors build again (Pcg32)",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-action-bots-naming",
+          "acceptanceOf": "action-bots-naming",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Боты и тесты механик названы по возможностям, а не по жанрам",
+          "titleEn": "Verification — Mechanic bots and tests are named by capability, not genre",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-mingw-find-root-path",
+          "acceptanceOf": "mingw-find-root-path",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — MinGW: заголовки и библиотеки только из sysroot MinGW",
+          "titleEn": "Verification — MinGW: headers and libraries only from the MinGW sysroot",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-pack-large-files-windows",
+          "acceptanceOf": "pack-large-files-windows",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Паки больше 2 ГиБ читаются на Windows",
+          "titleEn": "Verification — Pack files over 2 GiB are read on Windows",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-pack-untrusted-sizes",
+          "acceptanceOf": "pack-untrusted-sizes",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Pack: размеры из заголовка .rpak проверяются до выделения памяти",
+          "titleEn": "Verification — Pack: .rpak header sizes are checked before allocating",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-pack-v2-toc-bounds",
+          "acceptanceOf": "pack-v2-toc-bounds",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Pack: смещение таблицы чанков v2 не переполняет проверку границ",
+          "titleEn": "Verification — Pack: a v2 chunk table offset cannot wrap the bounds check",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-ci-perf-regress",
+          "acceptanceOf": "ci-perf-regress",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Регрессии производительности и картинки в CI",
+          "titleEn": "Verification — Performance and image regressions in CI",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-web-walk-stats-textures",
+          "acceptanceOf": "web-walk-stats-textures",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Оверлей производительности, бюджет текстур и проверка запуска в браузере",
+          "titleEn": "Verification — Performance overlay, texture budget and browser startup check",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-studio-plugin-extensions",
+          "acceptanceOf": "studio-plugin-extensions",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Плагины, которые расширяют Studio",
+          "titleEn": "Verification — Plugins that extend Studio",
+          "text": "Проверить реализацию, навык агента, операции MCP, работу в Studio, инспектор, быстродействие, работу на целевых платформах, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, agent skill, MCP tools, Studio workflows, inspector, performance, target platforms, examples, test results and publication materials.",
+          "displaySystem": "plugins"
+        },
+        {
+          "id": "accept-protected-build",
+          "acceptanceOf": "protected-build",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Защищённая сборка",
+          "titleEn": "Verification — Protected build",
+          "text": "Проверить быстродействие, работу на целевых платформах, примеры и результаты тестов.",
+          "textEn": "Verify performance, target platforms, examples and test results."
+        },
+        {
+          "id": "accept-rts-fps-words",
+          "acceptanceOf": "rts-fps-words",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Аббревиатуры RTS, FPS, MOBA и RPG убраны из движка",
+          "titleEn": "Verification — RTS, FPS, MOBA and RPG are gone from the engine",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-aiversebuild-long-paths",
+          "acceptanceOf": "aiversebuild-long-paths",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Повторная Android-сборка в ту же папку на Windows",
+          "titleEn": "Verification — Repeated Android build into the same folder on Windows",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-web-texture-budget-shared",
+          "acceptanceOf": "web-texture-budget-shared",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Общий бюджет текстур и автоопределение памяти в браузере",
+          "titleEn": "Verification — Shared texture budget and browser memory detection",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-build-size",
+          "acceptanceOf": "build-size",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Меньший размер собранных игр",
+          "titleEn": "Verification — Smaller shipped games",
+          "text": "Проверить работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify target platforms and publication materials."
+        },
+        {
+          "id": "accept-engine-tiers-voice-fluid",
+          "acceptanceOf": "ci-main-stable",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Стабильный CI на main и свой macOS-раннер",
+          "titleEn": "Verification — Stable CI on main and an own macOS runner",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-device-telemetry",
+          "acceptanceOf": "device-telemetry",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Телеметрия с устройств игроков",
+          "titleEn": "Verification — Telemetry from players' devices",
+          "text": "Проверить операции MCP и работу на целевых платформах.",
+          "textEn": "Verify MCP tools and target platforms.",
+          "displaySystem": "telemetry"
+        },
+        {
+          "id": "accept-msvc-test-asserts",
+          "acceptanceOf": "msvc-test-asserts",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тесты TerraWeave и fps_animation_actions проверяют assert в Release на всех компиляторах",
+          "titleEn": "Verification — TerraWeave and fps_animation_actions tests keep their asserts in Release on every compiler",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-android-bench-python",
+          "acceptanceOf": "android-bench-python",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Android-бенчмарк находит рабочий Python на Windows",
+          "titleEn": "Verification — The Android bench finds a working Python on Windows",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-gamepad-off-client-link",
+          "acceptanceOf": "gamepad-off-client-link",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Клиент без модуля геймпада снова линкуется",
+          "titleEn": "Verification — The client links again without the gamepad module",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-client-markup-camera-release",
+          "acceptanceOf": "client-markup-camera-release",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Клиент снова собирается в Release: камера MARKUP только в Debug",
+          "titleEn": "Verification — The game client builds in Release again: MARKUP camera hooks are Debug-only",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-game-view-host-queries",
+          "acceptanceOf": "game-view-host-queries",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Вид игры больше не знает о конкретной игре",
+          "titleEn": "Verification — The game view no longer knows a specific game",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-content-pack-skip-wgslpack",
+          "acceptanceOf": "content-pack-skip-wgslpack",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — WGSL-пак игры не попадает в content.rpak",
+          "titleEn": "Verification — The game's WGSL pack stays out of content.rpak",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-last-standing-naming",
+          "acceptanceOf": "last-standing-naming",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Механика «последний выживший» названа по возможности, а не по жанру",
+          "titleEn": "Verification — The last-standing mechanic is named by capability, not genre",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-livepatch-test-dangling-schema",
+          "acceptanceOf": "livepatch-test-dangling-schema",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест livepatch_object не читает освобождённую память",
+          "titleEn": "Verification — The livepatch_object test no longer reads freed memory",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-ranged-bot-naming",
+          "acceptanceOf": "ranged-bot-naming",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Бот дальнего боя назван по возможности",
+          "titleEn": "Verification — The ranged-combat bot is named by capability",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-web-shader-warmup-settings-test",
+          "acceptanceOf": "web-shader-warmup-settings-test",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест настройки shaderWarmup попал в репозиторий",
+          "titleEn": "Verification — The shaderWarmup settings test is in the repository",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-client-fx-off-physis",
+          "acceptanceOf": "client-fx-off-physis",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Веб-клиент без модуля fx снова линкуется",
+          "titleEn": "Verification — The web client without the fx module links again",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-gamecore-no-user-scripts-unneeded",
+          "acceptanceOf": "gamecore-no-user-scripts-unneeded",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Веб-клиент без модуля user-scripts снова собирается с -Werror",
+          "titleEn": "Verification — The web client without the user-scripts module builds again with -Werror",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-genre-word-scrub",
+          "acceptanceOf": "genre-word-scrub",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Слово «жанр» убрано из движка",
+          "titleEn": "Verification — The word genre is gone from the engine",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-tests-golden-values",
+          "acceptanceOf": "tests-golden-values",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Две проверки стабильного хэша и шума сравнивают с эталонными значениями",
+          "titleEn": "Verification — Two stable hash and noise checks compare with golden values",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-no-genre-unit-battle",
+          "acceptanceOf": "no-genre-unit-battle",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Битва юнитов UnitBattle, пресеты ботов и свет проекта персонажей",
+          "titleEn": "Verification — UnitBattle, bot presets and actor-project lighting",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-unity-vfx-tests-windows",
+          "acceptanceOf": "unity-vfx-tests-windows",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тесты импорта Unity VFX выполняются на Windows",
+          "titleEn": "Verification — Unity VFX importer tests run on Windows",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-engine-release-400",
+          "acceptanceOf": "engine-release-400",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Версия 4.0.0 в системе сборки",
+          "titleEn": "Verification — Version 4.0.0 in the build system",
+          "text": "Сверить результаты CI и полного набора быстрых тестов на Mac для кода, из которого собран релиз.",
+          "textEn": "Check CI and the full Mac quick suite for the exact release revision."
+        },
+        {
+          "id": "accept-engine-release-410",
+          "acceptanceOf": "engine-release-410",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Версия 4.1.0 в системе сборки",
+          "titleEn": "Verification — Version 4.1.0 in the build system",
+          "text": "Сверить результаты CI и полного набора быстрых тестов на Mac для кода, из которого собран релиз.",
+          "textEn": "Check CI and the full Mac quick suite for the exact release revision."
+        },
+        {
+          "id": "accept-engine-release-420",
+          "acceptanceOf": "engine-release-420",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Версия 4.2.0 в системе сборки",
+          "titleEn": "Verification — Version 4.2.0 in the build system",
+          "text": "Сверить результаты CI и полного набора быстрых тестов на Mac для кода, из которого собран релиз.",
+          "textEn": "Check CI and the full Mac quick suite for the exact release revision."
+        },
+        {
+          "id": "accept-walk-bodycam-bar",
+          "acceptanceOf": "walk-bodycam-bar",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Walk: body-cam и настраиваемая панель",
+          "titleEn": "Verification — Walk: body cam and configurable control bar",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-web-exceptions-test-err-aborted",
+          "acceptanceOf": "web-exceptions-test-err-aborted",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест исключений web: ложное ERR_ABORTED на index.data больше не валит CI",
+          "titleEn": "Verification — Web exception test: a spurious ERR_ABORTED on index.data no longer fails CI",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-web-walk-iteration",
+          "acceptanceOf": "web-walk-iteration",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Веб-итерации walk-сцен: URL-параметры, снимки, предупреждения",
+          "titleEn": "Verification — Web walk iteration: URL parameters, stills, warnings",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-walk-regression-poses",
+          "acceptanceOf": "walk-regression-poses",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Регрессионные снимки веб-прогулки и устаревшая геометрия",
+          "titleEn": "Verification — Web walk regression captures and stale geometry",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-web-shader-warmup-option",
+          "acceptanceOf": "web-shader-warmup-option",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Web: выбор, какие шейдеры линковать до первого кадра",
+          "titleEn": "Verification — Web: build option for which shaders link before the first frame",
+          "text": "Проверить быстродействие и результаты тестов.",
+          "textEn": "Verify performance and test results."
+        },
+        {
+          "id": "accept-windows-output-runtime-only",
+          "acceptanceOf": "windows-output-runtime-only",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка Windows: в папку игры только то, с чем она запускается",
+          "titleEn": "Verification — Windows build: only runtime files in the game folder",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-windows-parallel-build",
+          "acceptanceOf": "windows-parallel-build",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка Windows: параллельная компиляция в Visual Studio",
+          "titleEn": "Verification — Windows build: parallel compilation with Visual Studio",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-livepatch-hot-test-windows",
+          "acceptanceOf": "livepatch-hot-test-windows",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка Windows: тестовый hot-reload модуль LivePatch не собирается на Windows",
+          "titleEn": "Verification — Windows build: the LivePatch hot-reload test module is not built on Windows",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-windows-build-pdb-server-idle",
+          "acceptanceOf": "windows-build-pdb-server-idle",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка Windows: сервер PDB не остаётся после сборки",
+          "titleEn": "Verification — Windows build: the PDB server does not linger after the build",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-pack-bcrypt-link",
+          "acceptanceOf": "pack-bcrypt-link",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Windows: aiversebuild снова линкуется (bcrypt для aiverse_pack)",
+          "titleEn": "Verification — Windows: aiversebuild links again (bcrypt for aiverse_pack)",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-no-genre-actor-target",
+          "acceptanceOf": "no-genre-actor-target",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Цель сборки aiverse_actor и папки actor",
+          "titleEn": "Verification — aiverse_actor build target and actor folders",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-unpack-path-traversal",
+          "acceptanceOf": "unpack-path-traversal",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — assetpipe extract не пишет файлы за пределы папки",
+          "titleEn": "Verification — assetpipe extract no longer writes outside the output folder",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-tests-clean-under-asan",
+          "acceptanceOf": "tests-clean-under-asan",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тесты device_telemetry и voice_core проходят под AddressSanitizer и ThreadSanitizer",
+          "titleEn": "Verification — device_telemetry and voice_core tests run clean under AddressSanitizer and ThreadSanitizer",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-genre-free-engine-guard",
+          "acceptanceOf": "genre-free-engine-guard",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Проверка genre_free_engine ловит жанры и названия игр во всём движке",
+          "titleEn": "Verification — genre_free_engine catches genres and game names across the engine",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-macos-markup-to-chars",
+          "acceptanceOf": "macos-markup-to-chars",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка macOS в CI: editDecimal без std::to_chars для double",
+          "titleEn": "Verification — macOS CI build: editDecimal without std::to_chars for double",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-werror-missing-initializers",
+          "acceptanceOf": "werror-missing-initializers",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — main снова собирается с -Werror в gcc, clang и Emscripten",
+          "titleEn": "Verification — main builds with -Werror again on gcc, clang and Emscripten",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-renderbench-scene-check",
+          "acceptanceOf": "renderbench-scene-check",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Справочник scene.json и офлайн-проверка рецепта",
+          "titleEn": "Verification — scene.json reference and offline recipe check",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-strata-editor-test-symlink",
+          "acceptanceOf": "strata-editor-test-symlink",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест strata_editor на Windows без прав на символические ссылки",
+          "titleEn": "Verification — strata_editor test on Windows without symlink rights",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
         }
       ],
       "group": "delivery"
@@ -7997,6 +9957,287 @@
           "titleEn": "Texture graph: the op catalog survives exit, so a cancelled background bake no longer reads freed memory",
           "text": "Фоновая выпечка текстур LivePatch (CpuTextureJob) после отмены продолжает работать в отсоединённом потоке. Если процесс в это время завершался, статический каталог операций графа уже был уничтожен, и поток читал освобождённую память (ThreadSanitizer: heap-use-after-free). Каталог теперь живёт до конца процесса.",
           "textEn": "A cancelled LivePatch background texture bake (CpuTextureJob) keeps running on a detached thread. When the process exited meanwhile, the static texture graph op catalog was already destroyed and the thread read freed memory (ThreadSanitizer: heap-use-after-free). The catalog now lives until the process ends."
+        },
+        {
+          "id": "neural-materials",
+          "status": "planned",
+          "target": "5.1.0",
+          "title": "Нейросетевые материалы",
+          "titleEn": "Neural materials",
+          "text": "Сжимать данные сложных поверхностей и сравнивать детали, расход памяти и время кадра с исходными материалами.",
+          "textEn": "Compress surface data and compare detail, memory and frame times against reference materials."
+        },
+        {
+          "id": "accept-gl-nonblocking-first-use-builds",
+          "acceptanceOf": "gl-nonblocking-first-use-builds",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Привязка конвейера в GL не ждёт программу, которая ещё собирается",
+          "titleEn": "Verification — A GL pipeline bind does not wait for a program that is still building",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-webgpu-abort-pack-fetch",
+          "acceptanceOf": "webgpu-abort-pack-fetch",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Откат на WebGL2 прерывает загрузку пака WGSL",
+          "titleEn": "Verification — Falling back to WebGL2 aborts the WGSL pack download",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-gl-program-delete-during-builds",
+          "acceptanceOf": "gl-program-delete-during-builds",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — GL не удаляет программу, пока другие программы ещё собираются",
+          "titleEn": "Verification — GL does not delete a program while other programs are still building",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-mac-acceptance-dec05",
+          "acceptanceOf": "rt-shading-complete",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Рендеринг и переходы между отражениями на Metal",
+          "titleEn": "Verification — Metal rendering and reflection transitions",
+          "text": "Сверить реализацию с результатами тестов Metal на Mac. Повторить замеры при смене режима отражений и проверить запуск без интерфейса.",
+          "textEn": "Compare the implementation with Metal test results on Mac. Repeat timing measurements across reflection mode changes and verify headless execution."
+        },
+        {
+          "id": "accept-rt-shading-complete",
+          "acceptanceOf": "rt-shading-complete",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Отражения в Studio и MCP",
+          "titleEn": "Verification — Reflections in Studio and MCP",
+          "text": "Сверить параметры отражений в Studio и MCP и подготовить кадры для публикации.",
+          "textEn": "Compare reflection settings in Studio and MCP and prepare frames for publication."
+        },
+        {
+          "id": "accept-android-gpu-exit",
+          "acceptanceOf": "android-gpu-exit",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Завершать процесс Android без удаления занятых GPU-ресурсов",
+          "titleEn": "Verification — Keep GPU owners alive on failed Android exit barriers",
+          "text": "Повторить выход из приложения с GLES и Vulkan на Galaxy S7, измерить время завершения и сверить результаты тестов.",
+          "textEn": "Check app shutdown with GLES and Vulkan on a Galaxy S7, measure exit time and review the test results."
+        },
+        {
+          "id": "accept-museum-shine",
+          "acceptanceOf": "museum-shine",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Освещение и отражения в залах музея",
+          "titleEn": "Verification — Lighting and reflections in the museum halls",
+          "text": "Проверить быстродействие, работу на целевых платформах, результаты тестов и материалы для публикации.",
+          "textEn": "Verify performance, target platforms, test results and publication materials."
+        },
+        {
+          "id": "accept-light-grid-pcf-link-time",
+          "acceptanceOf": "light-grid-pcf-link-time",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Сборка освещённых GL-программ в Chrome без 30-секундной линковки",
+          "titleEn": "Verification — Lit GL programs link in seconds in Chrome instead of 30 s",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-reel-capture-game-clock",
+          "acceptanceOf": "reel-capture-game-clock",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — REEL: в прогонах захвата кадр видео идёт по игровому времени",
+          "titleEn": "Verification — REEL: video pictures follow game time in capture runs",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-rt-denoise",
+          "acceptanceOf": "rt-denoise",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — RT-отражения: несколько отскоков и шумодав",
+          "titleEn": "Verification — RT reflections: multi-bounce paths and denoiser",
+          "text": "Проверить операции MCP, работу в Studio и материалы для публикации.",
+          "textEn": "Verify MCP tools, Studio workflows and publication materials."
+        },
+        {
+          "id": "accept-webgpu-tools-relative-dir",
+          "acceptanceOf": "webgpu-tools-relative-dir",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Относительные пути при записи WGSL и проверке WebGPU",
+          "titleEn": "Verification — Relative build paths for WGSL recording and the WebGPU smoke test",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-splat-lod-clamp-small-chunk",
+          "acceptanceOf": "splat-lod-clamp-small-chunk",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — SPLAT: число сплатов LOD в коротком последнем чанке без clamp с min > max",
+          "titleEn": "Verification — SPLAT: the LOD splat count of a short last chunk no longer clamps with min > max",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results.",
+          "displaySystem": "splats"
+        },
+        {
+          "id": "accept-client-splats-unused-field",
+          "acceptanceOf": "client-splats-unused-field",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — SPLAT: клиент снова собирается в Release на clang",
+          "titleEn": "Verification — SPLAT: the client builds again in clang Release",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results.",
+          "displaySystem": "splats"
+        },
+        {
+          "id": "accept-web-webgl2-single-sample-canvas",
+          "acceptanceOf": "web-webgl2-single-sample-canvas",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Холст WebGL2 без MSAA, как на нативе и в WebGPU",
+          "titleEn": "Verification — Single-sample WebGL2 canvas, as on native and WebGPU",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-texture-graph-catalog-exit-lifetime",
+          "acceptanceOf": "texture-graph-catalog-exit-lifetime",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Граф текстур: каталог операций не уничтожается при выходе, отменённая фоновая выпечка больше не читает освобождённую память",
+          "titleEn": "Verification — Texture graph: the op catalog survives exit, so a cancelled background bake no longer reads freed memory",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-macro-slab-shader-scope",
+          "acceptanceOf": "macro-slab-shader-scope",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Шейдер прозрачной пластины MACRO снова компилируется",
+          "titleEn": "Verification — The MACRO transparent slab shader compiles again",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-webgpu-pack-quality-tiers",
+          "acceptanceOf": "webgpu-pack-quality-tiers",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — WGSL-пакет содержит программы всех уровней качества, телефон не уходит на WebGL2 при первом шаге governor",
+          "titleEn": "Verification — The WGSL pack holds the programs of every quality tier, so a phone stays on WebGPU when the governor steps down",
+          "text": "Проверить быстродействие и работу на целевых платформах.",
+          "textEn": "Verify performance and target platforms."
+        },
+        {
+          "id": "accept-webgpu-record-pack-python",
+          "acceptanceOf": "webgpu-record-pack-python",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Запись WGSL-пакета находит рабочий Python на Windows",
+          "titleEn": "Verification — The WGSL pack recorder finds a working Python on Windows",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-quality-governor-noisy-no-gain",
+          "acceptanceOf": "quality-governor-noisy-no-gain",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Регулятор качества возвращает бесполезно сниженные уровни и на телефоне с квантованными кадрами",
+          "titleEn": "Verification — The quality governor gives back useless steps on a phone with quantized frames too",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-quality-governor-absolute-materials",
+          "acceptanceOf": "quality-governor-absolute-materials",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Регулятор качества понижает уровни на устройстве, медленном с первого кадра, и управляет уровнем материалов",
+          "titleEn": "Verification — The quality governor steps down on a device that is slow from its first frame and manages the material tier",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-quality-governor-clamped-long-frames",
+          "acceptanceOf": "quality-governor-clamped-long-frames",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Регулятор качества снижает уровни на устройстве, у которого каждый кадр длиннее 250 мс",
+          "titleEn": "Verification — The quality governor steps down on a device whose every frame is longer than 250 ms",
+          "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "accept-gles-light-grid-out-of-programs",
+          "acceptanceOf": "gles-light-grid-out-of-programs",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Код статической сетки света не попадает в GL-программы клиента на GLES и WebGL",
+          "titleEn": "Verification — The static light grid code stays out of the client's GL programs on GLES and WebGL",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-strata-debug-view-gcc-warning",
+          "acceptanceOf": "strata-debug-view-gcc-warning",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Тест strata_debug_view снова собирается в gcc с -Werror",
+          "titleEn": "Verification — The strata_debug_view test builds with gcc and -Werror again",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-webgpu-tools-windows-flags",
+          "acceptanceOf": "webgpu-tools-windows-flags",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Запись WGSL-пакета и WebGPU smoke работают на Windows",
+          "titleEn": "Verification — WGSL pack recording and the WebGPU smoke test work on Windows",
+          "text": "Проверить работу на целевых платформах.",
+          "textEn": "Verify target platforms."
+        },
+        {
+          "id": "accept-web-msl-exclusion",
+          "acceptanceOf": "web-msl-exclusion",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Веб-сборка больше не несёт текст Metal-шейдеров",
+          "titleEn": "Verification — Web builds no longer carry Metal shader text",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-nereid-mobile-deferred-build",
+          "acceptanceOf": "nereid-mobile-deferred-build",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Веб: водные программы NEREID больше не блокируют старт",
+          "titleEn": "Verification — Web: NEREID water programs no longer block startup",
+          "text": "Проверить результаты тестов.",
+          "textEn": "Verify test results."
+        },
+        {
+          "id": "accept-webgpu-web",
+          "acceptanceOf": "webgpu-web",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — WebGPU в вебе с откатом на WebGL2",
+          "titleEn": "Verification — WebGPU on the web with a WebGL2 fallback",
+          "text": "Проверить работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify target platforms and publication materials."
         }
       ],
       "core": true,
@@ -8438,6 +10679,169 @@
           "text": "По желанию проекта игрок помнит последнее, что видел: здания и объекты остаются призраками на разведанной земле, а атака по призраку ведёт юнитов туда, где его видели, и переходит на настоящую цель, когда она снова видна. Шесть пресетов вида (классика, серая память, облака, бумажная карта, тактический экран, пиксели) с настройкой каждого параметра в Studio и через MCP.",
           "textEn": "Optionally a player remembers the last state it saw: buildings and objects stay as ghosts on explored ground, and an attack on a ghost sends units to where it was seen and turns into a real attack once the target is in sight again. Six looks (classic, grey memory, clouds, paper map, tactical, pixel cells), every value adjustable in Studio and over MCP.",
           "date": "2026-12-14"
+        },
+        {
+          "id": "difficulty-curve",
+          "status": "done",
+          "target": null,
+          "title": "Балансировка по кривой сложности",
+          "titleEn": "Difficulty curve balancing",
+          "text": "Задайте кривую или правила сложности. По результатам матчей с ботами балансировщик подберёт настройки уровней и покажет отклонения от цели.",
+          "textEn": "Specify a difficulty curve or rules. Select level settings from bot match results and inspect deviations from target.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "difficulty-curve-editor",
+          "status": "done",
+          "target": "5.0.0",
+          "title": "Визуальный редактор кривой сложности в Studio",
+          "titleEn": "Visual difficulty curve editor in Studio",
+          "text": "Рисуйте кривую сложности по уровням или задавайте допустимые диапазоны. Сравнивайте цель с результатами матчей ботов и проверяйте предложенные настройки перед применением.",
+          "textEn": "Draw a difficulty curve across levels or set acceptable ranges. Compare targets with bot match outcomes and review suggested presets before applying them.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "difficulty-profiles",
+          "status": "done",
+          "target": "5.0.0",
+          "title": "Шаблоны сложности и адаптация к игроку",
+          "titleEn": "Difficulty templates and player adaptation",
+          "text": "Подбирайте разрешённые параметры по зеркальным матчам, учитывайте силу игрока и находите сложные участки и зависимость от прокачки на тепловой карте.",
+          "textEn": "Fit allowed parameter combinations using mirrored trials, account for player power and inspect difficulty and progression sensitivity on a heatmap.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "difficulty-telemetry",
+          "status": "done",
+          "target": "5.1.0",
+          "title": "Балансировка по телеметрии",
+          "titleEn": "Telemetry-guided balancing",
+          "text": "Сравнивайте серверные сводки первых попыток с целевой кривой, проверяйте изменения в A/B-тестах и откатывайте их.",
+          "textEn": "Compare server summaries of first attempts with targets, test proposed changes in A/B experiments and roll them back.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "difficulty-campaign-forecast",
+          "status": "done",
+          "target": "5.1.0",
+          "title": "Прогноз прохождения кампании",
+          "titleEn": "Campaign completion forecast",
+          "text": "Оценивайте до релиза прохождение по этапам, повторы, время игры и дефицит ресурсов.",
+          "textEn": "Estimate completion by stage, retries, play time and resource shortages before launch.",
+          "date": "2026-12-16"
+        },
+        {
+          "id": "accept-traversal-presentation",
+          "acceptanceOf": "traversal-presentation",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Анимации и камера новых движений",
+          "titleEn": "Verification — Animation and camera for the new moves",
+          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов и материалы для публикации.",
+          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results and publication materials."
+        },
+        {
+          "id": "accept-secret-state-transport",
+          "acceptanceOf": "secret-state-transport",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Переподключение в карточной игре без утечки скрытых карт",
+          "titleEn": "Verification — Card match reconnect without leaking hidden cards",
+          "text": "Проверить сохранение и загрузку, быстродействие, работу на целевых платформах, работу без графического интерфейса и результаты тестов.",
+          "textEn": "Verify save and load, performance, target platforms, headless execution and test results."
+        },
+        {
+          "id": "accept-field-view-colors-bounds",
+          "acceptanceOf": "field-view-colors-bounds",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Цвета вида поля не читаются перед таблицей цветов",
+          "titleEn": "Verification — Field view colors are not read before the color table",
+          "text": "Проверить работу на целевых платформах и результаты тестов.",
+          "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "accept-gameplay-lua-to-cpp",
+          "acceptanceOf": "gameplay-lua-to-cpp",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Игровая логика примеров и демо переходит с Lua на C++",
+          "titleEn": "Verification — Gameplay examples and demos move from Lua to C++",
+          "text": "Проверить работу на целевых платформах и материалы для публикации.",
+          "textEn": "Verify target platforms and publication materials."
+        },
+        {
+          "id": "accept-idle-numbers-prestige",
+          "acceptanceOf": "idle-numbers-prestige",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Огромные числа, форматирование и слои престижа",
+          "titleEn": "Verification — Huge numbers, number formatting and prestige layers",
+          "text": "Проверить работу в Studio и результаты тестов.",
+          "textEn": "Verify Studio workflows and test results."
+        },
+        {
+          "id": "accept-player-mods",
+          "acceptanceOf": "player-mods",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Моды для игроков",
+          "titleEn": "Verification — Player mods",
+          "text": "Проверить работу в Studio и работу на целевых платформах.",
+          "textEn": "Verify Studio workflows and target platforms.",
+          "displaySystem": "mods"
+        },
+        {
+          "id": "accept-rules-module-block-not-object",
+          "acceptanceOf": "rules-module-block-not-object",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Правила: блок модуля, который не объект, — ошибка загрузки, а не тихо выключенный модуль",
+          "titleEn": "Verification — Rules: a module block that is not an object is a loader error, not silently off",
+          "text": "Проверить операции MCP, сохранение и загрузку, работу на целевых платформах, работу без графического интерфейса и результаты тестов.",
+          "textEn": "Verify MCP tools, save and load, target platforms, headless execution and test results."
+        },
+        {
+          "id": "accept-game-death-unit-use-after-free",
+          "acceptanceOf": "game-death-unit-use-after-free",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Обработка смерти юнита больше не читает освобождённую память",
+          "titleEn": "Verification — Unit death handling no longer reads freed memory",
+          "text": "Проверить работу на целевых платформах, работу без графического интерфейса и результаты тестов.",
+          "textEn": "Verify target platforms, headless execution and test results."
+        },
+        {
+          "id": "accept-vehicle-suspension-surfaces",
+          "acceptanceOf": "vehicle-suspension-surfaces",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Подвеска и покрытия дорог для машин",
+          "titleEn": "Verification — Vehicle suspension and road surfaces",
+          "text": "Проверить операции MCP, работу в Studio, инспектор, быстродействие и примеры.",
+          "textEn": "Verify MCP tools, Studio workflows, inspector, performance and examples.",
+          "displaySystem": "vehicles"
+        },
+        {
+          "id": "accept-vehicle-suspension-visuals",
+          "acceptanceOf": "vehicle-suspension-visuals",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — Видимая подвеска машин",
+          "titleEn": "Verification — Visible vehicle suspension",
+          "text": "Проверить быстродействие и материалы для публикации.",
+          "textEn": "Verify performance and publication materials.",
+          "displaySystem": "vehicles"
+        },
+        {
+          "id": "accept-core-ratio-zero-denominator",
+          "acceptanceOf": "core-ratio-zero-denominator",
+          "status": "planned",
+          "target": null,
+          "title": "Приёмка — core.ratio с нулевым знаменателем даёт ошибку Lua, а не падение процесса",
+          "titleEn": "Verification — core.ratio with a zero denominator raises a Lua error instead of crashing the process",
+          "text": "Проверить работу на целевых платформах, работу без графического интерфейса и результаты тестов.",
+          "textEn": "Verify target platforms, headless execution and test results."
         }
       ],
       "group": "simulation"
@@ -9528,7 +11932,18 @@
         "caption": "Три отметки, у каждой своя заметка",
         "captionEn": "Three marks, each with its own note",
         "approved": false
-      }
+      },
+      "roadmap": [
+        {
+          "id": "markup-causal-chains",
+          "status": "planned",
+          "target": "5.0.0",
+          "title": "Причинно-следственные цепочки в MARKUP",
+          "titleEn": "Causal chains in MARKUP",
+          "text": "От отмеченного объекта переходите к изменению компонента, системе, событию и исходной команде по тактам. Для каждой связи показывайте подтверждающие данные и отмечайте пробелы в записи.",
+          "textEn": "Trace a marked object back through component changes, systems and events to the originating command by tick. Show evidence for each link and flag gaps in the recording."
+        }
+      ]
     },
     {
       "id": "livepatch",

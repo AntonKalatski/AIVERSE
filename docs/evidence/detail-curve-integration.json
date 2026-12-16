@@ -1,0 +1,11 @@
+{
+  "sha": "378a449ca6116a0e468c4319dd774cbdfba92efe",
+  "argv": [
+    "bash",
+    "-c",
+    "set -euo pipefail\npython3 -B tests/detail_curve_checks.py\npython3 -B tools/compute/check_twin_catalog.py .\npython3 -B tools/flags/runtime_flags.py\npython3 -B tools/layers/check_layers.py\npython3 -B tools/skills/catalog.py check\npython3.12 -B tools/site/build.py check\nfor part in profile policy; do\n  c++ -std=c++20 -O1 -DNDEBUG -I. \"tests/compute/compute_${part}_test.cpp\" -o \"$BUILD_ROOT/compute_$part\"\n  \"$BUILD_ROOT/compute_$part\"\ndone\nfor part in recorder client route recovery source match; do\n  \"$BUILD_ROOT/aiverse_pulse_${part}_test\" > \"$BUILD_ROOT/result-$part.log\" 2>&1\n  echo \"PASS pulse_$part\"\ndone"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-integration.log.txt",
+  "sha256": "3e0688db6ce48de887a0f2d422f6f6f3813799f85c9c75fec260f3c5ab5d1f37"
+}

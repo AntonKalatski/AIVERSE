@@ -1,0 +1,100 @@
+{
+  "curve": [
+    [
+      1,
+      0.1
+    ],
+    [
+      6,
+      0.3
+    ],
+    [
+      11,
+      0.5
+    ]
+  ],
+  "policy": {
+    "mode": "smart",
+    "weights": [
+      40,
+      20,
+      20,
+      15,
+      5
+    ],
+    "powerShare": 600,
+    "minGames": 10,
+    "ease": 250,
+    "harden": 200,
+    "step": 50,
+    "excluded": [
+      11
+    ]
+  },
+  "maxStep": 1,
+  "profile": "novice",
+  "heroLevel": 1,
+  "presets": [
+    {
+      "id": "easy",
+      "matches": 100,
+      "losses": 14
+    },
+    {
+      "id": "normal",
+      "matches": 100,
+      "losses": 39
+    },
+    {
+      "id": "hard",
+      "matches": 100,
+      "losses": 69
+    }
+  ],
+  "cohorts": [
+    {
+      "from": 4,
+      "profile": "average",
+      "heroLevel": 2,
+      "presets": [
+        {
+          "id": "easy",
+          "matches": 100,
+          "losses": 8
+        },
+        {
+          "id": "normal",
+          "matches": 100,
+          "losses": 30
+        },
+        {
+          "id": "hard",
+          "matches": 100,
+          "losses": 59
+        }
+      ]
+    },
+    {
+      "from": 9,
+      "profile": "expert",
+      "heroLevel": 3,
+      "presets": [
+        {
+          "id": "easy",
+          "matches": 100,
+          "losses": 4
+        },
+        {
+          "id": "normal",
+          "matches": 100,
+          "losses": 18
+        },
+        {
+          "id": "hard",
+          "matches": 100,
+          "losses": 48
+        }
+      ]
+    }
+  ]
+}

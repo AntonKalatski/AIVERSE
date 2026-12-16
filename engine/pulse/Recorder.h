@@ -73,6 +73,8 @@ struct Frame {
     std::optional<uint64_t> routeFrame;  // source frame on an explicit view replay
     std::optional<unsigned> shadows, postfx;  // observed renderer quality tiers
 
+    std::optional<float> lod; // observed model LOD scale, including project-defined values
+    std::optional<unsigned> textures; // material texture detail 1..3
     std::optional<Pacing> pacing;
     std::optional<Streaming> streaming;
     std::optional<MemorySample> memory;
@@ -160,7 +162,9 @@ public:
             (f.bodyMs && (!std::isfinite(*f.bodyMs) || *f.bodyMs < 0)) ||
             (f.serial && lastSerial_ && *f.serial <= *lastSerial_)) return false;
         if ((f.pose && (!f.hasCamera || !f.pose->valid())) || (f.routeFrame && !f.pose) ||
-            (f.shadows && *f.shadows > 3) || (f.postfx && *f.postfx > 3)) return false;
+            (f.shadows && *f.shadows > 3) || (f.postfx && *f.postfx > 3) ||
+            (f.lod && !(*f.lod >= .05f && *f.lod <= 4.f)) ||
+            (f.textures && (*f.textures < 1 || *f.textures > 3))) return false;
         if (f.pacing && (!f.bodyMs || !std::isfinite(f.pacing->endFrameMs) ||
                          !std::isfinite(f.pacing->nextFrameMs) || f.pacing->endFrameMs < 0 ||
                          f.pacing->nextFrameMs < 0 ||
@@ -256,6 +260,8 @@ public:
             if (f.routeFrame) line << R"(,"routeFrame":)" << *f.routeFrame;
             if (f.shadows) line << R"(,"shadows":)" << *f.shadows;
             if (f.postfx) line << R"(,"postfx":)" << *f.postfx;
+            if (f.lod) line << R"(,"lod":)" << *f.lod;
+            if (f.textures) line << R"(,"textures":)" << *f.textures;
             if (f.pacing) line << R"(,"pacing":{"endFrameMs":)" << f.pacing->endFrameMs
                                << R"(,"nextFrameMs":)" << f.pacing->nextFrameMs << '}';
             if (f.streaming) {

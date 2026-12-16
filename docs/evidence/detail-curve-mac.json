@@ -1,0 +1,11 @@
+{
+  "sha": "411d3a578f79b08e2f259fa1b3d71e083741c68b",
+  "argv": [
+    "python3",
+    "-B",
+    "tests/detail_curve_checks.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-mac.log.txt",
+  "sha256": "5786b2459f7de121f1bfc56a7d7c710323cc129fc7dace5c83c87af3c4f67aee"
+}

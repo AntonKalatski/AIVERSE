@@ -115,6 +115,24 @@ for (const lang of LANGS) {
         let i = 0; while (fresh[i] === baked[i]) i++;
         assert.fail(`differs at ${i}:\n baked: ${baked.slice(i - 80, i + 160)}\n live:  ${fresh.slice(i - 80, i + 160)}`);
       }
+      if (page === 'roadmap.html') {
+        for (const [column, status] of [['nn-cur', 'in-progress'], ['nn-plan', 'planned']]) {
+          const expected = changedSite.systems.map(s => (s.roadmap || []).filter(r => r.status === status).length);
+          const cells = p.locator('.nn-col:has(ul.' + column + ')');
+          const groups = cells.locator('details.nn-more');
+          assert.equal(await groups.count(), expected.filter(n => n > 2).length);
+          assert.equal(await cells.locator('li').count(), expected.reduce((sum, n) => sum + n, 0));
+          if (!await groups.count()) continue;
+          const group = groups.first();
+          const summary = group.locator('summary');
+          const rows = group.locator('li');
+          assert.equal(await rows.first().isVisible(), false);
+          await summary.press('Enter');
+          assert.ok(await rows.last().isVisible());
+          await summary.press('Space');
+          assert.equal(await rows.first().isVisible(), false);
+        }
+      }
       await ctx.close();
     });
   }

@@ -1,3 +1,4 @@
+#include "ModelLodOverride.h"
 #include "engine/physis/Physis.h"
 #include "engine/world/nereid/NereidMapWaterLevel.h"
 #include "engine/view/MaterialLibraryFiles.h"
@@ -564,7 +565,7 @@ bool GameView::init(gfx::Device& dev, const Rules& rules, FileReader reader) {
                 const double d=v.isNumber()?v.toDouble(1.0):1.0;
                 return float(std::clamp(std::isfinite(d)?d:1.0,0.05,4.0));
             };
-            modelLodScale_=lod.isObject()?num("scale"):1.f;
+            modelLodScale_=modelLodOverride(lod.isObject()?num("scale"):1.f);
             shadowLodScale_=lod.isObject()?num("shadowScale"):1.f;
             const Json& rc=lod["reflectionCullPixels"];
             reflectionCullPixels_=lod.isObject()&&rc.isNumber()?float(std::clamp(rc.toDouble(0.0),0.0,4096.0)):0.f;

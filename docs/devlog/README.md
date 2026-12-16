@@ -72,6 +72,16 @@ Each flagship system also has its own page (`system-<id>.html`) and feeds the sh
 (what a game can do with it) and `roadmap` items `{"status", "title", "text"?, "date"|"target"}`:
 `done` needs `date` (YYYY-MM-DD, when it landed), `in-progress`/`planned` take `target` (YYYY-MM,
 a release version such as `4.1.0`, see Releases below) or `null` — shown as "срок не назначен". Targets come from the user or the system's docs, never guessed.
+Keep dated deliveries intact when verification is still outstanding. Give the
+verification work a separate roadmap ID and set `acceptanceOf` to the delivery ID
+in the same owning system. Use `partOf` for a distinct work item under a larger
+initiative. In both cases retain the parent's `displaySystem` and give each
+manifest a unique link to its own work item in `docs/agents/feature-policy.json`.
+Keep the shipped version on the delivery and the release target on the initiative.
+Describe the remaining work in both languages and update the description as checks
+land. Require the manifest checks and evidence before closing a verification item.
+The website shows two entries per column and expands longer lists in place.
+
 Core systems (`"core": true`) may have the same optional `roadmap`; with one they get the roadmap
 section on their page and a row on `roadmap.html`. Publishing: `python3 tools/site/build.py publish`
 after pushing `main` (skills/workflow/aiverse-site-publish).

@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "id": "difficulty-telemetry",
+  "owner": "gameplay",
+  "changed_paths": [
+    "apps/editor/core/BalanceCurveOps.h",
+    "apps/editor/core/BalanceProfileOps.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/DifficultyPanel.css",
+    "apps/studio-web/src/panels/DifficultyPanel.tsx",
+    "apps/studio-web/src/panels/DifficultyStudy.tsx",
+    "apps/studio-web/src/panels/difficulty.ts",
+    "docs/agent-handoffs/difficulty-campaign-forecast-initial.md",
+    "docs/agent-handoffs/difficulty-report-plan.md",
+    "docs/agent-handoffs/difficulty-report.md",
+    "docs/agent-handoffs/difficulty-study-plan.md",
+    "docs/agent-handoffs/difficulty-study.md",
+    "docs/agent-handoffs/difficulty-telemetry-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/application-packages.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/detail-curve-server.json",
+    "docs/evidence/detail-curve-server.log.txt",
+    "docs/evidence/detail-curve-server.png",
+    "docs/evidence/detail-curve-study.json",
+    "docs/evidence/detail-curve-study.log.txt",
+    "docs/evidence/detail-curve-study.png",
+    "docs/features/difficulty-campaign-forecast.json",
+    "docs/features/difficulty-curve-editor.json",
+    "docs/features/difficulty-curve.json",
+    "docs/features/difficulty-profiles.json",
+    "docs/features/difficulty-telemetry.json",
+    "docs/features/pulse-autotune-lod-textures.json",
+    "docs/features/pulse-autotune.json",
+    "docs/handoff/studio-html5/difficulty-report.md",
+    "docs/handoff/studio-html5/difficulty-study.md",
+    "docs/release-5.0-plan.md",
+    "engine/meta/DifficultyExperiment.h",
+    "examples/libraries/app/difficulty-study.json",
+    "skills/verification/aiverse-balance-lab/SKILL.md",
+    "tests/difficulty_curve_mcp.py",
+    "tests/meta/CMakeLists.txt",
+    "tests/meta/difficulty_report.cpp",
+    "tests/meta/tests.cpp",
+    "tools/balance/studio_curve.py",
+    "tools/balance/study.py",
+    "tools/balance/test_curve.py",
+    "tools/mcp/audit_registry.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The Meta reporting window aggregates first outcomes. Studio can load snapshots or manual rows and review reversible A/B plans.",
+      "evidence": [
+        "apps/editor/core/BalanceCurveOps.h",
+        "apps/studio-web/src/panels/DifficultyStudy.tsx",
+        "tools/balance/study.py",
+        "engine/meta/DifficultyExperiment.h",
+        "tools/balance/studio_curve.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Offline study of shared fit results. The server owns first attempts, routing and deployment.",
+      "evidence": [
+        "docs/application-packages.md",
+        "engine/meta/DifficultyExperiment.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "DifficultyWindow fixture and Meta tests exercise routing, ranked exclusion and snapshot generation.",
+      "evidence": [
+        "apps/editor/core/BalanceCurveOps.h",
+        "engine/meta/DifficultyExperiment.h",
+        "tests/meta/tests.cpp",
+        "tests/meta/difficulty_report.cpp",
+        "tests/meta/CMakeLists.txt"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Balance Lab guide updated. Existing catalog validated.",
+      "evidence": [
+        "skills/verification/aiverse-balance-lab/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Verified operator-selected input, matching project, plan, experiment, age, replay and privacy checks.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py",
+        "tools/mcp/audit_registry.py",
+        "tools/balance/test_curve.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Verified repeated reads, promotion and restoration in the Chromium Balance panel via native StudioSession.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyStudy.tsx",
+        "docs/handoff/studio-html5/difficulty-study.md",
+        "docs/handoff/studio-html5/difficulty-report.md"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Edit campaign assumptions and inspect per-stage results, sample size and intervals.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyStudy.tsx",
+        "docs/evidence/detail-curve-study.png"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "game.json version checks, settings, promote and restore and explicit backup release.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No node graph asset. Uses the shared difficulty editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "1024-level fixture, two million transition limit and explicit validation of inputs.",
+      "evidence": [
+        "tools/balance/study.py",
+        "tools/balance/test_curve.py"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Focused macOS arm64 checks. Other hosts and the merged-tree Mac gate still outstanding.",
+      "evidence": [
+        "docs/agent-handoffs/difficulty-study.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing Meta, Workspace, Studio and the Python standard library.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Policy, assignment, first-attempt counts, probability mass and resource tests.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py",
+        "tools/balance/test_curve.py",
+        "tests/meta/tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Illustrative aggregate counts and forecast settings used with saved plans.",
+      "evidence": [
+        "examples/libraries/app/difficulty-study.json",
+        "docs/application-packages.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Focused macOS verification including native report fixture with 400 synthetic players.",
+      "evidence": [
+        "docs/evidence/detail-curve-study.json",
+        "docs/evidence/detail-curve-study.log.txt",
+        "docs/evidence/detail-curve-server.json",
+        "docs/evidence/detail-curve-server.log.txt",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Revision, evidence, manual review and deployment instructions.",
+      "evidence": [
+        "docs/agent-handoffs/difficulty-study.md",
+        "docs/handoff/studio-html5/difficulty-study.md",
+        "docs/agent-handoffs/difficulty-report.md",
+        "docs/handoff/studio-html5/difficulty-report.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Server and designer workflow, assumptions and troubleshooting.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Local capture with synthetic native server input. Studio tooling only. Publication pending integration.",
+      "evidence": [
+        "docs/evidence/detail-curve-study.png",
+        "docs/evidence/detail-curve-server.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-balance-lab"
+    ],
+    "mcp_tools": [
+      "balance_curve_study",
+      "balance_curve_experiment",
+      "balance_curve_evaluate",
+      "balance_curve_get",
+      "balance_curve_set",
+      "balance_curve_preview"
+    ],
+    "studio_panels": [
+      "balance"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

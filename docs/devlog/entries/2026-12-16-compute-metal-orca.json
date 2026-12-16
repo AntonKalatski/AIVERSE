@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-16-compute-metal-orca",
+  "date": "2026-12-16",
+  "system": "compute",
+  "status": "done",
+  "branch": "integration/tuning_compute_516",
+  "commit": "bf91897ea7",
+  "author": "compute",
+  "links": [
+    {
+      "title": "Примеры профилирования",
+      "titleEn": "Profiling examples",
+      "href": "examples/compute/README.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/evidence/compute-profiler/metal-live.png",
+      "caption": "Работа ORCA на Metal и объём передачи данных за кадр.",
+      "captionEn": "ORCA on Metal and data transfers per frame."
+    },
+    {
+      "src": "docs/evidence/compute-profiler/metal-switches.png",
+      "caption": "Переход с CPU на GPU на кадре 120.",
+      "captionEn": "Switching from CPU to GPU at frame 120."
+    }
+  ],
+  "title": "Выбор между CPU и GPU в профилировщике Compute",
+  "titleEn": "Choosing between CPU and GPU in Compute Profiler",
+  "summary": "В профилировщике видно, на каком устройстве выполняется алгоритм, сколько времени он занимает и почему движок переключил выполнение.",
+  "summaryEn": "The profiler shows which processor runs an algorithm, how long it takes and why the engine switched processors.",
+  "body": [
+    "Во вкладке Live выберите алгоритм и запишите серию кадров. Вкладка Switches покажет кадр перехода и причину. В Coverage можно отличить алгоритмы, доступные в игре, от тех, которые пока запускаются только в тестах."
+  ],
+  "bodyEn": [
+    "Select an algorithm in Live and record a sequence of frames. Switches shows the frame and reason for each change. Coverage distinguishes algorithms available during gameplay from those currently limited to benchmarks and tests."
+  ],
+  "verified": "На Mac с Metal контрольные суммы обхода препятствий ORCA совпали на CPU, GPU и при чередовании двух режимов.",
+  "verifiedEn": "On Mac with Metal, ORCA avoidance produced matching checksums on CPU, GPU and alternating execution paths.",
+  "limits": "Стоимость передачи данных и ожидания GPU зависит от сцены и устройства.",
+  "limitsEn": "Data transfer costs and GPU waits vary by scene and device."
+}

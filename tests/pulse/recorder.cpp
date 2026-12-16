@@ -85,12 +85,20 @@ void manualCapture() {
     bad.serial = 100;
     CHECK(!r.record(bad));
     bad = sample(1);
+    bad.lod = std::numeric_limits<float>::quiet_NaN();
+    CHECK(!r.record(bad));
+    bad = sample(1);
+    bad.textures = 0;
+    CHECK(!r.record(bad));
+    bad = sample(1);
     bad.bodyMs = -1;
     CHECK(!r.record(bad));
     Frame f;
     f.frame = 1;
     f.ms = 11;
     f.seconds = 0.25;
+    f.lod = .75f;
+    f.textures = 2;
     CHECK(f.addEvent("rain") && f.addEvent("rain") && f.addEvent("night"));
     CHECK(!f.region.assign("invalid/path") && !f.addEvent("quoted\"text"));
     CHECK(f.addScope("sim", 2) && f.addScope("sim", 1.5));
@@ -99,7 +107,7 @@ void manualCapture() {
     CHECK(!r.record(sample(2))); // start clock went backwards
     r.stop();
     CHECK(r.ready() && r.size() == 1);
-    CHECK(exportTrace(r) == R"({"f":1,"t":0.25,"ms":11,"startup":false,"s":{"sim":3.5},"ctx":{"events":["rain","night"]},"trigger":"manual"})" "\n");
+    CHECK(exportTrace(r) == R"({"f":1,"t":0.25,"ms":11,"startup":false,"s":{"sim":3.5},"ctx":{"events":["rain","night"],"lod":0.75,"textures":2},"trigger":"manual"})" "\n");
     stream.setstate(std::ios::badbit);
     CHECK(!r.writeJsonl(stream));
     CHECK(r.start({1, 1, 0}));

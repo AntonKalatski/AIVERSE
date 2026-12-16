@@ -1,0 +1,13 @@
+# Compute checks on the tuning branch
+
+Stage 9cd052d96e741e7e3f56152846e7befdb61c56e6 on feature/aiv20261216_tuning adds examples/compute/README.md and docs/evidence/compute-profiler/{README.md,metal-bench.json,game-orca-metal-report.json,metal-live.png,metal-switches.png,metal-coverage.png}. The preceding 9a64e54cd1 has the same implementation. No solver, runtime, integration policy or release rules changed.
+
+Verification on macOS arm64, Apple M3 Ultra, is recorded in docs/evidence/compute-tuning-metal.json and its .log.txt at the stage revision. The two Compute manifests use this current hardware run. Their prior Linux GPU and Studio records stay in evidence as historical observations. No fresh cross-platform result is inferred from Metal.
+
+- Compiled the current GfxMetal.mm, apps/twinbench/twin_bench_metal.mm and tests/compute/game_orca_gpu_metal.mm with ARC and linked the existing arm64 Release feature libraries. The bench ran three repetitions at two sizes for noise, grid, jump flood and ORCA. All eight results were bit-identical. Treat performance as indicative on this busy machine.
+- Game ORCA passed CPU, GPU and alternating checksums, asynchronous gaps and save/load. The report reader in examples/compute/README.md ran against both the checked-in sample and a second capture. The 30-call host total changed between runs. Neither result represents a GPU timeline duration.
+- Rebuilt tests/cloth/gpu_parity_metal.mm with ARC, Cloth.cpp, ClothGpu.cpp, TemporalLod.cpp and the current Metal backend. Four positive cases stayed within the 5 mm maximum and 0.5 mm RMS limits (worst maximum 0.820222 mm). Sleep, wake and the deliberately perturbed negative control behaved as expected.
+- Rebuilt compute_profile, compute_policy and the StudioSession test and dispatch units. The native session contract passed, including typed MCP routing. TypeScript, 113 dock tests, the skill and compute catalogs and site validation passed. See docs/handoff/studio-html5/compute-tuning-metal.md.
+- Merged source candidate 77f6e0436fb7a1fd20d02a7af0bbecbd889ea562 combines origin/main affc2c4b13 and the earlier feature tip 9a64e54cd1 in integration/tuning_compute_516. Independent x86_64 Release CTest passed compute_profile, compute_policy, compute_twin_catalog, cloth_gpu and cloth_gpu_parity_metal (5/5). This initial tree predates the example and evidence updates.
+
+Next finish validation on the combined tree, check the strict audit and run the complete merged-tree Mac quick gate before any main integration. No full packaged Studio, Windows, Android, Vulkan or GLES rerun in this stage. No site publication or main commit.

@@ -4,12 +4,18 @@
   "owner": "ecs",
   "changed_paths": [
     "docs/agent-handoffs/compute-gpu-twins-stage10.md",
+    "docs/agent-handoffs/compute-tuning-metal.md",
+    "docs/agent-handoffs/compute-twins-tuning-mac.md",
     "docs/cloth.md",
     "docs/compute-gpu.md",
     "docs/evidence/compute-gpu-twins-s10-gles.json",
     "docs/evidence/compute-gpu-twins-s10-gles.log.txt",
     "docs/evidence/compute-gpu-twins-s10-vulkan.json",
     "docs/evidence/compute-gpu-twins-s10-vulkan.log.txt",
+    "docs/evidence/compute-tuning-metal.json",
+    "docs/evidence/compute-tuning-metal.log.txt",
+    "docs/evidence/compute-twins-tuning-mac.json",
+    "docs/evidence/compute-twins-tuning-mac.log.txt",
     "engine/cloth/CMakeLists.txt",
     "engine/cloth/ClothComputeShaders.h",
     "engine/cloth/ClothGpu.cpp",
@@ -20,6 +26,7 @@
     "tests/cloth/gpu.cpp",
     "tests/cloth/gpu_parity_fixture.h",
     "tests/cloth/gpu_parity_gles.cpp",
+    "tests/cloth/gpu_parity_metal.mm",
     "tests/cloth/gpu_parity_vulkan.cpp"
   ],
   "traits": {
@@ -96,14 +103,20 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "No timing claims. Fixture: 79872 points in about 15 s on lavapipe (software rasterizer, CPU references included).",
-      "evidence": []
+      "status": "pass",
+      "note": "Measured hardware Metal batch wall times, readback and CPU reference times for four algorithms at two sizes with three repetitions each, plus CPU and GPU light bake timings. No cross-device speed claim.",
+      "evidence": [
+        "docs/evidence/compute-twins-tuning-mac.log.txt",
+        "docs/evidence/compute-profiler/metal-bench.json"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Linux x64 GCC with Mesa lavapipe (Vulkan) and llvmpipe (GLES 3.1) PASS; Metal runners added (incl. bake_gpu_metal, cloth_gpu_parity_metal), Mac gate and Android pending.",
-      "evidence": []
+      "status": "pass",
+      "note": "Hardware Metal on macOS arm64 passed general GPU twin, bake, cloth and profiling tests. Linux Vulkan and GLES runs are historical. Other platforms were not retested.",
+      "evidence": [
+        "docs/agent-handoffs/compute-twins-tuning-mac.md",
+        "docs/evidence/compute-twins-tuning-mac.json"
+      ]
     },
     "dependencies": {
       "status": "pass",
@@ -113,9 +126,13 @@
       ]
     },
     "headless": {
-      "status": "not_run",
-      "note": "Headless builds keep using the unchanged CPU reference; no dedicated headless run.",
-      "evidence": []
+      "status": "pass",
+      "note": "Standalone CPU-only noise and cloth tests on macOS arm64, including worker equality, constraints, validation and reset. No window, renderer or GPU used by these CPU executables.",
+      "evidence": [
+        "tests/libraries/noise_tests.cpp",
+        "tests/cloth/tests.cpp",
+        "docs/evidence/compute-twins-tuning-mac.log.txt"
+      ]
     },
     "examples": {
       "status": "pass",
@@ -126,16 +143,25 @@
     },
     "tests": {
       "status": "pass",
-      "note": "compute_gpu_vulkan / bake_gpu_vulkan (lavapipe) and compute_gpu_gles / bake_gpu_gles (llvmpipe) PASS; bake_tests 178/0 on the stage commits; Metal pending.",
+      "note": "Mac headless CPU, physical Metal, cloth, general compute and light bake checks. Historical Linux reports document prior Vulkan/GLES coverage.",
       "evidence": [
-        "tests/render/compute_gpu_noise_fixture.h"
+        "tests/render/compute_gpu_noise_fixture.h",
+        "docs/evidence/compute-tuning-metal.json",
+        "docs/evidence/compute-tuning-metal.log.txt",
+        "docs/evidence/compute-gpu-twins-s10-vulkan.json",
+        "docs/evidence/compute-gpu-twins-s10-gles.json",
+        "docs/evidence/compute-twins-tuning-mac.log.txt",
+        "docs/evidence/compute-twins-tuning-mac.json",
+        "docs/evidence/tuning-main-mac.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage handoffs in docs/agent-handoffs.",
+      "note": "Links to verification scope, revision, rebuild of the neural profiler consumer and next steps.",
       "evidence": [
-        "docs/agent-handoffs/compute-gpu-twins-stage10.md"
+        "docs/agent-handoffs/compute-gpu-twins-stage10.md",
+        "docs/agent-handoffs/compute-tuning-metal.md",
+        "docs/agent-handoffs/compute-twins-tuning-mac.md"
       ]
     },
     "documentation": {
@@ -169,7 +195,6 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/compute-gpu-twins-s10-vulkan.json",
-    "docs/evidence/compute-gpu-twins-s10-gles.json"
+    "docs/evidence/tuning-main-mac.json"
   ]
 }

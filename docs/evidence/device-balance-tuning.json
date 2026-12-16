@@ -1,0 +1,15 @@
+{
+  "sha": "671b760543047b96d8c6f3381261da6872c74ceb",
+  "argv": [
+    "python3",
+    "-B",
+    "-S",
+    "-m",
+    "unittest",
+    "tools.balance.test_curve",
+    "tests.pulse.test_autotune"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/device-balance-tuning.log.txt",
+  "sha256": "ce916e0814c589efda92393dac1fd0ced8fa772758589d2565deb535389b2545"
+}

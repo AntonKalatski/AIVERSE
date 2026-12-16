@@ -1,0 +1,11 @@
+{
+  "sha": "f1e1ee627e84e78adadd70124b40d976d303af00",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail\nctest --test-dir \"$Q\" --build-config Debug -R \"^collab_studio_tests$\" --no-tests=error --repeat until-fail:5 --output-on-failure 2>&1 | grep -E \"Test +#[0-9]+:|tests passed|Total Test time\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/collab-studio-file-tick-mac.log.txt",
+  "sha256": "fe1bc310d9d38419c7c3eb86d99f23f2251e7a896294f43c8337215f7f70b275"
+}

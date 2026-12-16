@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "id": "difficulty-curve-editor",
+  "owner": "gameplay",
+  "changed_paths": [
+    ".gitattributes",
+    "CMakeLists.txt",
+    "apps/editor/core/BalanceCurveOps.h",
+    "apps/editor/core/BalanceOps.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/panels/DifficultyPanel.css",
+    "apps/studio-web/src/panels/DifficultyPanel.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/difficulty.ts",
+    "apps/studio-web/tests/difficulty.test.mjs",
+    "docs/agent-handoffs/detail-curve-mac.md",
+    "docs/agent-handoffs/detail-curve-plan.md",
+    "docs/agent-handoffs/difficulty-curve-editor-initial.md",
+    "docs/agent-handoffs/tuning-compute-merged-mac.md",
+    "docs/agents/feature-policy.json",
+    "docs/application-packages.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/detail-curve-bands.png",
+    "docs/evidence/detail-curve-mac.json",
+    "docs/evidence/detail-curve-mac.log.txt",
+    "docs/evidence/detail-curve-search.json",
+    "docs/evidence/detail-curve-search.log.txt",
+    "docs/evidence/detail-curve-server.json",
+    "docs/evidence/detail-curve-server.log.txt",
+    "docs/evidence/detail-curve-study.json",
+    "docs/evidence/detail-curve-study.log.txt",
+    "docs/evidence/detail-curve-wide.png",
+    "docs/evidence/tuning-compute-merged-mac.json",
+    "docs/evidence/tuning-compute-merged-mac.log.txt",
+    "docs/features/difficulty-curve-editor.json",
+    "docs/handoff/studio-html5/difficulty-pulse-5.md",
+    "skills/verification/aiverse-balance-lab/SKILL.md",
+    "tests/detail_curve_checks.py",
+    "tests/difficulty_curve_mcp.py",
+    "tools/balance/curve.py",
+    "tools/balance/studio_curve.py",
+    "tools/balance/test_curve.py",
+    "tools/mcp/audit_registry.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Interactive curve and interval editor over the existing measured preset fitter.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyPanel.tsx"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Editor document and InputFlow gesture transport. Offline solver with no simulation writes.",
+      "evidence": [
+        "docs/application-packages.md",
+        "apps/editor/core/BalanceCurveOps.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Registered Workspace get, preview and versioned save.",
+      "evidence": [
+        "apps/editor/core/BalanceCurveOps.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Existing catalog verification workflow updated. Catalog validation succeeded.",
+      "evidence": [
+        "skills/verification/aiverse-balance-lab/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Verified registered operations, conflicts and history with standalone MCP.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native StudioSession dispatch and focused Chromium component capture on Mac.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyPanel.tsx",
+        "docs/evidence/detail-curve-wide.png"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Edit targets and sample counts numerically, inspect deviations by level.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyPanel.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Verified game.json round trip, undo, redo and refusal of conflicting edits.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No node graph document. Uses a chart of measured values.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Verified 1024-level preview. Draft history and refresh rate bounded.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Focused macOS arm64 verification only. Other platforms and merged-tree quick gate outstanding.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing engine tools, Python standard library and Studio dependencies.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Measured preset input and mirrored start validation.",
+      "evidence": [
+        "tools/balance/test_curve.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Importable curve and aggregate fixture.",
+      "evidence": [
+        "examples/libraries/app/difficulty.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac focused checks of the current balance and PULSE changes. Historical release checks remain in their original handoffs. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
+      "evidence": [
+        "docs/agent-handoffs/detail-curve-mac.md",
+        "docs/handoff/studio-html5/difficulty-pulse-5.md",
+        "tests/detail_curve_checks.py",
+        "docs/evidence/detail-curve-profiles.json",
+        "docs/evidence/detail-curve-checkpoints.json",
+        "docs/evidence/detail-curve-heroes.json",
+        "docs/evidence/detail-curve-search.json",
+        "docs/evidence/detail-curve-study.json",
+        "docs/evidence/detail-curve-server.json",
+        "docs/evidence/tuning-compute-merged-mac.json",
+        "docs/evidence/tuning-compute-merged-mac.log.txt",
+        "docs/agent-handoffs/tuning-compute-merged-mac.md",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Full implementation SHA, focused results, integration limits and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/detail-curve-mac.md",
+        "docs/handoff/studio-html5/difficulty-pulse-5.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Procedure, limits and interpretation.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Local Studio capture checked. Editor and diagnostic tool only. Site integration belongs to main squash.",
+      "evidence": [
+        "docs/evidence/detail-curve-bands.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-balance-lab"
+    ],
+    "mcp_tools": [
+      "balance_curve_get",
+      "balance_curve_preview",
+      "balance_curve_set"
+    ],
+    "studio_panels": [
+      "balance"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.panelInput"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

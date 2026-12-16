@@ -1,0 +1,59 @@
+Mirrored easy ['timeout', 'timeout']
+Mirrored normal ['timeout', 'timeout']
+Mirrored hard ['timeout', 'timeout']
+PASS curve and rules, 1024 levels, validation, save, undo/redo, stale and external conflicts
+Hero paired outcomes ['draw', 'draw'] ['win', 'win']
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.008s
+
+OK
+behavior adaptive and social policies passed
+TAP version 13
+# Subtest: Reverse drag fills skipped levels and clamps to the chart without mutating the draft
+ok 1 - Reverse drag fills skipped levels and clamps to the chart without mutating the draft
+  ---
+  duration_ms: 1.843583
+  type: 'test'
+  ...
+# Subtest: Range edits keep endpoints ordered and midpoint conversion keeps measured presets
+ok 2 - Range edits keep endpoints ordered and midpoint conversion keeps measured presets
+  ---
+  duration_ms: 0.212083
+  type: 'test'
+  ...
+# Subtest: Importing a calibration preserves side counts, curve and step bounds
+ok 3 - Importing a calibration preserves side counts, curve and step bounds
+  ---
+  duration_ms: 0.104625
+  type: 'test'
+  ...
+# Subtest: Templates resample 1..1024 levels, preserving steps, endpoints and policy
+ok 4 - Templates resample 1..1024 levels, preserving steps, endpoints and policy
+  ---
+  duration_ms: 0.483875
+  type: 'test'
+  ...
+# Subtest: Common seeds, paired losses and ordered cohorts
+ok 5 - Common seeds, paired losses and ordered cohorts
+  ---
+  duration_ms: 7.651125
+  type: 'test'
+  ...
+# Subtest: Hero level stays with its own cohort and is removed when its samples are replaced
+ok 6 - Hero level stays with its own cohort and is removed when its samples are replaced
+  ---
+  duration_ms: 0.321375
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 447.2165
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors

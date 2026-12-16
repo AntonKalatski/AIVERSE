@@ -220,19 +220,29 @@ void testFilesUnit() {
     CHECK(!f.changedOnDisk(10000));   // own writes are not reported as local edits
     // Same-size rewrite that keeps the mtime (one coarse timestamp tick): caught by the racy content check.
     {
-        const auto mtime = fs::last_write_time(root / "content/a.json");
-        const std::string before = readFile(root / "content/a.json");
+        // The previous apply and poll can outlive the 3 s hash window on a busy disk.
+        // Model one coarse tick with a fixed, slightly future file timestamp. Read it
+        // back after filesystem rounding and establish a fresh baseline for this case.
+        const auto file = root / "content/a.json";
+        fs::last_write_time(file, fs::file_time_type::clock::now() + std::chrono::minutes(1));
+        const auto mtime = fs::last_write_time(file);
+        CHECK(f.scan()["content/a.json"].getInt("x") == 2);
+        const std::string before = readFile(file);
         std::string after = before;
-        after[after.find('2')] = '7';
-        writeFile(root / "content/a.json", after);
-        fs::last_write_time(root / "content/a.json", mtime);
+        const auto digit = after.find('2');
+        CHECK(digit != std::string::npos);
+        after[digit] = '7';
+        writeFile(file, after);
+        fs::last_write_time(file, mtime);
+        CHECK(fs::last_write_time(file) == mtime);
         CHECK(f.changedOnDisk(15000));
         CHECK(f.scan()["content/a.json"].getInt("x") == 7);
         CHECK(!f.changedOnDisk(20000));
-        writeFile(root / "content/a.json", before);
-        fs::last_write_time(root / "content/a.json", mtime);
+        writeFile(file, before);
+        fs::last_write_time(file, mtime);
+        CHECK(fs::last_write_time(file) == mtime);
         CHECK(f.changedOnDisk(25000));
-        f.scan();
+        CHECK(f.scan()["content/a.json"].getInt("x") == 2);
     }
     // First join: a differing local copy is backed up before it is replaced; an equal one is left untouched.
     writeFile(root / "content/a.json", R"({"x":  2})");

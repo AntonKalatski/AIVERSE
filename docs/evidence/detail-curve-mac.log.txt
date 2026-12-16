@@ -1,0 +1,8 @@
+PASS difficulty fitting Ran 7 tests in 0.028s
+PASS PULSE Python Ran 76 tests in 15.375s
+PASS native recorder
+PASS PULSE capture, CLI and MCP Ran 3 tests in 4.240s
+PASS Workspace curve, rules, history and conflicts
+PASS MCP registry
+PASS Studio difficulty
+PASS Studio pulse

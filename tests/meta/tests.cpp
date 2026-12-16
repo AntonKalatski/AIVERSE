@@ -1,4 +1,5 @@
 #include "engine/meta/Meta.h"
+#include "engine/meta/DifficultyExperiment.h"
 #include "engine/meta/Social.h"
 #include <iostream>
 #include <stdexcept>
@@ -125,6 +126,40 @@ static void chat() {
 static void policies() {
     auto c=context(); Condition cond; cond.minimum["missing"]=0; CHECK(!cond.matches(c));
     Schedule s{10,100,20,5}; CHECK(!s.active(9)&&s.active(10)&&s.active(14)&&!s.active(15)&&s.active(30)&&!s.active(100));
+    {
+        auto plan = Json::parse(R"({"presets":["entry"],"experiment":{"id":"curve1","percentB":40,"variant":{"presets":["other"]}}})");
+        CHECK(difficultyArm(plan,"",false).empty());
+        CHECK(difficultyArm(plan,"p",true).empty());
+        std::set<std::string> seen;
+        for (int i=0;i<100;++i) {
+            const auto key = std::to_string(i);
+            auto arm = difficultyArm(plan,key,false);
+            CHECK(arm == (cohort(key,"curve1",{60,40}) == 1 ? "B" : "A"));
+            seen.insert(arm);
+        }
+        CHECK(seen.size() == 2);
+        auto manifest = Json::object();
+        manifest.set("id",Json::string("demo"));
+        manifest.set("difficultyCurve",plan);
+        DifficultyWindow window(manifest);
+        CHECK(!window.record("p",true,1,1,true));
+        CHECK(!window.record("p",false,2,1,true));
+        CHECK(!window.record("p",false,1,2,true));
+        CHECK(window.snapshot(1).isNull());
+        CHECK(window.record("private-key",false,1,1,true));
+        const auto report = window.snapshot(10);
+        CHECK(report["rows"].size()==1 && report["rows"][size_t(0)].getInt("firstLosses")==1);
+        CHECK(report.dump().find("private-key")==std::string::npos);
+        CHECK(report.getInt("capturedAt")==10 && report.getStr("experimentId")=="curve1");
+        plan.erase("experiment");
+        CHECK(difficultyArm(plan,"p",false) == "A");
+        DifficultyAttempts sample;
+        CHECK(sample.row(1,"A").isNull());
+        CHECK(sample.record(1,true) && !sample.record(2,false) && sample.record(1,false));
+        auto row = sample.row(1,"B");
+        CHECK(row.size()==4 && row.getStr("arm")=="B" && row.getInt("level")==1);
+        CHECK(row.getInt("players")==2 && row.getInt("firstLosses")==1);
+    }
     CHECK(cohort("p","test",{0,100})==1); CHECK(cohort("p","test",{0,0})==2);
     auto base=Json::parse(R"({"x":1,"nested":{"a":1,"b":2}})"); Variant v; v.patch=Json::parse(R"({"nested":{"a":null,"b":3}})");
     auto settings=resolveSettings(base,c,{v}); CHECK(!settings["nested"].has("a")&&settings["nested"].getInt("b")==3&&settings.getInt("x")==1);

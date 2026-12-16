@@ -1,0 +1,11 @@
+{
+  "sha": "43c09824a15d82238ceef6d62061ce0be0aacba5",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail\nc++ -arch arm64 -std=c++20 -O2 -Wall -Wextra -Werror -pedantic -I. -Ilibraries/include tests/libraries/behavior_adaptive_tests.cpp -o \"$AIVERSE_TEST_POLICY\" > \"$BUILD_ROOT/merged-policy-build.log\" 2>&1\n\"$AIVERSE_TEST_POLICY\"\npython3 -B tests/detail_curve_checks.py\nctest --test-dir \"$C\" --no-tests=error --output-on-failure -R \"^(compute_twin_catalog|compute_profile|compute_policy|cloth_gpu|cloth_runtime|cloth_sleep|cloth_gpu_parity_metal|twin_bench_metal|game_orca_gpu_metal|compute_gpu_metal|library_noise|tool_difficulty_curve|pulse_(recorder|client|route|recovery|source|match))$\" > \"$BUILD_ROOT/merged-final-ctest.log\" 2>&1\ngrep -E \"Test +#|tests passed|Total Test time\" \"$BUILD_ROOT/merged-final-ctest.log\"\ngrep -q \"100% tests passed, 0 tests failed out of 18\" \"$BUILD_ROOT/merged-final-ctest.log\"\n! grep -Eq \"Skipped|Not Run\" \"$BUILD_ROOT/merged-final-ctest.log\"\n\"$C/aiverse_game_orca_gpu_metal\"\npython3 -B tools/flags/runtime_flags.py\npython3 -B tools/compute/check_twin_catalog.py .\npython3 -B tools/layers/check_layers.py\npython3 -B tools/skills/catalog.py check\npython3.12 -B tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/tuning-compute-merged-mac.log.txt",
+  "sha256": "435073d6998ffb8555036ed181079384dcffd3dc4e1f09c2d3d31216f2d0551e"
+}

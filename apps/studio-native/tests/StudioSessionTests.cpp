@@ -1842,6 +1842,10 @@ void authoredEntityWorkflow() {
        AIVERSE_TEST_CHECK(loaded["result"]["result"].getStr("revision").size()==64);
        AIVERSE_TEST_CHECK(call("studio.op",R"({"op":"animation_asset_list","params":{"kind":"../"}})").has("error"));
        fs::remove(avatars/"saved_profile.json");
+       const auto curve=call("studio.op",R"({"op":"balance_curve_get","params":{}})");
+       AIVERSE_TEST_CHECK(curve["result"]["result"]["version"].isString());
+       const auto staleCurve=call("studio.op",R"({"op":"balance_curve_set","params":{"expectedVersion":"obsolete","spec":{}}})");
+       AIVERSE_TEST_CHECK(staleCurve.getStr("error").find("Difficulty changed")!=std::string::npos);
        const auto branding=call("studio.op",R"({"op":"branding_get","params":{}})");
        AIVERSE_TEST_CHECK(branding["result"]["result"]["iconsVersion"].isString());
        const auto conflict=call("studio.op",R"({"op":"branding_set","params":{"expectedIconsVersion":"outdated","icons":{}}})");

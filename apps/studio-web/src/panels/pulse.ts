@@ -113,9 +113,14 @@ export function readSnapshot(op:PulseSnapshotOp, report:unknown):SnapshotResult 
           p.baseline!==[1,4][i] || p.candidate!==[2,3][i] || !Number.isFinite(p.deltaMs) || !Number.isFinite(p.deltaP95Ms)))
       throw new Error('incompatible');
   } else {
-    const {order,setting,a,b,confidence,sameObservedRoute,pairs,control}=r.summary;
+    const {order,setting,a,b,confidence,sameObservedRoute,pairs,control,visual}=r.summary;
+    const detail=['lod','textures'].includes(setting);
+    if (detail && ([a,b].includes('off') || !visual ||
+        ![visual.pairRatios,visual.controlRatios].every(v=>Array.isArray(v)&&v.length===2&&
+          v.every(ratio=>Number.isFinite(ratio)&&ratio>=0&&ratio<=1)))) throw new Error('incompatible');
+    if (!detail && visual!==undefined) throw new Error('incompatible');
     if (order!=='ABBA' || confidence!=='descriptive' || sameObservedRoute!==true ||
-        !['shadows','postfx'].includes(setting) || a===b || ![a,b].every(v=>['off','low','medium','high'].includes(v)) ||
+        (!detail && !['shadows','postfx'].includes(setting)) || a===b || ![a,b].every(v=>['off','low','medium','high'].includes(v)) ||
         !Array.isArray(r.runs) || r.runs.length!==4 || r.runs.some(({variant,summary:s},i)=>
           variant!==order[i] || !count(s.frames) || s.frames<30 || s.frames!==r.runs[0].summary.frames ||
           !count(s.gpuSamples) || s.gpuSamples>s.frames || !duration(s.p95Ms) ||

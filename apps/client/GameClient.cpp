@@ -1361,7 +1361,13 @@ void GameClient::frame(gfx::Device& dev, double dt) {
         }
     } computeFrameGuard{*this, dev};
     auto* pulseFrame = pulse_ ? pulse_->begin(dev, computeFrameGuard.t0, !inMatch() || mapJustLoaded_) : nullptr;
-    if (pulse_ && (pulse_->route.complete() || pulse_->route.failed())) platform::requestQuit();
+    if (pulse_ && (pulse_->route.complete() || pulse_->route.failed())) {
+        // A matched screenshot may still be in the GPU queue. The platform
+        // quits after readback. Ordinary replays keep the immediate exit.
+        const char* capture = std::getenv("AIVERSE_SCREENSHOT");
+        if (pulse_->route.failed() || !capture || !*capture || !std::getenv("AIVERSE_EXIT_AFTER_FRAMES"))
+            platform::requestQuit();
+    }
     std::optional<pulse::SourceScopes> sources;
     if (pulseFrame) sources.emplace(*pulseFrame, ClientPulse::publicSystems);
     const auto pulseTickBefore = pulseFrame && sim_ ? sim_->tick() : 0u;
@@ -2111,6 +2117,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
            (worldScene_?worldScene_->lumaAuthoredGeometryRevision():0)!=sunVsmRigidWorldRevision_))
             r3d_->rejectSunVsmCasterSource();
         if (pulseFrame) {
+            pulseFrame->lod = r3d_->modelLodScale();
+            pulseFrame->textures = 1u + unsigned(r3d_->materialQuality());
             pulseFrame->shadows = unsigned(r3d_->shadowQuality());
             pulseFrame->postfx = unsigned(prisma_->quality());
         }

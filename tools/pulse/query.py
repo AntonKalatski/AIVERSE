@@ -37,7 +37,7 @@ def selected(key):
 def experiment_snapshot():
     # Project only the measured numeric fields. Never follow filenames in the
     # report or pass arbitrary strings back to a remote caller.
-    from experiment import LEVELS, SETTINGS, _delta
+    from experiment import LEVELS, SETTINGS, DETAIL, _delta, observed
     stream, digest = selected("AIVERSE_PULSE_EXPERIMENT")
     data = json.load(stream)
     if (data["schema"] != 1 or data["order"] != "ABBA" or data["sameObservedRoute"] is not True
@@ -46,6 +46,19 @@ def experiment_snapshot():
             or not isinstance(data["runs"], list) or len(data["runs"]) != 4):
         raise ValueError("invalid experiment")
 
+    visual = {}
+    if data["setting"] in DETAIL:
+        for tier in ("a", "b"):
+            observed(data["setting"], data[tier])
+        source = data.get("visual", {})
+        if not isinstance(source, dict) or source.get("threshold") != 16:
+            raise ValueError("missing visual comparison")
+        for key in ("pairRatios", "controlRatios"):
+            values = source.get(key)
+            if (not isinstance(values, list) or len(values) != 2 or
+                    any(type(v) not in (int, float) or not 0 <= v <= 1 for v in values)):
+                raise ValueError("invalid changed pixel ratio")
+            visual[key] = values
     def duration(ms):
         if type(ms) not in (int, float) or not math.isfinite(ms) or ms < 0:
             raise ValueError("invalid duration")
@@ -67,6 +80,8 @@ def experiment_snapshot():
                "pairs": [_delta(runs, 1, 2), _delta(runs, 4, 3)],
                "control": {"aDeltaP95Ms": _delta(runs, 1, 4)["deltaP95Ms"],
                            "bDeltaP95Ms": _delta(runs, 2, 3)["deltaP95Ms"]}}
+    if visual:
+        summary["visual"] = visual
     return {"schema": 1, "view": "experiment", "summary": summary, "runs": runs,
             "snapshotOnly": True, "reportSha256": digest}
 

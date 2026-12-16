@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "collab-studio-file-tick-test",
+  "owner": "build",
+  "changed_paths": [
+    "docs/agent-handoffs/collab-studio-file-tick-test-initial.md",
+    "docs/agent-handoffs/collab-studio-file-tick-test.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/collab-studio-file-tick-mac.json",
+    "docs/evidence/collab-studio-file-tick-mac.log.txt",
+    "docs/features/collab-studio-file-tick-test.json",
+    "tests/collab/collab_studio_map_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Isolate the timestamp baseline and verify both directions of the same-size edit.",
+      "evidence": [
+        "tests/collab/collab_studio_map_tests.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Only the filesystem fixture changes. Polling still belongs to CollabProjectFiles.",
+      "evidence": [
+        "tests/collab/collab_studio_map_tests.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No production API changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "No new authoring operation.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No editor transport or tool changes.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio controls change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No editable properties change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No application data or format change.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph behavior changes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No change to the runtime polling algorithm.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "Test data setup only. No new platform support is claimed.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses the current C++ filesystem and chrono dependencies of the existing test.",
+      "evidence": [
+        "tests/collab/collab_studio_map_tests.cpp"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No simulation or headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Internal regression fixture with no public usage changes.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Five consecutive Debug runs passed on macOS with the merged build.",
+      "evidence": [
+        "docs/evidence/collab-studio-file-tick-mac.json",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "The test handoff records the code revision, the focused run and remaining gate.",
+      "evidence": [
+        "docs/agent-handoffs/collab-studio-file-tick-test.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The test comment and handoff describe the timestamp assumption and limits.",
+      "evidence": [
+        "docs/agent-handoffs/collab-studio-file-tick-test.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal test correction without a user-visible capability.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

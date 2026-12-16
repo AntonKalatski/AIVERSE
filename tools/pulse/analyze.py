@@ -182,6 +182,10 @@ def _context(ctx):
     for key in ("shadows", "postfx"):
         if key in ctx:
             result[key] = _number(_id(ctx[key]), 0, 3)
+    if "lod" in ctx:
+        result["lod"] = _number(ctx["lod"], .05, 4)
+    if "textures" in ctx:
+        result["textures"] = _number(_id(ctx["textures"]), 1, 3)
     if "memory" in ctx:
         values = _counters(ctx["memory"], MEMORY_BYTES + ("unknownTextures", "unknownBuffers"))
         if sum(key in values for key in PROCESS_BYTES) > 1:

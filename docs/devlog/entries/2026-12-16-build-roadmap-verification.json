@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-16-build-roadmap-verification",
+  "date": "2026-12-16",
+  "system": "build",
+  "status": "done",
+  "branch": "integration/tuning_compute_516",
+  "commit": "bf91897ea7",
+  "author": "build",
+  "links": [],
+  "media": [
+    {
+      "src": "docs/evidence/roadmap-acceptance-desktop.png",
+      "caption": "История поставок и предстоящие проверки в разделе сборок.",
+      "captionEn": "Completed deliveries and upcoming checks in Builds and platforms."
+    },
+    {
+      "src": "docs/evidence/roadmap-acceptance-mobile.png",
+      "caption": "Общий план XR и отдельные этапы на узком экране.",
+      "captionEn": "The XR initiative and individual stages on a narrow screen."
+    }
+  ],
+  "title": "Что уже поставлено и что ещё предстоит проверить",
+  "titleEn": "What shipped and what still needs verification",
+  "summary": "Роадмап сохраняет дату поставки функции и отдельно показывает оставшиеся проверки. У этапов XR теперь собственные пункты в общем плане 5.0.",
+  "summaryEn": "The roadmap keeps each delivery date and tracks remaining checks separately. XR stages have individual entries under the 5.0 plan.",
+  "body": [
+    "В каждой колонке сразу видны два пункта. Чтобы посмотреть остальные, раскройте список под ними. С клавиатуры список можно открыть и закрыть клавишей Enter или пробелом."
+  ],
+  "bodyEn": [
+    "Each column shows two items up front. Expand the list below them to see the rest. Use Enter or Space to open and close the list with a keyboard."
+  ],
+  "verified": "Проверили отображение на широком и узком экранах, а также обновление списков на девяти языках.",
+  "verifiedEn": "We checked wide and narrow layouts and live updates in nine languages.",
+  "limits": null,
+  "limitsEn": null
+}

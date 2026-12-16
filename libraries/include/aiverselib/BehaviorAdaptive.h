@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -140,4 +141,115 @@ inline std::optional<AiFrozenPolicy> trainAiImitation(AiFrozenPolicy p,
     return p;
 }
 
+} // namespace aiverse::lib
+
+namespace aiverse::lib {
+
+// Host policy at a checkpoint. The project owns observations, authorization
+// and per-player state. Never write into a live match from the editor.
+// The director's difficulty is a signed offset centred on 500, in thousandths.
+enum class DifficultyMode : std::uint8_t {
+    Off, Level, Power, WinRate, Rating, Assistance, Performance, Director, Smart
+};
+struct DifficultyPolicy {
+    DifficultyMode mode{DifficultyMode::Off};
+    int ease{250}, harden{200}, step{50}, minGames{10}, powerShare{600};
+    // Base (zero correction), power, performance, wins, retries.
+    std::array<int,5> weights{40,20,20,15,5};
+};
+// Five project-owned metrics in the same units as their respective benchmarks.
+// Equipment including upgrades, learned skills and talents, party, economy, form.
+struct DifficultyPower {
+    struct Metric { int value{}, reference{}; };
+    std::array<Metric,5> metrics{};
+};
+
+inline std::optional<int> difficultyPowerPercent(const DifficultyPower& build) {
+    constexpr std::array<int,5> weight{30,20,25,15,10};
+    std::int64_t sum=0;
+    for (size_t i=0;i<weight.size();++i) {
+        const auto [v,ref]=build.metrics[i];
+        if (v<0 || ref<=0 || v>1000000000 || ref>1000000000) return {};
+        const auto ratio=std::min<std::int64_t>(10000,(1000LL*v+ref/2)/ref);
+        sum+=ratio*weight[i];
+    }
+    return int((sum+500)/1000);
+}
+struct DifficultyObservation {
+    int levelPercent{100}, powerPercent{100}, ratingGap{}, performance{500}, pressure{500};
+    int wins{}, games{}, failures{};
+    bool excluded{}, ranked{};
+};
+struct DifficultyAdvice {
+    int target{}, offset{};
+    AiDirectorCue cue{};
+    bool hint{}, resource{}, offerEasy{}, calibrated{};
+};
+
+inline bool validDifficultyPolicy(const DifficultyPolicy& p) {
+    int sum=0;
+    for (int w:p.weights) { if (w<0 || w>100) return false; sum+=w; }
+    return sum==100 && p.mode<=DifficultyMode::Smart && p.ease>=0 && p.ease<=500 &&
+           p.harden>=0 && p.harden<=500 && p.step>=1 && p.step<=500 &&
+           p.minGames>=1 && p.minGames<=1000 && p.powerShare>=0 && p.powerShare<=1000;
+}
+
+// Constant-size control around the existing director. The caller supplies
+// comparable recent games and the authoritative rating gap, never raw input.
+inline std::optional<DifficultyAdvice> adviseDifficulty(const DifficultyPolicy& p,
+    AiDirectorState& state, const DifficultyObservation& o, int baseLoss, std::uint32_t checkpoint) {
+    if (!validDifficultyPolicy(p) || !validDirectorState(state) || baseLoss<0 || baseLoss>1000 ||
+        o.levelPercent<0 || o.levelPercent>1000 || o.powerPercent<0 || o.powerPercent>1000 ||
+        o.ratingGap < -10000 || o.ratingGap>10000 || o.performance<0 || o.performance>1000 ||
+        o.pressure<0 || o.pressure>1000 || o.wins<0 || o.wins>o.games || o.games>1000000 ||
+        o.failures<0 || o.failures>1000000 || (state.initialized && checkpoint<=state.lastTick)) return {};
+    DifficultyAdvice a;
+    a.target=baseLoss;
+    a.calibrated=o.games>=p.minGames;
+    if (p.mode==DifficultyMode::Off || o.ranked || o.excluded) return a;
+    const int gap=a.calibrated ? int(std::int64_t(o.wins)*1000/o.games)-(1000-baseLoss) : 0;
+    const int wins=gap>=200?100:gap>=100?50:gap<=-200?-100:gap<=-100?-50:0;
+    const int power=std::clamp((o.powerPercent-100)*p.powerShare/100,-500,500);
+    const int performance=std::abs(o.performance-500)<=50?0:(o.performance-500)/2;
+    const int help=o.failures>=10?-200:o.failures>=7?-100:o.failures>=5?-50:0;
+    int desired=0;
+    switch (p.mode) {
+    case DifficultyMode::Level: desired=(o.levelPercent-100)*5; break;
+    case DifficultyMode::Power: desired=power; break;
+    case DifficultyMode::WinRate: desired=wins; break;
+    case DifficultyMode::Rating: desired=o.ratingGap/2; break;
+    case DifficultyMode::Assistance: desired=help; break;
+    case DifficultyMode::Performance: desired=performance; break;
+    case DifficultyMode::Director:
+        desired=o.pressure>=800?-100:o.pressure<=200?100:performance;
+        break;
+    case DifficultyMode::Smart:
+        desired=(p.weights[1]*power+p.weights[2]*performance+p.weights[3]*wins+p.weights[4]*help)/100;
+        break;
+    case DifficultyMode::Off: break;
+    }
+    const bool assist=p.mode==DifficultyMode::Assistance ||
+                      (p.mode==DifficultyMode::Smart && p.weights[4]>0);
+    a.hint=assist && o.failures>=3;
+    a.resource=assist && o.failures>=4;
+    a.offerEasy=assist && o.failures>=10;
+    auto next=state;
+    AiDirectorConfig config;
+    config.minimum=500-p.ease;
+    config.maximum=500+p.harden;
+    config.interval=1;
+    config.cooldown=3;
+    config.deadband=0;
+    next.difficulty=std::clamp(next.difficulty,config.minimum,config.maximum);
+    const int delta=std::clamp(desired,-p.ease,p.harden)-(next.difficulty-500);
+    config.slew=std::max(1,std::min(p.step,std::abs(delta)));
+    auto decision=stepAiDirector(config,next,{500+std::clamp(delta,-500,500),
+        p.mode==DifficultyMode::Director?o.pressure:500},checkpoint);
+    if (!decision) return {};
+    state=next;
+    a.cue=decision->cue;
+    a.target=std::clamp(baseLoss+decision->difficulty-500,0,1000);
+    a.offset=a.target-baseLoss;
+    return a;
+}
 } // namespace aiverse::lib

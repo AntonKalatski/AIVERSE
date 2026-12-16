@@ -1,0 +1,53 @@
+compute_profile: OK (205 catalogued algorithms)
+compute_policy: OK
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+  cloth wind 0.5 s: 3 cloths, 24 cells, max 0.000136204 rms 1.1986e-05 m, stretch CPU 1.03533 GPU 1.03533
+  cloth wind into sphere 1 s: 1 cloths, 24 cells, max 6.54078e-05 rms 9.24061e-06 m, stretch CPU 1.0511 GPU 1.05111
+  cloth wind into capsule 1 s: 2 cloths, 24 cells, max 0.000820222 rms 6.12652e-05 m, stretch CPU 1.04918 GPU 1.04924
+  cloth dense 48x48 wind into sphere 1 s: 2 cloths, 48 cells, max 0.000598868 rms 5.60264e-05 m, stretch CPU 1.07555 GPU 1.07555
+  cloth sleep on GPU: asleep after 1.5 s 1, wake one 1
+  negative check (one GPU frame at 1.5 dt): max 0.025771 rms 0.0108129
+GPU cloth parity PASS (tolerance: max <= 5 mm and rms <= 0.5 mm per particle, stretch within 0.01; worst max 0.000820222)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+twin bench on metal (Metal Apple M3 Ultra)
+twin                   variant                       elements     cpu ms     gpu ms    wait ms    read ms  speedup  parity
+noise.integer_noise    fractal 2D, 5 octaves            65536     21.516      0.119      5.115      3.575    2.48x  bit-identical (65536/65536)
+noise.integer_noise    fractal 2D, 5 octaves           262144     96.248      0.001      1.993      4.118   15.75x  bit-identical (262144/262144)
+grid.fields            squared distance transform       65536      1.439      0.003      6.957      0.822    0.19x  bit-identical (65536/65536)
+grid.fields            squared distance transform      262144      3.569      0.074      6.365      1.829    0.44x  bit-identical (262144/262144)
+spatial.jump_flood     2D, 1 seed per 1024 cells       262144     36.477      0.083      5.832      2.916    4.17x  bit-identical (262144/262144)
+spatial.jump_flood     2D, 1 seed per 1024 cells      1048576    174.331      0.001      3.895      3.514   23.53x  bit-identical (1048576/1048576)
+nav.orca               10 neighbours per agent           4096      1.411      0.007      7.917      1.139    0.16x  bit-identical (4096/4096)
+nav.orca               10 neighbours per agent          32768     16.993      0.001      6.265      1.237    2.27x  bit-identical (32768/32768)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+game ORCA on Metal: 240 ticks, 96 walkers, cpu run 238 cpu solves; gpu run 238 gpu / 0 cpu batches; flip run 119 gpu / 119 cpu
+runtime run: device Metal Apple M3 Ultra, 1 switch(es), nav.orca path gpu, captured 30 GPU calls (103.199 ms GPU host)
+pipelined cpu: 238 batches, 0 submitted, 0 applied from the GPU, 237 solved on the CPU
+pipelined async: 238 batches, 238 submitted, 237 applied from the GPU, 0 solved on the CPU
+pipelined gaps: 238 batches, 190 submitted, 189 applied from the GPU, 48 solved on the CPU
+pipelined reload: 238 batches, 238 submitted, 237 applied from the GPU, 0 solved on the CPU
+OK pipelined avoidance on Metal: async, gaps and save/load runs match the CPU run (checksums)
+OK checksums identical on CPU, GPU and alternating paths (final 4c77c6609c5ac623)
+CPU time spent on the GPU path (ms per captured frame) 3.4399566666666668
+noise.integer_noise 65536 speedup 2.47601
+noise.integer_noise 262144 speedup 15.7498
+grid.fields 65536 speedup 0.185015
+grid.fields 262144 speedup 0.435476
+spatial.jump_flood 262144 speedup 4.17001
+spatial.jump_flood 1048576 speedup 23.5296
+nav.orca 4096 speedup 0.155797
+nav.orca 32768 speedup 2.26526
+studio session contract PASS
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors
+PASS_tsc
+# tests 113
+# pass 113
+# fail 0
+# skipped 0
