@@ -1,0 +1,61 @@
+x86-gcc spatial_query_simd_tests: spatial_query_simd: widest=avx2 checked=53472 failures=0
+x86-gcc grid_simd_tests: grid_simd: widest=avx2 runs=1800 failures=0
+x86-gcc simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+spatium_query_aabb,65536,587.3,sse2,373.5,1.57x
+spatium_query_aabb,65536,587.3,avx2,177.4,3.31x
+spatium_query_frustum6,65536,2762.3,sse2,957.1,2.89x
+spatium_query_frustum6,65536,2762.3,avx2,398.8,6.93x
+grid_propagate_4,512x512x16,108067.6,sse2,10559.8,10.23x
+grid_dilate_4,512x512x4,31972.9,sse2,1297.3,24.65x
+grid_propagate_4,512x512x16,108067.6,avx2,4669.3,23.14x
+grid_dilate_4,512x512x4,31972.9,avx2,1648.3,19.40x
+grid_propagate_8,512x512x16,146566.4,sse2,20272.9,7.23x
+grid_dilate_8,512x512x4,36040.4,sse2,1610.8,22.37x
+grid_propagate_8,512x512x16,146566.4,avx2,5471.2,26.79x
+grid_dilate_8,512x512x4,36040.4,avx2,1505.6,23.94x
+x86-clang spatial_query_simd_tests: spatial_query_simd: widest=avx2 checked=53472 failures=0
+x86-clang grid_simd_tests: grid_simd: widest=avx2 runs=1800 failures=0
+x86-clang simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+spatium_query_aabb,65536,447.3,sse2,293.7,1.52x
+spatium_query_aabb,65536,447.3,avx2,174.8,2.56x
+spatium_query_frustum6,65536,3078.3,sse2,909.2,3.39x
+spatium_query_frustum6,65536,3078.3,avx2,495.0,6.22x
+grid_propagate_4,512x512x16,42222.8,sse2,6339.1,6.66x
+grid_dilate_4,512x512x4,12536.7,sse2,928.9,13.50x
+grid_propagate_4,512x512x16,42222.8,avx2,2591.3,16.29x
+grid_dilate_4,512x512x4,12536.7,avx2,734.5,17.07x
+grid_propagate_8,512x512x16,58342.9,sse2,10225.3,5.71x
+grid_dilate_8,512x512x4,16816.4,sse2,825.2,20.38x
+grid_propagate_8,512x512x16,58342.9,avx2,3273.1,17.82x
+grid_dilate_8,512x512x4,16816.4,avx2,775.3,21.69x
+neon-gcc spatial_query_simd_tests: spatial_query_simd: widest=neon checked=40104 failures=0
+neon-gcc grid_simd_tests: grid_simd: widest=neon runs=1200 failures=0
+neon-gcc simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+spatium_query_aabb,65536,11176.0,neon,9946.3,1.12x
+spatium_query_frustum6,65536,28334.5,neon,28918.8,0.98x
+grid_propagate_4,512x512x16,477485.8,neon,45097.7,10.59x
+grid_dilate_4,512x512x4,104760.7,neon,5363.2,19.53x
+grid_propagate_8,512x512x16,647803.2,neon,81155.6,7.98x
+grid_dilate_8,512x512x4,158853.9,neon,9581.9,16.58x
+neon-clang spatial_query_simd_tests: spatial_query_simd: widest=neon checked=40104 failures=0
+neon-clang grid_simd_tests: grid_simd: widest=neon runs=1200 failures=0
+neon-clang simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+spatium_query_aabb,65536,7897.0,neon,6902.6,1.14x
+spatium_query_frustum6,65536,24065.2,neon,43386.6,0.55x
+grid_propagate_4,512x512x16,459908.5,neon,60711.2,7.58x
+grid_dilate_4,512x512x4,66587.2,neon,6263.2,10.63x
+grid_propagate_8,512x512x16,533549.5,neon,83850.8,6.36x
+grid_dilate_8,512x512x4,95296.8,neon,9154.5,10.41x
+wasm-simd128 spatial_query_simd_tests: spatial_query_simd: widest=wasm128 checked=40104 failures=0
+wasm-simd128 grid_simd_tests: grid_simd: widest=wasm128 runs=1200 failures=0
+wasm-simd128 simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+spatium_query_aabb,65536,1404.4,wasm128,280.2,5.01x
+spatium_query_frustum6,65536,3583.2,wasm128,800.5,4.48x
+grid_propagate_4,512x512x16,52085.9,wasm128,3926.2,13.27x
+grid_dilate_4,512x512x4,22112.2,wasm128,1135.3,19.48x
+grid_propagate_8,512x512x16,138377.4,wasm128,7476.6,18.51x
+grid_dilate_8,512x512x4,33045.2,wasm128,1873.8,17.64x
+wasm-scalar spatial_query_simd_tests: spatial_query_simd: widest=scalar checked=26736 failures=0
+wasm-scalar grid_simd_tests: grid_simd: widest=scalar runs=600 failures=0
+wasm-scalar simd_bench: kernel,size,scalar_us,backend,simd_us,speedup
+SIMD parity: PASS

@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include "engine/core/simd/StrictFp.h"
 
 namespace aiverse::spatial {
 
@@ -10,10 +11,14 @@ namespace aiverse::spatial {
 // presentation query margin. Both use the same support-point convention.
 enum class PlaneBoundary { Exact, Conservative };
 
+// Strict IEEE evaluation (no FMA contraction): the batch SIMD path in
+// SpatialSimd.h reproduces this expression lane by lane, bit for bit.
 template<PlaneBoundary Boundary,std::size_t N>
+AIVERSE_SIMD_NO_CONTRACT
 inline bool planeRejectsAabb(const std::array<float,4>& plane,
                             const std::array<float,N>& lo,
                             const std::array<float,N>& hi) noexcept {
+    AIVERSE_SIMD_STRICT_FP
     static_assert(N>=3);
     const float qx=plane[0]>=0?hi[0]:lo[0];
     const float qy=plane[1]>=0?hi[1]:lo[1];

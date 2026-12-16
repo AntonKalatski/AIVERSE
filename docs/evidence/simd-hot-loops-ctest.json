@@ -1,0 +1,11 @@
+{
+  "sha": "48fd50201fbbfd65d4a7dc2f0361bfbc91ede101",
+  "argv": [
+    "sh",
+    "-c",
+    "o=$(mktemp); (cmake --build \"$BUILD_ROOT\" --target aiverse_simd_spatial_query_tests aiverse_simd_grid_tests aiverse_simd_bench aiverse_library_tests aiverse_library_noise_tests >/dev/null && ctest --test-dir \"$BUILD_ROOT\" -L \"SIMD|SPATIUM|NAV\" -E \"gpu|performance\" && ctest --test-dir \"$BUILD_ROOT\" -R \"^(aiverse_library_tests|library_noise)$\") >\"$o\" 2>&1; r=$?; sed \"s#$BUILD_ROOT#\\$BUILD_ROOT#g\" \"$o\"; rm -f \"$o\"; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/simd-hot-loops-ctest.log.txt",
+  "sha256": "e4a80c7c9ef7580adf0e2dbf861bc4f7797484c0bfba6a2edd2ce25804b55696"
+}

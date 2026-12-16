@@ -12236,7 +12236,18 @@
         "caption": "Live: время CPU и GPU по алгоритмам",
         "captionEn": "Live: CPU and GPU time per algorithm",
         "approved": false
-      }
+      },
+      "roadmap": [
+        {
+          "id": "simd-hot-loops",
+          "status": "in-progress",
+          "target": "5.1.0",
+          "title": "SIMD в горячих циклах CPU",
+          "titleEn": "SIMD in hot CPU loops",
+          "text": "Векторные пути SSE2/AVX2/NEON/WebAssembly SIMD для пространственных запросов, сеток и полей с тем же результатом бит-в-бит, что и скалярный код.",
+          "textEn": "SSE2, AVX2, NEON and WebAssembly SIMD paths for spatial queries, grids and fields that return the same bits as the scalar code."
+        }
+      ]
     },
     {
       "id": "mods",

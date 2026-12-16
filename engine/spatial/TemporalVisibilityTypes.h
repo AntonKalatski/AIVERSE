@@ -1,5 +1,6 @@
 #pragma once
 #include "GpuQueryTypes.h"
+#include "SpatialSimd.h"
 #include <bit>
 #include <span>
 #include <stdexcept>
@@ -68,6 +69,7 @@ class TemporalVisibilityCpu {
     GpuQueryParams query_{};
     std::vector<TemporalVisibilityEntry> state_;
     std::vector<uint32_t> visible_;
+    std::vector<uint8_t> flags_;
     uint32_t invalid_=0;
 public:
     void invalidate() noexcept {warm_=false;}
@@ -86,9 +88,20 @@ public:
         result.reserve(bounds.size());
         state_.resize(bounds.size());
         uint32_t tested=0,invalid=0;
+        if(route==TemporalVisibilityRoute::Full){
+            // Full refresh: one SIMD batch (docs/simd.md); same bits as the per-item oracle below.
+            flags_.resize(bounds.size());
+            spatialQueryFlags(bounds,query,flags_);
+            for(uint32_t i=0;i<bounds.size();++i){
+                const uint8_t f=flags_[i];
+                state_[i]={versions[i],((f&kSpatialQueryVisible)?kTemporalVisible:0u)|
+                                       ((f&kSpatialQueryInvalid)?kTemporalInvalid:0u)};
+            }
+            tested=uint32_t(bounds.size());
+        }
         for(uint32_t i=0;i<bounds.size();++i){
             auto& e=state_[i];
-            if(route==TemporalVisibilityRoute::Full||e.version!=versions[i]){
+            if(route!=TemporalVisibilityRoute::Full&&e.version!=versions[i]){
                 const bool valid=validGpuBounds(bounds[i]);
                 e={versions[i],(!valid||gpuQueryVisible(bounds[i],query)?kTemporalVisible:0u)|
                                 (!valid?kTemporalInvalid:0u)};
