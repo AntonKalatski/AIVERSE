@@ -1,0 +1,19 @@
+x86-gcc spatial_query_simd_tests: spatial_query_simd: widest=avx2 checked=53472 failures=0
+x86-gcc grid_simd_tests: grid_simd: widest=avx2 runs=1800 failures=0
+x86-gcc nav_step_mask_tests: nav_step_mask_simd: widest=avx2 runs=1600 failures=0
+x86-clang spatial_query_simd_tests: spatial_query_simd: widest=avx2 checked=53472 failures=0
+x86-clang grid_simd_tests: grid_simd: widest=avx2 runs=1800 failures=0
+x86-clang nav_step_mask_tests: nav_step_mask_simd: widest=avx2 runs=1600 failures=0
+neon-gcc spatial_query_simd_tests: spatial_query_simd: widest=neon checked=40104 failures=0
+neon-gcc grid_simd_tests: grid_simd: widest=neon runs=1200 failures=0
+neon-gcc nav_step_mask_tests: nav_step_mask_simd: widest=neon runs=1200 failures=0
+neon-clang spatial_query_simd_tests: spatial_query_simd: widest=neon checked=40104 failures=0
+neon-clang grid_simd_tests: grid_simd: widest=neon runs=1200 failures=0
+neon-clang nav_step_mask_tests: nav_step_mask_simd: widest=neon runs=1200 failures=0
+wasm-simd128 spatial_query_simd_tests: spatial_query_simd: widest=wasm128 checked=40104 failures=0
+wasm-simd128 grid_simd_tests: grid_simd: widest=wasm128 runs=1200 failures=0
+wasm-simd128 nav_step_mask_tests: nav_step_mask_simd: widest=wasm128 runs=1200 failures=0
+wasm-scalar spatial_query_simd_tests: spatial_query_simd: widest=scalar checked=26736 failures=0
+wasm-scalar grid_simd_tests: grid_simd: widest=scalar runs=600 failures=0
+wasm-scalar nav_step_mask_tests: nav_step_mask_simd: widest=scalar runs=800 failures=0
+SIMD parity: PASS

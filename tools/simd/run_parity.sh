@@ -8,7 +8,7 @@
 set -u
 OUT=${TMPDIR:-/tmp}/aiverse-simd-parity
 mkdir -p "$OUT"
-TESTS="spatial_query_simd_tests grid_simd_tests"
+TESTS="spatial_query_simd_tests grid_simd_tests nav_step_mask_tests"
 [ "${1:-}" = bench ] && TESTS="$TESTS simd_bench"
 FLAGS="-std=c++20 -O2 -Wall -Wextra -I."
 fail=0

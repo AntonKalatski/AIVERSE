@@ -42,6 +42,7 @@ on every vector path, so no compiler fuses `a*b+c` in one path and not in the ot
 | SPATIUM flat query scan (AABB and conservative frustum, invalid bounds fail open) | `engine/spatial/SpatialSimd.h` `spatialQueryFlags`, `spatialQueryCollect` | `gpuQueryVisible`, `validGpuBounds` | `simd_spatial_query` | `engine/spatial/GpuQuery.h` |
 | Grid max-field propagation (4/8 neighbours) | `libraries/include/aiverselib/algorithms/GridSimd.h` `propagateRow`, used by `gridPropagate` | per-neighbour loop in `gridPropagate` | `simd_grid` | `GpuGridFields.h` |
 | Grid morphology dilate/erode (4/8 neighbours) | `GridSimd.h` `morphRow`, used by `gridMorphology` | per-neighbour loop in `gridMorphology` | `simd_grid` | - (not a twin algorithm) |
+| Grid A* step masks (8 moves, cliff levels and ramps, no corner cutting) | `engine/nav/GridStepMasks.h` `gridStepMasks`, cached per movement layer by `MapGrid::stepMasksFor` and read by `MapGrid::flatSteps` | `gridStepMaskRef` (the `canStep` / `stepOk` tests) | `simd_nav_step_mask` | exempt: rebuilt on small dirty rectangles |
 | Noise interpolation (Q16 value noise) | `libraries/include/aiverselib/algorithms/NoiseSimd.h` (before this rule: SSE2/AVX2/NEON, no WASM yet) | `Noise.h` | `library_noise` | `GpuNoise.h` |
 
 Callers: the full refresh of `TemporalVisibilityCpu` (engine/spatial/TemporalVisibilityTypes.h) uses the batch query; every
@@ -82,7 +83,13 @@ cell; the vector rows read eight neighbours with unaligned loads. WASM timings c
 Profile of the headless runner (perf, RelWithDebInfo, templates skirmish / wildfire / fourages / planets, seed 7):
 about 45% of simulation time is grid A* (`SearchFrontier::pop`, `MapGrid::canStep`, `MapGrid::passable`,
 `MapGrid::stepPath`; on planets `astarSphere` / `canMoveDir`). The priority queue is sequential; the SIMD-friendly part
-is the per-neighbour step test, planned as per-cell step masks built with vector rows (stage 2).
+is the per-neighbour step test.
+
+Stage 2 replaced it with per-cell step masks (`GridStepMasks.h`): up to 24 `canStep` calls per expanded node became
+one byte. Same 16 headless matches before and after (8 templates x seeds 7 and 11): every checksum equal; total
+simulation time 62.1 s -> 49.5 s (1.26x; skirmish 1.2-1.4x, wildfire 1.3-1.45x, fourages 1.1-1.25x on repeated
+interleaved runs). `canStep` / `passable` left the profile; the A* frontier (`SearchFrontier::pop`) is now the top
+item.
 
 ## Running the parity tests
 

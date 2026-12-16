@@ -15,6 +15,7 @@
 #include "NavMesh.h"
 #include "CompositePlanner.h"
 #include "CellGridSearch.h"
+#include "GridStepMasks.h"
 #include "CellHpa.h"
 #include "CellClusterHpa.h"
 #include "CellFlowField.h"
@@ -393,7 +394,31 @@ private:
     struct HybridLayer { uint8_t layer = 0; int clear = 0; nav::CompositeLegCache legs; };   // derived (never hashed)
     std::vector<HybridLayer> hybrid_;
     nav::Mesh& navFor(uint8_t layer);
-    void navDirty(int x0, int y0, int x1, int y1) { for (auto& n : nav_) n.mesh.markDirty(x0, y0, x1, y1); }
+    void navDirty(int x0, int y0, int x1, int y1) { for (auto& n : nav_) n.mesh.markDirty(x0, y0, x1, y1); stepMasksDirty(x0, y0, x1, y1); }
+    // Step masks of the flat grid A* (GridStepMasks.h, docs/simd.md): one byte per cell and movement layer, bit k =
+    // flatSteps' canStep / no-corner-cutting test for move k. Derived and never hashed; rebuilt lazily for the dirty
+    // rectangles that block / cellChanged report (navDirty: the changed cells and the ring around them), fully after
+    // init, heightfield setup or invalidatePathing. nullptr: no cache (sphere grids, inconsistent planes).
+    struct StepMaskCache {
+        uint8_t layer = 0;
+        uint16_t slopeLimit = 0;
+        int dx0 = 0, dy0 = 0, dx1 = -1, dy1 = -1;   // dirty rectangle (inclusive), empty when dx0 > dx1
+        std::vector<uint8_t> pass, ramp, mask;
+    };
+    struct StepMaskKey {
+        uint32_t epoch = 0; int w = 0, h = 0; bool hf = false, airSolid = false, valid = false;
+        bool operator==(const StepMaskKey&) const = default;
+    };
+    mutable std::vector<StepMaskCache> stepMasks_;
+    mutable StepMaskKey stepMaskKey_;
+    const uint8_t* stepMasksFor(uint8_t layer) const;
+    void stepMasksDirty(int x0, int y0, int x1, int y1) {
+        for (auto& c : stepMasks_) {
+            if (c.dx0 > c.dx1) { c.dx0 = x0; c.dy0 = y0; c.dx1 = x1; c.dy1 = y1; continue; }
+            c.dx0 = std::min(c.dx0, x0); c.dy0 = std::min(c.dy0, y0); c.dx1 = std::max(c.dx1, x1); c.dy1 = std::max(c.dy1, y1);
+        }
+    }
+    void stepMasksReset() { stepMasks_.clear(); stepMaskKey_ = {}; }
     bool navPath(Vec3 from, Vec3 to, int sx, int sy, uint8_t layer, int maxNodes, int clear, std::vector<Vec3>& out);
     bool hybridPath(Vec3 from, Vec3 to, int sx, int sy, int gx, int gy, uint8_t layer, int maxNodes, int clear, std::vector<Vec3>& out);
     bool hpaRoute(int sx, int sy, int gx, int gy, uint8_t layer, std::vector<int>& way);   // abstract waypoints (cells)

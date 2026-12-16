@@ -37,6 +37,7 @@ bool MapGrid::canMoveDir(int c0, int k, uint8_t layer) const {
 }
 
 void MapGrid::enableSphereHeights(Real levelHeight) {
+    stepMasksReset();
     hf = true;
     slope.assign(size_t(w * h), 0);
     for (int c = 0; c < w * h; ++c) {
