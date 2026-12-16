@@ -499,3 +499,13 @@ GameCore operation, `NativeOps::All` plus orders); `commandAccess()` returns it.
 cover the command phase, the last world mutation path outside systems in a GameCore match. Hosts that declare nothing
 (HostSystems games) run it undeclared. Handoff `docs/agent-handoffs/ecs-only-migration-e4-2b.md`.
 
+## ECS-only migration E4.3a: Lua state lands in components every tick (2026-12-16)
+Games with their own scripts get the system `scripts.flush` right after `scripts` (GameCore.cpp, access in
+GameCoreAccess.cpp: write `ScriptData`, resource `ScriptStore`). It runs `ScriptEngine::flush` each tick, so the
+`state` table and every touched `game.data(h)` table are in `ScriptStore` / `ScriptData` at the end of the tick: the
+components are the authority and the VM's tables are a cache (the epoch stamp still reloads them after rollback /
+load). The flush before checksums, snapshots and saves stays for observers outside a tick and finds nothing to do.
+Test `script_g3_state_flushed_every_tick` (replaces `script_g3_state_lazy_flush`). Next E4.3b: `ScriptStore` timers,
+script command cooldowns and area "inside" sets as components (the area sets wait for areas as entities, E5).
+Handoff `docs/agent-handoffs/ecs-only-migration-e4-3a.md`.
+

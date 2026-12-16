@@ -149,8 +149,9 @@ public:
     // Extra integer arguments follow the tick (entities as packed handles).
     void callStd(Simulation& sim, StdFn fn, std::initializer_list<int64_t> args = {});
     bool hasUserScripts() const { return userScripts_; }
-    // Writes the VM's `state` and changed entity data into the world (ScriptStore / ScriptData). Called
-    // before checksums, rollback snapshots and saves; cheap when nothing changed.
+    // Writes the VM's `state` and changed entity data into the world (ScriptStore / ScriptData). Runs as the system
+    // "scripts.flush" at the end of every tick (ECS-only E4.3) and before checksums, rollback snapshots and saves;
+    // cheap when nothing changed.
     void flush(Simulation& sim);
     // Observation for tools (the editor's Details): `e`'s game.data as the Lua table holds it now, serialized like
     // flush would, without writing anything into the world. False: the entity has no script data.

@@ -39,6 +39,9 @@ Audit findings 3.1 (NativeModule: ~25 virtual hooks taking `GameCore&`, module s
   - kHookScene -> presentation entities with E7.
 - E4.3 Lua: per-entity state of handlers moves to `ScriptData` components, timers and "inside area" sets to
   components; scripts change the world only through the script systems (finding 3.2).
+  - E4.3a (done): system `scripts.flush` writes `state` and entity tables into ScriptStore / ScriptData every tick.
+  - E4.3b: timers -> entities with a timer component, command cooldowns -> seat component; area "inside" sets move
+    onto area entities with E5.
 - E4.4 AI controllers: `AIController` / `AIControllerConfig` hierarchy → controller kind as data (config resource)
   plus one system per kind (finding 3.3).
 - E4.5 Port every module (29) and Bunker Wars; docs/native-modules.md, skills, examples, MCP/Studio surfaces; ratchet

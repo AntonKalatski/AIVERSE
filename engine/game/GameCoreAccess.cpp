@@ -347,6 +347,9 @@ SystemAccess coreSystemAccess(const std::string& name) {
                 .writeResource<GameState, ScriptStore>()
                 .hasOrderedEffects();
         }},
+        {"scripts.flush", [] {   // ScriptEngine::flush after the scripts system (ECS-only E4.3)
+            return SystemAccess::named("scripts.flush").write<ScriptData>().writeResource<ScriptStore>().hasOrderedEffects();
+        }},
         {"scripts", [] {
             return SystemAccess::named("scripts")
                 .read<DamageTaken, DefeatGuard, SendGate, SpeedModifier>()   // gameplay data (E4.2)

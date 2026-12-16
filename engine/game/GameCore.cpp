@@ -172,7 +172,12 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
     sim.addSystem(coreSystemAccess("triggers"), [this](Simulation& s) {   // last: sees every event of the tick (lua/triggers.lua)
         if (!triggers_->defs.empty()) script_->callStd(s, StdFn::Triggers);
     });
-    if (script_->hasUserScripts()) sim.addSystem(coreSystemAccess("scripts"), [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
+    if (script_->hasUserScripts()) {
+        sim.addSystem(coreSystemAccess("scripts"), [this](Simulation& s) { script_->tick(s); }); // after triggers: same events
+        // ECS-only E4.3: the tick's Lua state and entity tables land in ScriptStore / ScriptData every tick, so the
+        // components are the authority after each tick and the VM's tables are only a cache of them
+        sim.addSystem(coreSystemAccess("scripts.flush"), [this](Simulation& s) { script_->flush(s); });
+    }
     if (modes_->any && modes_->stats) sim.addSystem(coreSystemAccess("matchstats"), [this](Simulation& s) { sysMatchStats(s); });   // last: every event of the tick
     if (trafficData(sim.world())) sim.addSystem(coreSystemAccess("traffic"), [](Simulation& s) { tickTrafficCollect(s); });   // last: keeps the tick's shots / hits / deaths (scripts' too) for its next tick
     sim.world().setResource<MatchOutcome>();

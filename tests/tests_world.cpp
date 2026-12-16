@@ -1929,13 +1929,19 @@ TEST(script_g3_entity_data) {
     CHECK(mod(*a).scripts()->errorCount() == 0 && mod(*c).scripts()->errorCount() == 0);
 }
 
-TEST(script_g3_state_lazy_flush) {   // state is written into the world only when observed, still exact
+TEST(script_g3_state_flushed_every_tick) {   // ECS-only E4.3: system "scripts.flush" writes state each tick
     auto a = scriptSim({{"scripts/d.lua", kDataScript}});
     for (int i = 0; i < 50; ++i) a->step();
     auto* st = a->world().resource<game::ScriptStore>();
-    const std::string before = st->state;          // last flush: setup
-    a->checksum();                                 // flushes
-    CHECK(st->state != before);
+    const std::string after50 = st->state;         // written by the tick itself, not by an observer
+    CHECK(game::script::blobHasKey(after50, "ticks"));
+    a->checksum();                                 // nothing left to flush
+    CHECK(st->state == after50);
+    std::vector<std::string> blobs;
+    a->world().each<game::ScriptData>([&](Entity, game::ScriptData& d) { blobs.push_back(d.blob); });
+    CHECK(!blobs.empty());
+    a->step();                                     // the next tick lands without an observer
+    CHECK(st->state != after50);
     // a value that can't be stored is left out, logged, and the game goes on
     auto b = scriptSim({{"scripts/e.lua", "on('tick', function(t) state.f = function() end; state.n = t end)"}});
     for (int i = 0; i < 5; ++i) b->step();

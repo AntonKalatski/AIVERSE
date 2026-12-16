@@ -100,9 +100,10 @@ struct ScriptEngine::Impl {
         }
         lua_pop(L, 2);
     }
-    // Lazy, incremental persistence: scripts change `state` and entity data freely; flush() writes them into
-    // the world only when the world is observed (checksum, rollback snapshot, save). A world that was
-    // replaced in between (rollback / load) is detected by the epoch stamp and read back (enter()).
+    // Incremental persistence: scripts change `state` and entity data in the VM; flush() writes the changed ones into
+    // the world at the end of every tick (system "scripts.flush", ECS-only E4.3) and before the world is observed
+    // outside a tick (checksum, rollback snapshot, save). A world that was replaced in between (rollback / load) is
+    // detected by the epoch stamp and read back (enter()).
     void flushState(Simulation& sim) {
         if (!stateDirty) return;
         stateDirty = false;
