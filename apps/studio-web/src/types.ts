@@ -1636,7 +1636,7 @@ export interface PulseSurvey extends PulseSnapshot {
 }
 export interface PulseExperiment extends PulseSnapshot {
   view:'experiment';
-  summary:{order:'ABBA'; setting:string; a:string; b:string; confidence:'descriptive'; sameObservedRoute:true;
+  summary:{order:'ABBA'; visual?:{pairRatios:number[];controlRatios:number[]}; setting:string; a:string; b:string; confidence:'descriptive'; sameObservedRoute:true;
     pairs:{baseline:number; candidate:number; deltaP95Ms:number; deltaGpuP95Ms:number|null}[];
     control:{aDeltaP95Ms:number; bDeltaP95Ms:number}};
   runs:{variant:'A'|'B'; summary:Pick<PulseMetrics,'frames'|'p95Ms'|'gpuSamples'|'gpuP95Ms'>}[];

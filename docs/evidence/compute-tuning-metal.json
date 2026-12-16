@@ -1,0 +1,11 @@
+{
+  "sha": "9cd052d96e741e7e3f56152846e7befdb61c56e6",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail\n\"$ARM/compute_profile\"\n\"$ARM/compute_policy\"\npython3 -B tools/compute/check_twin_catalog.py .\n\"$ARM/cloth-metal\"\n\"$ARM/aiverse_twin_bench_metal\" --reps 3 --sizes 2 --json \"$BUILD_ROOT/recheck-bench.json\"\nAIVERSE_COMPUTE_REPORT_OUT=\"$BUILD_ROOT/recheck-live.json\" \"$ARM/aiverse_game_orca_gpu_metal\"\nsed -n \"/^import json$/,/^PY$/p\" examples/compute/README.md | sed \"\\$d\" | python3 -B - \"$BUILD_ROOT/recheck-live.json\" \"$BUILD_ROOT/recheck-bench.json\"\n\"$BUILD_ROOT/compute-session\" > \"$BUILD_ROOT/session-recheck.log\" 2>&1\ngrep \"studio session contract PASS\" \"$BUILD_ROOT/session-recheck.log\"\npython3 -B tools/skills/catalog.py check\npython3.12 -B tools/site/build.py check\ncd \"$BUILD_ROOT/web\"\n./node_modules/.bin/tsc --noEmit > \"$BUILD_ROOT/compute-tsc.log\" 2>&1\necho PASS_tsc\nnpm run -s test:dock > \"$BUILD_ROOT/compute-dock.log\" 2>&1\ngrep -E \"^# (pass|fail|skipped|tests) \" \"$BUILD_ROOT/compute-dock.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-tuning-metal.log.txt",
+  "sha256": "758bf0b83e364e55a1bb8292ae856bcdbae7fdd54788ef10c9bd3713a57b1287"
+}

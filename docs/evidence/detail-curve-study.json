@@ -1,0 +1,11 @@
+{
+  "sha": "31c746fb09b9fe9b25b7d13740b4164fec41bb79",
+  "argv": [
+    "bash",
+    "-ec",
+    "\"$BUILD_ROOT/meta-study/aiverse_meta_tests\"; echo PASS_meta_experiments; python3 -B tests/difficulty_curve_mcp.py \"$AIVERSE_TEST_MCP\" .; python3 -B tests/detail_curve_checks.py; python3 -B tools/skills/catalog.py check; python3 -B tools/compute/check_twin_catalog.py .; python3 -B tools/layers/check_layers.py; python3.12 -B tools/site/build.py check; for part in recorder client route recovery source match; do \"$BUILD_ROOT/aiverse_pulse_${part}_test\" > \"$BUILD_ROOT/result-$part.log\" 2>&1; echo \"PASS pulse_$part\"; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-study.log.txt",
+  "sha256": "c75e30e87b77889e406dcf10531ecbe2fdfa889c219f6f30627b92a23361f529"
+}

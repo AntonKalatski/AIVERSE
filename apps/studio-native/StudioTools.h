@@ -65,7 +65,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"online", {"online_project_get", "online_project_set", "online_server_config_set", "online_server_config_get"}},
         {"mods", {"mods_policy_get", "mods_policy_set", "mods_resolve", "mods_preview_file", "mods_new", "mods_manifest_update"}},
         {"playtest", {"playtest_report_get", "playtest_run"}},   // agent playtest (docs/playtest.md)
-        {"balance", {"balance_stats", "balance_duel", "balance_matrix", "balance_batch", "match_run", "scenario_run", "rules_lint", "number_format_preview", "prestige_preview"}},
+        {"balance", {"balance_curve_catalog", "balance_curve_evaluate", "balance_curve_trial", "balance_curve_get", "balance_curve_preview", "balance_curve_set", "balance_curve_study", "balance_curve_experiment", "balance_stats", "balance_duel", "balance_matrix", "balance_batch", "match_run", "scenario_run", "rules_lint", "number_format_preview", "prestige_preview"}},
         {"fx_graph", {"fx_graph_list", "fx_graph_node_catalog", "fx_graph_get", "fx_graph_validate", "fx_graph_set", "fx_graph_edit",
                       "fx_graph_bake", "fx_graph_delete", "fx_graph_draft_list", "fx_graph_draft_get", "fx_graph_draft_set", "fx_graph_draft_publish", "fx_graph_preview", "fx_asset_check", "fx_replay_prepare", "fx_replay_status", "fx_replay_capture", "fx_checkpoint_timeline", "fx_checkpoint_file", "fx_replay_preset_list", "fx_replay_preset_get", "fx_replay_preset_save", "fx_replay_preset_check", "fx_replay_preset_relocate_preview", "fx_replay_preset_relocate_apply", "fx_replay_preset_portable_export", "fx_replay_preset_portable_preview", "fx_replay_preset_portable_apply", "fx_replay_package_list", "fx_replay_package_export", "fx_replay_package_preview", "fx_replay_package_apply"}},
         {"fx_functions", {"fx_gpu_list", "fx_gpu_read", "fx_gpu_validate", "fx_gpu_save", "fx_function_list", "fx_function_get", "fx_function_set", "fx_function_import", "fx_function_export", "fx_import_unity"}},
@@ -119,6 +119,7 @@ inline bool studioToolAllowed(const std::string& op) {
 // Ops that never change the project or the map: the panel runs them without an undo step or a
 // document refresh.
 inline bool studioToolReadOnly(const std::string& op) {
+    if(op=="balance_curve_study"||op=="balance_curve_evaluate"||op=="balance_curve_trial"||op=="balance_curve_catalog")return true;
     if(op=="animation_graph_edit"||op=="animation_graph_preview"||op=="animation_ragdoll_generate"||op=="animation_root_motion_generate")return true;
     if(op=="editor_select"||op=="ai_policy_train")return true;
     if(op=="motion_providers")return true;

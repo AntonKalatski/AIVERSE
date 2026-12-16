@@ -1,0 +1,11 @@
+{
+  "sha": "be010e97683250ed90e872bf7dfe9c22fd4f1e8a",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 -B tests/difficulty_curve_mcp.py \"$AIVERSE_TEST_MCP\" .; python3 -B tests/detail_curve_checks.py; for part in recorder client route recovery source match; do \"$BUILD_ROOT/aiverse_pulse_${part}_test\" > \"$BUILD_ROOT/result-$part.log\" 2>&1; echo \"PASS pulse_$part\"; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-checkpoints.log.txt",
+  "sha256": "3c5c80d9baf0414490b3ff648f7fbf3043f5b9e286f6c387e9fa7f6309407ec6"
+}

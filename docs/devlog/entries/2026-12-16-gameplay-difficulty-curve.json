@@ -1,0 +1,49 @@
+{
+  "id": "2026-12-16-gameplay-difficulty-curve",
+  "date": "2026-12-16",
+  "system": "gameplay",
+  "status": "done",
+  "branch": "integration/tuning_compute_516",
+  "commit": "bf91897ea7",
+  "author": "gameplay",
+  "links": [
+    {
+      "title": "Баланс сложности",
+      "titleEn": "Difficulty balancing",
+      "href": "docs/application-packages.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/evidence/detail-curve-heatmap.png",
+      "caption": "На восьмом уровне результат заметно меняется с прокачкой героя.",
+      "captionEn": "Hero progression has a large effect on level eight."
+    },
+    {
+      "src": "docs/evidence/detail-curve-adaptive.png",
+      "caption": "Шаблон «Боссы» и веса сигналов адаптации.",
+      "captionEn": "The Bosses preset and adaptation weights."
+    },
+    {
+      "src": "docs/evidence/detail-curve-server.png",
+      "caption": "Прогноз прохождения по первым попыткам группы B.",
+      "captionEn": "Campaign forecast based on first attempts in group B."
+    }
+  ],
+  "title": "Как настроить сложность кампании в Studio",
+  "titleEn": "Tuning campaign difficulty in Studio",
+  "summary": "Нарисуйте целевую долю поражений по уровням или выберите готовую кривую. Тепловая карта покажет, где игроку мешает сложность этапа, а где результат зависит от прокачки героя.",
+  "summaryEn": "Draw a target loss rate across levels or start from a preset. The heat map highlights difficulty spikes and levels where hero progression changes the outcome.",
+  "body": [
+    "В разделе «Баланс» откройте «Сложность». Для равномерного роста подойдёт «Классика». В шаблоне «Боссы» за пиком сложности следует передышка. Можно задать диапазон для каждого уровня и сопоставить его с матчами ботов за обе стороны.",
+    "Адаптация учитывает силу героя, рейтинг, долю побед и повторы. Для рейтингового PvP она отключена. Чтобы оценить последствия правки, сравните первые попытки двух групп и посмотрите, на каких уровнях игрокам может не хватить ресурсов."
+  ],
+  "bodyEn": [
+    "Open Balance → Difficulty. Classic gives a steady rise. Bosses follows each difficulty peak with a breather. Set a range for each level and compare it with results from bots playing both sides.",
+    "Adaptation can use hero strength, rating, win rate and retries. Ranked PvP is excluded. Compare first attempts across two groups and use the campaign forecast to find levels where players may run short of resources."
+  ],
+  "verified": "На Mac проверили сценарии для обоих стартов и загрузку сводки по 400 моделируемым игрокам.",
+  "verifiedEn": "On Mac we checked both starting positions and imported a summary for 400 simulated players.",
+  "limits": "Прогноз зависит от заданной вероятности повтора и стоимости попытки. Публикацией настроек на сервер управляет команда игры.",
+  "limitsEn": "The forecast depends on the retry probability and cost per attempt. The game team controls deployment to the server."
+}

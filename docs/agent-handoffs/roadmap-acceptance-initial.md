@@ -1,0 +1,5 @@
+# Roadmap acceptance, 2026-12-16
+
+Local integration/tuning_compute_516 at 6b607a1aa1aa26c4111514772690c7c143f30b6d after syncing main cec3f65ba5. Kept both additions to docs/agents/feature-policy.json and regenerated docs/devlog/live/site.json from the combined registries. Python 3.12 site check passed for 294 entries. No runtime work in this stage. The previous Mac gate predates the new main revision.
+
+The baseline roadmap report has 206 incomplete feature manifests pointing to 205 dated deliveries and two duplicate mappings. Preserve these deliveries, including their release targets. Record the remaining checks as separate follow-ups. Distinguish XR stages and the two reflection checks. Keep policy, evidence requirements and all existing manifest check results intact. Fold long lists on the static and live roadmap, retaining native disclosure and keyboard behavior. Next compare against this baseline, verify every link, run site and policy checks and refresh reports affected by the new feed. No external publication.

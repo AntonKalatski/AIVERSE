@@ -3,12 +3,14 @@
 // efficiency, and a static table of every unit's numbers (DPS per armor type, value per cost).
 // Everything runs headless on copies of the open rules/map; nothing is saved.
 #include "BalanceOps.h"
+#include "BalanceCurveOps.h"
 #include "NativeBuildOps.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include "engine/core/HashPrimitives.h"
 #include "engine/sim/Simulation.h"
 #include "engine/game/ComputerPlayer.h"
 #include "engine/game/GameCore.h"
@@ -54,6 +56,209 @@ std::unique_ptr<Simulation> makeSim(const Json& rules, const Json& map, uint64_t
     auto sim = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
     sim->setup(rules, map);
     return sim;
+}
+
+// Per-slot rules moved to the ECS world during the 5.0 transition.
+template<class Sim, class Core>
+const AIPlayerRules* trialSettings(Sim& sim, Core& core, uint8_t slot) {
+    if constexpr (requires { aiPlayerRules(sim,slot); }) return aiPlayerRules(sim,slot);
+    else return core.aiPlayer(slot);
+}
+
+// Apply the project's own XP progression to a disposable world before tick 1.
+// Read effective values from the same stat pipeline used by the running match.
+Json trialHeroes(Simulation& sim, GameCore& core, uint8_t slot, int level) {
+    Json rows=Json::array();
+    auto& world=sim.world();
+    world.each<Hero,Owner,Unit>([&](Entity e,Hero& hero,Owner& owner,Unit& unit) {
+        if (owner.player!=slot || unit.hp<=Real{}) return;
+        const auto& type=core.rules().types.at(unit.type);
+        if (rows.size()>=64) throw std::runtime_error("At most 64 starting heroes per side");
+        if (level && (level<hero.level || size_t(level-1)>type.xpLevels.size()))
+            throw std::runtime_error("Hero "+type.id+" requires a level between "+
+                std::to_string(hero.level)+" and "+std::to_string(type.xpLevels.size()+1));
+        Json row=Json::object();
+        row.set("type",str(type.id));
+        row.set("initialLevel",inum(hero.level));
+        row.set("initialMaxHp",num(core.stat(sim,e,Stat::MaxHp).toDouble(),4));
+        if (level>hero.level) {
+            const auto need=Real::fromInt(type.xpLevels[size_t(level-2)]);
+            if (need<=hero.xp) throw std::runtime_error("Invalid XP thresholds for "+type.id);
+            core.addHeroXp(sim,e,need-hero.xp,slot);
+            if (hero.level!=level) throw std::runtime_error("Unreachable level for "+type.id);
+        }
+        row.set("level",inum(hero.level));
+        row.set("xp",num(hero.xp.toDouble(),4));
+        row.set("hp",num(unit.hp.toDouble(),4));
+        row.set("maxHp",num(core.stat(sim,e,Stat::MaxHp).toDouble(),4));
+        row.set("armor",num(core.stat(sim,e,Stat::Armor).toDouble(),4));
+        rows.push(std::move(row));
+    });
+    if (level && !rows.size()) throw std::runtime_error("No starting hero for player "+std::to_string(slot));
+    return rows;
+}
+
+// GPU-TWIN: exempt — bounded editor preparation of disposable match inputs.
+void configureTrial(Json& map,Json& rules,const Json& settings,int opponentSlot) {
+    if (settings.has("rewardPercent")) {
+        bool found=false;
+        for (auto& entry:rules.member("types").membersMut()) {
+            if (auto* bounty=entry.second.find("bounty")) {
+                for (auto& resource:bounty->membersMut()) {
+                    auto& amount=resource.second;
+                    if (amount.fx()<=Real{}) continue;
+                    found=true;
+                    amount=num(amount.fx().toDouble()*settings.getInt("rewardPercent")/100,6);
+                }
+            }
+        }
+        if (!found) throw std::runtime_error("No positive resource bounties to tune");
+    }
+    if (settings.has("waveCountPercent") || settings.has("waveIntervalPercent")) {
+        bool counts=false,times=false;
+        auto* waves=map.find("waves");
+        if (waves) for (auto& wave:waves->itemsMut()) {
+            if (wave.getInt("player",2)!=opponentSlot) continue;
+            if (settings.has("waveIntervalPercent")) {
+                for (auto key:{"time","every"}) {
+                    if (wave.getFx(key)<=Real{}) continue;
+                    wave.set(key,num(wave.getFx(key).toDouble()*settings.getInt("waveIntervalPercent")/100,6));
+                    times=true;
+                }
+            }
+            if (settings.has("waveCountPercent")) {
+                if (auto* spawn=wave.find("spawn")) for (auto& group:spawn->itemsMut()) {
+                    const auto n=group.getInt("count",1);
+                    if (n<1 || n>100000) throw std::runtime_error("Invalid wave count");
+                    const auto scaled=std::max<int64_t>(1,(n*settings.getInt("waveCountPercent")+50)/100);
+                    if (scaled>100000) throw std::runtime_error("Wave count exceeds trial limit");
+                    group.set("count",inum(scaled));
+                    counts=true;
+                }
+            }
+        }
+        if ((settings.has("waveCountPercent") && !counts) || (settings.has("waveIntervalPercent") && !times))
+            throw std::runtime_error("Both starts need opponent waves for this selection");
+    }
+}
+
+void configureStartingHealth(Simulation& sim,GameCore& core,int slot,int percent) {
+    size_t units=0;
+    sim.world().each<Owner,Unit>([&](Entity e,Owner& o,Unit& unit) {
+        if (o.player!=slot || unit.hp<=Real{} || core.rules().types.at(unit.type).structure) return;
+        ++units;
+        if (percent==100) return;
+        const Real before=core.stat(sim,e,Stat::MaxHp);
+        if (before<=Real{} || !core.addBuff(sim,e,Stat::MaxHp,Real{},Real::fromRatio(percent,100),Real{}))
+            throw std::runtime_error("Starting unit cannot receive an HP adjustment");
+        const Real after=core.stat(sim,e,Stat::MaxHp);
+        if (after<=Real{} || after==before) throw std::runtime_error("Starting unit ignores HP modifiers");
+        unit.hp=fxMin(after,unit.hp/before*after);
+    });
+    if (!units) throw std::runtime_error("Both starts need non-structure units for HP tuning");
+}
+
+// The profile and the requested hero level move together between seats.
+Json curveTrial(Workspace& ws,const Json& p) {
+    rulesOf(ws);
+    difficulty::fields(p,{"profile","preset","seed","seconds","heroLevel","previewOnly","reportMissingNativeModules","tuning"});
+    const auto& catalog=difficulty::catalog();
+    Json ai;
+    for (auto& profile:catalog["profiles"].items())
+        if (profile.getStr("id")==p.getStr("profile")) ai=profile["ai"];
+    const auto& opponents=catalog["opponents"].items();
+    Json settings;
+    if (p.has("tuning")) {
+        const auto variants=difficulty::candidates(p["tuning"]);
+        settings=variants[p.getStr("preset")];
+        if (!settings.isObject()) throw std::runtime_error("Choose a variant from the tuning catalog");
+    }
+    if (!ai.isObject() || (!settings.isObject() &&
+        std::none_of(opponents.begin(),opponents.end(),[&](const Json& v){return v.str()==p.getStr("preset");})))
+        throw std::runtime_error("Choose a player profile and opponent from balance_curve_catalog");
+    int seed=difficulty::option(p,"seed",1,1,INT32_MAX);
+    int seconds=difficulty::option(p,"seconds",900,1,1800);
+    const int heroLevel=difficulty::option(p,"heroLevel",0,1,255);
+    const bool preview=difficulty::flag(p,"previewOnly");
+    Json heroes=Json::array(), checks=Json::array();
+    Json map=ws.map.toJson(), opponent=Json::object(), outcomes=Json::array();
+    const auto revision=std::to_string(fnv1a64(ws.project.simRules(map).dump(-1),fnv1a64(map.dump(-1))));
+    opponent.set("preset",settings.isObject()?str("normal"):p["preset"]);
+    if (settings.has("thinkTicks")) opponent.set("thinkTicks",settings["thinkTicks"]);
+    auto* players=map.find("players");
+    if (!players || !players->isArray() || players->size()!=2)
+        throw std::runtime_error("Open a two-player map for paired calibration");
+    for (int side=0;side<2;++side) {
+        // Always start from the original map so wave adjustments cannot leak between legs.
+        Json leg=map;
+        auto* seats=leg.find("players");
+        seats->at(side).set("ai",ai);
+        seats->at(1-side).set("ai",opponent);
+        auto rules=ws.project.simRules(leg);
+        configureTrial(leg,rules,settings,2-side);
+        auto sim=makeSim(rules,leg,uint64_t(seed));
+        auto& core=static_cast<GameCore&>(sim->module());
+        if (core.systems() || core.rules().scriptedAI || core.aiKind())
+            throw std::runtime_error("Calibration requires built-in computer players");
+        std::vector<ComputerPlayer> bots;
+        int team=0,other=0;
+        for (auto& pl:sim->players()) {
+            const auto* settings=trialSettings(*sim,core,pl.slot);
+            const auto& expected=pl.slot==side+1?ai:opponent;
+            if (!settings || !settings->set || settings->preset!=expected.getStr("preset"))
+                throw std::runtime_error("Map did not apply the requested player profile");
+            (pl.slot==side+1?team:other)=pl.team;
+            bots.emplace_back(pl.slot,uint64_t(seed),AIConfig{});
+        }
+        if (bots.size()!=2 || team<=0 || other<=0 || team==other)
+            throw std::runtime_error("Expected two opposing teams");
+        if (settings.has("hpPercent"))
+            configureStartingHealth(*sim,core,2-side,int(settings.getInt("hpPercent")));
+        if (heroLevel || preview)
+            heroes.push(trialHeroes(*sim,core,uint8_t(side+1),heroLevel));
+        if (preview) {
+            if (settings.isObject()) {
+                // Inspect the loaded data, after the engine has parsed the adjusted documents.
+                Json check=Json::object();
+                const auto* seat=trialSettings(*sim,core,uint8_t(2-side));
+                if (seat) check.set("thinkTicks",inum(seat->thinkTicks));
+                if (const auto* state=sim->world().resource<GameState>()) {
+                    for (const auto& wave:state->waves) {
+                        if (wave.player!=2-side) continue;
+                        check.set("firstWaveTime",num(double(wave.tick)/sim->tickRate(),4));
+                        check.set("firstWaveInterval",num(double(wave.every)/sim->tickRate(),4));
+                        int64_t total=0;
+                        for (const auto& spawn:wave.spawn) total+=spawn.second;
+                        check.set("firstWaveSize",inum(total));
+                        break;
+                    }
+                }
+                for (const auto& type:core.rules().types) {
+                    if (type.bounty.empty()) continue;
+                    check.set("firstBountyType",str(type.id));
+                    check.set("firstBountyValue",num(type.bounty.front().value.toDouble(),4));
+                    break;
+                }
+                checks.push(std::move(check));
+            }
+            continue;
+        }
+        auto limit=uint64_t(seconds)*sim->tickRate();
+        while (sim->tick()<limit && !sim->result()) {
+            for (auto& bot:bots) bot.update(*sim);
+            sim->step();
+        }
+        const int result=sim->result();
+        outcomes.push(str(!result?"timeout":result<0?"draw":result==team?"win":"loss"));
+    }
+    Json out=p;
+    out.set("outcomes",outcomes);
+    if (settings.isObject()) out.set("settings",settings);
+    if (checks.size()) out.set("checks",std::move(checks));
+    if (heroes.size()) out.set("heroes",std::move(heroes));
+    out.set("revision",str(revision));
+    out.set("seed",inum(seed));
+    return out;
 }
 
 // ---------------------------------------------------------------- balance_batch
@@ -413,6 +618,11 @@ Json stats(Workspace& ws, const Json& p) {
 } // namespace
 
 void registerBalanceOps(Workspace& ws) {
+    registerBalanceCurveOps(ws);
+    registerNativeSimulationCheck(ws, {"balance_curve_trial",
+        "Run a profile against one opponent twice, swapping seats with the same seed. Optional heroLevel uses project XP thresholds for all starting heroes on the profile side. previewOnly returns both starting rosters without ticking.",
+        Json::parse(R"({"properties":{"profile":{"type":"string"},"preset":{"type":"string"},"seed":{"type":"integer"},"seconds":{"type":"integer"},"heroLevel":{"type":"integer","minimum":1,"maximum":255},"previewOnly":{"type":"boolean"},"tuning":{"type":"object","description":"Same allowed values as catalog. Use the variant ID as preset."}},"required":["profile","preset"]})"),
+        [&ws](const Json& p) { return curveTrial(ws,p); }});
     registerNativeSimulationCheck(ws, {"balance_batch",
         "Many bot-vs-bot matches on the open map over consecutive seeds: win rate per player slot and per faction, match "
         "length (avg/median/min/max), timeouts, what gets built and lost per game, types the bots never build. "

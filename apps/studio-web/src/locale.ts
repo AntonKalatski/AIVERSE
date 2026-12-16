@@ -97,6 +97,7 @@ const RU: Strings = {
   'Through endFrame':'До завершения endFrame', 'Until next host frame':'До входа в следующий кадр хоста',
   'Lanes':'Полосы', 'Lane':'Полоса',
   'Inspect a lane by selecting its recording in AIVERSE_PULSE_CAPTURE before launching Studio.':'Для разбора полосы укажите её запись в AIVERSE_PULSE_CAPTURE до запуска Studio.',
+  'Model LOD':'Детализация моделей', 'Texture detail':'Детализация текстур', 'Changed pixels (>16/255)':'Изменённые пиксели (>16/255)',
   'Shadows':'Тени', 'Post-processing':'Постобработка', 'Run':'Прогон', 'Level':'Уровень',
   'Paired differences':'Попарные разницы', 'Repeat drift':'Разница при повторе',
   'GPU differences require full coverage in both runs. These results are descriptive.':'Разница по GPU видна при полном покрытии обоих прогонов. Замеры сами по себе не доказывают причину.',

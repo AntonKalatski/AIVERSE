@@ -23,7 +23,44 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import _metrics, _read, same_observed_route
 
 LEVELS = ("off", "low", "medium", "high")
-SETTINGS = ("shadows", "postfx")
+DETAIL = {"lod": "AIVERSE_MODEL_LOD", "textures": "AIVERSE_MATERIALS"}
+SETTINGS = ("shadows", "postfx", *DETAIL)
+
+
+def variable(setting):
+    return DETAIL.get(setting, "AIVERSE_" + setting.upper())
+
+
+def observed(setting, level):
+    if setting in DETAIL and level == "off":
+        raise ValueError("LOD and texture detail support low, medium and high")
+    return {"high": 1.0, "medium": .75, "low": .5}[level] if setting == "lod" else LEVELS.index(level)
+
+
+def compare_frames(out, runs):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "visual"))
+    from compare import compare, read_ppm, write_png
+
+    def read(run):
+        path = out / run["image"]
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 64 * 1024**2:
+            raise ValueError("missing or oversized control frame")
+        raw = path.read_bytes()
+        header = re.match(rb"P6\s+([1-9][0-9]{0,4})\s+([1-9][0-9]{0,4})\s+255\s", raw)
+        if not header or header.end() + 3*int(header[1])*int(header[2]) != len(raw):
+            raise ValueError("invalid control frame")
+        run["imageSha256"] = hashlib.sha256(raw).hexdigest()
+        return read_ppm(raw)
+
+    images = [read(run) for run in runs]
+    ratios = []
+    for a, b in ((0, 1), (3, 2), (0, 3), (1, 2)):
+        stats, diff = compare(images[a], images[b], 16)
+        ratios.append(stats["ratio"])
+        if a in (0, 3) and b in (1, 2):
+            write_png(out / f"diff-{a+1}-{b+1}.png", stats["width"], stats["height"], diff)
+    return dict(threshold=16, pairRatios=ratios[:2], controlRatios=ratios[2:])
+
 MAX_BYTES = 16 * 1024 * 1024
 
 
@@ -139,6 +176,8 @@ def run(args):
         raise ValueError("expected a trusted client executable and game project")
     if args.setting not in SETTINGS or args.a not in LEVELS or args.b not in LEVELS or args.a == args.b:
         raise ValueError("choose two different levels for one supported setting")
+    observed(args.setting, args.a)
+    observed(args.setting, args.b)
     frames = args.frames if args.frames is not None else (1800 if args.capture else 390)
     if (not 2 <= frames <= 1800 or not 0 <= args.warmup < frames or not 0 <= args.map <= 65535
             or not 1 <= args.seed <= (1 << 64) - 1 or not 1 <= args.timeout <= 3600 or not 1 <= args.fps <= 1000):
@@ -147,15 +186,26 @@ def run(args):
         raise ValueError("expected a positive WxH size")
 
     env = client_environment(args.seed, frames)
+    eager = getattr(args, "eager_loading", False)
+    if eager:
+        env["AIVERSE_EAGER_LOADING"] = "1"
     runs = []
     report = {"schema": 1, "seed": str(args.seed), "order": "ABBA", "confidence": "descriptive", "runs": runs,
               "clientSha256": _digest(client), "gameJsonSha256": _digest(project / "game.json"),
               "frames": frames, "size": args.size, "map": args.map, "warmup": args.warmup,
               "fps": args.fps, "setting": args.setting, "a": args.a, "b": args.b}
+    report["eagerLoading"] = eager
+    detail = args.setting in DETAIL
     if args.capture:
         original, report["captureSha256"] = _capture(args.capture, args.map)
         if original[-1]["f"] >= frames:
             raise ValueError("raise --frames above the final replay frame")
+        # Replay stops recording when its final pose is consumed. Capture that
+        # exact callback and keep readback outside the timed interval.
+        if detail:
+            frames = original[-1]["f"]
+            env["AIVERSE_EXIT_AFTER_FRAMES"] = str(frames)
+            report["frames"] = frames
         env["AIVERSE_PULSE_ROUTE"] = str(args.capture.resolve(strict=True))
     else:
         fly = _fly(args.route, frames)
@@ -164,13 +214,15 @@ def run(args):
     out = args.out.absolute()
     out.mkdir(mode=0o700, exist_ok=False)
     command = [str(client), "--project", str(project), "--map", str(args.map), "--spectate", "--size", args.size]
-    other = "postfx" if args.setting == "shadows" else "shadows"
+    control_frame = None
     reference = None
     for index, variant in enumerate(report["order"], 1):
         level = args.a if variant == "A" else args.b
         capture = out / f"{index}-{variant}.jsonl"
         env["AIVERSE_PULSE_CAPTURE"] = str(capture)
-        env["AIVERSE_" + args.setting.upper()] = level
+        env[variable(args.setting)] = level
+        if detail:
+            env["AIVERSE_SCREENSHOT"] = str(capture.with_suffix(".ppm"))
         child = subprocess.run(command, env=env, cwd=out, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=args.timeout)
         if child.returncode:
@@ -179,27 +231,50 @@ def run(args):
             raise ValueError(f"no completed recording from run {index}, check project, route and client support")
         startup_views = []
         samples, digest = _capture(capture, args.map, startup_views=startup_views)
+        if detail:
+            final = [s for s in samples if s["f"] == frames]
+            if len(final) != 1:
+                raise ValueError("missing telemetry for the screenshot frame")
+            if control_frame:
+                _check_match(control_frame, final)
+            control_frame = final
+            if not args.capture:
+                _verify_fly(startup_views + [s for s in samples if s["f"] <= frames], fly)
         if args.capture:
             _check_match(original, samples, replay=True)
+            if detail:
+                if final[0] != samples[-1]:
+                    raise ValueError("control frame is not the final replay pose")
+                samples = samples[:-1]
         else:
             samples = verified_flight(samples, startup_views, args.map, frames, fly)
         if len(samples) - args.warmup < 30:
             raise ValueError("need at least 30 measured frames after warm-up")
         if reference is None:
             reference = samples
-            report["fixedQuality"] = {other: samples[0]["ctx"].get(other)}
+            required = SETTINGS if detail else SETTINGS[:2]
+            report["fixedQuality"] = {key: samples[0]["ctx"].get(key) for key in SETTINGS
+                                      if key != args.setting and (key in required or key in samples[0]["ctx"])}
         else:
             _check_match(reference, samples)
-        for f in samples:
-            if f["ctx"].get(args.setting) != LEVELS.index(level):
+        for f in samples + (control_frame or []):
+            if f["ctx"].get(args.setting) != observed(args.setting, level):
                 raise ValueError(f"{args.setting} level not observed in run {index}, frame {f['f']}")
-            if other not in f["ctx"] or f["ctx"][other] != report["fixedQuality"][other]:
-                raise ValueError(f"uncontrolled {other} quality change in run {index}")
+            for other in SETTINGS:
+                if other == args.setting:
+                    continue
+                fixed = report["fixedQuality"]
+                if (other in fixed) != (other in f["ctx"]) or f["ctx"].get(other) != fixed.get(other):
+                    raise ValueError(f"uncontrolled {other} quality change in run {index}")
         measured = samples[args.warmup:]
         runs.append({"file": capture.name, "variant": variant, "captureSha256": digest,
                      "firstFrame": measured[0]["f"], "lastFrame": measured[-1]["f"],
                      "summary": _metrics(measured, 1000 / args.fps)})
 
+        if detail:
+            runs[-1]["image"] = capture.with_suffix(".ppm").name
+    if detail:
+        report["visual"] = compare_frames(out, runs)
     if (_digest(client) != report["clientSha256"] or _digest(project / "game.json") != report["gameJsonSha256"]
             or (args.capture and _digest(args.capture) != report["captureSha256"])):
         raise ValueError("client, project descriptor or source capture changed during experiment")
@@ -227,6 +302,8 @@ def parser():
     route = cli.add_mutually_exclusive_group(required=True)
     route.add_argument("--route", help="programmatic AIVERSE_CAM_FLY path")
     route.add_argument("--capture", type=Path, help="PULSE recording with complete v1 camera poses")
+    cli.add_argument("--eager-loading", action="store_true",
+                     help="load assets up front for stable startup offsets, changes the memory workload")
     cli.add_argument("--seed", type=int, default=1, help="fixed GameClient match seed, use the source seed for replay")
     cli.add_argument("--map", type=int, default=0)
     cli.add_argument("--frames", type=int, help="callback limit (390 for fly-through, 1800 for replay)")

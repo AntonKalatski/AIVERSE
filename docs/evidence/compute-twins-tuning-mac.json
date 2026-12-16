@@ -1,0 +1,11 @@
+{
+  "sha": "824c601eb330467d6e23df86a8da6207c5fd178b",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail\n\"$ARM/cpu-noise\"\n\"$ARM/cpu-cloth\"\n\"$ARM/cloth-metal\"\n\"$ARM/aiverse_twin_bench_metal\" --reps 3 --sizes 2\n\"$ARM/aiverse_compute_gpu_metal\"\n\"$ARM/aiverse_bake_gpu_metal\"\npython3 -B tools/compute/check_twin_catalog.py .\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/compute-twins-tuning-mac.log.txt",
+  "sha256": "a0238a3102c59b8e33334a1b273e5c6b86898f76b54f47d60dbdbb16f4197588"
+}

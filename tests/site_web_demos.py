@@ -138,6 +138,30 @@ class SystemDirectory(unittest.TestCase):
 
 
 class RoadmapSummary(unittest.TestCase):
+    def test_acceptance_and_stage_links_preserve_their_parent(self):
+        root = Path(__file__).resolve().parents[1]
+        systems = json.loads((root / 'docs/devlog/systems.json').read_text(encoding='utf-8'))['systems']
+        policies = json.loads((root / 'docs/agents/feature-policy.json').read_text(encoding='utf-8'))['features']
+        links = [(p['roadmap']['system'], p['roadmap']['id']) for p in policies.values() if p.get('roadmap')]
+        self.assertEqual(len(links), len(set(links)))
+        for system in systems:
+            rows = {r['id']: r for r in system.get('roadmap', []) if 'id' in r}
+            for row in rows.values():
+                keys = [k for k in ('acceptanceOf', 'partOf') if k in row]
+                if not keys:
+                    continue
+                with self.subTest(system=system['id'], item=row['id']):
+                    self.assertEqual(len(keys), 1)
+                    parent = rows[row[keys[0]]]
+                    self.assertNotEqual(row['id'], parent['id'])
+                    self.assertIn((system['id'], row['id']), links)
+                    self.assertEqual(row.get('displaySystem'), parent.get('displaySystem'))
+                    if keys[0] == 'acceptanceOf':
+                        self.assertEqual(parent['status'], 'done')
+                        self.assertTrue(parent.get('date'))
+                    for key in ('title', 'titleEn', 'text', 'textEn'):
+                        self.assertTrue(row[key].strip())
+
     def test_all_locales_keep_every_station_and_independent_captions(self):
         root = Path(__file__).resolve().parents[1]
         registry = json.loads((root / 'docs/devlog/systems.json').read_text(encoding='utf-8'))

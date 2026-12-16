@@ -35,6 +35,8 @@
     "docs/agent-handoffs/compute-profiler-c4.md",
     "docs/agent-handoffs/compute-profiler-c5a.md",
     "docs/agent-handoffs/compute-profiler-initial.md",
+    "docs/agent-handoffs/compute-tuning-metal.md",
+    "docs/agent-handoffs/tuning-compute-merged-mac.md",
     "docs/agents/feature-policy.json",
     "docs/compute-gpu.md",
     "docs/devlog/systems.json",
@@ -43,12 +45,22 @@
     "docs/evidence/compute-profiler-studio-web.json",
     "docs/evidence/compute-profiler-studio-web.log.txt",
     "docs/evidence/compute-profiler/README.md",
+    "docs/evidence/compute-profiler/game-orca-metal-report.json",
     "docs/evidence/compute-profiler/game-orca-vulkan-report.json",
+    "docs/evidence/compute-profiler/metal-bench.json",
+    "docs/evidence/compute-profiler/metal-coverage.png",
+    "docs/evidence/compute-profiler/metal-live.png",
+    "docs/evidence/compute-profiler/metal-switches.png",
     "docs/evidence/compute-profiler/studio-coverage.png",
     "docs/evidence/compute-profiler/studio-live-narrow.png",
     "docs/evidence/compute-profiler/studio-live.png",
     "docs/evidence/compute-profiler/studio-switches.png",
+    "docs/evidence/compute-tuning-metal.json",
+    "docs/evidence/compute-tuning-metal.log.txt",
+    "docs/evidence/tuning-compute-merged-mac.json",
+    "docs/evidence/tuning-compute-merged-mac.log.txt",
     "docs/features/compute-profiler.json",
+    "docs/handoff/studio-html5/compute-tuning-metal.md",
     "docs/vulkan.md",
     "engine/compute/ComputePolicy.h",
     "engine/compute/ComputeProfile.h",
@@ -62,6 +74,7 @@
     "engine/gfx/vulkan/VkApi.cpp",
     "engine/gfx/vulkan/VkApi.h",
     "engine/nav/OrcaGpuBatch.h",
+    "examples/compute/README.md",
     "skills/catalog.json",
     "skills/core/aiverse-compute-profiler/SKILL.md",
     "tests/compute/GameOrcaGpuCheck.h",
@@ -105,11 +118,12 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "ComputeTwinCatalog/ComputeProfiler/ComputePolicy/ComputeRuntime/ComputeReport, GameCore::setCompute; exercised by compute_profile, compute_policy, game_orca_gpu_* CTests. FUR adds modeling.fur to ComputeTwinCatalog with tolerance comparison. The catalog guard passed on Mac. This registration changes no profiler command or Studio control. 5.0 layer review. ComputeTwinCatalog.h now names the relocated destruction adapter and registers SourceStrings.cpp as host string processing. Profiler interfaces are unchanged.",
+      "note": "ComputeTwinCatalog/ComputeProfiler/ComputePolicy/ComputeRuntime/ComputeReport, GameCore::setCompute; exercised by compute_profile, compute_policy, game_orca_gpu_* CTests. FUR adds modeling.fur to ComputeTwinCatalog with tolerance comparison. The catalog guard passed on Mac. This registration changes no profiler command or Studio control. 5.0 layer review. ComputeTwinCatalog.h now names the relocated destruction adapter and registers SourceStrings.cpp as host string processing. Profiler interfaces are unchanged. PULSE adds diagnostics.pulse_model_tier as exempt process configuration. No profiler API, report schema or command changes.",
       "evidence": [
         "docs/evidence/compute-profiler-linux-gpu.json",
         "engine/compute/ComputeTwinCatalog.h",
-        "docs/evidence/modeling-fur-integration-mac.json"
+        "docs/evidence/modeling-fur-integration-mac.json",
+        "docs/evidence/detail-curve-integration.json"
       ]
     },
     "skill": {
@@ -120,24 +134,32 @@
       ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "studio_compute_profile registered (StudioPlayTools, compiled in aiverse_editor_core); routing cases added to StudioSessionTests but the Studio test target was not built on Linux (no WebKitGTK). Mac gate requested.",
+      "status": "pass",
+      "note": "Native StudioSession contract routed studio_compute_profile to studio.computeProfile and checked rejected mode and capture bounds.",
       "evidence": [
-        "apps/editor/core/StudioPlayTools.cpp"
+        "apps/editor/core/StudioPlayTools.cpp",
+        "apps/studio-native/tests/StudioSessionTests.cpp",
+        "docs/evidence/compute-tuning-metal.log.txt"
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Window compute_profiler: typecheck, vite build, test:web pass; captures from a Chromium harness with the real report. Native Studio build and in-match capture pending (Mac gate).",
+      "status": "pass",
+      "note": "Checked Live, Switches and all 205 Coverage rows in the Studio React panel in Chromium with the native Metal report. Native session routing tested separately. Packaged-window capture remains untested.",
       "evidence": [
         "docs/evidence/compute-profiler-studio-web.json",
-        "docs/evidence/compute-profiler/README.md"
+        "docs/evidence/compute-profiler/README.md",
+        "docs/handoff/studio-html5/compute-tuning-metal.md",
+        "docs/evidence/compute-profiler/metal-live.png"
       ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "Profiler state is host-side and transient (no ECS components); the Studio Compute Profiler window is its inspector surface and awaits the Mac Studio check.",
-      "evidence": []
+      "status": "pass",
+      "note": "The transient profiler panel displays the captured window, CPU to GPU transition at frame 120 and verified catalog size.",
+      "evidence": [
+        "docs/evidence/compute-profiler/metal-switches.png",
+        "docs/evidence/compute-profiler/metal-coverage.png",
+        "docs/handoff/studio-html5/compute-tuning-metal.md"
+      ]
     },
     "persistence": {
       "status": "not_applicable",
@@ -150,14 +172,21 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Only software GPUs measured (lavapipe/llvmpipe): not performance evidence. Real-GPU numbers come from the Mac/Android gates.",
-      "evidence": []
+      "status": "pass",
+      "note": "Hardware Metal, three repetitions at two sizes for four algorithms, all eight exact. Bench wall and readback times are workload-specific. ORCA capture reports host costs only.",
+      "evidence": [
+        "docs/evidence/compute-profiler/metal-bench.json",
+        "docs/evidence/compute-profiler/game-orca-metal-report.json",
+        "docs/evidence/compute-tuning-metal.log.txt"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Linux x64 only; Metal runners (twin bench, game ORCA) and Mac Studio, Android, Windows pending via the Mac/Android gates.",
-      "evidence": []
+      "status": "pass",
+      "note": "macOS arm64 hardware Metal parity, CPU reference and native session checks. Prior Linux software runs are historical. No fresh Windows, Android, Vulkan or GLES result.",
+      "evidence": [
+        "docs/agent-handoffs/compute-tuning-metal.md",
+        "docs/evidence/compute-tuning-metal.log.txt"
+      ]
     },
     "dependencies": {
       "status": "pass",
@@ -174,26 +203,36 @@
       ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "tests/compute/GameOrcaGpuCheck.h is the worked call-site example; no sample project yet.",
+      "status": "pass",
+      "note": "Reproducible crowd scene, benchmark, native capture and checked report reader with example outputs.",
       "evidence": [
-        "tests/compute/GameOrcaGpuCheck.h"
+        "tests/compute/GameOrcaGpuCheck.h",
+        "examples/compute/README.md",
+        "docs/evidence/compute-profiler/game-orca-metal-report.json",
+        "docs/evidence/compute-profiler/metal-bench.json"
       ]
     },
     "tests": {
       "status": "pass",
-      "note": "Linux GPU CTests 7/7 and Studio web tests 80/80 on recorded commits.",
+      "note": "Mac hardware Metal bench, game ORCA, Studio session, catalog, TypeScript and dock tests. Linux reports retained for historical context. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
       "evidence": [
         "docs/evidence/compute-profiler-linux-gpu.json",
-        "docs/evidence/compute-profiler-studio-web.json"
+        "docs/evidence/compute-profiler-studio-web.json",
+        "docs/evidence/compute-tuning-metal.json",
+        "docs/evidence/compute-tuning-metal.log.txt",
+        "docs/evidence/tuning-compute-merged-mac.json",
+        "docs/evidence/tuning-compute-merged-mac.log.txt",
+        "docs/agent-handoffs/tuning-compute-merged-mac.md",
+        "docs/evidence/tuning-main-mac.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage handoffs c0, c1, c2, c5a, c4, c3 with SHAs and real test evidence.",
+      "note": "See the Mac validation handoff for the revision, build context, scope and remaining platform work.",
       "evidence": [
         "docs/agent-handoffs/compute-profiler-c3.md",
-        "docs/agent-handoffs/compute-profiler-c4.md"
+        "docs/agent-handoffs/compute-profiler-c4.md",
+        "docs/agent-handoffs/compute-tuning-metal.md"
       ]
     },
     "documentation": {
@@ -204,9 +243,13 @@
       ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Devlog entry with frames and roadmap done after squash into main (C6).",
-      "evidence": []
+      "status": "pass",
+      "note": "Existing shipped Compute Profiler devlog entry has three frames and a completed roadmap item. Local Metal captures supplement that entry. No new release or publication.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-compute-profiler.json",
+        "docs/devlog/systems.json",
+        "docs/handoff/studio-html5/compute-tuning-metal.md"
+      ]
     }
   },
   "integrations": {
@@ -224,7 +267,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/compute-profiler-linux-gpu.json",
-    "docs/evidence/compute-profiler-studio-web.json"
+    "docs/evidence/tuning-main-mac.json"
   ]
 }

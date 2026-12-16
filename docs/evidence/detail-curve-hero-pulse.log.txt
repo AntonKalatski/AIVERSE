@@ -1,0 +1,81 @@
+............................................................................
+----------------------------------------------------------------------
+Ran 76 tests in 5.439s
+
+OK
+...
+----------------------------------------------------------------------
+Ran 3 tests in 1.425s
+
+OK
+TAP version 13
+# Subtest: PULSE keeps Y and yaw groups distinct, maps a peak to the matching full group
+ok 1 - PULSE keeps Y and yaw groups distinct, maps a peak to the matching full group
+  ---
+  duration_ms: 3.702458
+  type: 'test'
+  ...
+# Subtest: PULSE checks the capture digest, operation and exact frame before linking to a result
+ok 2 - PULSE checks the capture digest, operation and exact frame before linking to a result
+  ---
+  duration_ms: 0.5365
+  type: 'test'
+  ...
+# Subtest: PULSE timeline and resource drill-downs use valid measured frame IDs, including zero
+ok 3 - PULSE timeline and resource drill-downs use valid measured frame IDs, including zero
+  ---
+  duration_ms: 0.337958
+  type: 'test'
+  ...
+# Subtest: PULSE survey accepts independent reports, links only matching lane recordings
+ok 4 - PULSE survey accepts independent reports, links only matching lane recordings
+  ---
+  duration_ms: 0.375667
+  type: 'test'
+  ...
+# Subtest: PULSE experiments retain both ABBA pairs, null GPU coverage and control deltas
+ok 5 - PULSE experiments retain both ABBA pairs, null GPU coverage and control deltas
+  ---
+  duration_ms: 0.34875
+  type: 'test'
+  ...
+# Subtest: PULSE displays a native scene only for this exact capture, project and saved map revision
+ok 6 - PULSE displays a native scene only for this exact capture, project and saved map revision
+  ---
+  duration_ms: 0.414208
+  type: 'test'
+  ...
+# Subtest: PULSE maps world XZ without compressing gaps, clips the last cell and never clamps off-map samples
+ok 7 - PULSE maps world XZ without compressing gaps, clips the last cell and never clamps off-map samples
+  ---
+  duration_ms: 0.242458
+  type: 'test'
+  ...
+# Subtest: PULSE host scope filters preserve diagnostics outside the top list and never double count a label
+ok 8 - PULSE host scope filters preserve diagnostics outside the top list and never double count a label
+  ---
+  duration_ms: 0.278791
+  type: 'test'
+  ...
+# Subtest: PULSE reproduction accepts the verified ABBA result and rejects inconsistent order, builds and replay
+ok 9 - PULSE reproduction accepts the verified ABBA result and rejects inconsistent order, builds and replay
+  ---
+  duration_ms: 0.477417
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 247.903708
+PASS pulse_recorder
+PASS pulse_client
+PASS pulse_route
+PASS pulse_recovery
+PASS pulse_source
+PASS pulse_match
+293 entries, 0 errors

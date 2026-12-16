@@ -1,0 +1,11 @@
+{
+  "sha": "9d0524baa03dd4f0df6b3eb89c0ad9e13a358d48",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 -B -m unittest discover -s tests/pulse -p \"test_*.py\"; python3 -B tests/pulse/pipeline.py \"$AIVERSE_TEST_RECORDER\" \"$AIVERSE_TEST_MCP\"; node --experimental-strip-types --test apps/studio-web/tests/pulse.test.mjs; for part in recorder client route recovery source match; do \"$BUILD_ROOT/aiverse_pulse_${part}_test\" > \"$BUILD_ROOT/result-$part.log\" 2>&1; echo \"PASS pulse_$part\"; done; python3.12 -B tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-hero-pulse.log.txt",
+  "sha256": "f27039dbaa395ba64d2ead0a4032e666167d326dc19b2847bea0a38593d74fac"
+}

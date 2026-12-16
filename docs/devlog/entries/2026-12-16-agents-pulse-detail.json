@@ -1,0 +1,39 @@
+{
+  "id": "2026-12-16-agents-pulse-detail",
+  "date": "2026-12-16",
+  "system": "agents",
+  "status": "done",
+  "branch": "integration/tuning_compute_516",
+  "commit": "bf91897ea7",
+  "author": "agents",
+  "links": [
+    {
+      "title": "Сравнение настроек качества",
+      "titleEn": "Comparing quality settings",
+      "href": "docs/pulse.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/evidence/detail-curve-pulse.png",
+      "caption": "Сравнение высокой и низкой детализации текстур по четырём проходам.",
+      "captionEn": "Four passes comparing high and low texture detail."
+    }
+  ],
+  "title": "Как PULSE подбирает детализацию моделей и текстур",
+  "titleEn": "How PULSE tunes model and texture detail",
+  "summary": "PULSE сравнивает варианты качества на одном маршруте. В отчёте видно, как меняются время кадра, нагрузка на GPU и изображение.",
+  "summaryEn": "PULSE compares quality levels along a repeatable route. The report shows how frame time, GPU time and the rendered image change.",
+  "body": [
+    "Для моделей и текстур запустите отдельные сравнения. PULSE воспроизводит маршрут четыре раза в порядке A, B, B, A и проверяет, совпали ли положение камеры и события.",
+    "Задайте целевую частоту кадров, предел памяти и допустимую долю изменённых пикселей. Инструмент предложит самый высокий уровень качества, который укладывается в ограничения при обоих повторах."
+  ],
+  "bodyEn": [
+    "Run separate comparisons for models and textures. PULSE replays the route in A, B, B, A order and checks that camera positions and events match.",
+    "Set a target frame rate, a memory limit and a tolerance for changed pixels. The tool recommends the highest quality level that meets the limits on both repeats."
+  ],
+  "verified": "В Studio на Mac сравнили четыре записи маршрута и попарные различия контрольных кадров.",
+  "verifiedEn": "In Studio on Mac we compared four route recordings and frame differences for each pair.",
+  "limits": "Настройка текстур меняет качество материалов при отрисовке. Исходные файлы и параметры импорта сохраняются. Рекомендацию нужно проверить на целевом устройстве.",
+  "limitsEn": "Texture detail adjusts material quality at render time. Source assets and import settings stay intact. Verify the recommendation on the target device."
+}

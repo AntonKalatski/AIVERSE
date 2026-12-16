@@ -1,0 +1,60 @@
+meta tests passed
+Mirrored easy ['timeout', 'timeout']
+Mirrored normal ['timeout', 'timeout']
+Mirrored hard ['timeout', 'timeout']
+PASS native Meta to Workspace snapshot, 400 players, repeated reads, scope and freshness
+PASS campaign forecast, aggregate validation, A/B, ranked exclusion, promotion and both rollbacks
+PASS curve and rules, 1024 levels, validation, save, undo/redo, stale and external conflicts
+Hero paired outcomes ['draw', 'draw'] ['win', 'win']
+Tuned opponent HP 70 ['win', 'win']
+Tuned opponent HP 150 ['loss', 'loss']
+PASS mirrored opponent timing, wave count, bounty and isolated control
+behavior adaptive and social policies passed
+PASS difficulty fitting Ran 14 tests in 0.053s
+PASS PULSE Python Ran 76 tests in 3.846s
+PASS native recorder
+PASS native difficulty policies
+PASS PULSE capture, CLI and MCP Ran 3 tests in 2.800s
+PASS Workspace curve, rules, history and conflicts
+PASS MCP registry
+PASS Studio difficulty
+PASS Studio pulse
+ 1/18 Test  #199: pulse_recorder ...................   Passed    0.25 sec
+ 2/18 Test  #200: pulse_client .....................   Passed    0.31 sec
+ 3/18 Test  #201: pulse_route ......................   Passed    0.27 sec
+ 4/18 Test  #202: pulse_recovery ...................   Passed    0.23 sec
+ 5/18 Test  #203: pulse_source .....................   Passed    0.36 sec
+ 6/18 Test  #204: pulse_match ......................   Passed    0.36 sec
+ 7/18 Test  #303: library_noise ....................   Passed    0.27 sec
+ 8/18 Test  #495: compute_profile ..................   Passed    0.28 sec
+ 9/18 Test  #496: compute_policy ...................   Passed    0.32 sec
+10/18 Test  #513: compute_twin_catalog .............   Passed    1.50 sec
+11/18 Test  #521: tool_difficulty_curve ............   Passed    0.75 sec
+12/18 Test  #835: twin_bench_metal .................   Passed    9.70 sec
+13/18 Test  #837: game_orca_gpu_metal ..............   Passed   24.73 sec
+14/18 Test  #838: compute_gpu_metal ................   Passed   30.30 sec
+15/18 Test  #995: cloth_runtime ....................   Passed    4.36 sec
+16/18 Test  #996: cloth_sleep ......................   Passed    0.43 sec
+17/18 Test  #998: cloth_gpu ........................   Passed    0.24 sec
+18/18 Test #1000: cloth_gpu_parity_metal ...........   Passed    3.60 sec
+100% tests passed, 0 tests failed out of 18
+Total Test time (real) =  78.39 sec
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+[metal-assets] libraries=0 sourceMisses=0 pipelines=0 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+game ORCA on Metal: 240 ticks, 96 walkers, cpu run 238 cpu solves; gpu run 238 gpu / 0 cpu batches; flip run 119 gpu / 119 cpu
+runtime run: device Metal Apple M3 Ultra, 1 switch(es), nav.orca path gpu, captured 30 GPU calls (194.56 ms GPU host)
+pipelined cpu: 238 batches, 0 submitted, 0 applied from the GPU, 237 solved on the CPU
+pipelined async: 238 batches, 238 submitted, 237 applied from the GPU, 0 solved on the CPU
+pipelined gaps: 238 batches, 190 submitted, 189 applied from the GPU, 48 solved on the CPU
+pipelined reload: 238 batches, 238 submitted, 237 applied from the GPU, 0 solved on the CPU
+OK pipelined avoidance on Metal: async, gaps and save/load runs match the CPU run (checksums)
+OK checksums identical on CPU, GPU and alternating paths (final 4c77c6609c5ac623)
+runtime flags: 385 listed, 0 problems
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors

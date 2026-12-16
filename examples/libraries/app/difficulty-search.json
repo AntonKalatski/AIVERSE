@@ -1,0 +1,81 @@
+{
+  "curve": [
+    [
+      1,
+      0.12
+    ],
+    [
+      3,
+      0.19
+    ],
+    [
+      5,
+      0.32
+    ],
+    [
+      7,
+      0.4
+    ],
+    [
+      9,
+      0.5
+    ],
+    [
+      12,
+      0.72
+    ]
+  ],
+  "maxStep": 1,
+  "profile": "average",
+  "heroLevel": 1,
+  "tuning": {
+    "hpPercent": [
+      75,
+      90,
+      110,
+      130
+    ]
+  },
+  "presets": [
+    {
+      "id": "variant1",
+      "matches": 100,
+      "losses": 12,
+      "comparison": {
+        "heroLevel": 3,
+        "matches": 100,
+        "losses": 8
+      }
+    },
+    {
+      "id": "variant2",
+      "matches": 100,
+      "losses": 32,
+      "comparison": {
+        "heroLevel": 3,
+        "matches": 100,
+        "losses": 23
+      }
+    },
+    {
+      "id": "variant3",
+      "matches": 100,
+      "losses": 49,
+      "comparison": {
+        "heroLevel": 3,
+        "matches": 100,
+        "losses": 26
+      }
+    },
+    {
+      "id": "variant4",
+      "matches": 100,
+      "losses": 71,
+      "comparison": {
+        "heroLevel": 3,
+        "matches": 100,
+        "losses": 63
+      }
+    }
+  ]
+}

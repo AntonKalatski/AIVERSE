@@ -236,8 +236,8 @@ A short run may finish before the replay's final checksum is tested.
 
 ### One camera replay or one quality change
 
-[experiment.py](../tools/pulse/experiment.py) tests one setting, `shadows` or `postfx`, at two
-different levels among `off`, `low`, `medium` and `high` (observed values 0–3).
+[experiment.py](../tools/pulse/experiment.py) tests one setting at a time. Compare `shadows` or `postfx` at two
+different levels among `off`, `low`, `medium` and `high` (observed values 0–3). For `lod` and `textures` see the detail section below.
 A scripted route specifies X, Z, distance, pitch and yaw in degrees at both ends, then a frame count.
 
 ```sh
@@ -426,3 +426,87 @@ Use one recording per JSONL file. Each frame has `f` and `ms`, optional `serial`
 `body`, `startup`, `s` (host durations), `ctx` (camera, tick, events and diagnostics) and `trigger`.
 GPU rows use `gpu` (serial), `ms` and optional `p` (pass durations). GPU-TWIN: exempt — bounded
 diagnostic control, clock sampling, trace I/O and offline analysis.
+
+## Automatic quality selection for a local device
+
+Run on an idle device with a trusted standalone client, game, and fresh directory.
+Select one setting per search. For example, try shadows from high through low.
+
+```sh
+python3 -I -B tools/pulse/autotune.py --client "$CLIENT" --project "$PROJECT" \
+  --out "$BUILD_ROOT/shadow-search" --setting shadows --a high --b low \
+  --route '9,9,24,45,0>44,40,15,28,270@90' --frames 480 --warmup 30 \
+  --fps 60 --memory-mib 1536
+```
+
+The same command accepts `--setting postfx` and a recorded `--capture` in place
+of the flight. A is the highest allowed level. B sets the lowest allowed level.
+The tool tries each lower level in descending order against A. Each four-run ABBA
+comparison uses experiment.py, verifies actual quality and matches camera poses,
+ticks and observed events. Keep project contents and the device fixed.
+
+Both repeats must meet the p95 frame interval target and the optional sampled
+process memory limit. With memory enabled each run must have at least three
+post-warm-up observations of the same process counter. Increase the frame count
+when sampling is sparse. This does not bound instantaneous peaks. A reduction
+requires improvement in both orders beyond repeat variation and the PULSE
+reproduction noise thresholds for each exceeded budget. For memory the absolute
+threshold is one percentage point of the budget. A single failure or a conflicting
+repeat gives no evidence for a downgrade.
+
+Inspect `tuning.json`, the per-level reports and the retained traces. Exit 0
+returns a proposed environment override, 1 means no supported recommendation
+and 2 means invalid or incomplete measurements. Apply the suggested override
+only after reviewing visuals on representative routes. The tool leaves settings,
+references and assets untouched. No conclusions about other devices, startup,
+visual fidelity or whole-session memory follow from this measurement.
+
+GPU-TWIN: exempt — bounded offline selection over at most three local ABBA trials.
+
+### Model LOD and texture detail
+
+Run separately for each setting. Use the same game, build, size and route.
+
+```sh
+python3 -I -B tools/pulse/autotune.py --client "$CLIENT" --project "$PROJECT" \
+  --out "$BUILD_ROOT/model-detail" --setting lod --a high --b low \
+  --route '9,9,24,45,0>44,40,15,28,270@90' --frames 480 --warmup 30 \
+  --fps 60 --memory-mib 1536 --max-changed-ratio 0.02
+```
+
+For texture detail change the output directory and use `--setting textures`.
+The two searches support high, medium and low. The recommendation contains
+the exact environment setting for a separate verification run.
+
+| Setting | Override | Recorded value | Effect |
+| --- | --- | --- | --- |
+| lod | AIVERSE_MODEL_LOD | ctx.lod = 1, 0.75 or 0.5 | Absolute model screen-error scale including shadow LOD and multiplier on authored model switch distances. Smaller values can select coarser authored geometry. |
+| textures | AIVERSE_MATERIALS | ctx.textures = 3, 2 or 1 | Existing renderer material tier, including normal and terrain texture sampling and shader quality. |
+
+Without an override the project retains its own LOD scale. The texture trial
+also affects material features such as reflections and LOD fades. It neither
+resizes source images nor changes their import settings. A scene without
+alternative geometry or relevant maps may show identical frames. The memory
+limit is sampled process memory, distinct from GPU texture residency.
+
+The client records both observed values at render submission. For detail
+trials all four quality observations must be present. The three settings
+held fixed must match in every sample. The final callback is captured as
+PPM in each run, verified against the other runs and excluded from timing.
+For replay use a complete capture with a stable startup offset and keep the
+callback limit above its last frame. A missing or mismatched pose or image
+invalidates the trial. A single endpoint cannot characterize the whole route.
+Repeat with endpoints covering relevant transitions and close views.
+If streamed startup varies between runs, discard that series. For a separate
+experiment add `--eager-loading` to prepare assets up front. The report records
+`eagerLoading`. This changes the workload and memory use, so keep those results
+separate and confirm any recommendation with production loading.
+
+Each trial saves two paired difference PNGs and four changed pixel fractions
+in `report.json`. A pixel counts when any RGB channel changes by more than
+16 out of 255. The optional `--max-changed-ratio` limits both A/B comparisons
+and the A/A and B/B repeat differences before recommending a downgrade.
+Select a trial with `AIVERSE_PULSE_EXPERIMENT` for Studio PULSE and
+`pulse_experiment_report`. Only measured ratios cross this read-only bridge.
+The diagnostics.pulse_model_tier exemption covers parsing the process setting during model preparation. The GPU twin exemption also covers offline process control, report validation and
+image comparison through the existing visual comparison tool.

@@ -151,7 +151,7 @@ def run(args):
         _check_match(reference, samples, replay=True)
         for before, current in zip(reference, samples):
             if any(before["ctx"].get(key) != current["ctx"].get(key)
-                   for key in ("shadows", "postfx", "mapIdentity", "projectIdentity")):
+                   for key in ("shadows", "postfx", "lod", "textures", "mapIdentity", "projectIdentity")):
                 raise ValueError("quality, map or project changed")
         metrics = _metrics(samples, budget)
         runs.append(dict(variant=variant, frame=samples[index]["f"], ms=samples[index]["ms"],

@@ -44,7 +44,13 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(report["summary"]["control"]["aDeltaP95Ms"], -1)
         self.assertEqual(report["summary"]["pairs"][1]["deltaP95Ms"], -3)
         self.assertIsNone(report["summary"]["pairs"][1]["deltaGpuP95Ms"])
-        for bad in ({"setting": "ignored"}, {"sameObservedRoute": False}, {"runs": [{}]*4}):
+        detail = dict(json.loads(file.read_text()), setting="textures", b="low",
+                      visual=dict(threshold=16, pairRatios=[.01, .02], controlRatios=[0, 0], path="ignored"))
+        file.write_text(json.dumps(detail))
+        summary = json.loads(subprocess.check_output(command, env=self.env, timeout=15))["summary"]
+        self.assertEqual(summary["visual"], dict(pairRatios=[.01, .02], controlRatios=[0, 0]))
+        detail["visual"]["pairRatios"][0] = 2
+        for bad in (detail, {"setting": "ignored"}, {"sameObservedRoute": False}, {"runs": [{}]*4}):
             file.write_text(json.dumps({**json.loads(self.experiment().read_text()), **bad}))
             run = subprocess.run(command, env=self.env, capture_output=True, timeout=15)
             self.assertNotEqual(run.returncode, 0)

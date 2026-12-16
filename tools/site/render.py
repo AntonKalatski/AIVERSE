@@ -499,6 +499,18 @@ def roadmap_page(flagships, ctx):
         return (f'<li class="{cls}"><span class="nn-title">{esc(ctx.loc(it, "title"))}</span>'
                 f'{f"<span class=nn-text>{esc(text)}</span>" if text else ""}'
                 f'{f"<time class=mono>{esc(when)}</time>" if when else ""}</li>')
+    def open_items(items, css):
+        if not items:
+            return '<span class="nn-none">—</span>'
+        def listing(group):
+            return f'<ul class="{css}">{"".join(item(it, "") for it in group)}</ul>'
+        visible, remaining = items[:2], items[2:]
+        if not remaining:
+            return listing(visible)
+        label = ctx.T["nnMore"].format(n=len(remaining))
+        return (listing(visible) + f'<details class="nn-more"><summary>{label}</summary>'
+                f'{listing(remaining)}</details>')
+
     rows = []
     for s in flagships:
         rm = sorted_roadmap(s['roadmap'])
@@ -511,8 +523,6 @@ def roadmap_page(flagships, ctx):
         older = done[:-2][::-1]
         more = (f'<details class="nn-more"><summary>{ctx.T["nnMore"].format(n=len(older))}</summary>'
                 f'<ul class="nn-done">{"".join(item(it, "") for it in older)}</ul></details>') if older else ''
-        dash = '<span class="nn-none">—</span>'
-        cur_html = f'<ul class="nn-cur">{"".join(item(it, "") for it in cur)}</ul>' if cur else dash
         href = (f'system-{esc(s["id"])}.html' if s.get('flagship') or s.get('core')
                 else f'devlog.html#system={esc(s["id"])}')
         rows.append(
@@ -521,10 +531,8 @@ def roadmap_page(flagships, ctx):
             f'<span><a class="nn-name" href="{href}">{esc(ctx.loc(s, "name"))}</a>'
             f'<span class="nn-last">{ctx.T["nnLast"]} {esc(last)}</span></span></div>'
             f'<div class="nn-col" data-label="{ctx.T["nnDone"]}"><ul class="nn-done">{"".join(item(it, "") for it in recent)}</ul>{more}</div>'
-            f'<div class="nn-col" data-label="{ctx.T["rmNow"]}">'
-            f'{cur_html}</div>'
-            f'<div class="nn-col" data-label="{ctx.T["nnNext"]}"><ul class="nn-plan">{"".join(item(it, "") for it in plan)}</ul>'
-            f'{"" if plan else dash}</div></section>')
+            f'<div class="nn-col" data-label="{ctx.T["rmNow"]}">{open_items(cur, "nn-cur")}</div>'
+            f'<div class="nn-col" data-label="{ctx.T["nnNext"]}">{open_items(plan, "nn-plan")}</div></section>')
     total = sum(len(s['roadmap']) for s in flagships)
     done_all = sum(1 for s in flagships for it in s['roadmap'] if it['status'] == 'done')
     # .live-roadmap: site/live.js re-renders this block from main (display:contents keeps the layout).

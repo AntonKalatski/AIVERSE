@@ -1,0 +1,249 @@
+{
+  "schema": 1,
+  "id": "difficulty-profiles",
+  "owner": "gameplay",
+  "changed_paths": [
+    "apps/editor/core/BalanceCurveOps.h",
+    "apps/editor/core/BalanceOps.cpp",
+    "apps/editor/core/BalanceProfileOps.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/DifficultyPanel.css",
+    "apps/studio-web/src/panels/DifficultyPanel.tsx",
+    "apps/studio-web/src/panels/DifficultyProfiles.tsx",
+    "apps/studio-web/src/panels/difficulty.ts",
+    "apps/studio-web/tests/difficulty.test.mjs",
+    "docs/agent-handoffs/difficulty-hero-plan.md",
+    "docs/agent-handoffs/difficulty-heroes.md",
+    "docs/agent-handoffs/difficulty-profiles-checkpoints.md",
+    "docs/agent-handoffs/difficulty-profiles-initial.md",
+    "docs/agent-handoffs/difficulty-profiles-plan.md",
+    "docs/agent-handoffs/difficulty-profiles.md",
+    "docs/agent-handoffs/difficulty-search-plan.md",
+    "docs/agent-handoffs/difficulty-search.md",
+    "docs/agents/feature-policy.json",
+    "docs/application-packages.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/detail-curve-adaptive.png",
+    "docs/evidence/detail-curve-checkpoints.json",
+    "docs/evidence/detail-curve-checkpoints.log.txt",
+    "docs/evidence/detail-curve-heatmap.png",
+    "docs/evidence/detail-curve-heroes.json",
+    "docs/evidence/detail-curve-heroes.log.txt",
+    "docs/evidence/detail-curve-heroes.png",
+    "docs/evidence/detail-curve-profiles.json",
+    "docs/evidence/detail-curve-profiles.log.txt",
+    "docs/evidence/detail-curve-search.json",
+    "docs/evidence/detail-curve-search.log.txt",
+    "docs/evidence/detail-curve-search.png",
+    "docs/evidence/detail-curve-server.json",
+    "docs/evidence/detail-curve-server.log.txt",
+    "docs/evidence/detail-curve-study.json",
+    "docs/evidence/detail-curve-study.log.txt",
+    "docs/evidence/detail-curve-trials.png",
+    "docs/features/difficulty-profiles.json",
+    "docs/handoff/studio-html5/difficulty-heroes.md",
+    "docs/handoff/studio-html5/difficulty-profiles.md",
+    "docs/handoff/studio-html5/difficulty-search.md",
+    "docs/release-5.0-plan.md",
+    "examples/libraries/app/difficulty-profiles.json",
+    "examples/libraries/app/difficulty-search.json",
+    "libraries/include/aiverselib/BehaviorAdaptive.h",
+    "skills/verification/aiverse-balance-lab/SKILL.md",
+    "tests/detail_curve_checks.py",
+    "tests/difficulty_curve_mcp.py",
+    "tests/libraries/behavior_adaptive_tests.cpp",
+    "tools/balance/curve.py",
+    "tools/balance/studio_curve.py",
+    "tools/balance/test_curve.py",
+    "tools/mcp/audit_registry.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Measured grid search, composite strength and heatmap with paired progression comparisons.",
+      "evidence": [
+        "apps/editor/core/BalanceOps.cpp",
+        "apps/editor/core/BalanceProfileOps.h",
+        "tools/balance/curve.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Checkpoint control wraps the shared director. Trial matches run on copies through GameCore. No live state changes.",
+      "evidence": [
+        "docs/application-packages.md",
+        "apps/editor/core/BalanceOps.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Bounded native checkpoint advice and project-supplied power metric pairs.",
+      "evidence": [
+        "libraries/include/aiverselib/BehaviorAdaptive.h",
+        "tests/libraries/behavior_adaptive_tests.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Existing catalog verification workflow updated. Catalog validation succeeded.",
+      "evidence": [
+        "skills/verification/aiverse-balance-lab/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Catalog, preview, evaluate, mirrored trial and versioned save checked through Workspace.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py",
+        "tools/mcp/audit_registry.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Panel in Chromium backed by native StudioSession dispatch and InputFlow.",
+      "evidence": [
+        "docs/handoff/studio-html5/difficulty-profiles.md",
+        "apps/studio-web/src/panels/DifficultyProfiles.tsx",
+        "docs/handoff/studio-html5/difficulty-heroes.md",
+        "docs/handoff/studio-html5/difficulty-search.md"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Set allowed values, inspect per-level recommendations and compare two hero levels on matched seeds.",
+      "evidence": [
+        "apps/studio-web/src/panels/DifficultyProfiles.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Verified game.json round trip, undo, redo and refusal of conflicting edits.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No node graph document. Uses a chart of measured values.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Verified 1024-level preview. Draft history and refresh rate bounded.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Focused macOS arm64 verification only. Other platforms and merged-tree quick gate outstanding.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing engine tools, Python standard library and Studio dependencies.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Mirrored trials with HP, decision cadence, reward, wave size and interval checks plus a fresh control.",
+      "evidence": [
+        "tests/difficulty_curve_mcp.py",
+        "tools/balance/test_curve.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Importable three-cohort spec with illustrative aggregate counts.",
+      "evidence": [
+        "examples/libraries/app/difficulty-profiles.json",
+        "examples/libraries/app/difficulty-search.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Focused macOS checks of native policy, Workspace, Studio, offline fitting and dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/difficulty-profiles.md",
+        "docs/handoff/studio-html5/difficulty-profiles.md",
+        "docs/evidence/detail-curve-profiles.json",
+        "docs/evidence/detail-curve-checkpoints.json",
+        "docs/evidence/detail-curve-heroes.json",
+        "docs/agent-handoffs/difficulty-heroes.md",
+        "docs/handoff/studio-html5/difficulty-heroes.md",
+        "docs/evidence/detail-curve-search.json",
+        "docs/agent-handoffs/difficulty-search.md",
+        "docs/handoff/studio-html5/difficulty-search.md",
+        "docs/evidence/detail-curve-study.json",
+        "docs/evidence/detail-curve-server.json",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Revision, paths, limits and integration steps.",
+      "evidence": [
+        "docs/agent-handoffs/difficulty-profiles.md",
+        "docs/handoff/studio-html5/difficulty-profiles.md",
+        "docs/agent-handoffs/difficulty-profiles-checkpoints.md",
+        "docs/agent-handoffs/difficulty-heroes.md",
+        "docs/handoff/studio-html5/difficulty-heroes.md",
+        "docs/agent-handoffs/difficulty-search.md",
+        "docs/handoff/studio-html5/difficulty-search.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Policy inputs and units, sample handling and game integration.",
+      "evidence": [
+        "docs/application-packages.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Local Studio captures. Editor tools and host policy with no standalone game. Publication pending main squash.",
+      "evidence": [
+        "docs/evidence/detail-curve-adaptive.png",
+        "docs/evidence/detail-curve-trials.png",
+        "docs/evidence/detail-curve-heroes.png",
+        "docs/evidence/detail-curve-heatmap.png",
+        "docs/evidence/detail-curve-search.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-balance-lab"
+    ],
+    "mcp_tools": [
+      "balance_curve_get",
+      "balance_curve_preview",
+      "balance_curve_set",
+      "balance_curve_catalog",
+      "balance_curve_evaluate",
+      "balance_curve_trial"
+    ],
+    "studio_panels": [
+      "balance"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.panelInput"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

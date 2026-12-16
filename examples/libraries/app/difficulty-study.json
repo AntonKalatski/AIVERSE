@@ -1,0 +1,13 @@
+{
+  "experimentId": "campaign_01",
+  "rows": [
+    {"level": 1, "arm": "A", "players": 200, "firstLosses": 90},
+    {"level": 1, "arm": "B", "players": 200, "firstLosses": 20},
+    {"level": 2, "arm": "A", "players": 121, "firstLosses": 45},
+    {"level": 2, "arm": "B", "players": 186, "firstLosses": 70},
+    {"level": 3, "arm": "A", "players": 90, "firstLosses": 60},
+    {"level": 3, "arm": "B", "players": 139, "firstLosses": 78},
+    {"level": 4, "arm": "A", "players": 55, "firstLosses": 47},
+    {"level": 4, "arm": "B", "players": 80, "firstLosses": 71}
+  ]
+}

@@ -47,3 +47,11 @@ to 5.1 if they are not ready.
 Owners: the ECS migration thread owns E1-E9, `native-lua-api-v2`, `renderer3d-split` (with E7) and the save
 version; the release thread owns `api-version-policy`, `project-migrate-5`, `legacy-removal-5` and
 `engine-layers-clean`.
+
+## Additional 5.0.0 roadmap work (2026-12-16)
+
+- Difficulty presets and player adaptation (`gameplay/difficulty-profiles`). Ten template curves, eight adaptive modes, ten profile probes, mirrored GameCore trials with optional hero levels from project XP rules and a plan fitted across cohorts. Add allowlisted parameter search, composite player power and the level heatmap with paired progression checks.
+- In development for 5.1 only. Read operator-selected server snapshots bound to the project and plan. Compare aggregate first-attempt losses with targets and review A/B plans with rollback (`gameplay/difficulty-telemetry`). Forecast completion, retries, duration and resource pressure by stage from explicit assumptions or observed rates (`gameplay/difficulty-campaign-forecast`).
+- Studio difficulty curve editor (`gameplay/difficulty-curve-editor`). Draw a loss-rate curve or set per-level bounds and review measured results before adopting a preset sequence.
+- MARKUP causal chains (`markup/markup-causal-chains`). Trace the selected change to its originating events and commands with evidence for each link.
+- PULSE quality selection (`agents/pulse-autotune-lod-textures`). Include geometry LOD and textures within frame-time and memory budgets, with matched visual comparisons.

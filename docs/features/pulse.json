@@ -49,6 +49,8 @@
     "apps/studio-web/src/windowGroups.ts",
     "apps/studio-web/tests/nested-dock.mjs",
     "apps/studio-web/tests/pulse.test.mjs",
+    "docs/agent-handoffs/detail-curve-integration.md",
+    "docs/agent-handoffs/detail-curve-mac.md",
     "docs/agent-handoffs/pulse-5.md",
     "docs/agent-handoffs/pulse-analysis.md",
     "docs/agent-handoffs/pulse-baseline.md",
@@ -70,6 +72,7 @@
     "docs/agent-handoffs/pulse-studio.md",
     "docs/agent-handoffs/pulse-web-cache.md",
     "docs/agent-handoffs/pulse-web-harness.md",
+    "docs/agent-handoffs/tuning-compute-merged-mac.md",
     "docs/agent-handoffs/unified-test-runner.md",
     "docs/agents/feature-policy.json",
     "docs/devlog/entries/2026-12-15-agents-pulse-replay.json",
@@ -92,6 +95,12 @@
     "docs/devlog/media/2026-12-15-agents-pulse-studio/06.png",
     "docs/devlog/media/2026-12-15-agents-pulse/01.jpg",
     "docs/devlog/systems.json",
+    "docs/evidence/detail-curve-integration.json",
+    "docs/evidence/detail-curve-integration.log.txt",
+    "docs/evidence/detail-curve-mac.json",
+    "docs/evidence/detail-curve-mac.log.txt",
+    "docs/evidence/detail-curve-server.json",
+    "docs/evidence/detail-curve-server.log.txt",
     "docs/evidence/pulse-5-devices.json",
     "docs/evidence/pulse-5-integrated.json",
     "docs/evidence/pulse-5-integrated.log.txt",
@@ -116,7 +125,10 @@
     "docs/evidence/pulse-release-plan-500.log.txt",
     "docs/evidence/pulse-target-420.json",
     "docs/evidence/pulse-target-420.log.txt",
+    "docs/evidence/tuning-compute-merged-mac.json",
+    "docs/evidence/tuning-compute-merged-mac.log.txt",
     "docs/features/pulse.json",
+    "docs/handoff/studio-html5/difficulty-pulse-5.md",
     "docs/handoff/studio-html5/pulse-profiler.md",
     "docs/pulse.md",
     "docs/ru/pulse.md",
@@ -211,12 +223,14 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "Release tests cover scoped source samples, timing, recovery, recorder, client adapter, route and replay file digest checks.",
+      "note": "Release tests cover scoped source samples, timing, recovery, recorder, client adapter, route and replay file digest checks. Frame now carries optional observed LOD scale and texture tier. Existing captures still parse. Recompile C++ consumers after the layout change.",
       "evidence": [
         "docs/agent-handoffs/pulse-5.md",
         "docs/evidence/pulse-5-main-export.json",
         "tests/pulse/route.cpp",
-        "docs/agent-handoffs/pulse-source.md"
+        "docs/agent-handoffs/pulse-source.md",
+        "tests/pulse/recorder.cpp",
+        "docs/agent-handoffs/detail-curve-mac.md"
       ]
     },
     "skill": {
@@ -314,11 +328,21 @@
     },
     "tests": {
       "status": "pass",
-      "note": "59a3b363aa on the 5.0.0 line passed 19/19 Release and 17/17 Debug PULSE tests. Mac quick passed 980, skipped seven, zero failures. Source export, runtime flags, layers, catalog, Studio and MCP passed. Hosted subsets on c48d6973d8.",
+      "note": "Mac focused checks of the current balance and PULSE changes. Historical release checks remain in their original handoffs. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
       "evidence": [
-        "docs/agent-handoffs/pulse-5.md",
+        "docs/agent-handoffs/detail-curve-mac.md",
+        "docs/handoff/studio-html5/difficulty-pulse-5.md",
+        "docs/evidence/detail-curve-mac.json",
+        "tests/detail_curve_checks.py",
         "docs/evidence/pulse-5-main-export.json",
-        "docs/evidence/pulse-5-devices.json"
+        "docs/evidence/detail-curve-integration.json",
+        "docs/agent-handoffs/detail-curve-integration.md",
+        "docs/evidence/detail-curve-server.json",
+        "docs/evidence/tuning-compute-merged-mac.json",
+        "docs/evidence/tuning-compute-merged-mac.log.txt",
+        "docs/agent-handoffs/tuning-compute-merged-mac.md",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
       ]
     },
     "handoff": {
@@ -376,6 +400,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/pulse-5-main-export.json"
+    "docs/evidence/tuning-main-mac.json"
   ]
 }

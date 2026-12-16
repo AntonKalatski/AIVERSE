@@ -1,0 +1,227 @@
+{
+  "schema": 1,
+  "id": "pulse-autotune-lod-textures",
+  "owner": "agents",
+  "changed_paths": [
+    ".gitattributes",
+    "apps/client/GameClient.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/panels/PulseDiagnostics.tsx",
+    "apps/studio-web/src/panels/pulse.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/pulse.test.mjs",
+    "docs/agent-handoffs/detail-curve-integration.md",
+    "docs/agent-handoffs/detail-curve-mac.md",
+    "docs/agent-handoffs/detail-curve-plan.md",
+    "docs/agent-handoffs/pulse-autotune-lod-textures-initial.md",
+    "docs/agent-handoffs/tuning-compute-merged-mac.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/detail-curve-hero-pulse.json",
+    "docs/evidence/detail-curve-hero-pulse.log.txt",
+    "docs/evidence/detail-curve-integration.json",
+    "docs/evidence/detail-curve-integration.log.txt",
+    "docs/evidence/detail-curve-mac.json",
+    "docs/evidence/detail-curve-mac.log.txt",
+    "docs/evidence/detail-curve-pulse.png",
+    "docs/evidence/detail-curve-search.json",
+    "docs/evidence/detail-curve-search.log.txt",
+    "docs/evidence/detail-curve-server.json",
+    "docs/evidence/detail-curve-server.log.txt",
+    "docs/evidence/detail-curve-study.json",
+    "docs/evidence/detail-curve-study.log.txt",
+    "docs/evidence/tuning-compute-merged-mac.json",
+    "docs/evidence/tuning-compute-merged-mac.log.txt",
+    "docs/features/compute-profiler.json",
+    "docs/features/pulse-autotune-lod-textures.json",
+    "docs/handoff/studio-html5/difficulty-pulse-5.md",
+    "docs/pulse.md",
+    "docs/ru/pulse.md",
+    "docs/runtime-flags.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/pulse/Recorder.h",
+    "engine/view/game/GameLook.cpp",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/ModelLodOverride.h",
+    "skills/verification/aiverse-pulse/SKILL.md",
+    "tests/detail_curve_checks.py",
+    "tests/pulse/pipeline.py",
+    "tests/pulse/recorder.cpp",
+    "tests/pulse/test_autotune.py",
+    "tests/pulse/test_experiment.py",
+    "tools/flags/runtime_flags.json",
+    "tools/pulse/analyze.py",
+    "tools/pulse/autotune.py",
+    "tools/pulse/experiment.py",
+    "tools/pulse/query.py",
+    "tools/pulse/reproduce.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Observed renderer tiers, visual comparisons and guarded recommendations.",
+      "evidence": [
+        "tools/pulse/experiment.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Client presentation and offline analysis only. Simulation authority unchanged.",
+      "evidence": [
+        "docs/pulse.md",
+        "engine/pulse/Recorder.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Optional observed model scale and material tier at render submission.",
+      "evidence": [
+        "engine/pulse/Recorder.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Existing catalog verification workflow updated. Catalog validation succeeded.",
+      "evidence": [
+        "skills/verification/aiverse-pulse/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Read-only projection of paired and repeat ratios.",
+      "evidence": [
+        "tests/pulse/pipeline.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native StudioSession dispatch and focused Chromium component capture on Mac.",
+      "evidence": [
+        "apps/studio-web/src/panels/PulseDiagnostics.tsx",
+        "docs/evidence/detail-curve-pulse.png"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Paired changed pixel fractions and repeat controls.",
+      "evidence": [
+        "apps/studio-web/src/panels/PulseDiagnostics.tsx"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "ABBA report and retained frame comparisons.",
+      "evidence": [
+        "tools/pulse/experiment.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No node graph document. Uses a chart of measured values.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Four-run timings and sampled process memory on Mac.",
+      "evidence": [
+        "tools/pulse/autotune.py"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Focused macOS arm64 verification only. Other platforms and merged-tree quick gate outstanding.",
+      "evidence": [
+        "docs/pulse.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing engine tools, Python standard library and Studio dependencies.",
+      "evidence": [
+        "docs/pulse.md"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Offline trial fixtures.",
+      "evidence": [
+        "tests/pulse/test_experiment.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Reproducible CLI procedure.",
+      "evidence": [
+        "docs/pulse.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac focused checks of the current balance and PULSE changes. Historical release checks remain in their original handoffs. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
+      "evidence": [
+        "docs/agent-handoffs/detail-curve-mac.md",
+        "docs/handoff/studio-html5/difficulty-pulse-5.md",
+        "tests/detail_curve_checks.py",
+        "docs/agent-handoffs/detail-curve-integration.md",
+        "docs/evidence/detail-curve-profiles.json",
+        "docs/evidence/detail-curve-checkpoints.json",
+        "docs/evidence/detail-curve-hero-pulse.json",
+        "docs/evidence/detail-curve-search.json",
+        "docs/evidence/detail-curve-study.json",
+        "docs/evidence/detail-curve-server.json",
+        "docs/evidence/tuning-compute-merged-mac.json",
+        "docs/evidence/tuning-compute-merged-mac.log.txt",
+        "docs/agent-handoffs/tuning-compute-merged-mac.md",
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Full implementation SHA, focused results, integration limits and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/detail-curve-mac.md",
+        "docs/handoff/studio-html5/difficulty-pulse-5.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Procedure, limits and interpretation.",
+      "evidence": [
+        "docs/pulse.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Local Studio capture checked. Editor and diagnostic tool only. Site integration belongs to main squash.",
+      "evidence": [
+        "docs/evidence/detail-curve-pulse.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-pulse"
+    ],
+    "mcp_tools": [
+      "pulse_experiment_report"
+    ],
+    "studio_panels": [
+      "pulse_profiler"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

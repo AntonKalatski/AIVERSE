@@ -1,0 +1,10 @@
+{
+  "curve": [[1, 0.1], [4, 0.55], [5, 0.25], [7, 0.7]],
+  "maxStep": 1,
+  "presets": [
+    {"id": "intro", "losses": 4, "matches": 40},
+    {"id": "standard", "losses": 10, "matches": 40},
+    {"id": "challenge", "losses": 22, "matches": 40},
+    {"id": "expert", "losses": 28, "matches": 40}
+  ]
+}

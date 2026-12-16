@@ -1,0 +1,15 @@
+{
+  "sha": "0db0e6d08c690d57d4e0f93ac437e47a4ae4154f",
+  "argv": [
+    "python3",
+    "-B",
+    "-S",
+    "-m",
+    "unittest",
+    "tools.balance.test_curve",
+    "tests.pulse.test_autotune"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/curve-starts-mac.log.txt",
+  "sha256": "d64ac5a2a6abf7ed99cc1e705c8663778b1708433799d1e72e981b46dee73f3c"
+}

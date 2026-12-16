@@ -1,0 +1,11 @@
+{
+  "sha": "9d0524baa03dd4f0df6b3eb89c0ad9e13a358d48",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 -B tests/difficulty_curve_mcp.py \"$AIVERSE_TEST_MCP\" .; python3 -B tools/balance/test_curve.py; \"$AIVERSE_TEST_POLICY\"; node --experimental-strip-types --test apps/studio-web/tests/difficulty.test.mjs; python3 -B tools/skills/catalog.py check; python3.12 -B tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/detail-curve-heroes.log.txt",
+  "sha256": "139873e6a3545beee8d28c15006819fef07d761ce608cfca20ce263113005814"
+}

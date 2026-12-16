@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/pulse"))
 from analyze import analyze
-from experiment import LEVELS, parser, run
+from experiment import DETAIL, LEVELS, observed, parser, run, variable
 
 ROUTE = "0,0,10,45,0>40,0,10,45,0@40"
 
@@ -50,8 +50,10 @@ class Experiment(unittest.TestCase):
         self.assertEqual(env["AIVERSE_BACKGROUND"], "1")
         self.assertEqual(env["AIVERSE_NO_FOCUS"], "1")
         self.assertEqual(env["AIVERSE_ADAPTIVE"], "off")
+        self.assertEqual("AIVERSE_EAGER_LOADING" in env, self.opts.eager_loading)
         self.assertEqual(env["AIVERSE_PULSE_THRESHOLD_MS"], "0")
-        self.assertNotIn("AIVERSE_SCREENSHOT", env)
+        detail = self.opts.setting in DETAIL
+        self.assertEqual("AIVERSE_SCREENSHOT" in env, detail)
         self.assertEqual(timeout, 120)
         self.assertEqual(stdout, subprocess.DEVNULL)
         self.assertEqual(stderr, subprocess.DEVNULL)
@@ -59,8 +61,11 @@ class Experiment(unittest.TestCase):
         capture = Path(env["AIVERSE_PULSE_CAPTURE"])
         self.assertEqual(capture.parent, cwd)
         self.assertFalse(capture.exists())
-        self.assertEqual(env["AIVERSE_EXIT_AFTER_FRAMES"], "72")
-        level = env["AIVERSE_" + self.opts.setting.upper()]
+        self.assertEqual(env["AIVERSE_EXIT_AFTER_FRAMES"], "71" if detail and self.opts.capture else "72")
+        level = env[variable(self.opts.setting)]
+        if detail:
+            pixel = bytes([255 if level == "high" else 0, 0, 0])
+            Path(env["AIVERSE_SCREENSHOT"]).write_bytes(b"P6\n1 1\n255\n" + pixel)
         self.order.append(level)
         replay = bool(self.opts.capture)
         if replay:
@@ -78,7 +83,9 @@ class Experiment(unittest.TestCase):
                 if self.startup_pose:
                     row["startup"] = i == 0
                     row["ctx"]["events"] = ["first_view"] if i == 1 else []
-                row["ctx"][self.opts.setting] = LEVELS.index(level)
+                if detail:
+                    row["ctx"].update(lod=1, textures=3)
+                row["ctx"][self.opts.setting] = observed(self.opts.setting, level)
                 if replay:
                     row["ctx"]["routeFrame"] = row["f"]
                 if self.alter and current == 2 and i == 30:
@@ -87,6 +94,36 @@ class Experiment(unittest.TestCase):
                 if i != 30 or current != 2:
                     print(json.dumps({"gpu": row["serial"], "ms": ms / 2}), file=f)
         return subprocess.CompletedProcess(command, 0)
+
+    def test_control_frames(self):
+        self.opts.eager_loading = True
+        self.opts.setting, self.opts.b = "lod", "low"
+        report = run(self.opts)
+        self.assertEqual(report["visual"], {"pairRatios": [1, 1], "controlRatios": [0, 0], "threshold": 16})
+        self.assertTrue((self.opts.out / "diff-1-2.png").is_file())
+        self.assertEqual(report["fixedQuality"], dict(shadows=3, postfx=2, textures=3))
+
+    def test_replay_final_pose(self):
+        self.opts.setting, self.opts.b = "lod", "medium"
+        self.opts.capture = self.root / "source.jsonl"
+        self.opts.capture.write_text("".join(json.dumps(sample(i, 20)) + "\n" for i in range(70)))
+        report = run(self.opts)
+        self.assertEqual(report["frames"], 71)
+        self.assertEqual(report["runs"][0]["lastFrame"], 70)
+
+    def test_texture_control_and_setting(self):
+        self.opts.setting = "textures"
+        with self.assertRaisesRegex(ValueError, "low, medium"):
+            run(self.opts)
+        self.opts.b = "medium"
+        self.alter = lambda row: row["ctx"].update(lod=.75)
+        with self.assertRaisesRegex(ValueError, "uncontrolled lod"):
+            run(self.opts)
+        self.order.clear()
+        self.opts.out = self.root / "ignored"
+        self.alter = lambda row: row["ctx"].update(textures=3)
+        with self.assertRaisesRegex(ValueError, "not observed"):
+            run(self.opts)
 
     def test_order_warmup_and_readback(self):
         with mock.patch.dict(os.environ, {"AIVERSE_SEED": "999", "AIVERSE_SHADOWS": "medium", "AIVERSE_SCREENSHOT": "unused"}):

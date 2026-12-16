@@ -186,7 +186,7 @@ export function Survey(nav:Navigation & {data:PulseSurvey;capture?:string}) {
 export function Experiment({data,t}:{data:PulseExperiment;t:Text}) {
   const {summary:s,runs}=data;
   return <>
-    <StudioSection title={'ABBA · '+t(s.setting==='shadows'?'Shadows':'Post-processing')} actions={<StudioBadge>{t('Matching route')}</StudioBadge>}>
+    <StudioSection title={'ABBA · '+t(s.setting==='lod'?'Model LOD':s.setting==='textures'?'Texture detail':s.setting==='shadows'?'Shadows':'Post-processing')} actions={<StudioBadge>{t('Matching route')}</StudioBadge>}>
       <div className="pulse-scroll"><table>
         <thead><tr><th>{t('Run')}</th><th>{t('Level')}</th><th>{t('Frame p95')}</th><th>GPU p95</th><th>{t('GPU samples')}</th></tr></thead>
         <tbody>{runs.map(({variant:v,summary:r},i)=><tr key={i}>
@@ -195,6 +195,10 @@ export function Experiment({data,t}:{data:PulseExperiment;t:Text}) {
         </tr>)}</tbody>
       </table></div>
     </StudioSection>
+    {s.visual && <StudioSection title={t('Changed pixels (>16/255)')}>
+      <p>A ↔ B · {s.visual.pairRatios.map(x=>(100*x).toFixed(2)+'%').join(' / ')}</p>
+      <p>A ↔ A / B ↔ B · {s.visual.controlRatios.map(x=>(100*x).toFixed(2)+'%').join(' / ')}</p>
+    </StudioSection>}
     <StudioSection title={t('Paired differences')}>
       <div className="pulse-scroll"><table>
         <thead><tr><th>A → B</th><th>Δ {t('Frame p95')}</th><th>Δ GPU p95</th></tr></thead>

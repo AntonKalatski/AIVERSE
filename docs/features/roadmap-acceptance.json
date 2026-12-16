@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "id": "roadmap-acceptance",
+  "owner": "build",
+  "changed_paths": [
+    "docs/agent-handoffs/roadmap-acceptance-initial.md",
+    "docs/agent-handoffs/roadmap-acceptance.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/README.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/roadmap-acceptance-desktop.png",
+    "docs/evidence/roadmap-acceptance-mac.json",
+    "docs/evidence/roadmap-acceptance-mac.log.txt",
+    "docs/evidence/roadmap-acceptance-mobile.png",
+    "docs/features/roadmap-acceptance.json",
+    "site/live.js",
+    "tests/site_live_parity.mjs",
+    "tests/site_web_demos.py",
+    "tools/site/render.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Separate delivery history, acceptance work and XR stages with distinct policy links.",
+      "evidence": [
+        "docs/devlog/systems.json",
+        "docs/agents/feature-policy.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Keep the existing policy validator, catalog projection and mirrored static and live rendering.",
+      "evidence": [
+        "tools/site/render.py",
+        "site/live.js"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Website rendering only. No engine API.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Existing site publishing workflow covers these data updates.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No editor or MCP operations added.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio controls change.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No editable properties change.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No project or save format changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph behavior changes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "No engine workload. Lists use native disclosure.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "No engine build targets change. Browser coverage is recorded under tests.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new packages. Use the existing site builder and Chromium suite.",
+      "evidence": [
+        "tests/site_live_parity.mjs",
+        "docs/evidence/roadmap-acceptance-mac.json"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No simulation changes.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Real catalog entries serve as the website fixtures.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Ten Python tests and 42 browser cases passed, including counts and keyboard checks.",
+      "evidence": [
+        "docs/evidence/roadmap-acceptance-mac.json",
+        "tests/site_web_demos.py",
+        "tests/site_live_parity.mjs",
+        "docs/evidence/tuning-main-mac.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Record the baseline comparison, exact revision and remaining limits.",
+      "evidence": [
+        "docs/agent-handoffs/roadmap-acceptance.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Document parent IDs, release ownership and follow-up checks.",
+      "evidence": [
+        "docs/devlog/README.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Verified the generated feed and local nine-language site. Captured desktop and mobile layouts. Production publication belongs to main integration.",
+      "evidence": [
+        "docs/evidence/roadmap-acceptance-desktop.png",
+        "docs/evidence/roadmap-acceptance-mobile.png",
+        "docs/devlog/live/site.json",
+        "docs/evidence/roadmap-acceptance-mac.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/tuning-main-mac.json"
+  ]
+}

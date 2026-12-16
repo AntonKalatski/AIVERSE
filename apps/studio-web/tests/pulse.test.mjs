@@ -84,6 +84,13 @@ test('PULSE experiments retain both ABBA pairs, null GPU coverage and control de
   const runs=Array.from('ABBA',(variant,i)=>({variant,summary:{frames:60,p95Ms:[12,10,10,13][i],gpuSamples:0,gpuP95Ms:null}}));
   const read=overrides=>readSnapshot('pulse_experiment_report',{
     schema:1,view:'experiment',snapshotOnly:true,reportSha256:'f'.repeat(64),summary,runs,...overrides});
+  for (const setting of ['textures','lod']) {
+    const visual={pairRatios:[0,.02],controlRatios:[0,0]};
+    const detail={...summary,setting,b:'low',visual};
+    assert.deepEqual(read({summary:detail}).summary.visual,visual);
+    assert.throws(()=>read({summary:{...detail,b:'off'}}),/incompatible/);
+    assert.throws(()=>read({summary:{...detail,visual:{...visual,pairRatios:[-1,2]}}}),/incompatible/);
+  }
   assert.deepEqual(read().summary.pairs,pairs);
   assert.equal(read().summary.control.aDeltaP95Ms,1);
   assert.throws(()=>read({runs:[runs[0],runs[3],runs[1],runs[2]]}),/incompatible/);

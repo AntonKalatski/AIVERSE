@@ -102,6 +102,16 @@
         (text ? '<span class=nn-text>' + esc(text) + '</span>' : '') +
         (when ? '<time class=mono>' + esc(when) + '</time>' : '') + '</li>';
     }
+    function openItems(items, css) {
+      if (!items.length) return '<span class="nn-none">—</span>';
+      function listing(group) {
+        return '<ul class="' + css + '">' + group.map(item).join('') + '</ul>';
+      }
+      var visible = listing(items.slice(0, 2)), remaining = items.slice(2);
+      if (!remaining.length) return visible;
+      return visible + '<details class="nn-more"><summary>' + fmt(T.nnMore, { n: remaining.length }) +
+        '</summary>' + listing(remaining) + '</details>';
+    }
     var total = 0, doneAll = 0;
     var rows = list.map(function (s) {
       var rm = sortedRoadmap(s.roadmap);
@@ -114,17 +124,14 @@
       var recent = done.slice(-2).reverse(), older = done.slice(0, Math.max(done.length - 2, 0)).reverse();
       var more = older.length ? '<details class="nn-more"><summary>' + fmt(T.nnMore, { n: older.length }) + '</summary>' +
         '<ul class="nn-done">' + older.map(item).join('') + '</ul></details>' : '';
-      var dash = '<span class="nn-none">—</span>';
-      var curHtml = cur.length ? '<ul class="nn-cur">' + cur.map(item).join('') + '</ul>' : dash;
       var href = (s.flagship || s.core) ? 'system-' + esc(s.id) + '.html' : 'devlog.html#system=' + esc(s.id);
       return '<section class="nn-row" id="' + esc(s.id) + '" data-sys="' + esc(s.id) + '" style="--c:' + lineColor(s, list) + '">' +
         '<div class="nn-sys"><span class="nn-ring" style="--p:' + pct + '"><i>' + done.length + '/' + rm.length + '</i></span>' +
         '<span><a class="nn-name" href="' + href + '">' + esc(loc(s, 'name')) + '</a>' +
         '<span class="nn-last">' + T.nnLast + ' ' + esc(last) + '</span></span></div>' +
         '<div class="nn-col" data-label="' + T.nnDone + '"><ul class="nn-done">' + recent.map(item).join('') + '</ul>' + more + '</div>' +
-        '<div class="nn-col" data-label="' + T.rmNow + '">' + curHtml + '</div>' +
-        '<div class="nn-col" data-label="' + T.nnNext + '"><ul class="nn-plan">' + plan.map(item).join('') + '</ul>' +
-        (plan.length ? '' : dash) + '</div></section>';
+        '<div class="nn-col" data-label="' + T.rmNow + '">' + openItems(cur, 'nn-cur') + '</div>' +
+        '<div class="nn-col" data-label="' + T.nnNext + '">' + openItems(plan, 'nn-plan') + '</div></section>';
     });
     return '<section class="dl-hero"><div><p class="eyebrow">' + T.rmEyebrow + '</p><h1>' + T.rmTitle + '</h1>' +
       '<p>' + T.rmLead + '</p></div>' +
