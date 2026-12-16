@@ -182,7 +182,10 @@
     "tests/libraries/anatomy_tests.cpp",
     "tests/libraries/mesh_fracture_tests.cpp",
     "tools/layers/engine_tiers.json",
-    "tools/skills/catalog.py"
+    "tools/skills/catalog.py",
+    "docs/agent-handoffs/anatomy-damage-565-mac-integration.md",
+    "docs/evidence/anatomy-damage-565-mac-sanitizers.json",
+    "docs/evidence/anatomy-damage-565-mac-sanitizers.log.txt"
   ],
   "traits": {
     "editable": false,
@@ -265,9 +268,10 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Windows x64 MSVC Release (standalone /W4 /WX and root), Debug -DAIVERSE_FORCE_PORTABLE_MUL=1 and 8 Vulkan GPU demo smoke scenarios PASSED at Stage 14; Mac merged-tree quick gate, GCC, Clang, ASan and UBSan NOT RUN on this Windows workstation.",
+      "note": "Windows x64 MSVC Release (standalone /W4 /WX and root), Debug -DAIVERSE_FORCE_PORTABLE_MUL=1 and 8 Vulkan GPU demo smoke scenarios PASSED at Stage 14; Mac merged-tree quick gate, GCC, Clang, ASan and UBSan NOT RUN on this Windows workstation. The macOS integration reran three standalone library tests with AppleClang ASan and UBSan. All three passed. Full platform coverage remains pending.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage14-msvc-runtime.json"
+        "docs/evidence/anatomy-damage-stage14-msvc-runtime.json",
+        "docs/evidence/anatomy-damage-565-mac-sanitizers.json"
       ]
     },
     "dependencies": {
@@ -300,7 +304,8 @@
       "note": "Stage 15 Windows MSVC Release + Debug -DAIVERSE_FORCE_PORTABLE_MUL=1 suites PASSED with bit-identical hashes: library_mesh_fracture, library_anatomy_damage (v1/v2 golden hashes, SpatialIndex parity, 6-DOF OBB raycast, 256x100 bench), library_anatomy_example, ecs_cross_genre_anatomy_test (with SystemAccess), 8/8 hard-asserted Vulkan GPU smoke scenarios (including SHATTER destructibles & DestructionDebrisBridge verification in prop-mesh-split), and 11/11 Python repo & 4.2.0 governance audits.",
       "evidence": [
         "docs/evidence/anatomy-damage-stage15-msvc-runtime.json",
-        "docs/evidence/anatomy-damage-stage15-repo-audits.json"
+        "docs/evidence/anatomy-damage-stage15-repo-audits.json",
+        "docs/evidence/anatomy-damage-565-mac-sanitizers.json"
       ]
     },
     "handoff": {
@@ -355,6 +360,7 @@
     "docs/evidence/anatomy-damage-stage14-1-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage14-1-repo-audits.json",
     "docs/evidence/anatomy-damage-stage15-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-stage15-repo-audits.json"
+    "docs/evidence/anatomy-damage-stage15-repo-audits.json",
+    "docs/evidence/anatomy-damage-565-mac-sanitizers.json"
   ]
 }
