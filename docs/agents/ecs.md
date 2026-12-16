@@ -470,3 +470,12 @@ World resources: `TriggersConfig` (`triggerSet(w)`), `ModesConfig` (`modesRules(
 (`aiPlayerRules(sim, slot)`), `VisionScratch` (derived, never hashed or saved). Read-only config is shared with
 GameCore's Lua bridge through one `shared_ptr`. New per-seat data that is not saved goes in a resource: every
 component pool must be listed in the save's pool lists (`Save.cpp`). Handoff `docs/agent-handoffs/ecs-only-migration-e3-10.md`.
+
+## ECS-only migration E4.1: each native module tick is a declared system (2026-12-16)
+`NativeModules::load` registers one system `native.<id>` per module (rules.json order) instead of the undeclared
+`nativeModules`. Its access is `NativeModule::tickAccess()` (a `std::optional<SystemAccess>` member set in the module's
+constructor, not a virtual: `virtual_sim` debt must not grow) plus the host's `NativeStore` write and ordered effects;
+`nativeOpsAccess(NativeOps)` builds the sets of GameCore operations (`World` = union of the orders, scripts, triggers,
+weapons, projectiles and death declarations). No declaration = `NativeOps::All`. Lua twins copy the C++ module's
+declaration. `lua_port_parity` runs every ported genre/demo project with the access audit on. Handoff
+`docs/agent-handoffs/ecs-only-migration-e4-1.md`.

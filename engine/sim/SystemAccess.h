@@ -71,6 +71,16 @@ struct SystemAccess {
     SystemAccess& changesStructure(bool on = true) { structural = on; return *this; }
     SystemAccess& hasOrderedEffects(bool on = true) { orderedSideEffects = on; return *this; }
     SystemAccess& stage(std::string s) { stageName = std::move(s); return *this; }
+    // Adds everything `other` declares (a system that does what several declared pieces do; name and stage kept).
+    SystemAccess& include(const SystemAccess& other) {
+        for (AccessId id : other.reads) add(reads, id);
+        for (AccessId id : other.writes) add(writes, id);
+        for (AccessId id : other.resourceReads) add(resourceReads, id);
+        for (AccessId id : other.resourceWrites) add(resourceWrites, id);
+        structural = structural || other.structural;
+        orderedSideEffects = orderedSideEffects || other.orderedSideEffects;
+        return *this;
+    }
 
     bool mayWrite(AccessId id) const { return contains(writes, id); }
     bool mayRead(AccessId id) const { return contains(reads, id) || contains(writes, id); }

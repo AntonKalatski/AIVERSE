@@ -187,10 +187,27 @@ links `aiverse_grpc`. Developer tools and tests of the project can be plain `add
 - `setup(game, sim, state, config)` — after the map, Lua and built-in systems are created. Settings are validated here;
   a load error is a `std::runtime_error` with the module ID.
 - `tick(game, sim, state)` — every fixed tick after built-in systems, triggers and user Lua. Events of the current tick
-  are visible.
+  are visible. Each module's tick is its own system `native.<id>`, in `nativeModules` order.
+- Declared access of `tick` (ECS-only rule, 5.0): set `tickAccess_` in the module's constructor to what `tick` reads
+  and writes. `nativeOpsAccess(NativeOps::...)` covers the GameCore operations it calls (`Match`: messages, variables,
+  victory, seats; `Economy`: side stock; `Units`: reading units; `World`: commands, spawning, damage, owners, unit
+  types; `None`: only its own state, `sim.rng()`); add the module's own components and resources:
+
+  ```cpp
+  class Harvest final : public aiverse::game::NativeModule {
+  public:
+      Harvest() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Economy).write<FieldCrop>(); }
+      // setup, tick ...
+  };
+  ```
+
+  A module that declares nothing runs with `NativeOps::All` (every GameCore operation, the widest access).
+  `AIVERSE_ECS_ACCESS_DISCOVERY=<file>` plus `tools/ecs/declare_access.py <file> --system native.<id>` prints what a
+  tick really touched; `Simulation::setAccessAudit(true)` reports writes outside the declaration (see
+  `tests/lua_port_parity_test.cpp`).
 - `command(game, sim, state, cmd)` — when a command executes, before the tick systems.
 
-Between modules the engine runs `world.flush()`. A module may use the public `GameCore` API (for example, `spawn`),
+Between modules (each is its own system) the engine runs `world.flush()`. A module may use the public `GameCore` API (for example, `spawn`),
 existing components, `sim.rng()` and `sim.emit()`. Lua keeps working through the existing API and sees the changes in the
 shared world.
 

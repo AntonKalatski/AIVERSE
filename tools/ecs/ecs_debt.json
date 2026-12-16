@@ -101,9 +101,6 @@
  "engine/game/GameHost.h": {
   "virtual_sim": 25
  },
- "engine/game/Native.cpp": {
-  "undeclared_system": 1
- },
  "engine/game/Native.h": {
   "virtual_sim": 26
  },

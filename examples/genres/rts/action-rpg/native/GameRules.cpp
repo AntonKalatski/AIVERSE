@@ -21,6 +21,7 @@ int findType(const GameCore& game, const std::string& id, bool required) {
 
 class ArenaRules final : public NativeModule {
 public:
+    ArenaRules() { tickAccess_ = nativeOpsAccess(NativeOps::Match); }   // tick: events, setVar, declareVictory
     void setup(GameCore& game, Simulation&, NativeState& state, const Json& config) const override {
         auto& v = state.values;
         v["player"] = config.getInt("player", 1);

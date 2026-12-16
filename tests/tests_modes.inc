@@ -262,6 +262,7 @@ namespace hooks_t {
 // at double rate, upgrades into "tower" cost nothing and take twice as long, upgrades of player 2 are refused.
 class HookProbe final : public game::NativeModule {
 public:
+    HookProbe() { tickAccess_ = game::nativeOpsAccess(game::NativeOps::None); }   // tick reads events only
     void setup(game::GameCore& g, Simulation&, game::NativeState& s, const Json&) const override {
         s.values["mapKey"] = g.matchMap().getInt("probeKey", -1);
     }

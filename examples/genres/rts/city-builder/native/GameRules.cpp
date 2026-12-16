@@ -15,6 +15,7 @@ using namespace aiverse::game;
 
 class ResourceGoal final : public NativeModule {
 public:
+    ResourceGoal() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Economy); }   // tick: stock, declareVictory
     void setup(GameCore& game, Simulation& sim, NativeState& state, const Json& config) const override {
         const std::string resource = config.getStr("resource", "gold");
         const int id = game.rules().findResource(resource);

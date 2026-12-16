@@ -183,6 +183,8 @@
 | E3.6 | Данные мира с GameCore → ресурсы: маршруты и экран (`RoutesConfig`), расставленные сущности карты (`MapPlacement`, `mapPlaced(w)`), рабочие буферы систем (`CoreScratch`), правила матча (`RulesConfig`, `gameRules(w)`). Стратегическая кампания: провинции, армии и фракции — сущности своего World (`CampaignProvince/Army/Faction`, ресурс `CampaignState`), методы `StrategicGame` → свободные `campaign*`. Формат сохранений, JSON кампании и хэш не изменены. |
 | E3.9 | Обнаружение доступа (`Simulation::setAccessDiscovery`, `AIVERSE_ECS_ACCESS_DISCOVERY`, `tools/ecs/declare_access.py`): что каждая система реально читает и пишет. Все 42 системы GameCore объявляют `SystemAccess` (`GameCoreAccess.cpp`); тест аудита по всем шаблонам игр. Долг ECS 364 → 322. |
 | E3.10 | Триггеры (`TriggersConfig`, `triggerSet(w)`), режимы матча (`ModesConfig`, `modesRules(w)`), правила ИИ по местам (`AIPlayersConfig`, `aiPlayerRules(sim, slot)`) и кэш видимости (`VisionScratch`) — ресурсы мира; у GameCore не осталось своих данных матча. |
-| E3.5–E9 | не начаты |
+| E4.0 | Все исходники нативных модулей (примеры, демо, Bunker Wars) компилируются в сборке Linux (`aiverse_native_sources_check`). |
+| E4.1 | tick каждого нативного модуля — своя система `native.<id>` с объявленным доступом (`NativeModule::tickAccess()`, `nativeOpsAccess(NativeOps)`); модуль без объявления получает самый широкий доступ; аудит доступа в `lua_port_parity`. Долг ECS 322 → 321. |
+| E4.1b–E9 | не начаты (E4.1b — типизированное состояние модулей, ждёт выбора пользователя) |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

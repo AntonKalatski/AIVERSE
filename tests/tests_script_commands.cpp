@@ -168,6 +168,7 @@ TEST(script_g1_view_send) {   // view.send encodes by name; the simulation runs 
 namespace {
 class NativeProbe final : public game::NativeModule {
 public:
+    NativeProbe() { tickAccess_ = game::nativeOpsAccess(game::NativeOps::None); }   // tick: own state and rng
     void setup(game::GameCore&, Simulation&, game::NativeState& s, const Json& cfg) const override {
         s.values["value"] = cfg.getInt("initial", 2);
         s.arrays["history"] = {7, 9};

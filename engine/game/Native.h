@@ -18,6 +18,13 @@ public:
     // Instance members are immutable configuration only; keep persistent data in state.
     virtual void setup(GameCore&, Simulation&, NativeState&, const Json& config) const = 0;
     virtual void tick(GameCore&, Simulation&, NativeState&) const {}
+    // Declared access of tick (ECS-only rule, engine/sim/SystemAccess.h): what tick reads and writes, set once in the
+    // module's constructor (tickAccess_ = nativeOpsAccess(...)...). Each module's tick runs as its own system
+    // "native.<id>" in rules.json order; the host adds the write of NativeStore (the module's NativeState), ordered
+    // effects and the name. A module that declares nothing gets nativeOpsAccess(NativeOps::All): every GameCore
+    // operation, the widest set, which serializes it with everything. Measure with Simulation::setAccessDiscovery
+    // (tools/ecs/declare_access.py); the access audit (tests/lua_port_parity_test.cpp) checks the declarations.
+    const std::optional<SystemAccess>& tickAccess() const { return tickAccess_; }
     virtual void command(GameCore&, Simulation&, NativeState&, const Command&) const {}
     // Rules "commands" (command card, hotkeys, map click, HUD send) whose definition names this module with
     // "native": "<id>". Called with the validated kCmdScript (args encoded as in Script.h, read them with
@@ -130,7 +137,27 @@ public:
     // world, emit commands/events, disclose hidden state, or call providers.
     // Null means no view projection for this module/viewer.
     virtual Json viewSnapshot(GameCore&, Simulation&, uint8_t /*viewer*/) const { return Json(); }
+protected:
+    std::optional<SystemAccess> tickAccess_;   // set in the constructor; see tickAccess()
 };
+
+// What a module's tick does through GameCore, for its declared access (combine with |, then add the module's own
+// component reads/writes). The sets come from measured access (tools/ecs/declare_access.py) and the declarations of
+// the GameCore systems that do the same work (engine/game/GameCoreAccess.cpp).
+enum class NativeOps : uint32_t {
+    None = 0,      // tick touches only its own NativeState (and the simulation's tick, rate, rng)
+    Match = 1,     // postMessage, setVar, declareVictory, seat lookups (sim.player / players)
+    Economy = 2,   // sideEconomy / sideEconomySlots: stock, counts
+    Units = 4,     // unitsOf, reading unit components (Unit, Owner, Transform)
+    World = 8,     // anything that changes units: applyCommand, orderUnits, spawn, dealDamage, setUnitOwner,
+                   // transformUnit, addBuff ... (the union of the orders, scripts, triggers, weapons, projectiles and
+                   // death systems; changes structure)
+    All = 15,
+};
+constexpr NativeOps operator|(NativeOps a, NativeOps b) { return NativeOps(uint32_t(a) | uint32_t(b)); }
+constexpr bool has(NativeOps set, NativeOps op) { return (uint32_t(set) & uint32_t(op)) != 0; }
+// The declared access of these operations, with the module's NativeStore write and ordered effects.
+SystemAccess nativeOpsAccess(NativeOps ops);
 // hook bits: one mask for every hook (values are part of no file format: modules use the names)
 enum NativeHook : uint32_t { kNativeHookCommand = 1, kNativeHookGarrison = 2, kNativeHookUpgrade = 4,
                              kHookSpeed = 8, kHookSend = 16, kHookDamage = 32, kHookDeath = 64, kHookAssault = 128,
@@ -154,7 +181,6 @@ class NativeModules {
 public:
     void load(GameCore&, Simulation&, const Json& rules,
               const std::vector<NativeDefinition>& definitions);
-    void tick(GameCore&, Simulation&) const;
     void command(GameCore&, Simulation&, const Command&) const;
     bool loaded(const std::string& id) const { for (const auto& e : entries_) if (e.id == id) return true; return false; }
     // A rules command with "native": module id (ScriptEngine::runCommand); false when the module is not loaded.

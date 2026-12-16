@@ -5,6 +5,8 @@
 namespace {
 class Income final : public aiverse::game::NativeModule {
 public:
+    // tick: the seats and their stock (ECS-only rule: every tick declares what it reads and writes)
+    Income() { tickAccess_ = aiverse::game::nativeOpsAccess(aiverse::game::NativeOps::Match | aiverse::game::NativeOps::Economy); }
     void setup(aiverse::game::GameCore& game, aiverse::Simulation&, aiverse::game::NativeState& state,
                const aiverse::Json& config) const override {
         const auto resource = config.getStr("resource", "gold");

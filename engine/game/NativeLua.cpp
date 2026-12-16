@@ -160,7 +160,9 @@ bool truthy(lua_State* L, int idx, bool nilDefault) { return lua_isnil(L, idx) ?
 
 class LuaTwin final : public NativeModule {
 public:
-    LuaTwin(std::shared_ptr<NativeModule> base, std::string id) : base_(std::move(base)), id_(std::move(id)) {}
+    LuaTwin(std::shared_ptr<NativeModule> base, std::string id) : base_(std::move(base)), id_(std::move(id)) {
+        tickAccess_ = base_->tickAccess();   // the twin implements the same module: held to the same declared access
+    }
 
     bool load(const std::string& source, std::string* why) {
         auto fail = [&](const std::string& r) { if (why) *why = "lua:" + id_ + ": " + r; return false; };

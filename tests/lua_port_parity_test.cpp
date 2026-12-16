@@ -22,6 +22,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <set>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -185,6 +186,9 @@ std::string run(const std::string& root, const Project& p, uint64_t seed) {
     const Loaded l = load(root + "/" + p.dir);
     const bool native = l.rules["nativeModules"].isArray();
     auto sim = make(l, seed);
+    // ECS-only E4.1: every module tick runs as its declared system "native.<id>"; the audit reports any write
+    // outside the declarations (the GameCore systems' and the modules', see NativeModule::tickAccess).
+    sim->setAccessAudit(true);
     auto& gc = static_cast<g::GameCore&>(sim->module());
     if (native) {
         for (const auto& m : l.rules["nativeModules"].items()) EXPECT(gc.native().loaded(m.getStr("id")), "module not loaded");
@@ -208,6 +212,10 @@ std::string run(const std::string& root, const Project& p, uint64_t seed) {
         if (!saved.empty()) after.push_back(sim->checksum());
     }
     if (gc.scripts()) EXPECT(gc.scripts()->errorCount() == 0, "script errors");
+    std::set<std::string> undeclared;
+    for (const auto& v : sim->accessViolations())
+        undeclared.insert(v.system + " writes undeclared " + (v.resource ? "resource " : "") + v.typeName());
+    for (const auto& u : undeclared) EXPECT(false, u.c_str());
     if (native && !saved.empty()) {
         auto restored = make(l, seed);
         std::string error;

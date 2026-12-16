@@ -1,6 +1,7 @@
 #include "Native.h"
 #include <cstdio>
 #include "GameCore.h"
+#include "Internal.h"
 #include "NativeLua.h"
 #include <set>
 #include <stdexcept>
@@ -243,7 +244,30 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
             break;
         }
     }
-    sim.addSystem("nativeModules", [this, &rts](Simulation& s) { tick(rts, s); });
+    // One system per module, in rules.json order (the same order tick() used): declared when the module declares
+    // tickAccess(). The instance is looked up at run time, so a code or Lua twin swap (relink) needs no new system.
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        const auto run = [this, &rts, i](Simulation& s) {
+            entries_[i].instance->tick(rts, s, s.world().resource<NativeStore>()->modules[i]);
+        };
+        // Declared at load: a code version or Lua twin swapped in later keeps this declaration (twins copy it).
+        SystemAccess access = entries_[i].instance->tickAccess().value_or(nativeOpsAccess(NativeOps::All));
+        access.name = "native." + entries_[i].id;
+        access.writeResource<NativeStore>().hasOrderedEffects();
+        sim.addSystem(std::move(access), run);
+    }
+}
+
+SystemAccess nativeOpsAccess(NativeOps ops) {
+    SystemAccess a;
+    if (has(ops, NativeOps::Match)) a.write<PlayerInfo>().readResource<PlayerRoster>().writeResource<GameState>();
+    if (has(ops, NativeOps::Economy)) a.write<PlayerEconomy>().readResource<SideRoster>();
+    if (has(ops, NativeOps::Units)) a.read<Unit, Owner, Transform>();
+    if (has(ops, NativeOps::World))
+        for (const char* system : {"orders", "scripts", "triggers", "weapons", "projectiles", "death"})
+            a.include(coreSystemAccess(system));
+    a.writeResource<NativeStore>().hasOrderedEffects();
+    return a;
 }
 std::shared_ptr<NativeModule> NativeModules::luaTwinFor(size_t i, const std::string& source, std::string* why) {
     auto& e = entries_[i];
@@ -296,13 +320,6 @@ bool NativeModules::offerCode(const std::string& id, const std::string& hash, st
         return added || fail("code version already offered");
     }
     return fail("module '" + id + "' is not loaded");
-}
-void NativeModules::tick(GameCore& rts, Simulation& sim) const {
-    for (size_t i = 0; i < entries_.size(); ++i) {
-        auto& state = sim.world().resource<NativeStore>()->modules[i];
-        entries_[i].instance->tick(rts, sim, state);
-        sim.world().flush();
-    }
 }
 void NativeModules::command(GameCore& rts, Simulation& sim, const Command& cmd) const {
     for (size_t i = 0; i < entries_.size(); ++i) if (entries_[i].command && entries_[i].command == cmd.type) {

@@ -17,6 +17,7 @@ void io(Archive& a,Counter& v){a(v.ticks,v.bonus);}
 void io(Archive& a,Ledger& v){a(v.processed);}
 class Native final:public g::NativeModule {
 public:
+    Native(){ tickAccess_=g::nativeOpsAccess(g::NativeOps::None).write<Counter>().writeResource<Ledger>(); }
     void setup(g::GameCore&,Simulation& s,g::NativeState& state,const Json&)const override {
         s.registerPersistentComponent<Counter>("test.native.counter",1);
         s.registerPersistentResource<Ledger>("test.native.ledger",1);

@@ -17,6 +17,8 @@ bool librarySystemsTickExample(aiverse::Simulation&,aiverse::game::NativeState&)
 namespace {
 class LibraryDemo final : public aiverse::game::NativeModule {
 public:
+    // tick: only its NativeState and the simulation rng (library state machines over module state)
+    LibraryDemo() { tickAccess_ = aiverse::game::nativeOpsAccess(aiverse::game::NativeOps::None); }
     void setup(aiverse::game::GameCore&,aiverse::Simulation&,aiverse::game::NativeState& state,
                const aiverse::Json& config) const override {
         using namespace aiverse::lib::gameplay;

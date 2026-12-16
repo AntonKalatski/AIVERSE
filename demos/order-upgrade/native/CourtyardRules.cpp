@@ -15,6 +15,8 @@ using namespace aiverse::game;
 
 class CourtyardRules final : public NativeModule {
 public:
+    // tick: postMessage, then transformUnit / applyCommand on the guard house (startUpgrade)
+    CourtyardRules() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Units | NativeOps::World); }
     void setup(GameCore& game, Simulation&, NativeState& state, const Json& config) const override {
         auto type = [&](const char* key, const char* def) {
             const int t = game.rules().findType(config.getStr(key, def));
