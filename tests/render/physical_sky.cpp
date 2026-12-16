@@ -1,4 +1,5 @@
 #include "engine/render/PhysicalSky.h"
+#include "engine/render/MobileGlslPolicy.h"
 #include "engine/render/Renderer3D.h"
 #include <cstdio>
 #include <cstdlib>
@@ -9,7 +10,11 @@ using namespace aiverse::render;
 using namespace aiverse::gfx;
 #define CHECK(c) do{if(!(c)){std::fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);std::exit(1);}}while(0)
 struct DeviceProbe final:Device {
-    DeviceInfo deviceInfo;std::string error="injected failure",vs,fs,msl;
+    int textureSlots=16;
+    int maxFragmentTextureSlots()const override{return textureSlots;}
+    DeviceInfo deviceInfo=desktop();std::string error="injected failure",vs,fs,msl;
+    static DeviceInfo desktop(){DeviceInfo i;i.backend=Backend::GL33;return i;} // GLES3 is the mobile path (mobile limit below)
+    float budget[4]={},options[4]={};
     float weatherX=0,weatherZ=0;
     mat4 skyInverse;float3 skyOrigin;
     float globe[4]={},aero[4]={},albedo[4]={};
@@ -45,6 +50,7 @@ struct DeviceProbe final:Device {
         const auto* f=static_cast<const float*>(ptr);
         for(size_t i=0;i<bytes/4;++i)CHECK(std::isfinite(f[i]));
         weatherX=f[56];weatherZ=f[57];
+        std::copy_n(f+60,4,budget);std::copy_n(f+64,4,options);
         std::copy_n(f,16,skyInverse.m);
         skyOrigin={f[71],f[75],f[79]};
         std::copy_n(f+100,4,globe);std::copy_n(f+104,4,aero);std::copy_n(f+108,4,albedo);
@@ -213,5 +219,35 @@ int main(int argc,char** argv){
     deck.moon=false;
     CHECK(moonField.draw(moonDeck,up,deck,3,0,{1},{2},{3},{4},{1}) && moonDeck.draws==3);
     moonField.shutdown(moonDeck);CHECK(moonDeck.released==2);
+    // Mobile GPUs: no god rays and at most the Low budget (a Medium pass with shafts took 1.8 s on an
+    // Adreno 610 and lost the GL context). Desktop keeps the authored shafts and the asked quality.
+    {
+        using aiverse::render::detail::physicalSkyMobileLimit;
+        const auto d=physicalSkyMobileLimit(false,true,3),m=physicalSkyMobileLimit(true,true,3);
+        CHECK(d.godRays&&d.quality==3&&!m.godRays&&m.quality==1);
+        CHECK(physicalSkyMobileLimit(true,false,0).quality==0&&!physicalSkyMobileLimit(false,false,2).godRays);
+        PhysicalSkySettings rays;rays.enabled=true;rays.godRays=true;rays.coverage=.6f;
+        PostFrame view;view.width=640;view.height=360;view.lighting.sunDir={.2f,-.7f,-.3f};
+        auto checkBudget=[&](Backend backend,const char* name,int slots,bool limited){
+            DeviceProbe device;
+            device.deviceInfo.backend=backend;
+            device.deviceInfo.name=name;
+            device.textureSlots=slots;
+            PhysicalSky sky;
+            CHECK(sky.draw(device,view,rays,2,0,{1},{2},{3},{4},{1}));
+            CHECK(device.options[0]==(limited?0:1));
+            CHECK(device.budget[0]==(limited?8:12));
+            CHECK(device.budget[1]==(limited?24:48));
+            CHECK(device.budget[3]==(limited?8:16));
+            CHECK(rays.godRays);
+            sky.shutdown(device);
+        };
+        checkBudget(Backend::GL33,"",16,false);
+        checkBudget(Backend::GLES3,"",16,true);
+        checkBudget(Backend::Vulkan,"Adreno 610",32,true);
+        checkBudget(Backend::Vulkan,"GeForce",32,false);
+        checkBudget(Backend::WebGPU,"",16,true);
+        checkBudget(Backend::WebGPU,"",17,false);
+    }
     std::puts("Physical sky configuration, quality, GPU lifetime and failure checks passed");
 }

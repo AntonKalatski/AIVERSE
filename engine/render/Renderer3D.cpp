@@ -2,6 +2,7 @@
 #include <atomic>
 #include "LodDebugPalette.h"
 #include "Renderer3D.h"
+#include "MobileGlslPolicy.h"
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupReactiveReadback.h"
 #endif
@@ -69,11 +70,7 @@ void put3(float* d, float3 v, float w) { d[0] = v.x; d[1] = v.y; d[2] = v.z; d[3
 // ============================== Renderer3D ==============================
 
 bool Renderer3D::mobileGlslBackend(const gfx::Device& dev) {
-    const gfx::Backend b = dev.info().backend;
-    // WebGPU on the web takes the WebGL2 tiers (16 fragment samplers, web budgets) unless its desktop tier is
-    // on (docs/webgpu.md W6f: ?webgputier=desktop on an adapter that binds more than 16 textures per stage).
-    return b == gfx::Backend::GLES3 || (b == gfx::Backend::WebGPU && dev.maxFragmentTextureSlots() <= 16) ||
-           (b == gfx::Backend::Vulkan && gfx::isMobileGpu(dev.info().name));
+    return detail::mobileGlslBackend(dev);
 }
 
 // Virtual shadow maps (sun and local): Metal, Vulkan and WebGPU's desktop tier (W6f).

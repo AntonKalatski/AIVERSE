@@ -1,0 +1,11 @@
+{
+  "sha": "998104dff6fd12b0b3ea675ff7e182003c174d1c",
+  "argv": [
+    "bash",
+    "-ec",
+    "clang++ -std=c++20 -I. tests/render/physical_sky.cpp engine/render/PhysicalSky.cpp engine/data/Json.cpp engine/core/Fixed.cpp engine/core/FixedMath.cpp -o \"$BUILD_ROOT/aiv616-review/physical_sky\" && \"$BUILD_ROOT/aiv616-review/physical_sky\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/physical-sky-mobile-limit-616.log.txt",
+  "sha256": "d17821bb5092d1cd9e20b3014a3be45138d767b920c5f3759a1408a0bacd3909"
+}

@@ -1,4 +1,5 @@
 #include "PhysicalSky.h"
+#include "MobileGlslPolicy.h"
 #include "PhysicalSkyShaders.h"
 #include "Renderer3D.h"
 #include "Shaders.h"
@@ -70,7 +71,9 @@ bool PhysicalSky::draw(gfx::Device& d,const PostFrame& f,const PhysicalSkySettin
         }
         if(!pipe_.valid()){failed_=true;error_=d.lastError();return false;}
     }
-    const auto s=sanitizePhysicalSky(input);const auto b=physicalSkyBudget(quality);
+    auto s=sanitizePhysicalSky(input);
+    const auto limit=detail::physicalSkyMobileLimit(detail::mobileGlslBackend(d),s.godRays,quality);
+    s.godRays=limit.godRays;const auto b=physicalSkyBudget(limit.quality);
     const auto sun=normalize(f.lighting.sunDir);
     // Bound coordinates during long sessions; wrap only after 65536 weather cells.
     auto drift=[&](float speed){return float(std::fmod((std::isfinite(seconds)?seconds:0.0)*speed,double(s.cloudScale)*65536.0));};

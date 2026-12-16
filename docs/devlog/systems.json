@@ -1979,6 +1979,16 @@
           "displaySystem": "sky"
         },
         {
+          "id": "physical-sky-mobile-limit",
+          "status": "in-progress",
+          "target": "5.0.0",
+          "title": "Стабильный вывод физического неба на мобильных GPU",
+          "titleEn": "Keep the physical sky responsive on mobile GPUs",
+          "text": "Чтобы избежать зависания кадра, ограничить качество прохода неба и отключить объёмные солнечные лучи на мобильных GPU. Сохранить исходные настройки сцены.",
+          "textEn": "Cap the sky pass at Low and disable volumetric sun rays on mobile GPUs to prevent a stalled frame. Keep the scene settings intact.",
+          "displaySystem": "sky"
+        },
+        {
           "id": "prisma-sun-shafts-offscreen",
           "status": "done",
           "date": "2026-12-12",

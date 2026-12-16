@@ -489,6 +489,15 @@ and mtime. Each bake writes `<cache file>.inputs.json`; on a miss the newest ear
 files are logged (`light cache: stale geometry …`) and reported as `lightCacheChangedInputs`. Existing caches bake
 once more after this change (new key). File I/O and hashing only: `GPU-TWIN: exempt — I/O`. CTest `geometry_inputs`.
 
+### PhysicalSky on mobile GPUs: no god rays, Low budget (2026-12-16)
+
+On an Adreno 610 (Galaxy A05s, GLES3, 1200×540) the Medium sky pass with god rays took 1.8 s per
+frame, which tripped the GPU fault timer (`IOCTL_KGSL_GPU_COMMAND failed: errno 35`): the context was
+lost, draws and swaps became no-ops and the screen froze while the app's frame timer showed 115+ fps.
+`PhysicalSky::draw` now applies `physicalSkyMobileLimit` on `Renderer3D::mobileGlslBackend`: no shafts
+and at most the Low budget (pass under 0.2 s). Desktop is unchanged. CTest `physical_sky` checks both
+paths. Not handled: GLES contexts are not created robust, so a lost context is still not detected.
+
 ### PRISMA AO bands on GLES: highp samplers (2026-12-14)
 
 On GL ES (Mesa, mobile GPUs, WebGL2) the graphics prelude set `precision highp float` but left
@@ -499,3 +508,12 @@ unaffected. `engine/gfx/GlesShaderPrelude.h` now declares `highp` for both sampl
 compute prelude already did. Checked on llvmpipe GLES with the GENESIS wild scene: AO-on/AO-off ratio
 over bare ground went from row-banded (row std 0.015) to flat (0.0002), matching Vulkan. CTest
 `gles_compute_source` checks the prelude.
+
+### Mobile sky policy implementation (2026-12-16)
+
+The mobile GLSL predicate lives in `engine/render/MobileGlslPolicy.h`.
+Renderer3D keeps its original out-of-line entry point. PhysicalSky uses
+the same predicate directly, preserving the standalone test link and both
+public headers. The reported sub-0.2 s pass came from the original scene.
+A separate 640 × 360 GLES3 pbuffer run measured roughly 0.7 s including
+glFinish. The workloads and timing boundaries differ.

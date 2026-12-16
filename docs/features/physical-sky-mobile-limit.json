@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "id": "physical-sky-mobile-limit",
+  "owner": "prisma",
+  "changed_paths": [
+    "docs/agent-handoffs/physical-sky-mobile-limit-2026-12-16.md",
+    "docs/agent-handoffs/physical-sky-mobile-limit-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/lighting.md",
+    "docs/devlog/live/site.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/physical-sky-mobile-limit-616.json",
+    "docs/evidence/physical-sky-mobile-limit-616.log.txt",
+    "docs/features/physical-sky-mobile-limit.json",
+    "docs/handoffs/prisma-stage-mobile-sky-616.md",
+    "docs/physical-sky.md",
+    "engine/render/PhysicalSky.cpp",
+    "engine/render/Renderer3D.cpp",
+    "tests/render/physical_sky.cpp",
+    "engine/render/MobileGlslPolicy.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The draw pass clamps its sanitized settings before selecting the sampling budget. Six device probes check the resulting uniforms.",
+      "evidence": [
+        "engine/render/PhysicalSky.cpp",
+        "tests/render/physical_sky.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses the shared mobile GLSL backend classifier. The change only selects existing quality budgets.",
+      "evidence": [
+        "engine/render/MobileGlslPolicy.h",
+        "engine/render/Renderer3D.cpp",
+        "engine/render/PhysicalSky.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The renderer and sky public headers match the base. Existing draw calls keep their authored settings.",
+      "evidence": [
+        "tests/render/physical_sky.cpp",
+        "docs/evidence/sky-internal-policy-616.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "The existing sky recipe links the updated quality limits and identifies mobile testing guidance.",
+      "evidence": [
+        "skills/visuals/aiverse-physical-sky/SKILL.md",
+        "docs/physical-sky.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Draw-time limit only. No new operation or editable property.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No change to the authoring bridge or panel.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The effective GPU budget is derived at draw time and has no inspector setting.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No serialized changes. Authored values are kept.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No new effect, node or graph connection.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "The reported Galaxy A05s run went from repeated GPU faults to 398 of 400 presented frames. HDR remains slow. No extra buffers or passes. The separate Adreno 610 GLES3 draw with GPU wait took about 0.7 s at 640 × 360.",
+      "evidence": [
+        "docs/agent-handoffs/physical-sky-mobile-limit-2026-12-16.md",
+        "docs/handoffs/prisma-stage-mobile-sky-616.md",
+        "docs/agent-handoffs/physical-sky-mobile-limit-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Ten Adreno 610 GLES3 HDR readbacks matched the Low reference on Android. Six CPU device probes passed. No physical Vulkan, WebGPU or desktop reruns.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-mobile-sky-616.md",
+        "docs/evidence/sky-internal-policy-616.json",
+        "docs/agent-handoffs/physical-sky-mobile-limit-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing renderer and graphics headers. No extra link target is needed for backend selection.",
+      "evidence": [
+        "engine/render/Renderer3D.h",
+        "docs/evidence/sky-internal-policy-616.json"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "This affects the rendering pass only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "The existing physical sky preset remains applicable. The limits are documented alongside the preset.",
+      "evidence": [
+        "examples/render/physical-sky.json",
+        "docs/physical-sky.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Standalone AppleClang device probe passed with mobile and desktop cases on macOS.",
+      "evidence": [
+        "docs/evidence/sky-internal-policy-616.json",
+        "tests/render/physical_sky.cpp",
+        "docs/agent-handoffs/physical-sky-mobile-limit-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Includes both the original device report and the integration checks.",
+      "evidence": [
+        "docs/agent-handoffs/physical-sky-mobile-limit-2026-12-16.md",
+        "docs/handoffs/prisma-stage-mobile-sky-616.md",
+        "docs/agent-handoffs/physical-sky-mobile-limit-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The mobile limit section explains which devices receive the cap and why.",
+      "evidence": [
+        "docs/physical-sky.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Bilingual devlog and device capture staged. Standalone web demo and site publication pending.",
+      "evidence": [
+        "docs/handoffs/prisma-stage-mobile-sky-616.md",
+        "docs/agent-handoffs/physical-sky-mobile-limit-initial.md",
+        "docs/devlog/media/2026-12-16-lighting-mobile-sky/01.png",
+        "docs/devlog/entries/2026-12-16-lighting-mobile-sky.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-physical-sky"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/sky-internal-policy-616.json"
+  ]
+}
