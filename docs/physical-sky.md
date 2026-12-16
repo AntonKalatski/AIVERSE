@@ -217,6 +217,18 @@ the complete World -> bridge -> Prisma path with `physis-dry` / `physis-storm`.
 
 Tests: `./run-tests.sh --filter '^(physical_sky|physis_sky|physis_presentation)$'`.
 
+### Mobile GPUs: no god rays, Low budget at most
+
+On a mobile backend (`Renderer3D::mobileGlslBackend`: GLES3, Vulkan on a mobile GPU family,
+WebGPU's WebGL2 tier) `PhysicalSky::draw` turns god rays off and caps the integration budget
+at Low (`physicalSkyMobileLimit`). The shafts march the sun shadow and the cloud light at every
+step of every pixel. On an Adreno 610 (Galaxy A05s, 1200×540) the Medium pass took 1.8 s and the
+Low one 0.9 s. A frame that long trips the GPU fault timer (`IOCTL_KGSL_GPU_COMMAND failed:
+errno 35`); the driver drops the context, later draws and swaps do nothing and the screen stays
+on the last presented frame while the app's own frame timer reports high rates. Without shafts the
+Low pass takes under 0.2 s. Atmosphere, clouds, stars and moon are drawn as before; authored
+settings are not changed, so desktop backends keep the shafts.
+
 Local sphere/OBB fog with runtime reveal is a separate opt-in pass; see
 [local volumetric fog](local-volumetric-fog.md). It works with or without sky.
 

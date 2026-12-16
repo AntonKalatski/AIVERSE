@@ -1,0 +1,11 @@
+{
+  "sha": "385ee3d039c369e997f444bf3ee174d8743fb27b",
+  "argv": [
+    "bash",
+    "-ec",
+    "git diff --exit-code affc2c4b13399ef2a48d1397e686e646b932b2d8 HEAD -- engine/render/PhysicalSky.h engine/render/Renderer3D.h && echo \"Both public headers match main\" && \"$SKY_CHECK\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/sky-internal-policy-616.log.txt",
+  "sha256": "242e39f74d0c3d17b1bdc61e4591b2796f0f0c548941e8a12a08fc7fc9c3a24b"
+}

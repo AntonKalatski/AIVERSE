@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "features": {
+    "physical-sky-mobile-limit": {"requires": [], "roadmap": {"system": "prisma", "id": "physical-sky-mobile-limit"}, "api_paths": ["engine/render/PhysicalSky.h"]},
     "engine-layers-5": {"requires": [], "roadmap": {"system": "build", "id": "engine-layers-clean"}, "api_paths": ["engine/i18n/SourceStrings.h", "engine/audio/ScriptSound.h"]},
     "pulse": {"requires": [], "roadmap": {"system": "agents", "id": "pulse"}, "api_paths": ["engine/pulse/Recorder.h"]},
     "shatter-gcc-werror": {"requires": [], "roadmap": {"system": "physics", "id": "shatter-gcc-werror"}, "api_paths": []},

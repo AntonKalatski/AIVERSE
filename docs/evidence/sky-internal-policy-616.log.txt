@@ -1,0 +1,2 @@
+Both public headers match main
+Physical sky configuration, quality, GPU lifetime and failure checks passed
