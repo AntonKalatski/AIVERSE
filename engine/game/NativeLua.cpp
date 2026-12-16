@@ -95,8 +95,8 @@ int arraysNewIndex(lua_State* L, Vm& vm) {
 int twinResourceName(lua_State* L, Vm& vm) {
     int64_t i;
     if (!argInt(L, vm, 1, i, "twin.resource_name")) return -1;
-    if (!vm.module) return fail(vm, "twin.resource_name: only inside a hook");
-    const auto& list = vm.module->rules().resources;
+    if (!vm.sim) return fail(vm, "twin.resource_name: only inside a hook");
+    const auto& list = gameRules(vm.sim->world())->resources;
     if (i < 0 || i >= int64_t(list.size())) lua_pushnil(L);
     else lua_pushlstring(L, list[std::size_t(i)].id.data(), list[std::size_t(i)].id.size());
     return 1;
@@ -104,8 +104,8 @@ int twinResourceName(lua_State* L, Vm& vm) {
 int twinTypeName(lua_State* L, Vm& vm) {
     int64_t i;
     if (!argInt(L, vm, 1, i, "twin.type_name")) return -1;
-    if (!vm.module) return fail(vm, "twin.type_name: only inside a hook");
-    const auto& list = vm.module->rules().types;
+    if (!vm.sim) return fail(vm, "twin.type_name: only inside a hook");
+    const auto& list = gameRules(vm.sim->world())->types;
     if (i < 0 || i >= int64_t(list.size())) lua_pushnil(L);
     else lua_pushlstring(L, list[std::size_t(i)].id.data(), list[std::size_t(i)].id.size());
     return 1;

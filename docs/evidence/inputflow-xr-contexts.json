@@ -1,0 +1,11 @@
+{
+  "sha": "415c5e0512e9e386c3538a5b0232065c1aa8f144",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail; diff -qr apps/studio-web/src \"$W/src\"; python3 tools/studio/migration_audit.py --strict; python3 -m unittest discover -s tools/studio -p \"test_*.py\"; node --experimental-strip-types --test --test-concurrency=2 apps/studio-web/tests/bridge.test.mjs apps/studio-web/tests/sceneInputDevices.test.mjs apps/studio-web/tests/sceneInputQueue.test.mjs | tail -9; \"$M/inputflow\"; python3 tests/xr/mcp_recording.py \"$M/mcp\"; python3 tests/studio_plugins/input_context_warnings.py --mcp \"$P/mcp\" --studio \"$M/InputAcceptance.app/Contents/MacOS/AiverseStudioHTML5\"; cd \"$W\"; npm run typecheck; echo TypeScript-pass"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/inputflow-xr-contexts.log.txt",
+  "sha256": "1b5a9b482822ee38a70bd4c4639424cb45b92c7ea4da0cb33b50c2110f389de6"
+}

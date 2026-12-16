@@ -2132,3 +2132,23 @@ Roadmap update f82b75b4735942141728f52372c230ff10113bf1 in docs/devlog/systems.j
 - Built aiverse_studio. In the real macOS WebView and Metal scene (1440 × 900), Hierarchy selection showed Allow ledge grab off for the ground and on for the marked box. Unchecked it, observed unsaved state, pressed Cmd-Z, reselected, verified checked, Cmd-S saved with zero errors. Verified true on disk. Narrow dock and other operating systems not exercised.
 
 Next run the merged-tree quick gate, regenerate portable evidence and publish only on success.
+
+### LIQUA F13 · 2026-12-16
+
+The existing `liqua_preview` operation accepts a standalone lattice experiment and
+returns pressure-flow diagnostics without touching workspace state or history.
+Use the existing Liquids operation panel. The native MCP path is exercised by
+`tests/liqua_mcp.py`. A live Studio UI run remains pending.
+
+### LIQUA F15 · 2026-12-16
+
+The existing Liquids panel exposes solver selection through the volume JSON.
+`apps/studio-native/tests/StudioLiquaTests.cpp` uses real StudioSession dispatch
+and a temporary project. Preview is read-only. Set, undo/redo, save, reopen,
+override, FLIP hash and D3Q19 probe checks passed. No changes to the web UI.
+
+### LIQUA F17 · 2026-12-16
+
+APIC joins PBF and FLIP in the existing Liquids operation schema. The separate
+native StudioSession test exercises replacement of a FLIP volume, undo/redo,
+save, reopen and repeated APIC previews. No web UI or tool allowlist changes.

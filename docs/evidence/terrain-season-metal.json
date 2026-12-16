@@ -1,0 +1,11 @@
+{
+  "sha": "0fa0ea161a5df0ccde2337f667c00bcec7734cf1",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$R/aiverse_physis_integration_test\"\nfor tier in low medium high; do \n  echo \"terrain quality $tier\"\n  mkdir -p \"$R/$tier\"\n  AIVERSE_TERRAIN=\"$tier\" AIVERSE_SEASON_CAPTURE=\"$R/$tier\" \"$R/aiverse_season_cover_frame\"\n  cmp \"$R/$tier/bare.png\" \"$R/$tier/thaw.png\"\ndone\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\npython3 tools/agents/check_feature.py docs/features/terrain-season-cover.json\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/terrain-season-metal.log.txt",
+  "sha256": "a0ce72c3c0c844702e6ada24b8c4af03aa69ab9e39a89d05f41874b17f19091f"
+}

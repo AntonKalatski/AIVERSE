@@ -1,0 +1,11 @@
+{
+  "sha": "a8d92a095249437038458a06e185a3842ae5c446",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\n(\nset -euo pipefail\nexport AIVERSE_ENGINE_DIR=\"$PWD\" HOME=\"$D/home\" CFFIXED_USER_HOME=\"$D/home\" AIVERSE_NO_FOCUS=1 AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=null\nR=\"$D/reel\"\ngit diff --quiet a01f03307b HEAD -- engine/video engine/gfx/metal/GfxMetal.mm tests/video\nfor unit in VideoPlayer ClipRecorder; do test \"$R/$unit.o\" -nt \"engine/video/$unit.cpp\"; done\nfor unit in video_core_test video_player_test video_clip_test; do test \"$R/$unit\" -nt \"tests/video/$unit.cpp\"; done\n(\n cd \"$R\"\n ./video_core_test >core.log 2>&1\n tail -2 core.log\n ./video_player_test >player.log 2>&1\n tail -3 player.log\n ./video_clip_test --require-mp4 >clip.log 2>&1\n grep -E \"platform encoders|platform: .*pictures|mixer|all checks|click\" clip.log\n)\npython3 tools/site/build.py check\npython3 tests/video/video_ffmpeg_interop.py \"$R/video_core_test\"\npython3 - <<'PY'\nimport os,pathlib as p,shlex,subprocess\na=p.Path(os.environ['A'])\nr=p.Path(os.environ['D'])/'reel'\nname='video_codec_config_test'\nsubprocess.run(['clang++','-std=c++20','-arch','arm64','-DNDEBUG','-DAIVERSE_VIDEO_APPLE=1','-O0','-g0','-I.','-c','tests/video/'+name+'.cpp','-o',r/(name+'.o')],check=True)\nargs=shlex.split((a/('CMakeFiles/aiverse_'+name+'.dir/link.txt')).read_text())\nfor i,v in enumerate(args):\n if v.endswith('.cpp.o'):args[i]=r/(name+'.o')\nargs[args.index('-o')+1]=r/name\nsubprocess.run(args,cwd=a,check=True)\nPY\n\"$R/video_codec_config_test\"\npython3 tests/video/video_codec_interop.py \"$R/video_codec_config_test\"\n) >\"$D/reel/native-final.log\" 2>&1\ngrep -E '^(REEL |video_|  (sync:|platform|replay|h264|hevc|ffmjpeg|rotated)|[0-9]+ entries)' \"$D/reel/native-final.log\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-5-interop.log.txt",
+  "sha256": "8b152e7c7e94da4632bcdd59ff21a11a720c29b6cf3ce3b67370f5083d1d3deb"
+}

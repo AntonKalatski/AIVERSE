@@ -39,6 +39,7 @@ on every vector path, so no compiler fuses `a*b+c` in one path and not in the ot
 
 | Kernel | Header | Scalar reference | Parity test | GPU twin |
 |---|---|---|---|---|
+| SPATIUM bounded neighbour cube rejection (4 lanes, 8 with AVX2) | `engine/spatial/NeighborDistance.h` | `neighbor_detail::inside` | `simd_neighbor` | `GpuNeighborGrid.h` |
 | SPATIUM flat query scan (AABB and conservative frustum, invalid bounds fail open) | `engine/spatial/SpatialSimd.h` `spatialQueryFlags`, `spatialQueryCollect` | `gpuQueryVisible`, `validGpuBounds` | `simd_spatial_query` | `engine/spatial/GpuQuery.h` |
 | Grid max-field propagation (4/8 neighbours) | `libraries/include/aiverselib/algorithms/GridSimd.h` `propagateRow`, used by `gridPropagate` | per-neighbour loop in `gridPropagate` | `simd_grid` | `GpuGridFields.h` |
 | Grid morphology dilate/erode (4/8 neighbours) | `GridSimd.h` `morphRow`, used by `gridMorphology` | per-neighbour loop in `gridMorphology` | `simd_grid` | - (not a twin algorithm) |

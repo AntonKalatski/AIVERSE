@@ -1,5 +1,9 @@
 #pragma once
 #include "compute_gpu_common.h"
+#include "compute_gpu_liqua_lattice_fixture.h"
+#include "compute_gpu_liqua_flip_fixture.h"
+#include "compute_gpu_liqua_flood_fixture.h"
+#include "compute_gpu_liqua_mesh_fixture.h"
 #include "engine/fluid/GpuLiqua.h"
 #include "engine/fluid/LiquaGpuStep.h"
 #include "engine/fluid/LiquaZone.h"
@@ -358,7 +362,26 @@ inline void runZoneBatched(gfx::Device& d) {
 }
 } // namespace liqua
 
+// The normal suite still runs each supported subset. The focused native
+// check requires all four storage buffers before entering these fixtures.
+inline void runLiqua5(gfx::Device& d) {
+    if (spatial::gpuKernelSupported(d, 2)) {
+        runLiquaFlood<Fixed>(d);
+        runLiquaFlood<FloatReal>(d);
+    }
+    if (spatial::gpuKernelSupported(d, 3)) {
+        runLiquaLattice<Fixed>(d);
+        runLiquaLattice<FloatReal>(d);
+    }
+    if (spatial::gpuKernelSupported(d,4)) {
+        runLiquaMesh(d);
+        runLiquaFlip<Fixed>(d);
+        runLiquaFlip<FloatReal>(d);
+    }
+}
+
 inline void runLiqua(gfx::Device& d) {
+    runLiqua5(d);
     using namespace aiverse::fluid;
     if (!GpuLiquaSolver::supported(d)) { std::cout << "COMPUTE GPU liqua SKIP\n"; return; }
     {

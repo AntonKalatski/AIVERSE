@@ -56,9 +56,11 @@ extracted.
 }
 ```
 
-- `studio`: the Studio versions the plugin supports, as a semver range. The next Studio release is 4.0.0, so
-  write `>=4.0.0 <5.0.0` (one major line). The manager checks only the range syntax today; the loader will
-  refuse an out-of-range plugin from P2, so never publish an upper bound below `5.0.0` for 4.x.
+- `studio`: Studio application versions expressed as a semver range. The manager checks its syntax.
+- `minApiVersion`: optional shared API requirement (for example `"5.0"`). The native loader
+  requires the same major and a host minor at least as high as requested before loading any code.
+  This declaration participates in the Dev mode revision so an API-only edit restarts the UI plugin.
+  See docs/api-versioning.md for legacy behavior and compatibility examples.
 - `trust`: `sandboxed` or `trusted`. A native module needs `trusted`. Trusted plugins install only from the
   AIVERSE-PACKAGES catalog (or a folder in Dev mode, P5b); Plugin Manager asks for confirmation before installing one.
 - `permissions`: recorded at installation in `state.json`, shown in Plugin Manager. Enforced by the sandboxed runtime (P3).
@@ -111,7 +113,7 @@ export function activate(studio) {
 export function deactivate() {}
 ```
 
-`studio` (apiVersion 1, `apps/studio-web/src/pluginHost.ts`): `plugin` {id, version, title}; `React` and `ui` (Studio's
+`studio` (`apps/studio-web/src/pluginHost.ts`, apiVersion 1 for undeclared packages or the shared API string): `plugin` {id, version, title}; `React` and `ui` (Studio's
 own React and UI library; plugins must not bundle React); `menus.add/override` and `slots.add` (the P0 registry with
 the plugin as owner); `windows.register(window, render)` for the windows in `contributes.windows`; `invoke` (the full
 bridge); `nativeConnected()`; `events.on`; `locale()`; `storage` (per-plugin keys); `onStop(disposable)`; `log`;

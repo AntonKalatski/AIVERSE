@@ -7,7 +7,7 @@ namespace {
 const char* kArsenalRules = R"J({
   "victory": "noUnits",
   "resources": {"cash": {"start": 0}},
-  "topDown": {"heroes": ["guy"], "respawn": 1, "move": {"accel": 0, "decel": 0}, "aim": {"snapCone": 0, "fires": true}, "autoFire": false},
+  "directControl": {"heroes": ["guy"], "respawn": 1, "move": {"accel": 0, "decel": 0}, "aim": {"snapCone": 0, "fires": true}, "autoFire": false},
   "arsenal": {
     "money": "cash", "deathFine": 30,
     "weapons": [
@@ -80,12 +80,12 @@ TEST(arsenal_rules_parse_and_errors) {
     CHECK(fails(R"({"weapons": [{"weapon": "a", "start": -2}]})", "-1 (unlimited)"));
     // every hero type needs every slot's weapon; the block needs a hero
     bool threw = false;
-    try { makeSimJson(R"({"topDown": {"heroes": ["u"]}, "arsenal": {"weapons": ["laser"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap(R"({"type":"u","owner":1,"pos":[2.5,2.5]})")); }
+    try { makeSimJson(R"({"directControl": {"heroes": ["u"]}, "arsenal": {"weapons": ["laser"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap(R"({"type":"u","owner":1,"pos":[2.5,2.5]})")); }
     catch (const std::exception& e) { threw = std::string(e.what()).find("hero type 'u' has no weapon 'laser'") != std::string::npos; }
     CHECK(threw);
     threw = false;
     try { makeSimJson(R"({"arsenal": {"weapons": ["a"]}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap("")); }
-    catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'topDown' block") != std::string::npos; }
+    catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'directControl' block") != std::string::npos; }
     CHECK(threw);
 }
 

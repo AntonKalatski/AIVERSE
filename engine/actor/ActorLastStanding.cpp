@@ -4,6 +4,7 @@
 // 5 = kill feed (player = actor, value = victim | kind << 8), 6 = zone (value = phase | kind << 8),
 // 7 = supply drop (value = id | kind << 16, pos = point), 8 = shell impact (pos = centre, value = damage);
 // 9 = gear piece broke (player = wearer, value = gear slot; ActorSystems damage).
+#include "engine/data/ProjectKeys.h"
 #include "ActorModule.h"
 #include "engine/core/FixedMath.h"
 #include <algorithm>
@@ -14,8 +15,7 @@ uint64_t seedFrom(Simulation& sim,uint32_t salt){Random g=sim.rng();uint64_t a=g
 }
 void ActorHost::setupLastStanding(Simulation& sim,const Json& map) {
     auto& s=state(sim);const size_t count=characterCount(sim);
-    if(map.has("royale")&&map.has("lastStanding"))throw JsonError("map.royale and map.lastStanding: keep one of them");
-    const char* key=map.has("lastStanding")?"lastStanding":"royale";   // "royale" is the legacy name
+    const char* key=project_keys::readKey(map,project_keys::lastStanding,project_keys::oldStanding);
     if(map.has(key))config_.lastStanding=readLastStanding(map[key],std::string("map.")+key);
     if(!config_.lastStanding)return;
     if(config_.mode!="lastStanding")throw JsonError("actor.lastStanding: requires actor.mode \"lastStanding\"");
@@ -24,12 +24,12 @@ void ActorHost::setupLastStanding(Simulation& sim,const Json& map) {
     run.bombardment=beginBombardment(r.bombardment.value_or(BombardmentDef{}),seedFrom(sim,2));
     run.drops=beginSupplyDrops(seedFrom(sim,3));
     if(r.flight){
-        auto f=planInsertionFlight(*r.flight,r.bounds,seedFrom(sim,4),0);if(!f)throw JsonError("actor.royale.flight: path does not fit");
+        auto f=planInsertionFlight(*r.flight,r.bounds,seedFrom(sim,4),0);if(!f)throw JsonError("actor.lastStanding.flight: path does not fit");
         run.flight=*f;run.divers.assign(count,SkydiverState{});
         forEachCharacter(sim,[&](CharacterRef a){a.pos=insertionPosition(run.flight,0);});
     }
     forEachCharacter(sim,[&](CharacterRef a){addLastStandingCompetitor(run.standings,a.slot,a.team);});
-    if(!startLastStandingStandings(run.standings,0))throw JsonError("actor.royale: invalid standings");
+    if(!startLastStandingStandings(run.standings,0))throw JsonError("actor.lastStanding: invalid standings");
     run.lastAttacker.assign(count,0);run.lastWeapon.assign(count,0);
 }
 Real ActorHost::groundBelow(Vec3 p) const {

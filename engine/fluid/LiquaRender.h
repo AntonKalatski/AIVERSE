@@ -100,6 +100,14 @@ public:
     bool upload(std::span<const LiquaRenderParticle> particles);
     // Encodes passes 1-3 into own targets (outside any pass). False when nothing will be composited.
     bool prepare(const LiquaCamera& camera);
+    // Replace the final count water depth splats with indexed, world-space
+    // MeshVertex geometry. All particles still contribute optical thickness.
+    struct WaterSurface {
+        gfx::BufferHandle vb, ib;
+        uint32_t indices = 0;
+        size_t count = 0;
+    };
+    bool prepare(const LiquaCamera& camera, const WaterSurface& surface);
     // Inside the caller's pass of the same size; sceneColor (optional, same size) is refracted. With depthTested the
     // surface depth is tested against the pass's depth buffer (scene geometry in front hides the liquid).
     void composite(gfx::PixelFormat targetFormat = gfx::PixelFormat::RGBA8, gfx::TextureHandle sceneColor = {},
@@ -124,6 +132,9 @@ private:
     void fillUniforms(const LiquaCamera& camera);
 
     gfx::Device* device_ = nullptr;
+    bool ensureWaterPipeline();
+    gfx::ShaderHandle waterShader_;
+    gfx::PipelineHandle waterPipe_;
     gfx::ShaderHandle depthShader_, thicknessShader_, smoothShader_, compositeShader_;
     gfx::PipelineHandle depthPipe_, thicknessPipe_, smoothPipe_;
     struct CompositePipe { gfx::PixelFormat format; bool depth; gfx::PipelineHandle pipe; };

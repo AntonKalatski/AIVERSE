@@ -1,0 +1,11 @@
+{
+  "sha": "5f00abda068b9eaf641cab3c1a61106b69ae3e45",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\npython3.12 - <<'PY'\nimport os,hashlib,json\nfrom pathlib import Path\nroot=Path(os.environ['R'])\nsha=hashlib.sha256((root/'pose.onnx').read_bytes()).hexdigest()\nassert sha=='26f3a19e61304a600dfb82d1001d41d24343b89fc70a33ffc84657e0b0bf2ecf'\nprint('RTMPose-m Halpe26 ONNX sha256',sha)\nfor n in ('4855','32743'):\n report=(Path('docs/evidence/studio-mimic-real-1216')/('mixkit-'+n+'.json')).read_bytes()\n assert report==(root/(n+'.json')).read_bytes()\n d=json.loads(report)\n assert d['preset']=='rtmpose-halpe26' and d['estimate']=={'people':18,'pictures':18}\n assert d['capture']['frames']==18 and d['capture']['image']==[768,432]\n p=d['process']\n assert p['clean']['jitterAfter']<p['clean']['jitterBefore'] and p['lift']['meanDepth']>0\n assert p['feet']['groundOk']\n print('Verified footage report',n, d['estimate'],d['contacts'],p['clean'])\nPY\nset -euo pipefail\nexport HOME=\"$ARM/home\" CFFIXED_USER_HOME=\"$ARM/home\" AIVERSE_AGENT_LINK_DIR=\"$ARM/agent-links\"\nexport AIVERSE_NO_FOCUS=1 AIVERSE_AUDIO=off AIVERSE_PACKAGES_OFFLINE=1\npython3.12 -B tests/animation/video_mocap_ops.py \"$ARM/aiverse_modeling_cli\" \"$PWD\" \"$ARM/aiverse_video_core_test\" \"$ARM/aiverse_video_mocap_estimate_tests\" --files-only --require-motion-director --studio-takes \"$R\" >\"$R/motion.log\" 2>&1 || { tail -7 \"$R/motion.log\" |cut -c1-144;exit 1; }\ngrep \"^PASS \" \"$R/motion.log\"\ngrep '^mocap file:' \"$R/motion.log\"\ngrep '^mocap ops: 90 frames' \"$R/motion.log\"\n(cd \"$W\"; node --experimental-strip-types --test --test-concurrency=1 tests/videoMocap.test.mjs tests/motionDirector.test.mjs >\"$X/video-web.log\" 2>&1)\ntail -8 \"$X/video-web.log\"\npython3.12 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-mimic-real-1216.log.txt",
+  "sha256": "cf773acb6358d1a2c030da164cf30de4079ee9566a6db43a2d3be4626116d3d4"
+}

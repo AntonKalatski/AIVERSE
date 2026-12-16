@@ -1,0 +1,11 @@
+{
+  "sha": "2383eb9644dd6686a011f05f7a265cbfbee0cc63",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\n./run-tests.sh --no-build --build-dir \"$L/mac\" --ctest-jobs 2 --filter \"^(liqua_cpu|liqua_mesh|liqua_lattice|liqua_flip|liqua_ecs|liqua_data|simd_neighbor|spatium_gpu_metal)$\" >\"$B/gate30.log\" 2>&1 || { grep -E \"Test +#|tests passed|FAIL\" \"$B/gate30.log\"|cut -c1-105|head -14;exit 1; }\ngrep -E 'Test +#|tests passed' \"$B/gate30.log\"\ntest \"$(grep -cE 'Test +#.*Passed' \"$B/gate30.log\")\" = 8\ngrep -Ei 'neighbor parity|neighbo[u]?r grid|^LIQUA tank|^LIQUA mesh PASS|^LIQUA smoke ' \"$L/mac/Testing/Temporary/LastTest.log\" |head -20\nset -e\nfor src in tests/fluid/liqua_profile_test.cpp tests/compute/compute_profile_test.cpp tests/compute/compute_policy_test.cpp;do\nname=$(basename \"$src\" .cpp)\nclang++ -I. -O2 -Wall -Wextra -Werror -std=c++20 \"$src\" -o \"$B/$name\" >\"$B/$name-build.log\" 2>&1 || { head -7 \"$B/$name-build.log\"; exit 1; }\n\"$B/$name\"\ndone\npython3 tools/compute/check_twin_catalog.py\npython3 tools/layers/check_layers.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-neighbors-f30.log.txt",
+  "sha256": "09b2d50b884ecad23f6fe2d39f9c9adeb9350fe2834b5cd99893fb7ee312ff64"
+}

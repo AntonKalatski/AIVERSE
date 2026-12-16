@@ -1,0 +1,23 @@
+macOS 15.6 Apple M3 Ultra, arm64 Debug float, Metal, packed Skirmish map 0 default camera, 1280x760 stock settings, concurrent builds
+Focused relink with rebuilt main and GameClient against cached Debug libraries, paired 30s windows after warmup
+[host-test] clip=0 frames=1982 seconds=30.232 frame_ms=15.253 render_cpu_ms=0.839 gpu_ms=3.066
+[host-test] clip=1 frames=1028 seconds=30.026 frame_ms=29.208 render_cpu_ms=0.871 gpu_ms=31.741
+[host-test] pixels=1280x760 requests=187 stored=187 discarded=0 timeouts=0 peak_rgba=15617952 readback_ms=56.336 downscale_ms=5.970 peak_downscale_ms=28.998
+[host-test] pending close, paused refresh and prior pause restored
+[host-test] passed remap=0
+Sampled peak process RSS KiB 206656
+Verified local-only historical export, redaction and resume
+[host-test] clip=0 frames=2040 seconds=30.009 frame_ms=14.710 render_cpu_ms=0.858 gpu_ms=2.410
+[host-test] clip=1 frames=668 seconds=30.009 frame_ms=44.924 render_cpu_ms=0.944 gpu_ms=19.289
+[host-test] pixels=1280x760 requests=131 stored=131 discarded=0 timeouts=0 peak_rgba=11713464 readback_ms=74.238 downscale_ms=6.583 peak_downscale_ms=54.302
+[host-test] pending close, paused refresh and prior pause restored
+[host-test] passed remap=1
+Sampled peak process RSS KiB 190848
+Verified local-only historical export, redaction and resume
+[host-test] clip=0 frames=2148 seconds=30.000 frame_ms=13.967 render_cpu_ms=0.901 gpu_ms=3.430
+[host-test] clip=1 frames=622 seconds=30.519 frame_ms=49.067 render_cpu_ms=0.964 gpu_ms=13.540
+[host-test] pixels=1280x760 requests=120 stored=120 discarded=0 timeouts=0 peak_rgba=13014960 readback_ms=4233.673 downscale_ms=6.141 peak_downscale_ms=48.321
+[host-test] pending close, paused refresh and prior pause restored
+[host-test] passed remap=0
+Sampled peak process RSS KiB 199088
+Verified local-only historical export, redaction and resume

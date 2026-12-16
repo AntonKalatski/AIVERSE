@@ -1,0 +1,46 @@
+{
+  "id": "2026-12-16-splats-scans-studio",
+  "date": "2026-12-16",
+  "system": "splats",
+  "status": "in-progress",
+  "branch": "claude/project-thread-gn64qd",
+  "commit": "e99863c3d4",
+  "author": null,
+  "title": "Копия скана на карте в Studio",
+  "titleEn": "Placing a scan copy in Studio",
+  "summary": "В окне Scans можно повернуть превью, изменить масштаб и сохранить копию. Исходный файл останется на месте.",
+  "summaryEn": "Turn the preview, adjust the scale and save a copy in Scans. The original file stays intact.",
+  "body": [
+    "В саду из примера мы уменьшили скан с восьми до шести метров в ширину и разместили копию рядом с исходным объектом. Для сетки коллизий и навигации выберите нужный объект в Bake coordinates. Тогда вершины сетки получат координаты карты."
+  ],
+  "bodyEn": [
+    "In the sample garden we scaled the scan from eight metres wide to six and placed the copy next to the original. Select a placement under Bake coordinates to export the collision and navigation mesh in map coordinates."
+  ],
+  "verified": "На Mac в Studio сохранили карту и заново открыли её в отдельном процессе. Проверили обе копии сада, сетку и файл с одной пробой фонового света.",
+  "verifiedEn": "On Mac we saved the map in Studio and reopened it in a fresh process. We checked both garden instances, the mesh and one saved ambient probe.",
+  "limits": "Внешний вид освещения в игре требует отдельной проверки. Сетка сохраняется отдельным файлом.",
+  "limitsEn": "The in-game lighting still needs a visual check. The mesh is saved as a separate file.",
+  "media": [
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g6h-reopen.png",
+      "caption": "Сохранённая копия сада из 40 000 сплатов после повторного открытия карты.",
+      "captionEn": "The saved 40,000-splat garden copy after reopening the map."
+    },
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g6h-save.png",
+      "caption": "Копия привязана к центру клетки. В списке координат выбран объект № 2.",
+      "captionEn": "The copy snaps to the cell centre. The coordinate selector shows object #2."
+    },
+    {
+      "src": "docs/evidence/gaussian-splat-scenes-g6g-webview.png",
+      "caption": "Инспектор скана после сохранения смещения, поворота, масштаба, детализации и видимости.",
+      "captionEn": "The scan Inspector after saving the offset, rotation, scale, LOD bias and visibility."
+    }
+  ],
+  "links": [
+    {
+      "title": "Gaussian Splatting",
+      "href": "docs/splats.md"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import { invoke } from '../bridge';
 import type { StudioPanel as PanelId } from '../nestedDock';
 import SequencerTimeline from './SequencerTimeline';
 import {
-  bones, captureLanes, confidenceBand, frameAt, joint, projector, recordingDocument, validCaptureName,
+  bones, captureLanes, captureScale, confidenceBand, frameAt, joint, pictureTime, projector, videoRange, recordingDocument, validCaptureName,
   type CaptureFrameData, type CaptureSummary, type Contacts, type RecordedPicture,
 } from './videoMocapModel';
 import './ToolPanel.css';
@@ -43,6 +43,10 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
   const [newName, setNewName] = useState('');
   const [importFile, setImportFile] = useState('');
   const [modelPath, setModelPath] = useState('');
+  const [rangeStart, setRangeStart] = useState('0');
+  const [rangeEnd, setRangeEnd] = useState('');
+  const [stride, setStride] = useState('1');
+  const [limit, setLimit] = useState('');
   const [preset, setPreset] = useState(PRESETS[0]);
   // Process.
   const [live, setLive] = useState(false);
@@ -63,7 +67,9 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
     void op(projectPath, 'motion_list').then(r => setSequences(r.sequences ?? [])).catch(() => setSequences(null));
   }, [projectPath]);
 
+  const openReq = useRef(0);
   const open = async (name: string) => {
+    const request = ++openReq.current;
     setPlaying(false); setError(''); setReport(null); setSolved(null); setPicture(null);
     try {
       const head = await op(projectPath, 'mocap_get', { name, contacts: true });
@@ -73,11 +79,13 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
         const r = await op(projectPath, 'mocap_get', { name, from, count: 600 });
         frames.push(...(r.frameData ?? [])); joints = r.joints ?? joints; parents = r.parents ?? parents;
       }
+      if (request !== openReq.current) return;
       setLoaded({ summary: head as CaptureSummary, frames, joints, parents, contacts: head.contacts });
       setVideoPath(v => head.meta?.video ?? v); setTime(0); setClip(name);
-    } catch (e) { setError(message(e)); }
+    } catch (e) { if (request === openReq.current) setError(message(e)); }
   };
 
+  const scale = useMemo(() => captureScale(loaded?.frames ?? []), [loaded]);
   // Playback at the capture's own rate.
   useEffect(() => {
     if (!playing || !loaded) return;
@@ -85,26 +93,32 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
     let id = 0;
     const tick = () => {
       const t = (performance.now() - start) / 1000;
-      if (t >= loaded.summary.duration) { setTime(loaded.summary.duration); setPlaying(false); return; }
+      if (t >= scale.duration) { setTime(scale.duration); setPlaying(false); return; }
       setTime(t); id = requestAnimationFrame(tick);
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, loaded]);
+  }, [playing, loaded, scale]);
 
-  // Video picture under the overlay (paused only; latest request wins).
-  const pictureReq = useRef(0);
+  const summary = loaded?.summary;
+  const frameIndex = loaded ? frameAt(time, loaded.frames) : 0;
+  const frame = loaded?.frames[frameIndex];
+  const lanes = useMemo(() => loaded ? captureLanes(loaded.frames, loaded.summary.fps, loaded.contacts) : [], [loaded]);
+  const sourceTime = frame && summary?.space === 'image' ? pictureTime(frame) : undefined;
+
+  // Fetch only the exact sampled picture. Invalidate pending requests on play, scrub or source change.
   useEffect(() => {
-    if (!loaded || !videoPath || playing) return;
-    const n = ++pictureReq.current;
+    setPicture(null);
+    if (sourceTime === undefined || !videoPath || playing) return;
+    let active = true;
     const timer = setTimeout(() => {
-      op(projectPath, 'mocap_frame', { video: videoPath, time, maxSize: 640 })
-        .then(r => { if (n === pictureReq.current) setPicture({ image: r.image, time: r.time, width: r.sourceWidth, height: r.sourceHeight }); })
-        .catch(e => { if (n === pictureReq.current) { setPicture(null); setError(message(e)); } });
+      op(projectPath, 'mocap_frame', { video: videoPath, time: sourceTime, maxSize: 640 })
+        .then(r => { if (active) setPicture({ image: r.image, time: r.time, width: r.sourceWidth, height: r.sourceHeight }); })
+        .catch(e => { if (active) setError(message(e)); });
     }, 120);
-    return () => clearTimeout(timer);
-  }, [loaded, videoPath, time, playing, projectPath]);
+    return () => { active = false; clearTimeout(timer); };
+  }, [sourceTime, videoPath, playing, projectPath]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setError(''); setNotice('');
@@ -117,7 +131,7 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
   });
   const estimate = () => run(async () => {
     if (!validCaptureName(newName)) throw new Error('Capture names use letters, digits, "-" and "_".');
-    const r = await op(projectPath, 'mocap_estimate', { name: newName, video: videoPath, estimator: 'neural', options: { model: modelPath, preset } });
+    const r = await op(projectPath, 'mocap_estimate', { name: newName, video: videoPath, ...videoRange(rangeStart, rangeEnd, stride, limit), estimator: 'neural', options: { model: modelPath, preset } });
     setNotice(r.summary); await refresh(); await open(newName);
   });
   const process = () => run(async () => {
@@ -137,10 +151,6 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
 
   if (!projectPath) return <StudioPanel title="Video mocap"><StudioEmptyState title="No project" description="Open a project to capture motion from video."/></StudioPanel>;
 
-  const summary = loaded?.summary;
-  const frameIndex = loaded ? frameAt(time, summary!.fps, loaded.frames.length) : 0;
-  const frame = loaded?.frames[frameIndex];
-  const lanes = loaded ? captureLanes(loaded.frames, summary!.fps, loaded.contacts) : [];
   return <StudioPanel title="Video mocap" subtitle={summary ? `${summary.name} · ${summary.space === 'image' ? '2D picture' : '3D world'} · ${summary.frames} frames` : 'Animation from ordinary video'} flush className="vm-panel">
     <div className="ptp vm">
       <div className="ptp__edhead vm__head">
@@ -157,6 +167,10 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
           <label className="vm__row"><span>Video</span><StudioInput aria-label="Project video" placeholder="video/take1.mp4" value={videoPath} onChange={e => setVideoPath(e.target.value)}/></label>
           <label className="vm__row"><span>Pose model</span><StudioInput aria-label="Pose model file" placeholder="models/rtmpose.onnx" value={modelPath} onChange={e => setModelPath(e.target.value)}/></label>
           <label className="vm__row"><span>Layout</span><StudioSelect aria-label="Model layout" value={preset} onChange={e => setPreset(e.target.value)}>{PRESETS.map(p => <option key={p} value={p}>{p}</option>)}</StudioSelect></label>
+          <label className="vm__row"><span>Start (s)</span><StudioInput aria-label="Video start in seconds" type="number" min={0} step="any" value={rangeStart} onChange={e => setRangeStart(e.target.value)}/></label>
+          <label className="vm__row"><span>End (s)</span><StudioInput aria-label="Video end in seconds" type="number" min={0} step="any" placeholder="End of video" value={rangeEnd} onChange={e => setRangeEnd(e.target.value)}/></label>
+          <label className="vm__row"><span>Frame step</span><StudioInput aria-label="Frame step" type="number" min={1} step={1} value={stride} onChange={e => setStride(e.target.value)}/></label>
+          <label className="vm__row"><span>Frame limit</span><StudioInput aria-label="Frame limit" type="number" min={0} step={1} placeholder="All" value={limit} onChange={e => setLimit(e.target.value)}/></label>
           <div className="vm__btns"><StudioButton size="sm" variant="primary" onClick={() => void estimate()} disabled={busy || !videoPath || !modelPath}>Estimate from video</StudioButton></div>
         </div>
         <p className="vm__hint">Files are paths inside the project. External estimators (MediaPipe: <code>tools/mocap/mediapipe_landmarks.py</code>) write a keypoint file to import.</p>
@@ -166,7 +180,7 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
         <div className="vm__body">
           <figure className="vm__overlay">
             <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Keypoints at ${fmt(time)} seconds`}>
-              {picture && summary.space === 'image' && <image href={picture.image} x={0} y={0} width={W} height={H} preserveAspectRatio="xMidYMid meet"/>}
+              {picture && !playing && summary.space === 'image' && <image href={picture.image} x={0} y={0} width={W} height={H} preserveAspectRatio="xMidYMid meet"/>}
               <Skeleton summary={summary} frames={loaded.frames} frame={frame} parents={loaded.parents}/>
             </svg>
             <figcaption className="ptp__meta">
@@ -178,7 +192,8 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
             <h4>Capture</h4>
             <dl className="vm__facts">
               <dt>Source</dt><dd>{summary.meta?.detected ?? summary.source}{summary.meta?.estimator ? ' · ' + summary.meta.estimator : ''}</dd>
-              <dt>Rate</dt><dd>{fmt(summary.fps, 1)} fps · {fmt(summary.duration)} s</dd>
+              <dt>Rate</dt><dd>{fmt(summary.fps, 1)} fps · {fmt(scale.duration)} s</dd>
+              {summary.meta?.start !== undefined && <><dt>Source range</dt><dd>{summary.meta.start} s – {summary.meta.end === undefined ? 'end' : summary.meta.end + ' s'} · step {summary.meta.stride ?? 1}</dd></>}
               <dt>Steps</dt><dd>{summary.meta?.steps?.length ? summary.meta.steps.join(' → ') : 'none yet'}</dd>
               <dt>Face</dt><dd>{summary.face ? 'blendshape track' : 'no'}</dd>
             </dl>
@@ -188,9 +203,10 @@ export default function VideoMocapPanel({ projectPath, showPanel }: { projectPat
           </div>
         </div>
         <div className="vm__transport">
-          <StudioButton size="sm" variant="primary" onClick={() => { if (time >= summary.duration) setTime(0); setPlaying(!playing); }}>{playing ? <Pause size={13}/> : <Play size={13}/>}{playing ? 'Pause' : 'Play'}</StudioButton>
+          <StudioButton size="sm" variant="primary" onClick={() => { if (time >= scale.duration) setTime(0); setPlaying(!playing); }}>{playing ? <Pause size={13}/> : <Play size={13}/>}{playing ? 'Pause' : 'Play'}</StudioButton>
         </div>
-        <SequencerTimeline label={'Capture ' + summary.name} lanes={lanes} duration={summary.duration} fps={summary.fps} time={time} selection={null}
+        <SequencerTimeline label={'Capture ' + summary.name} lanes={lanes} duration={scale.duration} fps={summary.fps} time={time}
+          samples={{ ...scale, value: frameIndex }} selection={null}
           onScrub={t => { setPlaying(false); setTime(t); }} onSelect={sel => { if (sel) { const item = lanes.find(l => l.id === sel.lane)?.items[sel.item]; if (item) { setPlaying(false); setTime(item.start); } } }}/>
 
         <StudioSection title="Clean up">

@@ -763,7 +763,7 @@ void GeometryScene::loadTransactional(gfx::Device& dev,const Json& json,const Fi
     cacheEnabled_=staged->cacheEnabled_;
     errorPixels_=staged->errorPixels_;
     maxPixels_=staged->maxPixels_;
-    strataTriangleBudget_=staged->strataTriangleBudget_;strataBudgetScale_=1.f;strataBudgetLastTotal_=0;
+    strataBudget_=staged->strataBudget_;
     proxyVertices_=staged->proxyVertices_;
     // STRATA sidecars are keyed by Model*/Instance* addresses that stay
     // stable across the container moves above (unique_ptr / vector moves).
@@ -973,6 +973,7 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
     retainLumaCasterGeometry_=json.getBool("retainLumaCasterGeometry");
     // Editor-cooked scenes default to STRATA unless explicitly disabled. AIVERSE_STRATA=off keeps
     // the legacy path for A/B. Applied before staging below.
+    strataBudget_ = {};
     if(json.has("strata")) {
         const char* env=std::getenv("AIVERSE_STRATA");
         const bool off=env&&(std::string(env)=="off"||std::string(env)=="0");
@@ -984,9 +985,9 @@ void GeometryScene::loadImpl(gfx::Device& dev,const Json& json,const FileReader&
         strataAutoSelect_=json["strata"].getStr("select","auto")!="all";
         strataAutoMinTriangles_=uint64_t(std::max(0.0,json["strata"]["minTriangles"].toDouble(0.0)));
         strataCookedDir_=json["strata"].getStr("cooked","strata-cooked");
-        strataTriangleBudget_=uint64_t(std::max(0.0,json["strata"]["triangleBudget"].toDouble(0.0)));
-        if(const char* b=std::getenv("AIVERSE_STRATA_TRI_BUDGET"); b&&*b)strataTriangleBudget_=uint64_t(std::max(0.0,std::atof(b)));
-        strataBudgetScale_=1.f;strataBudgetLastTotal_=0;
+        strataBudget_.configure(json["strata"].has("triangleBudget") || json["hlod"].has("errorPixels"),
+                                json["strata"]["triangleBudget"].toDouble(0.0),
+                                std::getenv("AIVERSE_STRATA_TRI_BUDGET"));
         if(json["strata"].has("reflections"))
             strataReflectionFinest_=json["strata"].getStr("reflections")!="main";
         if(json["strata"].has("hysteresis"))
@@ -2127,18 +2128,18 @@ void GeometryScene::drawInternal(Renderer3D& r,const mat4* parent){
     // triangles of a frame stay near the budget. Triangle count falls roughly
     // with the square of the threshold, so step by the square root of the
     // overshoot, damped and clamped (1x..32x the authored threshold).
-    if(strataTriangleBudget_ && !strataInsetPass_){
-        const uint64_t frameTris=stats_.strataPortableTriangles-strataBudgetLastTotal_;
-        strataBudgetLastTotal_=stats_.strataPortableTriangles;
+    if(strataBudget_.target && !strataInsetPass_){
+        const uint64_t frameTris=stats_.strataPortableTriangles-strataBudget_.lastTotal;
+        strataBudget_.lastTotal=stats_.strataPortableTriangles;
         if(frameTris){
-            const double ratio=double(frameTris)/double(strataTriangleBudget_);
+            const double ratio=double(frameTris)/double(strataBudget_.target);
             double step=1.0;
             if(ratio>1.03)step=std::min(1.25,std::sqrt(ratio));
             else if(ratio<0.85)step=std::max(0.9,std::sqrt(ratio));
-            strataBudgetScale_=float(std::clamp(double(strataBudgetScale_)*step,1.0,32.0));
+            strataBudget_.scale=float(std::clamp(double(strataBudget_.scale)*step,1.0,32.0));
         }
     }
-    stats_.strataErrorScale=strataBudgetScale_;
+    stats_.strataErrorScale=strataBudget_.scale;
 #if defined(AIVERSE_STRATA_STAGING_ENABLED)
     {
         uint64_t bytes=0;
@@ -2606,12 +2607,12 @@ void GeometryScene::drawInstance(Renderer3D& r,const Instance& i,const mat4* par
             r.sceneWidth() > 0 && r.sceneHeight() > 0) {
             std::vector<strata::PortablePassView> views;
             views.push_back({r.viewProj(), r.sceneWidth(), r.sceneHeight(),
-                             r.clipDepthZeroToOne(), errorPixels_*strataBudgetScale_});
+                             r.clipDepthZeroToOne(), errorPixels_*strataBudget_.scale});
             if (strataShadowErrorScale_ > 0 && r.shadowQuality() != ShadowQuality::Off &&
                 r.shadowMapSize() > 0)
                 views.push_back({r.lightViewProj(), r.shadowMapSize(),
                                  r.shadowMapSize(), r.clipDepthZeroToOne(),
-                                 errorPixels_*strataBudgetScale_*strataShadowErrorScale_});
+                                 errorPixels_*strataBudget_.scale*strataShadowErrorScale_});
             // A planar reflection camera is chosen after drawModel(), by
             // renderReflection(). To guarantee no missing reflected detail,
             // use the finest resident frontier whenever water reflections

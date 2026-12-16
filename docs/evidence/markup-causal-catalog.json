@@ -1,0 +1,11 @@
+{
+  "sha": "aa4102d3d8db0f4d81ef106e6db27215241c8a08",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nfor mode in 0 1;do\n  echo \"AIVERSE_NUMERIC_FLOAT=$mode\"\n  \"$D/markup_causes-$mode\"\n  \"$D/markup_repro-$mode\"\n  \"$D/profile-$mode\"\n  echo \"simulation_profile passed\"\ndone\npython3 -B tools/compute/check_twin_catalog.py\npython3 -B tools/ecs/check_ecs.py .\npython3 -B -m unittest discover -s tests/agent_bridge -p \"test_native_module.py\" -k test_golden_module_matches_generator\npython3 -B -m unittest discover -s tests/agent_bridge -p \"test_native_module.py\" -k test_numeric_config_uses_q16_in_both_modes\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-causal-catalog.log.txt",
+  "sha256": "3cfeb36197b47223d7693144d49976c480fe53f46813f7f5238e574ef1c44af1"
+}

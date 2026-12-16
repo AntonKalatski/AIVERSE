@@ -1,0 +1,11 @@
+{
+  "sha": "52abae29fa45142808d469ac75623190d5c9a6fb",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nc++ -std=c++20 -O2 -Wall -Wextra -Werror -I. tests/pulse/recovery.cpp -o \"$R/recovery\"\nc++ -std=c++20 -O2 -Wall -Wextra -Werror -I. tests/pulse/client.cpp -o \"$R/client\"\nx86_64-w64-mingw32-g++ -std=c++20 -Wall -Wextra -Werror -fsyntax-only -I. tests/pulse/recovery.cpp\n\"$NDK_CXX\" -std=c++20 -Wall -Wextra -Werror -fsyntax-only -I. tests/pulse/recovery.cpp\necho \"MinGW x64 and Android NDK arm64 API 26 syntax passed\"\npython3 tools/flags/runtime_flags.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\npython3 tools/agents/check_feature.py docs/features/pulse.json\ncd \"$R/work\"\n\"$R/client\"\nfor i in {1..50}; do \"$R/recovery\"; done\necho \"Recovery 50/50 with single-offer shutdown and original live timeout\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-first-checkpoint.log.txt",
+  "sha256": "d15d7939f9cce966db253af08d4d23141397a68fc5c5f837dd9265e12e20227a"
+}

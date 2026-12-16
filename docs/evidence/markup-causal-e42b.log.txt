@@ -1,0 +1,19 @@
+AIVERSE_NUMERIC_FLOAT=0
+601 ticks, two systems, one field, watch off: 169 us
+601 ticks, two systems, one field, watch on: 1447 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_repro: all checks passed
+simulation_profile passed
+Pulse v1/v2 syntax passed
+AIVERSE_NUMERIC_FLOAT=1
+601 ticks, two systems, one field, watch off: 395 us
+601 ticks, two systems, one field, watch on: 2802 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_repro: all checks passed
+simulation_profile passed
+Pulse v1/v2 syntax passed
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+Ran 50 tests in 38.222s
+OK

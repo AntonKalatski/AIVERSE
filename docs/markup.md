@@ -124,6 +124,107 @@ When MARKUP captures the paused frame it records the marked point (tick, authori
 
 Local authority only (no network, city or playback sessions). Paths are logical content paths (absolute, parent or drive paths refused). Bounded: 1,048,576 commands and 64 MiB encoded replay (MatchFiles also caps files at 256 MiB). To reproduce, copy `repro.avreplay` into the game's saved matches folder and open it as a replay in a Debug client: playback stops at the marked tick and fails with "Replay checksum mismatch" if the state differs. `markup_repro` proves the command stream reaches the marked tick and checksum on a fresh simulation, with edits authored by the MARKUP inspector and applied by the LivePatch Object owner. Headless reproduction (`aiverse_headless`) of client match setup is not yet supported.
 
+### Investigate the last marked object
+
+In a local match, pause, mark an unobstructed object, then use **Save bundle** with **Include repro**.
+Open `repro.json` and look for `entityTrace`. The client uses the same last stroke as **Use marked object**.
+Check `selection` first. An `opaquePixel` hit identifies a rendered owner, whereas `projectedCandidate`
+is a spatial suggestion to verify against the marked image. A missing pick or possible UI overlap omits the trace.
+No trace goes to the clipboard or Agent Bridge.
+
+1. Match `entity` by index **and generation**. For example, `entity:12:3` is distinct from `entity:12:4`.
+2. Read `commands` in replay order. Each row gives the zero-based replay command index, tick, numeric type,
+   player slot and role (source, target or both). Recognized LivePatch object commands include their operation
+   and scrubbed component and field names when present. A `setField` row for `Transform.pos` on tick 81
+   points to an edit worth checking. Other systems can also write that field.
+3. Inspect `captureEvents` for direct references in the event buffer frozen at capture. Each has a numeric
+   module type, role (a, b or both) and, when available, a different participant in `other`.
+   They describe the buffer at capture without assuming an emission tick. No messages or payloads are copied.
+4. Replay the local slot as above and check the final checksum before testing a hypothesis. A reference can
+   be an ignored order. `referencesOnly` makes this limitation explicit. The client slot wraps match setup
+   and cannot be passed directly to the Time Travel raw replay reader.
+
+The most recent 24 matches within the last 4,096 commands and matching events within the last 64 buffer
+entries are eligible. `commandsSkipped` and `eventsSkipped` count unexamined prefix entries regardless
+of relevance. Empty results cannot exclude older references or indirect system writes. The binary replay
+remains unmodified and includes original inputs. Keep it private even when the trace labels are scrubbed.
+
+Native API in `engine/markup/MarkupRepro.h` uses `reproPoint`, `reproReplay` and `reproEntityTrace`.
+GPU-TWIN: exempt — bounded diagnostic export on explicit local save.
+
+### Trace a field across local simulation ticks
+
+1. Pause a local match in standalone MARKUP and mark one visible entity. In **…** open
+   **Trace field changes** and choose **Use last mark**. Confirm the generational handle and
+   whether the match came from a projected candidate or a pixel owner.
+2. Select a registered readable field (for example `Transform.pos`). This arms one watch on
+   that entity from now on. A field without a reader or absent on the entity cannot be watched.
+   A failed request keeps the existing watch. Resume the match and pause again.
+3. Expand a change to compare **Before** and **After** and see the named system or command.
+   An instrumented handler includes the delivered event's tick and index, the producer and
+   earlier callers that queued commands. Missing or expired evidence is labelled explicitly.
+   The previous value is history only. A system can replace it without reading it.
+4. To keep evidence, mark the watched entity again, describe it and save a local bundle with
+   **Include repro**. The optional `causalTrace` inside `repro.json` is frozen before previews.
+   The current watch may be stopped from the same menu. The current pause keeps its original
+   snapshot even after stopping or arming a new watch. Restoring state, changing
+   matches or attaching a network command sink invalidates live observation.
+
+The watcher samples a field's existing LiveEdit reader at dispatch boundaries. It records net
+changes per observed invocation, so transient writes inside an invocation and differences below
+the reader's Q16 precision can disappear. Integer values are exact. Unobserved writes have no
+writer. The local trace is diagnostic data outside ECS authority, RNG, replay encoding and hashes.
+When ECS access discovery is on, the observer's own component and resource reads are excluded
+from the command and event handler access lists. Real writes remain subject to the access audit.
+A matching replay checksum verifies the recorded state. It cannot prove a particular gameplay rule
+motivated a write. No debugger may infer a missing origin from matching ticks or entity names.
+
+**Packed client test on macOS.** Use a dedicated test build with the Python SDK pinned
+in `tools/agent_bridge/requirements.txt`. Prepare a disposable scripted fixture with
+`python3 tests/markup/trace_host.py --prepare "$PACKAGER" "$T/skirmish" "$OUT/content.rpak"`.
+Configure a Debug client with tests, a loopback Bridge identity,
+`-DAIVERSE_CONTENT_PACK="$OUT/content.rpak"` and `-DAIVERSE_MARKUP_TRACE_TEST=ON`.
+Build `aiverse_client` and run the `markup_trace_host` CTest. The driver uses a real captured
+frame, arms a field, resumes the match and saves a second mark. The Python harness submits
+the task and two PNGs over local MCP stdio using a disposable device session. It checks the
+agent's readback against the bundle and keeps the replay and cause report local.
+The separate Bridge gateway suite exercises HTTPS pairing.
+On Metal the standalone client prepares a readable drawable before submitting
+the paused frame, then restores the UI readback setting. A capture tagged with
+a different serial cannot be used with the submitted scene or replay point.
+
+**Native integration.** Call `sim.traceField(entity, "Meter", "value")` between ticks after setup.
+Read `sim.executionTrace()` only during that simulation's lifetime, or copy a
+`markup::CauseReport` at a pause. `sim.stopTracing()` preserves the history, and
+`sim.clearTrace()` removes it. To identify a real event delivery inside a registered system,
+wrap only the consumer of the exact entry at index `i` in the current event buffer.
+
+```cpp
+const auto incoming = sim.events();
+for (std::size_t i = 0; i < incoming.size(); ++i)
+    sim.deliverEvent(i, [&] { handle(sim, incoming[i]); });
+```
+
+The callback runs once even with tracing disabled. Both named and generic game Lua event
+handlers use this hook. The execution order remains unchanged. A change points to its actual
+invocation through `parent`. For a delivery, `context` identifies the calling system,
+`parent` the exact event. Its parent is the emitter. A command links back to a recorded
+submitter only through a unique tick, player and sequence key in the pending bucket.
+`previousValue` is separate. The JSON omits unrelated branches and command payloads.
+A missing ID signals a gap. System, component and field labels and values follow text scrubbing.
+The included replay still contains the original inputs and must remain private.
+
+One watch retains 512 nodes over at most 600 ticks. At most 256 event indices per tick,
+128 pending keys and eight nested scopes are tracked. A dropped or ambiguous edge never
+points to a guessed source. Field loss and reader failure stop the watch. The offscreen Metal
+fixture `markup_causes_metal` captures the same history widget with a real simulation.
+The game test `markup_causes_game` loads GameCore and the Skirmish rules, changes `Owner.player`
+with a command and restores it in a Lua `captured` handler. It saves the actual client replay
+slot and manifest. A fresh simulation with the same handler and watch replays the slot and
+compares the complete recorded chain as well as the authoritative checksum.
+
+GPU-TWIN: exempt — optional diagnostic control flow for a single field at a time.
+
 ## Stage 7A: redaction before sending
 
 Everything that leaves the device (Copy for agent, Copy image, Save bundle, Send to Agent) passes through `engine/markup/MarkupRedact.h`:
@@ -152,7 +253,33 @@ Device acceptance driver: a Debug bridge build started with `AIVERSE_MARKUP_E2E=
 
 ## Stage 9A: short clip
 
-Opt-in clip recording (F10 outside MARKUP, or **Record clip** in the panel; not in screenshot/exit-after-frames harnesses) keeps the last 4 seconds of presented frames in a ring (`engine/markup/MarkupClip.h`): sampled at most 15 fps through the existing tagged frame readback, box-downscaled on the CPU to at most 480 px on the longer side, each with device frame serial and simulation tick; at most 150 frames and 48 MiB, oldest evicted first. The clip readback never overlaps the MARKUP capture (single capture slot): MARKUP waits for an in-flight clip frame before requesting its own.
+A readback may arrive for a later drawable than the one active when recording
+was requested. MARKUP matches the tagged image to the submitted frame.
+If the backend has no in-frame serial or the sample has expired, the tick
+is unknown. This is bookkeeping for one pending callback. The image filter
+and simulation are unchanged.
+
+Paused refresh also verifies a serialized state snapshot. On maps without
+video components the client skips the match overlay lookup, which otherwise
+creates an unregistered ECS pool and invalidates the snapshot. Client-owned
+intro playback remains available. The packaged test closes a pending
+capture, reopens from an existing pause and requires a newer verified
+presentation with the same tick before leaving that pause intact.
+
+Opt-in clip recording (F10 outside MARKUP, or **Record clip** in the panel; not in screenshot/exit-after-frames harnesses) keeps the last 4 seconds of presented frames in a ring (`engine/markup/MarkupClip.h`): sampled at most 15 fps through the existing tagged frame readback, box-downscaled on the CPU to at most 480 px on the longer side, each with its device frame serial and the simulation tick of that exact submission when available; at most 150 frames and 48 MiB, oldest evicted first. The clip readback never overlaps the MARKUP capture (single capture slot): MARKUP waits for an in-flight clip frame before requesting its own.
+
+In the same disposable packed Debug test build used for field tracing, run
+`python3 -B tests/markup/host_acceptance.py "$CLIENT"`. The two launches
+use temporary homes and exercise default and rebound controls through
+the host's InputFlow event boundary. The fixture selects tools through
+the host and injects pointer samples. It avoids the system clipboard
+and disables automatic pairing. Use `--capture "$BUILD_ROOT/overlay.png"`
+for a real annotated frame or `--measure` for three pairs of 30-second
+intervals. Frame time includes scheduling. Render CPU sections and the
+last available backend GPU timing are sampled every ten frames. A negative
+timing means unavailable. Sampled process RSS includes the whole client.
+The retained image limit applies to the ring only. For the separate
+native Studio workflow see [interactive acceptance](markup-interactive-acceptance.md).
 
 Inside MARKUP the **Clip frame** slider shows any recorded frame (right end = live paused frame). Selecting a frame rebinds the annotation to that frame (marks on the previous frame are dropped) and exports carry its serial, tick and a "clip frame" note. Scene candidates, GPU ownership, repro and the performance frame belong to the live paused frame and are omitted for clip frames; LivePatch preview and paused refresh are only available on the live frame. Readback of every sampled frame costs GPU bandwidth; keep it off unless needed.
 

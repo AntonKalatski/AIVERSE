@@ -1,16 +1,17 @@
 // Packaged clients only. Keep the inactive direct-control API and reject
 // any authored active rules; shared input math is in DirectControlInput.cpp.
+#include "engine/data/ProjectKeys.h"
 #include "../DirectControl.h"
 #include "../Systems.h"
 #include <stdexcept>
 
 namespace aiverse::game {
 DirectControlRules parseDirectControl(const Json& j, const std::vector<std::string>&) {
-    if (j.isObject()) throw std::runtime_error("rules.topDown: direct-control is not in this build; add direct-control (or auto) to packaging.engineModules");
+    if (j.isObject()) throw std::runtime_error("rules.directControl: direct-control is not in this build; add direct-control (or auto) to packaging.engineModules");
     return {};
 }
 const DirectControlRules* directControlRules(const World&) { return nullptr; }
-void setupDirectControl(Simulation& sim, GameHost&, const Json& rulesJson) { parseDirectControl(rulesJson["topDown"], {}); sim.world().eraseResource<DirectControlConfig>(); }
+void setupDirectControl(Simulation& sim, GameHost&, const Json& rulesJson) { parseDirectControl(project_keys::control(rulesJson), {}); sim.world().eraseResource<DirectControlConfig>(); }
 bool directControlCommand(Simulation&, GameHost&, const Command& cmd) { return cmd.type == kCmdDirectControl || cmd.type == kCmdDirectControlAbility; }
 void tickDirectControl(Simulation&, GameHost&) {}
 void hashDirectControl(Simulation&, Hasher&) {}

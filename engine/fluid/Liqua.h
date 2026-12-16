@@ -325,6 +325,15 @@ template <class S>
 class BasicLiquaSolver {
 public:
     using V3 = BasicVec3<S>;
+    using Affine = std::array<S,9>; // APIC velocity gradient, row-major
+    bool apic() const { return apic_; }
+    void setApic(bool on) {
+        if (on == apic_) return;
+        apic_ = on;
+        affine_.assign(on ? x_.size() : 0, {});
+    }
+    const auto& affine() const { return affine_; }
+    Affine& affineAt(size_t i) { return affine_[i]; }
 
     bool configure(const BasicLiquaParams<S>& p) {
         if (!validLiquaParams(p)) return false;
@@ -361,6 +370,7 @@ public:
         V3 k = (worldPos - params_.boxLo) * invH;
         k = {liquaClamp(k.x, c_.lo.x, c_.hi.x), liquaClamp(k.y, c_.lo.y, c_.hi.y), liquaClamp(k.z, c_.lo.z, c_.hi.z)};
         x_.push_back(k);
+        if (apic_) affine_.push_back({});
         v_.push_back(worldVel * invH);
         mat_.push_back(material);
         temp_.push_back(temperature);
@@ -426,6 +436,7 @@ public:
             x.size() > spatial::kMaxGpuQueryEntries) return false;
         for (uint32_t m : mat) if (m >= kLiquaMaxMaterials) return false;
         x_ = x; v_ = v; mat_ = mat; temp_ = temp;
+        if (apic_) affine_.assign(x_.size(),{});
         for (auto& k : x_) k = clampToBox(k);   // not the zone: saved particles may sit just past a moved zone
         return true;
     }
@@ -446,6 +457,7 @@ public:
     bool removeParticle(size_t i) {
         if (i >= x_.size()) return false;
         x_[i] = x_.back(); v_[i] = v_.back(); mat_[i] = mat_.back(); temp_[i] = temp_.back();
+        if (apic_) { affine_[i] = affine_.back(); affine_.pop_back(); }
         x_.pop_back(); v_.pop_back(); mat_.pop_back(); temp_.pop_back();
         return true;
     }
@@ -641,6 +653,7 @@ public:
             mix(x_[i].x.bits()); mix(x_[i].y.bits()); mix(x_[i].z.bits());
             mix(v_[i].x.bits()); mix(v_[i].y.bits()); mix(v_[i].z.bits());
             mix(temp_[i].bits()); mix(mat_[i]);
+            if (apic_) for (S c : affine_[i]) mix(c.bits());
         }
         return h;
     }
@@ -742,7 +755,7 @@ private:
     void buildNeighbors() {
         points_.resize(p_.size());
         for (size_t i = 0; i < p_.size(); ++i) points_[i] = gridPoint(p_[i]);
-        rows_ = spatial::gpuNeighborReference(points_, neighborParams());
+        spatial::gpuNeighborReferenceInto(points_, neighborParams(), rows_, neighborScratch_);
         pairW_.resize(p_.size() * params_.maxNeighbors);
         pairG_.resize(p_.size() * params_.maxNeighbors);
     }
@@ -869,6 +882,8 @@ private:
     BasicLiquaParams<S> params_{};
     BasicLiquaConstants<S> c_{};
     bool configured_ = false;
+    bool apic_ = false;
+    std::vector<Affine> affine_;
     std::vector<V3> x_, v_, p_, delta_, vtmp_, bgrad_;
     BasicLiquaSdf<S> sdf_{};
     S sdfInvCell_{};
@@ -879,6 +894,7 @@ private:
     std::vector<S> pairW_, pairG_;   // per neighbour slot: poly6 and spiky/r of the current pass positions
     std::vector<uint32_t> mat_;
     std::vector<std::array<int32_t, 4>> points_;
+    spatial::GpuNeighborScratch neighborScratch_;
     std::vector<uint32_t> rows_;
 };
 

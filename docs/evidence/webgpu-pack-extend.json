@@ -1,0 +1,11 @@
+{
+  "sha": "a7b2cf899b6434855578028730211776f0aa8411",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tests/web/webgpu_pack_extend_test.py\npython3 tests/web/webgpu_record_pack_python_test.py\nnode tests/web/webgpu_chrome_flags_test.mjs\nnode tests/web/webgpu_twin_results_test.mjs\npython3 tools/site/build.py check\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$G/new-wgsl\" --base-pack \"$BUILD_ROOT/wgpu-web/shaders.wgslpack\" --out \"$G/verify-pack/shaders.wgslpack\"\ncmp -s \"$G/extended.pack\" \"$G/verify-pack/shaders.wgslpack\"\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$G/new-wgsl\" --base-pack \"$G/verify-pack/shaders.wgslpack\" --out \"$G/verify-pack/shaders.wgslpack\"\ncmp -s \"$G/extended.pack\" \"$G/verify-pack/shaders.wgslpack\"\necho \"Repeat produced identical bytes\"\npython3 - <<\"PY\"\nimport os,sys,pathlib\nsys.path.insert(0,\"tools/webgpu\")\nfrom wgsl_pack import read_base\np=pathlib.Path(os.environ[\"G\"])\ndef actual(path):\n m,t=read_base(path)\n print(len(m),\"modules\",len(set(m)),\"unique\",len(t),\"programs\",path.stat().st_size,\"bytes\")\n return {k:tuple(m[i] for i in v) for k,v in t.items()}\nassert actual(p/\"verify-pack/shaders.wgslpack\")==actual(p/\"build6/shaders.wgslpack\")\nprint(\"Every program maps to the original shader text\")\nPY\nnode tools/webgpu/record_misses.mjs --dir \"$G/verify-pack\" --corpus \"$G/verify-corpus\" --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 195 > \"$G/verify.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)\" \"$G/verify.log\" | cut -c1-144; exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run\" \"$G/verify.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-pack-extend.log.txt",
+  "sha256": "8c3975e596a885fe6859fe84a635ab643569aa57622c1d739b8776dd542fe812"
+}

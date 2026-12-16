@@ -1,0 +1,11 @@
+{
+  "sha": "8845fdc3f3f88e06a4243e0b69be995bfd3400b3",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nexport G=\"$BUILD_ROOT/gs5-gltf-1216/g6f\"\nfor p in apps/studio-native/StudioSession.cpp apps/studio-native/tests/StudioSessionTests.cpp; do\n cmp \"$p\" \"$G/combined/$p\"\n test \"$G/gs-session\" -nt \"$G/combined/$p\"\ndone\necho \"Inspector and test sources match the two compiled G6f inputs.\"\n\"$G/gs-session\" --splats \"$PWD\" >\"$Q/check-inspector.log\" 2>&1\necho \"G6f StudioSession --splats passed against the integrated garden.\"\ngit diff --quiet 1a9a42fed2 HEAD -- apps/editor/core/StudioPlugin.cpp apps/studio-native/win/StudioWindows.cmake tests/studio_plugins/bundle_tools.py tests/studio_plugins/project_compatibility.py .github/workflows/studio-validation.yml .github/workflows/studio-html5-web.yml\npython3 -B tests/studio_plugins/bundle_tools.py\npython3 -B tests/fluid/liqua_gpu_runner_test.py -v\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-inspector-sync.log.txt",
+  "sha256": "b55a659d456ac4627df595ac815a94b75a4355962108eac269e9cf0f85b95012"
+}

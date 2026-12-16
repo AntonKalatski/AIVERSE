@@ -372,15 +372,20 @@ void GameCore::staggerCastAt(Simulation& sim, int list, int index, const EffectC
     sim.emit({kEvAreaStart, ctx.owner, a, ctx.caster, list, at});
 }
 
-bool GameCore::silencedFor(Simulation& sim, uint8_t player, int index) const {
-    if (player >= sideEconomySlots(sim.world())) return false;
-    const int slot = player < game::sideCount<game::SideAbilities>(sim.world()) && size_t(index) < game::sideOf<game::SideAbilities>(sim.world(), player).list.size() ? game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)].slot : -1;
-    for (auto& in : sideEconomy(sim.world(), player).statuses) {
-        const StatusDef& d = rules_->statuses[in.def];
-        if (!(d.flags & kStSilence) || in.until <= sim.tick()) continue;
+bool abilitySilenced(const World& w, uint32_t tick, uint8_t player, int index) {
+    const Rules& rules = *gameRules(w);
+    if (player >= sideEconomySlots(w)) return false;
+    const int slot = player < game::sideCount<game::SideAbilities>(w) && size_t(index) < game::sideOf<game::SideAbilities>(w, player).list.size() ? game::sideOf<game::SideAbilities>(w, player).list[size_t(index)].slot : -1;
+    for (auto& in : sideEconomy(w, player).statuses) {
+        const StatusDef& d = rules.statuses[in.def];
+        if (!(d.flags & kStSilence) || in.until <= tick) continue;
         if (!d.slots || (slot >= 0 && (d.slots >> slot) & 1u)) return true;   // PlayersSilence slotIndexes
     }
     return false;
+}
+
+bool GameCore::silencedFor(Simulation& sim, uint8_t player, int index) const {
+    return abilitySilenced(sim.world(), sim.tick(), player, index);
 }
 
 void GameCore::endCaptureStatuses(Simulation& sim, Entity s) {

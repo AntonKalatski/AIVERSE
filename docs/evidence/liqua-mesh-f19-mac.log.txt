@@ -1,0 +1,39 @@
+1/7 Test #989: liqua_data .......................   Passed   26.36 sec
+2/7 Test #987: liqua_ecs ........................   Passed    7.93 sec
+3/7 Test #988: liqua_nereid .....................   Passed    5.57 sec
+4/7 Test #985: liqua_lattice ....................   Passed    0.64 sec
+5/7 Test #986: liqua_flip .......................   Passed    4.73 sec
+6/7 Test #984: liqua_mesh .......................   Passed    0.02 sec
+7/7 Test #983: liqua_cpu ........................   Passed   69.06 sec
+100% tests passed, 0 tests failed out of 7
+LIQUA flood fixed 385 exact masks
+LIQUA flood float 385 exact masks
+Flood SPIR-V and GLES 3.1 syntax fixed passed
+Flood SPIR-V and GLES 3.1 syntax float passed
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+LIQUA mesh 184 edges, exact topology, max error 5.62095e-06
+Mesh SPIR-V and GLES 3.1 syntax field passed
+Mesh SPIR-V and GLES 3.1 syntax extract passed
+LIQUA native StudioSession PASS: panel schema, lattice and smoke probe, FLIP and APIC selection, undo, redo, save, reopen, preview
+FLIP 12 steps, 288 particles, bit-exact, max error 0
+APIC 12 steps, 288 particles, bit-exact, max error 0
+FLIP 4 steps, 288 particles, float, max error 3.79945e-07
+APIC 4 steps, 288 particles, float, max error 5.66253e-07
+D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+liqua mcp: open volume, 512 particles removed at the limit
+liqua mcp: repeatable FLIP, PBF comparison, bounds and invalid solver passed
+liqua mcp: saved FLIP, undo, redo, reload, preview override, invalid scenes passed
+liqua mcp: APIC save, reopen, repeatable preview and FLIP override passed
+liqua mcp: passive smoke reaches probe and preserves total mass
+liqua mcp: bounded lattice flow, deterministic hash, probe, invalid inputs and no map mutation passed
+liqua mcp: zone pond, 1032 spawned from its level, 1032 after 0.5 s
+liqua mcp: preset table, set/list/get, validation, preview hash 16559730967960310273 (333 particles, emitted 45), undo/redo, save/reload, delete passed
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+compute_twin_catalog: OK, 210 algorithms (62 bit-exact, 59 tolerance/conservative, 89 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)

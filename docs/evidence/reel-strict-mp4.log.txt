@@ -1,0 +1,10 @@
+  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4
+  platform: mixer click at 1.000 s
+  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s
+video_clip: all checks passed
+  platform encoders: none in this build (built-in Motion-JPEG), skipped
+video_clip: all checks passed
+video_clip: --require-mp4 rejected built-in Motion-JPEG fallback
+	DLL Name: MFPlat.DLL
+	DLL Name: ole32.dll
+293 entries, 0 errors

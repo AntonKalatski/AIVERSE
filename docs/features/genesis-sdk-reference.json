@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "genesis-sdk-reference",
+  "owner": "skills",
+  "changed_paths": [
+    "skills/world/aiverse-genesis-world/SKILL.md",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Links resolve to the external SDK template, sources, revision instructions and Kit.h.",
+      "evidence": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Documentation only. The engine continues to discover the existing plugin through its registered skill.",
+      "evidence": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "GENESIS world remains in the skills catalog. Path and intent checks passed.",
+      "evidence": [
+        "docs/evidence/genesis-sdk-reference.json"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Only external documentation references changed. No runtime dependency or audit exception added.",
+      "evidence": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "The C++ workflow starts from the SDK planet game template.",
+      "evidence": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Strict skills audit, audit parser, catalog and intent corpus passed. Repeated the strict audit, audit tests and skill catalog checks on the integration tree.",
+      "evidence": [
+        "docs/evidence/genesis-sdk-reference.json",
+        "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Linux ARM64 failure and exact correction recorded.",
+      "evidence": [
+        "docs/agent-handoffs/genesis-sdk-reference.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "SDK location and integration steps clarified.",
+      "evidence": [
+        "skills/world/aiverse-genesis-world/SKILL.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Reference repair in an existing skill only. No engine behavior, tooling surface, project data, or user-facing feature changes.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-genesis-world"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/ready-50-sound-compute-sdk-repeat.json"
+  ]
+}

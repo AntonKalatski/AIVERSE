@@ -1,0 +1,11 @@
+{
+  "sha": "d5ed6a5b8075d69fa92b3293488c02b662e2d01d",
+  "argv": [
+    "python3",
+    "-c",
+    "\nimport hashlib,os,pathlib,re,subprocess\nexe=pathlib.Path(os.environ[\"P5\"])/\"pulse-vk\"\nb=exe.read_bytes()\ndigest=hashlib.sha256(b).hexdigest()\nassert digest==\"d70b67afc775dced2dd3d2353bf0175ebc593f06e56a2ca3dddc5be6e6f26dc8\"\nassert not any(x in b for x in [os.fsencode(str(pathlib.Path.home())),os.fsencode(os.environ[\"BUILD_VOLUME\"]),os.fsencode(os.environ[\"USER\"])])\ndef adb(*args):\n r=subprocess.run([\"adb\",\"-d\",*args],capture_output=True,timeout=90)\n if r.returncode:print(\"adb failed\",args[0],r.returncode);raise SystemExit(1)\n return r.stdout.decode(errors=\"replace\").strip()\ndef sh(*args):return adb(\"shell\",*args)\nmodel=sh(\"getprop\",\"ro.product.model\")\nassert model.startswith(\"SM-A057\") and sh(\"getprop\",\"ro.product.cpu.abi\")==\"arm64-v8a\"\nassert sh(\"getprop\",\"ro.kernel.qemu\")!=\"1\"\nprint(\"Galaxy A05s, Android API\",sh(\"getprop\",\"ro.build.version.sdk\"),\"arm64-v8a, test binary SHA-256\",digest)\nremote=sh(\"mktemp\",\"-d\",\"-t\",\"pulse.XXXXXXXX\")\nassert re.fullmatch(r\"/[a-zA-Z0-9_/-]+/pulse\\.[a-zA-Z0-9]+\",remote)\ndest=remote+\"/probe\"\ntry:\n adb(\"push\",str(exe),dest)\n assert sh(\"sha256sum\",dest).split()[0]==digest\n sh(\"chmod\",\"700\",dest)\n for i in range(3):\n  proc=subprocess.run([\"adb\",\"-d\",\"shell\",\"cd \"+remote+\" && ./probe\"],capture_output=True,timeout=90)\n  text=(proc.stdout+proc.stderr).decode(errors=\"replace\")\n  (exe.parent/(\"run\"+str(i)+\".log\")).write_text(text)\n  for line in text.splitlines():\n   if line.startswith((\"backend=\",\"intervals=\",\"PULSE device timing failed at\")):print(line)\n  assert proc.returncode==0 and \"backend=vulkan execution=physical\" in text and \"intervals=32\" in text\nfinally:\n if sh(\"sha256sum\",dest).split()[0]==digest:\n  sh(\"rm\",dest)\n  sh(\"rmdir\",remote)\n  print(\"Temporary test executable and directory removed\")\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-pulse-a05s.log.txt",
+  "sha256": "90bf48626dbe7c10b630362f4d917fc2724b9bedfa29dc99bd97888329679f25"
+}

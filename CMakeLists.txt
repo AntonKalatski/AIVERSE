@@ -772,6 +772,13 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_include_directories(aiverse_collider_shape_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(aiverse_collider_shape_tests PRIVATE aiverse_game)
     add_test(NAME collider_shape COMMAND aiverse_collider_shape_tests)
+    add_executable(aiverse_script_data_test tests/game/script_data.cpp)
+    target_link_libraries(aiverse_script_data_test PRIVATE aiverse_game)
+    add_test(NAME script_data COMMAND aiverse_script_data_test)
+    if(Python3_EXECUTABLE)
+        add_test(NAME script_query_access COMMAND "${Python3_EXECUTABLE}" tests/game/script_queries.py)
+        set_tests_properties(script_query_access PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endif()
 endif()
 # Optional simulation systems of packaged clients (packaging.engineModules, tools/aiversebuild).
 # A system that runs only when its rules block is present can be left out: OFF compiles the adapter
@@ -1569,14 +1576,14 @@ endif()
 # TextureCodec reads KTX2 with the same decoder target used by resource packs.
 target_link_libraries(aiverse_models PUBLIC aiverse_engine aiverse_pack PRIVATE aiverse_zstd_dec)   # aiverse_pack: protected-build wipe after upload
 
-# Gaussian splat scenes (4.2.0, docs/splats.md): importers for .ply / .splat / .spz and the
+# Gaussian splat scenes (docs/splats.md): scan importers including glTF and the
 # SplatCloud data model. Presentation only; no dependency on aiverse_models or ECS.
 add_library(aiverse_splat STATIC engine/render/splat/SplatImport.cpp engine/render/splat/SplatSpz.cpp
-    engine/render/splat/SplatAspl.cpp)
+    engine/render/splat/SplatAspl.cpp engine/render/splat/SplatGltf.cpp)
 add_library(AIVERSE::splat ALIAS aiverse_splat)
 target_include_directories(aiverse_splat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(aiverse_splat PUBLIC cxx_std_20)
-target_link_libraries(aiverse_splat PRIVATE aiverse_zstd_dec)
+target_link_libraries(aiverse_splat PRIVATE aiverse_zstd_dec aiverse_engine)  # Json for glTF
 if(TARGET aiverse_zstd)   # host builds: full zstd, so the .aspl writer compresses
     target_compile_definitions(aiverse_splat PRIVATE AIVERSE_SPLAT_ZSTD_WRITE=1)
 endif()
@@ -1589,6 +1596,15 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_link_libraries(aiverse_splat_project_tests PRIVATE aiverse_splat)
     add_test(NAME splat_project COMMAND aiverse_splat_project_tests)
     set_tests_properties(splat_project PROPERTIES LABELS "SPLAT;Renderer3D;CPU")
+    add_executable(aiverse_splat_proxy_scene_tests tests/render/splat_proxy_scene.cpp)
+    target_link_libraries(aiverse_splat_proxy_scene_tests PRIVATE aiverse_splat aiverse_engine)
+    if(AIVERSE_ENABLE_PHYSICS AND TARGET AIVERSE::physics)
+        target_link_libraries(aiverse_splat_proxy_scene_tests PRIVATE AIVERSE::physics)
+        target_compile_definitions(aiverse_splat_proxy_scene_tests PRIVATE SPLAT_TEST_PHYSICS=1)
+    endif()
+    add_test(NAME splat_proxy_scene COMMAND aiverse_splat_proxy_scene_tests)
+    set_tests_properties(splat_proxy_scene PROPERTIES LABELS "SPLAT;NAV;CPU")
+
     add_executable(aiverse_splat_scene_tests tests/render/splat_scene.cpp)
     target_link_libraries(aiverse_splat_scene_tests PRIVATE aiverse_splat aiverse_engine)
     add_test(NAME splat_scene COMMAND aiverse_splat_scene_tests)
@@ -2341,9 +2357,23 @@ if(AIVERSE_BUILD_TESTS)
     add_test(NAME view_unit_preview_presentation COMMAND aiverse_unit_preview_presentation_tests)
 endif()
 
+# Runtime and the recording-device tests compile the same renderer passes.
+set(AIVERSE_RENDERER3D_PASSES
+    engine/render/Renderer3D.cpp
+    engine/render/Renderer3DSelection.cpp
+    engine/render/Renderer3DDevice.cpp
+    engine/render/Renderer3DSubmission.cpp
+    engine/render/Renderer3DShadows.cpp
+    engine/render/Renderer3DReactive.cpp
+    engine/render/Renderer3DMotion.cpp
+    engine/render/Renderer3DRipples.cpp
+    engine/render/Renderer3DOpaqueReplay.cpp
+    engine/render/Renderer3DSurfaces.cpp
+)
+
 set(AIVERSE_RUNTIME_SRC
     engine/platform/PlatformCommon.cpp
-    engine/render/Renderer3D.cpp
+    ${AIVERSE_RENDERER3D_PASSES}
     engine/render/Renderer3DModels.cpp
     engine/render/RtMaterials.cpp
     engine/render/GeometryScene.cpp
@@ -2387,18 +2417,21 @@ if(AIVERSE_BUILD_TOOLS AND NOT EMSCRIPTEN)
             # Pose performance regression tool (tools/perf/pose_regress.py) against a fake renderbench.
             add_test(NAME perf_pose_regress COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/perf/pose_regress_test.py)
             set_tests_properties(perf_pose_regress PROPERTIES SKIP_RETURN_CODE 77)
+            add_test(NAME webgpu_pack_extend COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/webgpu_pack_extend_test.py)
             # WGSL pack recorder picks a Python that runs (tools/webgpu/record_pack.sh); stubs only, skips without bash
             add_test(NAME webgpu_record_pack_python COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/webgpu_record_pack_python_test.py)
             set_tests_properties(webgpu_record_pack_python PROPERTIES SKIP_RETURN_CODE 77)
             # Android bench picks a Python 3 that runs (tools/perf/android-bench.sh); stubs only, no device, skips without bash
             add_test(NAME perf_android_bench_python COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/perf/android_bench_python_test.py)
             set_tests_properties(perf_android_bench_python PROPERTIES SKIP_RETURN_CODE 77)
+            add_test(NAME perf_a05s_fps30 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/perf/a05s_fps30_test.py)
         endif()
         find_program(AIVERSE_NODE_FOR_TESTS node)
         if(AIVERSE_NODE_FOR_TESTS)   # web smoke test failure hints (tools/web/smoke.mjs, #484); no browser needed
             add_test(NAME web_smoke_hints COMMAND ${AIVERSE_NODE_FOR_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/smoke_hints_test.mjs)
             # Chromium flags of the WebGPU browser tools per OS (tools/webgpu/chrome_flags.mjs)
             add_test(NAME webgpu_chrome_flags COMMAND ${AIVERSE_NODE_FOR_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/webgpu_chrome_flags_test.mjs)
+            add_test(NAME webgpu_twin_results COMMAND ${AIVERSE_NODE_FOR_TESTS} ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/webgpu_twin_results_test.mjs)
         endif()
     endif()
 endif()
@@ -2886,6 +2919,11 @@ target_link_libraries(aiverse_game_view PUBLIC aiverse_view_visibility)
 target_link_libraries(aiverse_game_view PUBLIC AIVERSE::view)
 target_link_libraries(aiverse_game_view PUBLIC aiverse_world)   # GameWaterNereid.h: NEREID manifest parsing (engine/world)
 target_link_libraries(aiverse_game_view PUBLIC aiverse_fluid_render)   # GameLiquids.cpp: LIQUA liquid surfaces
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS)
+    add_executable(aiverse_scene_history_test tests/game/scene_history.cpp)
+    target_link_libraries(aiverse_scene_history_test PRIVATE aiverse_runtime aiverse_game_view aiverse_content_reader)
+    add_test(NAME scene_history COMMAND aiverse_scene_history_test)
+endif()
 
 # Helper: package content + platform metadata around an executable.
 include(platform/cmake/ThirdPartyNotices.cmake)
@@ -3602,7 +3640,8 @@ if(AIVERSE_BUILD_TESTS)
     target_link_libraries(aiverse_tests PRIVATE aiverse_terrain_detail)   # terrain detail surface tests (agent-terrain)
     target_link_libraries(aiverse_tests PRIVATE aiverse_game_view)   # fog of war look parsing (view, no GPU)
     # view.entity_fx draw tests: the 3D renderer against a recording gfx::Device (no GPU; platform stubs in tests.cpp)
-    target_sources(aiverse_tests PRIVATE engine/render/Renderer3D.cpp engine/render/Renderer3DModels.cpp engine/render/RtMaterials.cpp engine/render/Lights.cpp
+    target_sources(aiverse_tests PRIVATE ${AIVERSE_RENDERER3D_PASSES}
+        engine/render/Renderer3DModels.cpp engine/render/RtMaterials.cpp engine/render/Lights.cpp
         engine/render/Renderer3DReflect.cpp engine/render/Renderer3DMirror.cpp engine/render/Renderer3DProbes.cpp engine/render/Renderer3DTrace.cpp engine/render/Prisma.cpp engine/render/PhysicalSky.cpp engine/render/LocalFog.cpp engine/render/GeometryScene.cpp
         engine/render/Renderer3DRayTracing.cpp engine/render/RtScene.cpp engine/render/RtReflections.cpp engine/render/RtDenoise.cpp engine/render/RtDeform.cpp)
     target_sources(aiverse_tests PRIVATE engine/render/PrismaScreenLighting.cpp)   # LENS per-camera PostFx pool test
@@ -4324,6 +4363,10 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
     target_include_directories(aiverse_xr_tools_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
     target_compile_features(aiverse_xr_tools_tests PRIVATE cxx_std_20)
     add_test(NAME xr_tools COMMAND aiverse_xr_tools_tests)
+    if(TARGET aiversemcp AND Python3_Interpreter_FOUND)
+        add_test(NAME xr_mcp_recording COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/mcp_recording.py $<TARGET_FILE:aiversemcp>)
+    endif()
     find_program(AIVERSE_XR_NODE node)
     if(AIVERSE_XR_NODE)
         add_test(NAME xr_webxr_pack COMMAND ${AIVERSE_XR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/webxr_pack.mjs)
@@ -6409,6 +6452,9 @@ if(AIVERSE_BUILD_TESTS AND Python3_Interpreter_FOUND)
     # tools behind workflow skills (skills/ai/aiverse-bots-tune, verification/aiverse-determinism-triage, aiverse-visual-qa)
     add_test(NAME tool_bot_sweep COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/bots/test_sweep.py)
     add_test(NAME tool_playtest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/playtest/test_playtest.py)   # agent playtest driver (docs/playtest.md)
+    # This fixture starts three processes and uses a three-second hang detector.
+    # Competing disk-heavy tests can starve all three before their first tick.
+    set_tests_properties(tool_playtest PROPERTIES RUN_SERIAL TRUE)
     add_test(NAME tool_determinism_diff COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/determinism/test_diff.py)
     add_test(NAME tool_screenshot_compare COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/visual/test_compare.py)
     add_test(NAME tool_difficulty_curve COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/balance/test_curve.py)
@@ -6997,10 +7043,10 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_MACRO_GPU_TESTS AND NOT EMSCRIPTEN)
         add_test(NAME macro_renderer_gallery_vulkan COMMAND aiverse_macro_renderer_materials_vulkan
             "${CMAKE_CURRENT_BINARY_DIR}/macro-gallery-vulkan-captures" dedicated gallery)
         set_tests_properties(macro_renderer_gallery_vulkan PROPERTIES LABELS "MACRO;GPU;Vulkan;Renderer3D;Visual" TIMEOUT 900 RUN_SERIAL TRUE SKIP_RETURN_CODE 77
-            ENVIRONMENT "AIVERSE_MACRO_LOCAL_TILES=0;AIVERSE_MACRO_AUTO_DETAIL=0;AIVERSE_VK_DEPTH_STORE=1;AIVERSE_VK_DEPS=wide;AIVERSE_BATCH_AUTO=0;AIVERSE_RENDER_SAFE=0")
+            ENVIRONMENT "AIVERSE_MACRO_LOCAL_TILES=0;AIVERSE_MACRO_AUTO_DETAIL=0;AIVERSE_BATCH_AUTO=0;AIVERSE_RENDER_SAFE=0")
         set_tests_properties(macro_renderer_vulkan macro_renderer_materials_vulkan PROPERTIES
             LABELS "MACRO;GPU;Vulkan;Renderer3D;STRATA" SKIP_RETURN_CODE 77 TIMEOUT 600
-            ENVIRONMENT "AIVERSE_MACRO_LOCAL_TILES=0;AIVERSE_MACRO_AUTO_DETAIL=0;AIVERSE_VK_DEPTH_STORE=1;AIVERSE_VK_DEPS=wide;AIVERSE_BATCH_AUTO=0;AIVERSE_RENDER_SAFE=0")
+            ENVIRONMENT "AIVERSE_MACRO_LOCAL_TILES=0;AIVERSE_MACRO_AUTO_DETAIL=0;AIVERSE_BATCH_AUTO=0;AIVERSE_RENDER_SAFE=0")
     endif()
 endif()
 
@@ -7529,6 +7575,12 @@ if(AIVERSE_BUILD_TESTS)
         target_link_libraries(aiverse_material_technique_frame PRIVATE aiverse_client_runtime)
         add_test(NAME material_technique_frame COMMAND aiverse_material_technique_frame ${CMAKE_CURRENT_SOURCE_DIR}/demos/material-techniques)
         set_tests_properties(material_technique_frame PROPERTIES LABELS "Material;GPU;Metal" SKIP_RETURN_CODE 77 TIMEOUT 90)
+        add_executable(aiverse_season_cover_frame tests/render/season_cover_frame.cpp)
+        target_link_libraries(aiverse_season_cover_frame PRIVATE aiverse_client_runtime aiverse_game_view)
+        add_test(NAME season_cover_frame COMMAND aiverse_season_cover_frame)
+        set_tests_properties(season_cover_frame PROPERTIES LABELS "TerraWeave;PHYSIS;GPU;Metal"
+            SKIP_RETURN_CODE 77 TIMEOUT 120 RUN_SERIAL TRUE
+            ENVIRONMENT "AIVERSE_BACKGROUND=1;AIVERSE_SEASON_CAPTURE=${CMAKE_CURRENT_BINARY_DIR}/season-cover-captures")
         # Native tile-period capture of the production terrain material function.
         add_executable(aiverse_stochastic_tile_frame tests/render/stochastic_tile_frame.cpp)
         target_include_directories(aiverse_stochastic_tile_frame PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -8357,6 +8409,9 @@ if(AIVERSE_BUILD_TESTS AND TARGET aiversemcp AND Python3_EXECUTABLE)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/mods_mcp.py $<TARGET_FILE:aiversemcp> ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(mods_mcp PROPERTIES LABELS "MCP;MODS" TIMEOUT 300
         ENVIRONMENT "AIVERSE_TEMPLATES_DIR=${AIVERSE_TEMPLATES_DIR}")
+    add_test(NAME terrain_season_mcp COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/terrain_season_mcp.py $<TARGET_FILE:aiversemcp> ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(terrain_season_mcp PROPERTIES LABELS "MCP;TerraWeave" TIMEOUT 240)
     add_test(NAME difficulty_curve_mcp COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/difficulty_curve_mcp.py $<TARGET_FILE:aiversemcp> ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(difficulty_curve_mcp PROPERTIES LABELS "MCP" TIMEOUT 90 ENVIRONMENT "AIVERSE_TEMPLATES_DIR=${AIVERSE_TEMPLATES_DIR}")
@@ -8813,7 +8868,11 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_include_directories(aiverse_simd_nav_step_mask_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_features(aiverse_simd_nav_step_mask_tests PRIVATE cxx_std_20)
     add_test(NAME simd_nav_step_mask COMMAND aiverse_simd_nav_step_mask_tests)
-    set_tests_properties(simd_spatial_query simd_grid simd_nav_step_mask PROPERTIES LABELS "SIMD" TIMEOUT 120)
+    add_executable(aiverse_simd_neighbor_tests tests/simd/neighbor_simd_tests.cpp)
+    target_include_directories(aiverse_simd_neighbor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_features(aiverse_simd_neighbor_tests PRIVATE cxx_std_20)
+    add_test(NAME simd_neighbor COMMAND aiverse_simd_neighbor_tests)
+    set_tests_properties(simd_spatial_query simd_grid simd_nav_step_mask simd_neighbor PROPERTIES LABELS "SIMD" TIMEOUT 120)
     # Before/after timings of the SIMD kernels (diagnostic, not thresholds; still fails on a parity mismatch).
     add_executable(aiverse_simd_bench tests/simd/simd_bench.cpp)
     target_include_directories(aiverse_simd_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -9898,6 +9957,38 @@ endif()
 # MARKUP repro bundle: deterministic replay to the marked frame, with developer
 # edits authored by MarkupEdits and applied by the LivePatch Object owner.
 if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(aiverse_markup_causes_tests tests/markup/markup_causes.cpp)
+    target_include_directories(aiverse_markup_causes_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    target_compile_features(aiverse_markup_causes_tests PRIVATE cxx_std_20)
+    target_link_libraries(aiverse_markup_causes_tests PRIVATE aiverse_engine aiverse_imgui aiverse_i18n_tables)
+    add_test(NAME markup_causes COMMAND aiverse_markup_causes_tests)
+    set_tests_properties(markup_causes PROPERTIES LABELS "MARKUP" WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+
+    if(EXISTS "${AIVERSE_TEMPLATES_DIR}/skirmish/maps/valley.json" AND AIVERSE_GAME_WITH_USER_SCRIPTS)
+        add_executable(aiverse_markup_causes_game tests/markup/markup_causes_game.cpp engine/pack/Sha256.cpp)
+        target_link_libraries(aiverse_markup_causes_game PRIVATE aiverse_game)
+        add_test(NAME markup_causes_game COMMAND aiverse_markup_causes_game "${AIVERSE_TEMPLATES_DIR}/skirmish")
+        set_tests_properties(markup_causes_game PROPERTIES LABELS "MARKUP;ECS" TIMEOUT 90)
+    endif()
+
+    # Dedicated packed fixture with the pinned Python Bridge SDK. Never enabled in a shipped client.
+    if(AIVERSE_MARKUP_TRACE_TEST)
+        if(NOT APPLE OR IOS OR NOT TARGET aiverse_client OR NOT AIVERSE_BRIDGE_ORIGIN OR
+           NOT AIVERSE_CONTENT_PACK OR NOT Python3_EXECUTABLE OR NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+            message(FATAL_ERROR "MARKUP trace test requires a macOS Debug client, Bridge identity, Python and fixture pack")
+        endif()
+        target_compile_definitions(aiverse_client PRIVATE AIVERSE_MARKUP_TRACE_TEST=1)
+        # A translated Intel CTest otherwise launches universal Python as
+        # x86_64, even for an arm64 build with native Bridge SDK extensions.
+        set(_markup_trace_python "${Python3_EXECUTABLE}")
+        if(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+            list(PREPEND _markup_trace_python /usr/bin/arch -arm64)
+        endif()
+        add_test(NAME markup_trace_host COMMAND ${_markup_trace_python} -B
+                 "${PROJECT_SOURCE_DIR}/tests/markup/trace_host.py" "$<TARGET_FILE:aiverse_client>" "${AIVERSE_CONTENT_PACK}")
+        set_tests_properties(markup_trace_host PROPERTIES LABELS "MARKUP;GPU;Metal" TIMEOUT 210)
+    endif()
+
     add_executable(aiverse_markup_repro_tests tests/markup/markup_repro.cpp)
     target_include_directories(aiverse_markup_repro_tests PRIVATE "${PROJECT_SOURCE_DIR}")
     target_compile_features(aiverse_markup_repro_tests PRIVATE cxx_std_20)
@@ -9906,9 +9997,31 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     set_tests_properties(markup_repro PROPERTIES LABELS "MARKUP")
 endif()
 
+if(AIVERSE_BUILD_TESTS AND AIVERSE_PLATFORM STREQUAL "macos")
+    add_executable(aiverse_selection_window_metal tests/render/selection_window_metal.cpp)
+    target_link_libraries(aiverse_selection_window_metal PRIVATE aiverse_client_runtime Threads::Threads)
+    add_test(NAME selection_window_metal COMMAND aiverse_selection_window_metal)
+    set_tests_properties(selection_window_metal PROPERTIES LABELS "GPU;Metal;Renderer3D" TIMEOUT 180
+        ENVIRONMENT "AIVERSE_BACKGROUND=1")
+    add_executable(aiverse_selection_outline_metal tests/render/selection_outline_metal.cpp)
+    target_link_libraries(aiverse_selection_outline_metal PRIVATE aiverse_client_runtime Threads::Threads)
+    add_test(NAME selection_outline_metal COMMAND aiverse_selection_outline_metal)
+    set_tests_properties(selection_outline_metal PROPERTIES LABELS "GPU;Metal;Renderer3D" TIMEOUT 180)
+endif()
+
 # MARKUP native opaque replay acceptance on the production Renderer3D/PRISMA.
 # The producer is Debug-only; a Release (NDEBUG) build exits 77 (skipped).
 if(AIVERSE_BUILD_TESTS AND AIVERSE_PLATFORM STREQUAL "macos")
+    add_executable(aiverse_markup_causes_metal tests/markup/markup_causes.cpp tests/markup/markup_causes_metal.mm
+        engine/render/ImGuiLayer.cpp engine/gfx/metal/GfxMetal.mm)
+    target_compile_definitions(aiverse_markup_causes_metal PRIVATE AIVERSE_CAUSES_METAL=1)
+    set_source_files_properties(tests/markup/markup_causes_metal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    target_link_libraries(aiverse_markup_causes_metal PRIVATE aiverse_engine aiverse_imgui aiverse_i18n_tables
+        "-framework Metal" "-framework QuartzCore" "-framework Foundation")
+    add_test(NAME markup_causes_metal COMMAND aiverse_markup_causes_metal)
+    set_tests_properties(markup_causes_metal PROPERTIES LABELS "MARKUP;GPU;Metal" SKIP_RETURN_CODE 77
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" TIMEOUT 60)
+
     add_executable(aiverse_markup_opaque_metal tests/markup/markup_opaque_native.cpp)
     target_link_libraries(aiverse_markup_opaque_metal PRIVATE aiverse_client_runtime Threads::Threads)
     add_test(NAME markup_opaque_metal COMMAND aiverse_markup_opaque_metal)

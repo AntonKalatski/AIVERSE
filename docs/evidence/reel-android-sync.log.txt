@@ -1,0 +1,32 @@
+NDK ARM64 probe built and checked for local paths
+API 26 linkage verified
+exit 0
+  platform encoders: video mediacodec/h264, audio mediacodec/aac, 60 pictures, .mp4
+  platform: audio edit list skips 2048 frames of priming
+  platform: min PSNR 34.0 dB, flash at 1.000 s, click at 1.000 s
+  platform: mixer click at 1.000 s
+  replay platform: 73 pictures, first flash 0.000 s, first click 0.000 s
+  replay held: 2.033 s, 61 pictures
+  replay (threaded): last save 61 pictures, 2.033 s, 630314 bytes
+    replay_1_255.mov: 2.033 s, first flash 0.767 s, first click 0.767 s
+    replay_1_359.mov: 2.033 s, first flash 0.033 s, first click 0.033 s
+  replay held: 2.033 s, 61 pictures
+  replay (unthreaded): last save 61 pictures, 2.033 s, 630502 bytes
+    replay_0_255.mov: 2.033 s, first flash 0.767 s, first click 0.767 s
+    replay_0_359.mov: 2.033 s, first flash 0.033 s, first click 0.033 s
+  replay with sound behind: picture 0.940 s (29), sound 0.940 s
+platform.mp4 120268
+replay.mp4 166752
+platform [{'codec_name': 'h264', 'start_time': '0.000000', 'duration': '2.000000', 'nb_frames': '60'}, {'codec_name': 'aac', 'sample_rate': '48000', 'channels': 2, 'start_time': '0.000000', 'duration': '2.005000', 'nb_frames': '96'}]
+channel 0 flashes [1.0] clicks [1.0]
+channel 1 flashes [1.0] clicks [1.0]
+replay [{'codec_name': 'h264', 'start_time': '0.000000', 'duration': '2.413333', 'nb_frames': '73'}, {'codec_name': 'aac', 'sample_rate': '48000', 'channels': 2, 'start_time': '0.000000', 'duration': '2.413000', 'nb_frames': '116'}]
+channel 0 flashes [0.0, 1.0, 2.0] clicks [0.0, 1.0, 2.0]
+channel 1 flashes [0.0, 1.0, 2.0] clicks [0.0, 1.0, 2.0]
+run-aiverse_video_clip_test ['  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4', '  platform: audio edit list skips 2112 frames of priming', '  platform: min PSNR 34.2 dB, flash at 1.000 s, click at 1.000 s', '  platform: mixer click at 1.000 s', '  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s', 'video_clip: all checks passed']
+run-aiverse_video_player_test ['REEL video player: PASS']
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))

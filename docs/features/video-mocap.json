@@ -13,6 +13,7 @@
     "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
     "apps/studio-web/src/panels/VideoMocapPanel.css",
     "apps/studio-web/src/panels/VideoMocapPanel.tsx",
+    "apps/studio-web/src/panels/SequencerTimeline.tsx",
     "apps/studio-web/src/panels/videoMocapModel.ts",
     "apps/studio-web/src/windowGroups.ts",
     "apps/studio-web/tests/motionDirector.test.mjs",
@@ -82,7 +83,31 @@
     "tests/render/video_mocap_gpu_metal.mm",
     "tests/render/video_mocap_gpu_vulkan.cpp",
     "tools/mocap/mediapipe_landmarks.py",
-    "tools/mocap/rtmpose_footage_check.py"
+    "tools/mocap/rtmpose_footage_check.py",
+    "docs/agent-handoffs/video-mocap-c12-file.md",
+    "docs/handoff/studio-html5/video-mocap-c12-file-2026-12-16.md",
+    "demos/video-screen/videos/reel-demo.mov",
+    "docs/evidence/video-mocap-c12-file-mac.json",
+    "docs/evidence/video-mocap-c12-file-mac.log.txt",
+    "docs/agent-handoffs/video-mocap-c12-scrub.md",
+    "docs/handoff/studio-html5/video-mocap-c12-scrub-2026-12-16.md",
+    "docs/evidence/video-mocap-c12-scrub-mac.json",
+    "docs/evidence/video-mocap-c12-scrub-mac.log.txt",
+    "docs/evidence/studio-mimic-files-1216.json",
+    "docs/evidence/studio-mimic-files-1216.log.txt",
+    "docs/agent-handoffs/studio-mimic-files-1216.md",
+    "tests/studio_plugins/project_compatibility.py",
+    "docs/agent-handoffs/studio-finish-5.md",
+    "docs/devlog/entries/2026-12-16-mimic-video-review.json",
+    "docs/devlog/media/2026-12-16-mimic-video-review/cut.png",
+    "docs/devlog/media/2026-12-16-mimic-video-review/wide.png",
+    "docs/devlog/live/site.json",
+    "docs/devlog/live/entries/2026-12-16.json",
+    "docs/agent-handoffs/studio-mimic-real-1216.md",
+    "docs/evidence/studio-mimic-real-1216/mixkit-4855.json",
+    "docs/evidence/studio-mimic-real-1216/mixkit-32743.json",
+    "docs/evidence/studio-mimic-real-1216.json",
+    "docs/evidence/studio-mimic-real-1216.log.txt"
   ],
   "traits": {
     "editable": true,
@@ -93,26 +118,33 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Stages C1-C5: capture joints, five keypoint formats, JSON import, cleanup (LOESS / One Euro, bone lengths); rotation solver onto any humanoid rig with clip bake; ground plane fit (tilted camera), foot contacts with hysteresis, root trajectory for hip-centred estimators, foot lock with knee IK and ground clamp; perspective 2D->3D lifting with calibrated proportions and walking-direction yaw. Face channels (52, VIVID order) and fingers (C5). GPU twins of the per-frame steps (C6, GpuCapture.h: LOESS, bone normalisation, lift scale, pose solve, fingers, face channels and smoothing, foot lock; tolerance, Vulkan lavapipe measured; GLES / Metal need the Mac gate). Pose estimators (C7): PoseEstimator registry, on-device neural backend through SYNAPSE (RTMPose / RTMW SimCC, ViTPose heatmaps, tracked crop, display rotation), captureFromVideo over REEL, GPU twins of crop / decoders, MediaPipe sidecar script. Ops, Studio, docs are stages C8-C10.",
-      "evidence": []
+      "note": "C12 video range, stride, sampled timestamps, final picture and overlay verified in Mac Studio on two saved RTMPose takes. Device coverage remains outside this file-only run.",
+      "evidence": [
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
+      ]
     },
     "architecture": {
       "status": "pass",
       "note": "Header-only MotionWeave extension under engine/animation/capture; float presentation data, no simulation state, no libraries/ include (check_layers OK), genre and numeric-mode guards pass. JSON import marked GPU-TWIN exempt (I/O); cleanup kernels get tolerance twins in C6.",
       "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/agents/motionweave.md",
         "docs/evidence/video-mocap-c1-linux.json"
       ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "Public headers CaptureSkeleton.h, LandmarkSets.h, LandmarkJson.h, TrackCleanup.h, PoseSolver.h exercised by tests; editor ops come in C8.",
-      "evidence": []
+      "status": "pass",
+      "note": "CaptureVideo.h returns source microseconds in VideoCaptureResult::videoPtsUs. The file-only estimate and editor tests exercise range selection, orientation and serialisation.",
+      "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json"
+      ]
     },
     "skill": {
       "status": "pass",
       "note": "Section 'Video mocap' in skills/gameplay/aiverse-motionweave/SKILL.md: headers, mocap_* operations, workflow import/estimate -> process -> solve, rules (no invented joints, project's own models).",
       "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/evidence/video-mocap-c8-merged-linux.json"
       ]
     },
@@ -120,91 +152,146 @@
       "status": "pass",
       "note": "C8: mocap_estimators, mocap_list, mocap_import, mocap_estimate, mocap_get, mocap_process, mocap_solve registered in the Workspace (MCP + Studio) only with -DAIVERSE_VIDEO_MOCAP=ON; animation_video_mocap_ops runs them end to end through the aiverse_modeling CLI, animation_video_mocap_flag_off checks aiversemcp lists no mocap_* tool when OFF.",
       "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/evidence/video-mocap-c8-merged-linux.json"
       ]
     },
     "studio": {
       "status": "pass",
-      "note": "C9 Studio panel video_mocap (gated on studio.ops): video picture via mocap_frame under the keypoint overlay coloured by confidence, per-joint confidence/coverage, timeline lanes (planted feet, no person, few joints) on SequencerTimeline, clean/lift/feet with reports, solve onto a model + Motion Director sequence, webcam preview through mocap_estimate_picture with recording to a capture. Captured in Chromium against the real aiverse_modeling operations (docs/evidence/video-mocap-c9/*.jpg). Native macOS WebView and a real webcam not run here.",
+      "note": "Mac native WebView with the new Studio bundle: rotate, scrub all three samples forwards and backwards, switch file. The displayed PNG matched offline decoding at each stop. Test files only. Live input and production model validation are outside this result.",
       "evidence": [
-        "docs/evidence/video-mocap-c9-merged-linux.json"
+        "docs/evidence/video-mocap-c12-scrub-mac.json",
+        "docs/evidence/video-mocap-c12-file-mac.json",
+        "docs/evidence/video-mocap-c9-merged-linux.json",
+        "docs/evidence/combined-5-studio-scrub.json",
+        "docs/evidence/combined-5-studio-cut-end.png",
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
       ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Verified selected frame 3/3, source range, timestamp, 26 joint rows and visible confidence values in the native Mac panel.",
+      "evidence": [
+        "docs/evidence/combined-5-studio-scrub.json",
+        "docs/evidence/combined-5-studio-cut-end.png"
+      ]
     },
     "persistence": {
       "status": "pass",
       "note": "Captures saved as <project>/mocap/<name>.landmarks.json (native aiverse.landmarks + mimic meta) and <name>.face.json, reopened by every call (the CLI test re-launches the process per operation); clips persist in the authoring model through modeling_edit revisions.",
       "evidence": [
-        "docs/evidence/video-mocap-c8-merged-linux.json"
+        "docs/evidence/video-mocap-c12-file-mac.json",
+        "docs/evidence/video-mocap-c8-merged-linux.json",
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
       ]
     },
     "graphs": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "Required Motion Director in the file test. Saved clips from two real takes, 42 keys each, reloaded the scene and checked all three references and revision increments.",
+      "evidence": [
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
+      ]
     },
     "performance": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Real model sampled twice in Mac Studio. Host contention prevents a controlled performance comparison. No throughput acceptance.",
+      "evidence": [
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
+      ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux x64 (container): all mocap tests, Vulkan lavapipe + GLES twins. macOS (Mac session): Metal twins PASS, RTMPose halpe26/coco17 real weights on two Mixkit clips (PCK@0.2 0.989-0.999 vs MediaPipe, ~4 s/picture on CPU). Not run: Android, iOS, Windows, web, a real webcam.",
+      "note": "Mac Studio sampled two real ONNX takes and reopened both. Linux GCC and MSVC passed eight file-based animation_video_mocap tests each. Mac Studio checked sample scrubbing through the last frame on generated MOVs. The CI run predates this WebView change. Live capture has not been tested. Earlier results follow. Linux x64 (container): all mocap tests, Vulkan lavapipe + GLES twins. macOS (Mac session): Metal twins PASS, RTMPose halpe26/coco17 real weights on two Mixkit clips (PCK@0.2 0.989-0.999 vs MediaPipe, ~4 s/picture on CPU). Not run: Android, iOS, Windows, web, a real webcam.",
       "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/evidence/video-mocap-rtmpose-mac/rtmpose-man-rtmpose-halpe26.json",
-        "docs/evidence/video-mocap-c11-merged-linux.json"
+        "docs/evidence/video-mocap-c11-merged-linux.json",
+        "docs/evidence/combined-5-ci-windows-linux.json",
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
       ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "No external dependency added. Reuses REEL, SYNAPSE, MotionWeave and Studio UI.",
+      "evidence": [
+        "docs/agent-handoffs/video-mocap-c12-file.md",
+        "docs/evidence/video-mocap-c12-file-mac.json"
+      ]
     },
     "headless": {
       "status": "pass",
       "note": "All mocap_* operations run headless (aiverse_modeling CLI, no window, no GPU needed).",
       "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/evidence/video-mocap-c8-merged-linux.json"
       ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "File workflow in docs/video-mocap.md and tests/animation/video_mocap_ops.py with the synthetic REEL demo and generated MJPEG.",
+      "evidence": [
+        "docs/evidence/video-mocap-c12-file-mac.json"
+      ]
     },
     "tests": {
       "status": "pass",
-      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg. C4 animation_video_mocap_lift: pinhole camera, perspective lifting: side view 1.8 cm MPJPE, angled 3.6 cm with exact lengths; template lengths 8.2 cm clean, 12.0 cm with 1.5 px noise; root from scale within 0.2-11.8 % of distance; lifted track yields planted feet. C5 animation_video_mocap_face: 68-point fallback mean abs error blink 0.016-0.021, jaw 0.005, smile 0.002, brow 0.010 under roll/scale/translation, blink peak kept, wink on one eye, MediaPipe blendshape and native JSON; animation_video_mocap_fingers: finger bone directions within 0.04 deg over 6 hand poses, partial hands skipped, names recognised. C6/C7: GPU twins on Vulkan lavapipe and GLES Mesa within stated tolerances; estimator test animation_video_mocap_estimate (synthetic ONNX, MJPEG video end to end). Metal not run here. C8 animation_video_mocap_ops (flag ON): import -> clean (jitter 0.0158 -> 0.0048) -> feet (slide 0.437 -> 0.003 m/s) -> lift (depth 3.61 vs 3.67 m) -> solve into the model via modeling_edit and into a Motion Director sequence, error paths; animation_video_mocap_flag_off: no mocap_* tools with the flag OFF. C10: real footage (two Mixkit clips, MediaPipe 356/356 and 386/386 frames); foot lock reverted when it raises slide; lifted tracks not hip-centred; panel world view follows the subject (node test).",
+      "note": "Mac 5f00abda06 Reopened two real RTMPose takes, read both references back from Motion Director, verified both 18-frame reports, 90 generated frames and 20 web tests. Mac 6131a61588 passed file-only native ops, 20 web tests, 12 exact sample comparisons and three playback stops in the isolated ARM64 WebView. Focused Mac retest after the network clock change passed eight animation_video_mocap file tests. Previous evidence follows with its original scope. C12 timeline follow-up on a8a15d26b1 passed 12 MIMIC and 8 Motion Director tests, TSX range callbacks and TypeScript. Mac C12 file-only tests passed. Rotated MOV, REEL demo, timestamp persistence and range refusals, synthetic solver tests, Metal twins, nine Studio tests, CLI and declared registry. Device workflow not run. Earlier evidence is historical. Mac a161f04800 passed animation_video_mocap_ops, animation_video_mocap_estimate. See the combined handoff for scope and historical reports. The integrated build passed 536 Web tests, TypeScript, native file-only checks and paused overlay comparison.",
       "evidence": [
+        "docs/evidence/video-mocap-c12-scrub-mac.json",
+        "docs/evidence/video-mocap-c12-file-mac.json",
         "docs/evidence/video-mocap-c8-merged-linux.json",
         "docs/evidence/video-mocap-c8-flag-off-linux.json",
-        "docs/evidence/video-mocap-c10-merged-linux.json"
+        "docs/evidence/video-mocap-c10-merged-linux.json",
+        "docs/evidence/video-mocap-c1-linux.json",
+        "docs/evidence/video-mocap-c2-linux.json",
+        "docs/evidence/video-mocap-c2-merged2-linux.json",
+        "docs/evidence/video-mocap-c3-linux.json",
+        "docs/evidence/video-mocap-c4-merged-linux.json",
+        "docs/evidence/video-mocap-c5-merged-linux.json",
+        "docs/evidence/video-mocap-c6-merged-linux.json",
+        "docs/evidence/video-mocap-c7-merged-linux.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-studio-scrub.json",
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/evidence/studio-mimic-files-1216.json",
+        "docs/agent-handoffs/studio-mimic-files-1216.md",
+        "docs/evidence/studio-mimic-real-1216.json",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage handoffs docs/agent-handoffs/video-mocap-initial.md, video-mocap-c1.md ... video-mocap-c10.md with SHAs, evidence and next step.",
+      "note": "Through C12, including the file-only Mac report, native API, editor and Studio changes and open acceptance checks.",
       "evidence": [
-        "docs/evidence/video-mocap-c10-merged-linux.json"
+        "docs/agent-handoffs/video-mocap-c12-scrub.md",
+        "docs/handoff/studio-html5/video-mocap-c12-scrub-2026-12-16.md",
+        "docs/agent-handoffs/video-mocap-c12-file.md",
+        "docs/handoff/studio-html5/video-mocap-c12-file-2026-12-16.md",
+        "docs/evidence/video-mocap-c10-merged-linux.json",
+        "docs/agent-handoffs/studio-mimic-files-1216.md",
+        "docs/agent-handoffs/studio-finish-5.md",
+        "docs/agent-handoffs/studio-mimic-real-1216.md"
       ]
     },
     "documentation": {
       "status": "pass",
       "note": "User guide docs/video-mocap.md (pipeline, Studio window, MCP operations, MediaPipe sidecar, footage advice, limits); area section in docs/agents/motionweave.md; skill section in aiverse-motionweave.",
       "evidence": [
+        "docs/video-mocap.md",
         "docs/evidence/video-mocap-c10-merged-linux.json"
       ]
     },
     "publishing": {
-      "status": "pass",
-      "note": "Devlog entry docs/devlog/entries/2026-12-13-video-mocap.json with three Studio panel frames on real Mixkit footage (licence credited), feed regenerated, site check 0 errors. Roadmap item stays in-progress until the flag goes ON in 4.2.0.",
+      "status": "not_run",
+      "note": "Local RU and EN entry with two native captures for C12. No published demo or site update on main.",
       "evidence": [
-        "docs/evidence/video-mocap-c10-merged-linux.json"
+        "docs/devlog/entries/2026-12-16-mimic-video-review.json"
       ]
     }
   },
@@ -232,13 +319,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/video-mocap-c1-linux.json",
-    "docs/evidence/video-mocap-c2-linux.json",
-    "docs/evidence/video-mocap-c2-merged2-linux.json",
-    "docs/evidence/video-mocap-c3-linux.json",
-    "docs/evidence/video-mocap-c4-merged-linux.json",
-    "docs/evidence/video-mocap-c5-merged-linux.json",
-    "docs/evidence/video-mocap-c6-merged-linux.json",
-    "docs/evidence/video-mocap-c7-merged-linux.json"
+    "docs/evidence/studio-mimic-real-1216.json"
   ]
 }

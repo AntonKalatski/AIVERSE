@@ -2,6 +2,7 @@
 // server rooms and matchmaking. Run: ./aiverse_net_tests (from the repo root or with AIVERSE_SOURCE_DIR).
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -1016,6 +1017,38 @@ TEST(net_match_clock_follows_the_game_speed) {
     // time up after 60 game seconds: 10 at speed 1 + 50 at speed 2 = 35 real seconds (not 60)
     CHECK(now - 1000 < 50000);
     CHECK(a.net->session() && verifyLatestReplay(a.net->session()->resultHash()));
+}
+
+TEST(net_render_alpha_follows_session_clock) {
+    auto sim = makeSim(kSkirmish, "maps/valley.json", 9);
+    auto reference = makeSim(kSkirmish, "maps/valley.json", 9);
+    net::RollbackSession ses(*sim, {}, {1}, [](uint32_t, const std::vector<Command>&) {}, [](uint32_t, uint64_t) {});
+    ses.confirm(0, 400, {});
+    CHECK(sim->tickRate() == 20 && ses.renderAlpha() == 0);
+    for (int frame = 1; frame <= 60; ++frame) {
+        int steps = ses.update(1.0 / 60, frame * 1000 / 60);
+        for (int i = 0; i < steps; ++i) reference->step();
+        CHECK(std::abs(sim->tick() + ses.renderAlpha() - frame / 3.0) < 1e-6);
+        CHECK(sim->alpha() == 0);
+    }
+    CHECK(sim->tick() == reference->tick() && sim->checksum() == reference->checksum());
+    ses.setStopTick(sim->tick());
+    CHECK(ses.update(.2, 1200) == 0 && ses.renderAlpha() == 1);
+    ses.setStopTick(UINT32_MAX);
+    CHECK(ses.update(0, 1200) == 1 && ses.renderAlpha() == 0);
+    CHECK(ses.update(1, 2200) == 8 && ses.renderAlpha() == 1);
+}
+
+TEST(net_render_alpha_survives_late_input_and_rate_change) {
+    auto sim = makeSim(kSkirmish, "maps/valley.json", 9);
+    net::RollbackSession ses(*sim, {}, {1}, [](uint32_t, const std::vector<Command>&) {}, [](uint32_t, uint64_t) {});
+    CHECK(ses.update(.075, 75) == 1);
+    Command late{}; late.player = 2; late.tick = 0;
+    ses.confirm(0, 1, {late});
+    CHECK(ses.update(0, 75) == 0 && ses.stats().rollbacks == 1);
+    CHECK(std::abs(ses.renderAlpha() - .5) < 1e-6);
+    ses.clockRate(sim->tick(), net::kClockRateOne / 2, 0, 75);
+    CHECK(ses.update(.025, 100) == 0 && std::abs(ses.renderAlpha() - .75) < 1e-6);
 }
 
 TEST(net_clock_rate_messages_are_optional) {

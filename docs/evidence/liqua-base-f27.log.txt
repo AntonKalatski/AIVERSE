@@ -1,0 +1,15 @@
+Built target aiverse_liqua_tests
+Built target aiverse_liqua_render_metal
+Built target aiverse_compute_profile_test
+Built target aiverse_compute_policy_test
+1/4 Test #1002: liqua_render_metal ...............   Passed  111.38 sec
+2/4 Test  #495: compute_profile ..................   Passed    0.26 sec
+3/4 Test  #496: compute_policy ...................   Passed    0.85 sec
+4/4 Test  #995: liqua_cpu ........................   Passed  120.48 sec
+100% tests passed, 0 tests failed out of 4
+LIQUA resident geometry: 1 particles, 228 triangles, exact indices, max error 8.36813e-07
+LIQUA resident geometry: 3 particles, 364 triangles, exact indices, max error 5.6209487e-06
+LIQUA resident geometry: 1 particles, 228 triangles, exact indices, max error 8.36813e-07
+LIQUA render PASS: water/mud/lava surfaces on metal
+compute_twin_catalog: OK, 211 algorithms (62 bit-exact, 59 tolerance/conservative, 90 exempt), 40 support headers
+Feature gate: 3 manifest(s), 0 error(s)

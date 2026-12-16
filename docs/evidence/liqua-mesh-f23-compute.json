@@ -1,0 +1,11 @@
+{
+  "sha": "f5cd229d9d3089d12e2cc8fad0916e5ef9d291a3",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\npython3 tools/compute/check_twin_catalog.py\n\"$L/mac/engine/fluid/aiverse_liqua_mesh_tests\"\nshasum -a 256 \"$B/web/shaders.wgslpack\" | cut -d\" \" -f1\nnode \"$B/record_misses.mjs\" --dir \"$B/web\" --corpus \"$B/web-misses\" --channel chrome --check-twins 1 --require-adapter metal --query \"&only=liqua&log=1\" --seconds 120 >\"$B/browser-check.log\" 2>&1\ngrep -E \"^TWINS |^TWIN liqua |^misses \" \"$B/browser-check.log\"\ntest \"$(grep -c \"^TWIN liqua   \" \"$B/browser-check.log\")\" = 9\ngrep -q \"^TWINS 1/1 passed, 0 skipped\" \"$B/browser-check.log\"\npython3 tools/skills/catalog.py check\npython3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-mesh-f23-compute.log.txt",
+  "sha256": "e27d6e5a6c60d091c0ef1db23fafa1a57a55a2164c86b8f392ffd7f4f59dda0a"
+}

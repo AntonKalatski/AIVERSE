@@ -1,0 +1,11 @@
+{
+  "sha": "49e4aae99855468d0b3333d9a198ebd88c0af481",
+  "argv": [
+    "bash",
+    "-ec",
+    "\ncmake --build \"$B\" --target aiverse_client aiversemcp aiverse_video_clip_test -j 5 >\"$Q/clock-compile.log\" 2>&1\ngrep -E \"Built target (aiverse_client|aiversemcp|aiverse_video_clip_test)$\" \"$Q/clock-compile.log\"\nfor i in 0 1;do\n echo \"Metal late drawable $i\"\n export AIVERSE_METAL_LATE_DRAWABLE=$i\n ctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^video_clip_ops$\" -V >\"$Q/clock-test-$i.log\" 2>&1\n grep -E \"pictures|ffprobe|REEL clip ops|tests passed|Total Test time\" \"$Q/clock-test-$i.log\"\n grep -q \"video_clip_ops .*Passed\" \"$Q/clock-test-$i.log\"\ndone\n\"$B/aiverse_video_clip_test\" --require-mp4 >\"$Q/clock-strict.log\" 2>&1\ngrep -E \"platform encoders|platform: .*pictures|mixer|all checks\" \"$Q/clock-strict.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-reel-clock.log.txt",
+  "sha256": "c0ec2670fe1d7416d31f63684633fec1c01447071c75f505300dff2efd7e8d08"
+}

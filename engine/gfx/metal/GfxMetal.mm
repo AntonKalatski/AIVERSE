@@ -114,13 +114,18 @@ struct MTPipeline { id<MTLRenderPipelineState> meshState = nil; bool meshAttempt
 // Bounded GPU wait (rt/fixes-m3): waitUntilCompleted has no timeout, so a hung or faulted GPU (a kernel looping on
 // bad data) blocked the process forever. Polls the status up to AIVERSE_METAL_GPU_WAIT_SECONDS (default 60 s);
 // false on timeout or error, with a log line naming the waiter. Completed in time = the same result as before.
-bool waitCommandBufferBounded(id<MTLCommandBuffer> cb, const char* what) {
-    if (!cb) return false;
+double metalGpuWaitSeconds() {
     static const double limit = [] {
         const char* e = std::getenv("AIVERSE_METAL_GPU_WAIT_SECONDS");
         const double v = e ? std::atof(e) : 0.0;
         return v > 0.0 ? v : 60.0;
     }();
+    return limit;
+}
+
+bool waitCommandBufferBounded(id<MTLCommandBuffer> cb, const char* what) {
+    if (!cb) return false;
+    const double limit = metalGpuWaitSeconds();
     const auto start = std::chrono::steady_clock::now();
     for (;;) {
         const MTLCommandBufferStatus st = cb.status;
@@ -155,7 +160,7 @@ public:
         device_ = layer.device ? layer.device : MTLCreateSystemDefaultDevice();
         layer_.device = device_;
         layer_.pixelFormat = MTLPixelFormatBGRA8Unorm;
-        layer_.framebufferOnly = YES;
+        layer_.framebufferOnly = offlineClip_ ? NO : YES;
         queue_ = [device_ newCommandQueue];
         frameSemaphore_ = dispatch_semaphore_create(kFramesInFlight);
         info_.backend = Backend::Metal;
@@ -2167,7 +2172,24 @@ public:
     TaggedCaptureFn taggedCapture_;
     CaptureFn capture_;              // requested, waiting for a readable drawable
     int captureDelay_ = 0;
-    struct Captured { int w = 0, h = 0; std::vector<uint8_t> px; std::atomic<bool> ready{false}; CaptureFn fn; };
+    // The tool clock advances at 60 Hz even if three GPU frames are in flight.
+    // Keep its drawables readable, independently of any UI copy request.
+    const bool offlineClip_ = [] {
+        const char* path = std::getenv("AIVERSE_CLIP");
+        const char* frames = std::getenv("AIVERSE_EXIT_AFTER_FRAMES");
+        return path && *path && frames && std::atol(frames) > 0;
+    }();
+    struct Captured {
+        int w = 0, h = 0;
+        std::vector<uint8_t> px;
+        std::atomic<bool> ready{false};
+        CaptureFn fn;
+        dispatch_semaphore_t copied = nil;
+        void complete() {
+            ready = true;
+            if (copied) dispatch_semaphore_signal(copied);
+        }
+    };
     std::shared_ptr<Captured> captured_;
     std::vector<std::shared_ptr<Captured>> capturedTextures_;
     void captureNextFrameTagged(TaggedCaptureFn fn) override {
@@ -2178,7 +2200,7 @@ public:
         taggedCapture_={};
         capture_ = std::move(fn);
         layer_.framebufferOnly = NO; // drawables acquired from now on can be blitted
-        captureDelay_ = drawable_ && !drawable_.texture.framebufferOnly ? 0 : 1;
+        captureDelay_ = offlineClip_ || (drawable_ && !drawable_.texture.framebufferOnly) ? 0 : 1;
     }
     bool captureTexture(TextureHandle source,CaptureFn fn) override {
         auto* resource=textures_.get(source.id);
@@ -2226,17 +2248,29 @@ public:
         }
     }
     void deliverCapture() {
+        // Only an already submitted offline readback can block here. The GPU
+        // completion handler still has to convert BGRA before we can advance.
+        if (captured_ && captured_->copied && !captured_->ready) {
+            const auto deadline = dispatch_time(DISPATCH_TIME_NOW,
+                int64_t(std::min(metalGpuWaitSeconds(), 86400.0) * NSEC_PER_SEC));
+            if (dispatch_semaphore_wait(captured_->copied, deadline) != 0) {
+                auto failed = std::move(captured_);
+                std::fprintf(stderr, "[metal] offline frame readback timed out\n");
+                if (failed->fn) failed->fn(0, 0, {});
+                return;
+            }
+        }
         if (captured_ && captured_->ready) {
             auto c = captured_;
             captured_.reset();
-            layer_.framebufferOnly = screenReadable_ ? NO : YES;
+            layer_.framebufferOnly = (offlineClip_ || screenReadable_) ? NO : YES;
             if (c->fn) c->fn(c->w, c->h, std::move(c->px));
         }
     }
 
     void setScreenReadable(bool readable) override {
         screenReadable_ = readable;
-        if (!capture_ && !captured_) layer_.framebufferOnly = readable ? NO : YES;
+        if (!capture_ && !captured_) layer_.framebufferOnly = (offlineClip_ || readable) ? NO : YES;
     }
     bool supportsStorageBufferTextureCopy() const override {
         return supportsCompute() && gpuHealthy();
@@ -2892,10 +2926,11 @@ public:
                 const uint64_t serial=frame_;
                 c->fn=[tagged=std::move(tagged),serial](int w,int h,std::vector<uint8_t> pixels){tagged(serial,w,h,std::move(pixels));};
             }
+            if (offlineClip_ && blit) c->copied = dispatch_semaphore_create(0);
             captured_ = c;
             if(!blit){c->w=0;c->h=0;c->ready=true;}
             else [cmd_ addCompletedHandler:^(id<MTLCommandBuffer> completed) {
-                if(completed.status!=MTLCommandBufferStatusCompleted||!buf){c->w=0;c->h=0;c->ready=true;return;}
+                if(completed.status!=MTLCommandBufferStatusCompleted||!buf){c->w=0;c->h=0;c->complete();return;}
                 const uint8_t* src = static_cast<const uint8_t*>(buf.contents);
                 c->px.resize(size_t(w * h * 4));
                 for (size_t i = 0; i < size_t(w * h); ++i) { // BGRA -> RGBA, strip row padding
@@ -2903,7 +2938,7 @@ public:
                     c->px[i * 4 + 0] = src[j + 2]; c->px[i * 4 + 1] = src[j + 1];
                     c->px[i * 4 + 2] = src[j + 0]; c->px[i * 4 + 3] = 255;
                 }
-                c->ready = true; // read on the main thread in the next beginFrame (after the semaphore)
+                c->complete(); // delivered on the main thread in the next beginFrame
             }];
         }
         if (modelCounterEnabled_ && modelCounterCurrent_) {

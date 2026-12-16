@@ -53,7 +53,7 @@ def main(binary, engine):
         (project / "rules.json").write_text('{"types":{"tree":{"health":{"max":100}}}}')
         (project / "maps/map.json").write_text('{"size":[16,16],"entities":[]}')
         (project / "audio.json").write_text(json.dumps({"sounds": {}}))
-        (project / "audio" / "speech_lines.json").write_text(json.dumps({"narrator": ["Добро пожаловать.", "FAIL here"], "ghost": ["Ууу."]}, ensure_ascii=False))
+        (project / "audio" / "speech_lines.json").write_text(json.dumps({"narrator": ["Добро пожаловать.", "FAIL here"], "ghost": ["Ууу."]}, ensure_ascii=False), encoding="utf-8")
         (project / "ui" / "main.lua").write_text('sound.say("Стой! Кто идёт?", {voice = "narrator"})\n', encoding="utf-8")
         (project / "audio" / "speech_providers.json").write_text(json.dumps({"voices": {"narrator": {
             "command": [sys.executable, str(HERE / "fake_tts_provider.py"), "{out}"], "stdin": "{text}"}}}))

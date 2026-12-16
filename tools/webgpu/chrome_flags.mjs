@@ -5,6 +5,13 @@
 // D3D12 backend must compile with FXC (use_dxc off) or requestDevice() fails.
 // extra: comma-separated flags without the dashes (the tools' --chrome argument); later flags win.
 export function chromeFlags(platform = process.platform, extra = '') {
+    // Request the native Metal path explicitly. Vulkan flags select SwiftShader
+    // even on Macs with a hardware adapter available.
+    if (platform === 'darwin') return [
+        '--headless=new', '--enable-gpu', '--enable-features=WebGPU', '--disable-features=Vulkan',
+        '--use-gl=angle', '--use-angle=metal',
+        ...(typeof extra === 'string' ? extra.split(',').filter(Boolean).map(f => '--' + f) : [])
+    ];
     const angle = platform === 'win32' ? ['--use-angle=d3d11', '--disable-dawn-features=use_dxc'] : ['--use-angle=vulkan'];
     return ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
             '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', ...angle,

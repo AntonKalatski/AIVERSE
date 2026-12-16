@@ -12,6 +12,20 @@ import type { StudioPluginRuntimeInfo } from './types.ts';
  * This module has no browser or bridge dependency: pluginHost.ts supplies them.
  */
 export type PluginInfo = StudioPluginRuntimeInfo['plugins'][number];
+// The native loader owns compatibility. Numeric 1 is the contract of undeclared packages.
+export function pluginApiVersions(plugin: Pick<PluginInfo, 'minApiVersion' | 'engineApiVersion'>) {
+  const {minApiVersion, engineApiVersion} = plugin;
+  if (minApiVersion !== undefined && !engineApiVersion) throw new Error('Missing host API version.');
+  return {apiVersion: minApiVersion === undefined ? 1 as const : engineApiVersion!, engineApiVersion};
+}
+
+export function checkedPluginScript(plugin: PluginInfo, source: {version: string; revision?: string; script: string}) {
+  if (source.version !== plugin.version || (source.revision !== undefined && source.revision !== plugin.revision) ||
+      (plugin.minApiVersion !== undefined && !source.revision))
+    throw new Error('The plugin changed during startup. Reload it in Plugin Manager.');
+  return source.script;
+}
+
 export interface PluginModule {
   activate?: (studio: unknown) => unknown;
   deactivate?: () => unknown;
@@ -24,7 +38,7 @@ export type PluginState =
 
 export interface RuntimeHost {
   list(): Promise<StudioPluginRuntimeInfo>;
-  module(id: string): Promise<{ version: string; script: string; style: string }>;
+  module(id: string): Promise<{ version: string; revision?: string; script: string; style: string }>;
   /** Evaluates module text: in the page for trusted plugins, in an isolated frame for sandboxed ones. */
   load(script: string, plugin: PluginInfo): Promise<PluginModule>;
   /** The `studio` object for one plugin; `track` keeps what it returns for disposal. */
@@ -104,7 +118,7 @@ export function createPluginRuntime(host: RuntimeHost) {
     const stamp = beginStart(key);
     try {
       const source = await host.module(plugin.id);
-      const module = await host.load(source.script, plugin);
+      const module = await host.load(checkedPluginScript(plugin, source), plugin);
       if (typeof module.activate !== 'function') throw new Error('The module does not export activate(studio).');
       entry.module = module;
       running.set(plugin.id, entry);

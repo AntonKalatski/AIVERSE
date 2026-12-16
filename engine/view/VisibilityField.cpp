@@ -684,7 +684,7 @@ bool VisibilityField::update(std::span<const uint8_t> vision,int w,int h,double 
 }
 
 void VisibilityField::drawCandidate(PreparedSheet* sheet,PreparedUpdate* field,
-        Renderer3D& r,double time,bool low) {
+        Renderer3D& r,double time,bool low,bool outsideOnly) {
     if((sheet && (sheet->owner_!=this || sheet->revision_!=revision_)) ||
        (field && (field->owner_!=this || field->revision_!=revision_)))
         throw std::logic_error("VisibilityField: stale candidate draw");
@@ -695,7 +695,7 @@ void VisibilityField::drawCandidate(PreparedSheet* sheet,PreparedUpdate* field,
             swap(w_,sheet->width_);swap(h_,sheet->height_);}
         if(texture)swap(tex_,field->tex_);
     };
-    exchange();try {draw(r,time,low);}catch(...) {exchange();throw;}exchange();
+    exchange();try {draw(r,time,low,outsideOnly);}catch(...) {exchange();throw;}exchange();
 }
 
 void VisibilityField::draw(Renderer3D& r, double time, bool lowTier, bool outsideOnly) {

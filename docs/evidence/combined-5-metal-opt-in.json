@@ -1,0 +1,11 @@
+{
+  "sha": "f403adb774531cac893b95ba183d0659176440db",
+  "argv": [
+    "bash",
+    "-ec",
+    "\ngit diff --quiet a161f048004c58eaf3fca736879996d721f20a4e HEAD -- \":!docs/**\"\nexport AIVERSE_TRIPLANAR_CAPTURE=\"$Q/metal-opt-in/triplanar\"\nexport AIVERSE_MATERIAL_TECHNIQUE_CAPTURE=\"$Q/metal-opt-in/material\"\nexport AIVERSE_LENS_METAL_VALIDATE=1 AIVERSE_PRISMA_COMPOSITOR_GPU=1\nmkdir -p \"$AIVERSE_TRIPLANAR_CAPTURE\" \"$AIVERSE_MATERIAL_TECHNIQUE_CAPTURE\"\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^(material_technique_frame|model_triplanar_frame|prisma_compositor_metal|lens_metal_frame)$\" >\"$Q/metal-opt-in.log\" 2>&1\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/metal-opt-in.log\"\ntest \"$(grep -cE \"Test +#.* Passed \" \"$Q/metal-opt-in.log\")\" = 4\n"
+  ],
+  "exit_code": 8,
+  "log": "docs/evidence/combined-5-metal-opt-in.log.txt",
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

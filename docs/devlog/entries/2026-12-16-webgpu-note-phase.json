@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-16-webgpu-note-phase",
+  "date": "2026-12-16",
+  "system": "audio",
+  "title": "Длинные ноты сохраняют высоту при синтезе на GPU",
+  "titleEn": "Long notes stay in tune on the GPU",
+  "summary": "При синтезе музыки движок точнее рассчитывает фазу длинных нот. На устройствах с OpenGL ES снова слышны гармоники, которые могли пропадать целиком.",
+  "summaryEn": "Music synthesis now tracks the phase of long notes more accurately. OpenGL ES devices reproduce harmonics that could previously disappear.",
+  "body": [
+    "Если игра создаёт музыку по описанию, достаточно заново сгенерировать её из прежней партитуры. Уже записанные звуковые файлы останутся прежними."
+  ],
+  "bodyEn": [
+    "Games that generate music from descriptions can reuse the same score. Existing recordings are unchanged."
+  ],
+  "status": "done",
+  "verified": "Сравнили звук с эталоном CPU на Galaxy A05s с Vulkan и OpenGL ES, а также на Mac с Metal и в Chrome с WebGPU. Для каждого варианта проверили 25 примеров.",
+  "verifiedEn": "We compared 25 examples per backend against the CPU reference on Galaxy A05s with Vulkan and OpenGL ES and on Mac with Metal and Chrome WebGPU.",
+  "limits": "Для WebGPU проверен локальный пакет шейдеров. Пакет для выпуска ещё предстоит обновить.",
+  "limitsEn": "The WebGPU checks used a local shader pack. The release pack still needs to be updated.",
+  "branch": "codex/ready-50-audio-sdk",
+  "commit": null,
+  "media": [],
+  "links": []
+}

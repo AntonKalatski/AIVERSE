@@ -1,0 +1,6 @@
+[ OK ] net_render_alpha_follows_session_clock
+[ OK ] net_render_alpha_survives_late_input_and_rate_change
+129 checks, 0 failed
+1/1 Test #46: ecs_cow_rollback_session_test ....   Passed    0.25 sec
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =   0.35 sec

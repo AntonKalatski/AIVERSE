@@ -62,13 +62,32 @@ int main() {
     CHECK(route.logicalMouseButton(0)==-1);
     CHECK(route.logicalMouseButton(3)==0);
     CHECK(route.system().rebind("Units.Pointer",1,{ei::Device::MouseButton,0}));
+    CHECK(route.system().rebind("Units.Pointer",4,{ei::Device::MouseButton,3}));
+    CHECK(route.logicalMouseButton(2)==-1 && route.logicalMouseButton(3)==2);
+    click.type=p::EventType::MouseDown;click.button=3;
+    route.onEvent(click,true);
+    p::Event drag;drag.type=p::EventType::MouseMove;drag.deltaX=7;drag.deltaY=-3;
+    route.onEvent(drag,true);
+    CHECK(route.system().state("CameraDrag")->value.x==7);
+    CHECK(route.system().state("CameraDrag")->value.y==-3);
+    route.onEvent(drag,false);
+    CHECK(!route.system().state("CameraDragHold")->active);
+    route.system().deactivateContext("Units.Pointer");
+    CHECK(route.logicalMouseButton(0)==-1 && route.logicalMouseButton(2)==-1);
+    route.system().activateContext("Units.Pointer",0);
     // Default top-down/gesture contexts are game-independent and do not
     // accidentally enable hero combat while commanding units.
     CHECK(!route.system().isContextActive("Units.DirectControl"));
     CHECK(route.system().isContextActive("Units.Gestures"));
     route.setDirectControlEnabled(true);
     CHECK(route.system().isContextActive("Units.DirectControl"));
+    CHECK(contains(route.onEvent(key(p::Key::E),true),"DirectControlInteract"));
+    route.onEvent(key(p::Key::E,false),true);
+    CHECK(contains(route.onEvent(key(p::Key::Num2),true),"DirectControlChoice2"));
+    route.onEvent(key(p::Key::Num2,false),true);
     route.setDirectControlEnabled(false);
+    CHECK(!contains(route.onEvent(key(p::Key::E),true),"DirectControlInteract"));
+    route.onEvent(key(p::Key::E,false),true);
     CHECK(!route.system().isContextActive("Units.DirectControl"));
     CHECK(!route.system().isContextActive("Units.Planet"));
     CHECK(!route.system().isContextActive("Units.Possession"));
@@ -83,6 +102,13 @@ int main() {
           route.system().state("PossessedMove")->active);
     CHECK(route.system().state("PossessedMove")->value.y>0.0f);
     route.onEvent(key(p::Key::W,false),true);
+    route.onEvent(key(p::Key::LeftCtrl),true);
+    CHECK(route.system().state("PossessedCrouch")->active);
+    route.onEvent(drag,true);
+    CHECK(route.system().state("PossessedLook")->value.x==7);
+    p::Event focus;focus.type=p::EventType::FocusLost;
+    route.onEvent(focus,false);
+    CHECK(route.system().state("PossessedCrouch")==nullptr); // focus loss clears all cached states
     route.setPossessionEnabled(false);
     // Stage 52: a pointer event captured by a HUD panel must not cancel a
     // still-held keyboard camera Action. Captured keyboard events cancel keys.

@@ -6,7 +6,7 @@
 Reads (the user's own art, nothing is taken from another game):
   <assets>/detailed-buildings/{buildings/*.glb, layouts/*.json}   buildings on a 4 x 4 x 3 m grid
   <assets>/fleet11-4096/{atlas.json, sprites/<vehicle>/<part>/*.png}   layered top-down vehicles
-Writes a game folder: game.json, rules.json (topDown hero + driving), maps/city.json (street grid, blocks,
+Writes a game folder: game.json, rules.json (directControl hero + driving), maps/city.json (street grid, blocks,
 buildings, parked cars, people), tilesets/city.{json,png} (plain placeholder ground drawn here),
 sprites/cars/*.png (body + closed doors + wheels, painted through the paint mask), models/buildings/*.glb.
 
@@ -559,7 +559,7 @@ def game_manifest():
         'maps': [{'file': 'maps/city.json', 'title': 'Downtown'}],
         'lighting': {'time': 0.42, 'clouds': 0.2, 'sunDir': [-0.8, 1.0, 0.5]},   # a slanted sun: shadows are visible from straight above
         'orientation': 'landscape',
-        'topDown': {'touchControls': 'auto', 'mouseAim': 'hold',
+        'directControl': {'touchControls': 'auto', 'mouseAim': 'hold',
                     'joystick': {'mode': 'floating', 'radius': 64, 'deadzone': 0.12, 'area': [0, 0.3, 0.5, 1], 'center': [0.14, 0.78]},
                     'aimStick': {'enabled': True, 'mode': 'floating', 'radius': 56, 'deadzone': 0.2, 'area': [0.5, 0.3, 1, 1], 'center': [0.8, 0.78]},
                     'buttons': [{'weapon': 'prev', 'anchor': [1, 0.3], 'offset': [-126, -40], 'radius': 30},
@@ -690,7 +690,7 @@ def build(assets, out, seed, headless=None, size=(96, 72), layout='grid', max_bu
         'resources': {'cash': {'name': 'Cash', 'kind': 'stock', 'start': 0}},
         'fogOfWar': {'mode': 'none'},
         'sprites': {'shadow': 'cast', 'lit': True},        # the ground and the cars take the scene light and shadows
-        'topDown': {'heroes': ['player'], 'respawn': 5, 'move': {'accel': 12, 'decel': 18, 'turnRate': 720, 'collideUnits': True},
+        'directControl': {'heroes': ['player'], 'respawn': 5, 'move': {'accel': 12, 'decel': 18, 'turnRate': 720, 'collideUnits': True},
                     'input': {'sectors': 0, 'magnitudeSteps': 0, 'deadzone': 0.05},
                     'aim': {'snapCone': 12, 'fires': True}, 'autoFire': False},
         'driving': {'metersPerCell': M, 'enterRange': 0.5, 'exitSpeed': 3, 'controls': 'tank', 'wreckDamage': 40, 'doorTime': 0.5,

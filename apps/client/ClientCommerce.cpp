@@ -7,7 +7,6 @@
 
 namespace aiverse::client {
 
-using platform::Key;
 using game::CommerceOp;
 
 namespace {
@@ -114,24 +113,25 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
 }
 
 // E opens / closes the list at a door; with the list open 1..9 make the deal. true: the key is used up.
-bool GameClient::commerceKey(Key key) {
+bool GameClient::commerceAction(int choice) {
+    if (choice < 0 || choice > 9) return false;
     if (sim_ && game::promptStore(*sim_) && !spectator_) {   // a talk / an offer from a script
         const game::Prompt* open = game::promptOf(*sim_, human_);
         if (open) {
-            if (int(key) < int(Key::Num1) || int(key) > int(Key::Num9)) return key == Key::E;
-            const int pick = int(key) - int(Key::Num1);
+            if (choice == 0) return true;
+            const int pick = choice - 1;
             if (pick < int(open->options.size())) { Command c; c.type = game::kCmdPrompt; c.param = pick; issue(c); }
             return true;
         }
-        if (key == Key::E && commerceDoor() < 0) { Command c; c.type = game::kCmdPrompt; c.param = game::kPromptInteract; issue(c); return true; }
+        if (choice == 0 && commerceDoor() < 0) { Command c; c.type = game::kCmdPrompt; c.param = game::kPromptInteract; issue(c); return true; }
     }
     const int door = commerceDoor();
     if (door < 0) { comMenu_ = false; return false; }
-    if (key == Key::E) { comMenu_ = !comMenu_; return true; }
-    if (!comMenu_ || int(key) < int(Key::Num1) || int(key) > int(Key::Num9)) return false;
+    if (choice == 0) { comMenu_ = !comMenu_; return true; }
+    if (!comMenu_ || choice == 0) return false;
     std::string title;
     const auto choices = commerceChoices(door, title);
-    const size_t pick = size_t(int(key) - int(Key::Num1));
+    const size_t pick = size_t(choice - 1);
     if (pick >= choices.size()) return true;
     const CommerceChoice& ch = choices[pick];
     if (ch.career >= 0) {   // signing up / quitting (rules "careers")

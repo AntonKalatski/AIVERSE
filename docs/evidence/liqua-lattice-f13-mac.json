@@ -1,0 +1,11 @@
+{
+  "sha": "763cc8683b9aedd3b3455a1e71cd0e9533fddfe5",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n./run-tests.sh --no-build --build-dir \"$D/mac\" --filter \"^(liqua_lattice|liqua_ecs|liqua_nereid|liqua_data)$\" >\"$D/proof.log\" 2>&1\ngrep -E \"Test +#|tests passed\" \"$D/proof.log\"\n/usr/bin/time -l \"$D/mac/engine/fluid/aiverse_liqua_lattice_tests\" >\"$D/time.log\" 2>&1\ngrep -E \"^D3Q19|^liqua | real |maximum resident set size\" \"$D/time.log\"\n\"$D/liqua_metal\" >\"$D/gpu-proof.log\" 2>&1\ngrep \"^D3Q19 \" \"$D/gpu-proof.log\"\nfor mode in fixed float; do\n \"$D/shader\" \"$mode\" > \"$D/lattice-$mode.comp\"\n glslangValidator -V \"$D/lattice-$mode.comp\" -o \"$D/lattice-$mode.spv\" >\"$D/glsl-$mode.log\" 2>&1\n \"$D/shader\" \"$mode\" es > \"$D/lattice-$mode-es.comp\"\n glslangValidator -S comp \"$D/lattice-$mode-es.comp\" >\"$D/glsl-$mode-es.log\" 2>&1\n echo \"Vulkan SPIR-V and GLES 3.1 syntax $mode passed\"\ndone\npython3 tools/mcp/audit_registry.py \"$D/aiversemcp\" --engine . --feature-manifest docs/features/liqua-lattice-boltzmann.json >\"$D/audit-mcp.log\" 2>&1\ngrep -E \"^PASS tools/list|^FEATURE \" \"$D/audit-mcp.log\"\npython3 tests/liqua_mcp.py \"$D/aiversemcp\" . > \"$D/mcp-proof.log\" 2>&1\ngrep \"^liqua mcp\" \"$D/mcp-proof.log\"\npython3 tools/layers/check_layers.py\npython3 tools/ecs/check_ecs.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/skills/audit.py --strict\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-lattice-f13-mac.log.txt",
+  "sha256": "746e0270af13b9029b0446367cea27c4a315ffc9d54b9fd3c75cfa6403b44ad7"
+}

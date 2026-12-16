@@ -1,0 +1,11 @@
+{
+  "sha": "1f4bde756bf59edc60760beb82f9040b529a620f",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\nexport AIVERSE_ENGINE_DIR=\"$PWD\" HOME=\"$D/home\" CFFIXED_USER_HOME=\"$D/home\" AIVERSE_NO_FOCUS=1 AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=null\nR=\"$D/reel\"\nclient=\"$I/AiverseGame.app/Contents/MacOS/AiverseGame\"\ngit diff --quiet 49e4aae998 HEAD -- engine/video engine/gfx/metal/GfxMetal.mm tests/video/video_clip_test.cpp tests/video/video_player_test.cpp demos/video-screen tests/video/video_demo_frames.py\nfor obj in \"$I/CMakeFiles/aiverse_runtime.dir/engine/gfx/metal/GfxMetal.mm.o\" \"$I/CMakeFiles/aiverse_video.dir/engine/video/\"{ClipRecorder,VideoPlayer}.cpp.o; do test \"$client\" -nt \"$obj\"; done\necho \"REEL and Metal source match the combined 49e4aae998 capture run, using cached integration client\"\nfor mode in 0 1; do\n echo \"Metal late drawable $mode\"\n export AIVERSE_METAL_LATE_DRAWABLE=$mode\n python3 tests/video/video_clip_ops.py \"$I/aiversemcp\" \"$PWD\" >\"$R/ops-$mode.log\" 2>&1 || { echo \"clip ops failed\"; exit 1; }\n grep -E 'pictures|ffprobe|REEL clip ops' \"$R/ops-$mode.log\"\ndone\nmkdir -p \"$R/case/tests/video\" \"$R/case/demos\"\ncp tests/video/video_demo_frames.py \"$R/case/tests/video/\"\nrsync -a demos/video-screen/ \"$R/case/demos/video-screen/\"\ncmp tests/video/video_demo_frames.py \"$R/case/tests/video/video_demo_frames.py\"\ndiff -qr demos/video-screen \"$R/case/demos/video-screen\"\npython3 \"$R/case/tests/video/video_demo_frames.py\" \"$client\" --gfx metal --out \"$R/screens\" >\"$R/frames.log\" 2>&1 || { grep -E 'screen mean|mix rms|intro:|^FAIL' \"$R/frames.log\" || true; exit 1; }\ncat \"$R/frames.log\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-5-metal-demo.log.txt",
+  "sha256": "2f39b0dedd6420f38ce008cefd71258bac46c3ef3929b0ba3e7c891dd4ae7a14"
+}

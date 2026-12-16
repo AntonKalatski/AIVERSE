@@ -8,14 +8,14 @@ Sample: `templates/topdown_arena` ("Scrapyard Arena").
 
 ## How it works
 
-- **Heroes.** rules `topDown.heroes` lists unit types; the first own unit of such a type (placed by the map or the
+- **Heroes.** rules `directControl.heroes` lists unit types; the first own unit of such a type (placed by the map or the
   faction start, or trained later) becomes the player's hero. It carries `kUnitPossessed`: RTS orders, the
   computer player's army code and automatic target acquisition ignore it. `respawn` (seconds) brings a dead hero
   back where it first stood.
 - **Input = commands.** One wire format for every hero game, the battle server and the load test
   (`engine/net/HeroInput.h`): `kCmdDirectControl` = `net::kCmdHeroInput` (0xF100) and `kCmdDirectControlAbility` =
   `net::kCmdHeroAbility` (0xF101). `kCmdDirectControl` carries `direct_control::pack(Input)`: move angle in binary turns (0 = +z, 16384 = +x),
-  magnitude per mille, aim angle, aim / fire bits. The sim re-quantizes every command to `topDown.input`
+  magnitude per mille, aim angle, aim / fire bits. The sim re-quantizes every command to `directControl.input`
   (`sectors`, `magnitudeSteps`, `deadzone`; Drone Fall: 45 sectors, step 1, dead zone 0.05), so all peers see the
   same integers. Input is **sticky**: clients send on change only. Under rollback netplay (`engine/net/Rollback.h`)
   the "no commands" prediction for a remote player therefore keeps his hero moving with its last input (dead
@@ -103,7 +103,7 @@ Sample: `templates/topdown_arena` ("Scrapyard Arena").
 - **Local visual prediction** (render only). Input reaches the sim after the input delay plus the interpolation lag;
   the client draws the local hero where the input already in flight takes it (sim position + integral of the
   stick's velocity over that lead), clamped by walls, eased. Nothing feeds the sim, so peers never diverge.
-  game.json `topDown.prediction`: `false` or `{"enabled", "maxLead": 0.3, "maxOffset": 3, "easeHalfLifeMs": 35,
+  game.json `directControl.prediction`: `false` or `{"enabled", "maxLead": 0.3, "maxOffset": 3, "easeHalfLifeMs": 35,
   "correctionHalfLifeMs": 50}`.
 
 Weapons with ammo, free fire along the aim, pickups and money (GTA2 style): rules `arsenal`, docs/arsenal.md.
@@ -112,7 +112,7 @@ Vehicles the hero drives: rules `driving`, docs/driving.md.
 ## rules.json
 
 ```json
-"topDown": {
+"directControl": {
   "heroes": ["drone"], "respawn": 8,
   "move": {"accel": 36, "decel": 54, "turnRate": 720, "collideUnits": true},
   "input": {"sectors": 45, "magnitudeSteps": 1, "deadzone": 0.05},
@@ -155,7 +155,7 @@ The map can change these per map (map `rules`, docs/game-format.md § Per-map ru
 ## game.json (client)
 
 ```json
-"topDown": {
+"directControl": {
   "touchControls": "auto",            // auto: on touch devices; always; never
   "mouseAim": "hold",                 // hold: aim at the cursor while LMB is held (Drone Fall); always; off
   "joystick": {"mode": "floating", "radius": 64, "deadzone": 0.12, "area": [0, 0.3, 0.5, 1], "center": [0.14, 0.78]},
@@ -202,12 +202,12 @@ sticks and keys stay screen-relative). `"projection": "ortho"` draws orthographi
 `topdown_camera_fov_far_yaw_ortho_and_map_override`.
 
 **Third-person view.** A hero steered like a character (forward / turn) with the camera behind it does not use
-`topDown.camera`: the main view comes from an ECS camera entity with a Shoulder rig and `CameraShoulderComponent`
+`directControl.camera`: the main view comes from an ECS camera entity with a Shoulder rig and `CameraShoulderComponent`
 (game.json `"lens": {"screen": true}` + `cameras.json`, see [camera-behaviors.md](camera-behaviors.md#ecs-screen-camera)).
-Such games set `topDown.stick` to `"screen"`: the sim then gets the stick in screen axes (as if the camera yaw were 0;
+Such games set `directControl.stick` to `"screen"`: the sim then gets the stick in screen axes (as if the camera yaw were 0;
 up = `moveAngle` 32768) and a native module reads it as forward / turn and moves the hero itself.
 
-**Keys for native modules** (`topDown.moduleActions`). A game whose actions a native module implements (interact,
+**Keys for native modules** (`directControl.moduleActions`). A game whose actions a native module implements (interact,
 build, open a journal) binds them as project InputFlow actions in `input/actions.json` (context
 `Units.DirectControl`, trigger `pressed`) and maps each to a module command:
 `"moduleActions": [{"action": "TaigaInteract", "command": 32768, "param": 1}]`. When the action triggers (and no UI
@@ -219,7 +219,7 @@ every peer. `command` must be in the module range 32768..65535 (other entries ar
 : `{"preset": "follow-speed", "margin": 4}`
 (list: [camera-behaviors.md](camera-behaviors.md)).
 
-**Per-map camera.** A map's top-level `"camera"` block overrides `topDown.camera` key by key for that map
+**Per-map camera.** A map's top-level `"camera"` block overrides `directControl.camera` key by key for that map
 (`pitch`, `yaw`, `distance`, `minDistance`, `maxDistance`, `fov`, `projection`, `smoothing`, look-ahead, bounds...):
 
 ```json
@@ -244,7 +244,7 @@ wheel / pinch zoom stays inside min / max. `AIVERSE_TOUCH_CONTROLS=1` draws the 
   "missile", "phase": "release", "dir": [1, 0], "distance": 0.5}`, `{"command": "topdown_ability", "escape": true,
   "at": [x, z]}`. Lua `game.command(p, {type = "topdown",
   angle = 16384, magnitude = 1000, aim = true, aim_angle = 0})`.
-- `rules_schema` / `rules_lint` read the loader, so the `topDown` keys are listed and typos reported.
+- `rules_schema` / `rules_lint` read the loader, so the `directControl` keys are listed and typos reported.
 - Tests: `aiverse_tests topdown_`.
 
 ## Not done (Drone Fall gaps)
@@ -252,4 +252,4 @@ wheel / pinch zoom stays inside min / max. `AIVERSE_TOUCH_CONTROLS=1` draws the 
 Platform gamepad polling (pads feed `DirectControlFrameInput` only), an aim-drag indicator drawn in the world (on screen a
 knob off the button shows the drag), escape preview effects beyond the move marker (Drone Fall's grayscale camera / telegraph
 circle: game view work), squad members walking as one rigid group (they path to their slots individually),
-planets. Escape per mode / map: map `rules` (`{"topDown": {"escape": null}}` on a PvP map).
+planets. Escape per mode / map: map `rules` (`{"directControl": {"escape": null}}` on a PvP map).

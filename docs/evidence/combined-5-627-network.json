@@ -1,0 +1,11 @@
+{
+  "sha": "129cd08ddbab741d7b23b41909127ec1794e44e2",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\n\"$B/aiverse_net_tests\" net_render_alpha >\"$Q/net627-sync.log\" 2>&1 || { tail -7 \"$Q/net627-sync.log\"|cut -c1-135;exit 1; }\ngrep -E \"OK|checks,\" \"$Q/net627-sync.log\"\ngrep -q \"129 checks, 0 failed\" \"$Q/net627-sync.log\"\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^ecs_cow_rollback_session_test$\" >\"$Q/cow-627-sync.log\" 2>&1\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/cow-627-sync.log\"\ngrep -q \"ecs_cow_rollback_session_test .*Passed\" \"$Q/cow-627-sync.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-627-network.log.txt",
+  "sha256": "504c3a5518eaee7b3595bbc71e638e00031130f4826b8e9d04f647e2a8745d31"
+}

@@ -1,0 +1,11 @@
+{
+  "sha": "efd51aba4a3db12e792b30a4acb2de0203baef67",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\npython3 tools/mcp/audit_registry.py \"$L/mac/aiversemcp\" --engine . >\"$B/mcp25-audit.log\" 2>&1\ngrep -E 'registered=|^PASS liqua|^PASS tools/list' \"$B/mcp25-audit.log\"\nfor suite in test25 testops25; do\n grep -E '^AIVERSE tests' \"$B/$suite.log\" | grep -q \"commit=$(git rev-parse --short=10 HEAD)\"\n grep '100% tests passed' \"$B/$suite.log\"\n grep -E 'Test +#' \"$B/$suite.log\" | grep Passed\ndone\ngrep '^liqua mcp: mesh selection' \"$L/mac/Testing/Temporary/LastTest.log\"\n\"$L/mac/apps/studio-native/aiverse_studio_liqua_session_tests\"\ngrep '^LIQUA resident mesh' \"$B/authored.log\"\npython3 tools/visual/compare.py docs/evidence/liqua-mesh-f23-metal-75.png \"$B/authored.png\" --threshold 0 --max-ratio 0\npython3 tools/skills/catalog.py check\npython3 tools/skills/audit.py --strict\npython3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-authoring-f25.log.txt",
+  "sha256": "e0d0c2cdb093f2e3c0380f230a5920ec1c53ec71ee19d31d6e4360a4c54c618a"
+}

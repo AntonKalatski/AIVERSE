@@ -1,0 +1,11 @@
+script_data: native/Lua key parity, recycled handles, tick visibility, access audit, deep/COW rollback and save continuation passed
+Restore OK (snapshot): 100 per-tick checks, from tick 40
+Restore OK (serialized): 100 per-tick checks, from tick 40
+Restore OK (fresh serialized): 100 per-tick checks, from tick 40
+Checksum: fb4eba5b78b09493
+Replay OK: 9221 ticks, 396 commands, 461 checkpoints
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK

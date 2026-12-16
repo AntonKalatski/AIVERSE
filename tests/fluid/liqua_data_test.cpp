@@ -53,6 +53,43 @@ struct Host final : GameModule {
 
 int main() {
     try {
+        {
+            LiquaLook old;
+            old.radiusMm = 40;
+            for (int version : {1,2,3}) {
+                std::string bytes;
+                old.resolution = 2; old.walls = 1;
+                Archive writer(&bytes);
+                old.mesh = true;
+                const auto codec = version == 1 ? ioLiquaLookV1 : version == 2 ? ioLiquaLookV2 :
+                    static_cast<void(*)(Archive&,LiquaLook&)>(io);
+                codec(writer,old);
+                LiquaLook loaded;
+                loaded.mesh = version != 3;
+                Archive reader(bytes);
+                codec(reader,loaded);
+                CHECK(reader.ok() && loaded.mesh==(version==3) && loaded.radiusMm==40 &&
+                      loaded.walls==(version!=1) && loaded.resolution==(version==1?0:2),"look migration v%d",version);
+            }
+        }
+        {
+            auto tank = Json::parse(R"({"id":"sluice","box":{"lo":[0,0,0],"hi":[0.6,0.5,0.4]},"gravity":[0,0,0],"fills":[{"lo":[0,0,0],"hi":[0.2,0.2,0.2]}],"flood":{"surfaceId":17,"gridCm":25,"cells":[[0,0,0],[1,0,-2]],"ports":[{"kind":"inflow","x":0,"z":0,"maxCmPerTick":6,"maxIntake":25,"lipCm":25},{"kind":"outflow","x":1,"z":0,"maxCmPerTick":1,"jetCmPerSec":20}]}})");
+            LiquaVolumeDesc d, copy;
+            std::string err;
+            CHECK(liquaParseVolume(tank,d,err) && d.flood,"parse flood");
+            const auto json = liquaVolumeJson(d);
+            CHECK(liquaParseVolume(json,copy,err) && copy.flood && liquaVolumeJson(copy)==json,"canonical flood round trip");
+            World w;
+            CHECK(liquaSpawn(w,d,false).volume==kNullEntity && !w.countExisting<LiquaVolume>(),
+                  "unbound flood must not spawn a partial volume");
+            tank.set("nereid",Json::fromBool(true));
+            CHECK(!liquaParseVolume(tank,d,err) && err.find("flood")!=std::string::npos,"double handover");
+            tank.set("nereid",Json::fromBool(false));
+            auto config = tank["flood"];
+            config.set("cells",Json::parse("[[0,0,0],[0,0,0]]"));
+            tank.set("flood",config);
+            CHECK(!liquaParseVolume(tank,d,err),"duplicate flood cells");
+        }
         const Json scene = Json::parse(kScene);
         std::vector<LiquaVolumeDesc> vols;
         std::string err;

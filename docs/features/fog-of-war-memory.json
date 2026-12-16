@@ -20,6 +20,7 @@
     "demos/fog-memory/native/FogTour.cpp",
     "demos/fog-memory/rules.json",
     "docs/agent-handoffs/fog-of-war-memory-initial.md",
+    "docs/agent-handoffs/lens-native-validation-2026-11-20.md",
     "docs/devlog/media/2026-12-14-fog-of-war-memory/edge-smooth.png",
     "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-hills.png",
     "docs/devlog/media/2026-12-14-fog-of-war-memory/fog-3d-shroud.png",
@@ -76,11 +77,13 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Optional fog memory (rules fogOfWar.memory none|structures|all|units, off by default): per-player last-seen records in GameState::fogMemory updated after vision; Attack/Smart on a remembered object walks to the record, becomes a real attack in sight, ends when the spot is seen empty. Six look presets (classic, memory, clouds, paper, tactical, pixel) through one shared shader style for sheet, heightfield terrain and planets. Smooth styles read the per-cell field with a cubic B-spline lookup (aiverseFogSample); low tier keeps smooth fog (no forced hard cells). Optional 3D fog (fogOfWar.volume, off by default): one PRISMA LocalFog box over the map with FogVolume::fieldMask, density from the fog-of-war field (VisibilityVolume.h applyFogVolume); HDR frames only, flat look elsewhere. Second 3D style \"shroud\" (volume.style): low dark layer hugging the ground, darker memory, black unknown, drifting smoke on the sight edge. Relief: FogGroundHeights (R8 corner heights) makes both 3D styles follow heightfield terrain per point.",
+      "note": "Optional fog memory (rules fogOfWar.memory none|structures|all|units, off by default): per-player last-seen records in GameState::fogMemory updated after vision; Attack/Smart on a remembered object walks to the record, becomes a real attack in sight, ends when the spot is seen empty. Six look presets (classic, memory, clouds, paper, tactical, pixel) through one shared shader style for sheet, heightfield terrain and planets. Smooth styles read the per-cell field with a cubic B-spline lookup (aiverseFogSample); low tier keeps smooth fog (no forced hard cells). Optional 3D fog (fogOfWar.volume, off by default): one PRISMA LocalFog box over the map with FogVolume::fieldMask, density from the fog-of-war field (VisibilityVolume.h applyFogVolume); HDR frames only, flat look elsewhere. Second 3D style \"shroud\" (volume.style): low dark layer hugging the ground, darker memory, black unknown, drifting smoke on the sight edge. Relief: FogGroundHeights (R8 corner heights) makes both 3D styles follow heightfield terrain per point. LENS captures use the staged fog sheet and visibility texture for the first view, including the fog beyond a heightfield map.",
       "evidence": [
         "engine/game/FogMemory.cpp",
         "engine/view/FogStyle.h",
-        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json"
+        "docs/evidence/fog-of-war-memory-linux-26d6ad17.json",
+        "engine/view/VisibilityField.cpp",
+        "engine/view/game/GameView.cpp"
       ]
     },
     "architecture": {
@@ -156,9 +159,10 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux: tests and real Vulkan (lavapipe) frames of all presets. GLSL ES sheet validated by glslangValidator. MSL not compiled here: Mac/Metal check pending after landing; phones and web not run.",
+      "note": "Linux tests and Vulkan (lavapipe) frames cover the presets. glslangValidator checked the GLSL ES sheet. The isolated Mac Metal LENS test on 2026-12-16 covers first-frame edge fog and replay. Mac preset coverage, phones and web remain unverified here.",
       "evidence": [
-        "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png"
+        "docs/devlog/media/2026-12-14-fog-of-war-memory/presets.png",
+        "docs/agent-handoffs/lens-native-validation-2026-11-20.md"
       ]
     },
     "dependencies": {
@@ -186,21 +190,30 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Linux: full aiverse_tests 279884 checks, 0 failed at 2838a2b0; focused fog_memory/vision/visib/save + numeric mode debt ok at 26d6ad17. 3D fog at 12a0535b: fog (141 checks), visib, vision, local_fog (mask uniforms, flag per volume), numeric mode: ok. Real Vulkan frames of the 3D layer (lavapipe, PRISMA High + HDR forced); adaptive quality drops it on slow frames as designed. 3D bank shape at 9a3990e5: fog, visib, local_fog, numeric mode ok; real Vulkan frames + camera pan video. Shroud style at 5bfd57da: fog (144 checks), visib, local_fog, numeric mode ok; real Vulkan frames + video.",
+      "note": "Focused Mac retest after the network clock change passed fog_memory_records_and_orders, fog_memory_off_by_default and view_visual_position_follows_presented_unit. Previous evidence follows with its original scope. Linux: full aiverse_tests 279884 checks, 0 failed at 2838a2b0; focused fog_memory/vision/visib/save + numeric mode debt ok at 26d6ad17. 3D fog at 12a0535b: fog (141 checks), visib, vision, local_fog (mask uniforms, flag per volume), numeric mode: ok. Real Vulkan frames of the 3D layer (lavapipe, PRISMA High + HDR forced); adaptive quality drops it on slow frames as designed. 3D bank shape at 9a3990e5: fog, visib, local_fog, numeric mode ok; real Vulkan frames + camera pan video. Shroud style at 5bfd57da: fog (144 checks), visib, local_fog, numeric mode ok; real Vulkan frames + video. With AIVERSE_LENS_METAL_VALIDATE=1, lens_metal_frame failed on 49e4aae998 with 31,529 RGBA channels outside the tolerance of 2. Applying 65c0299a52 to that source and relinking the two affected objects gave zero mismatches, 25,920 changed channels for the other view and 38,713 nonuniform channels. All three repeats matched. On 1da6f21ff6, Mac passed lens_metal_frame, camera_model_snapshot. Earlier results remain in the evidence history. 5e741cf615. Rebuilt after E4.1. Metal passed the first-frame replay test with zero channels outside tolerance. On 01ece50cb2, Mac passed lens_metal_frame, camera_model_snapshot. Earlier results remain in the evidence history.",
       "evidence": [
         "docs/evidence/fog-of-war-memory-linux-26d6ad17.json",
         "docs/evidence/fog-of-war-memory-full-2838a2b0.json",
         "docs/evidence/fog-of-war-3d-linux-12a0535b.json",
         "docs/evidence/fog-of-war-3d-bank-linux-9a3990e5.json",
         "docs/evidence/fog-of-war-3d-shroud-linux-5bfd57da.json",
-        "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.json"
+        "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.json",
+        "tests/render/lens_metal_frame.cpp",
+        "docs/agent-handoffs/lens-native-validation-2026-11-20.md",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-capture-dec16.json",
+        "docs/evidence/combined-5-windows-dec16.json",
+        "docs/evidence/combined-5-f21-retest.json",
+        "docs/evidence/combined-5-clock-view.json",
+        "docs/evidence/combined-5-sync-view.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "docs/agent-handoffs/fog-of-war-memory-initial.md",
+      "note": "The original handoff covers fog memory and endless fog. The 2026-12-16 LENS entry records the cold-start failure, fix and isolated Metal retest.",
       "evidence": [
-        "docs/agent-handoffs/fog-of-war-memory-initial.md"
+        "docs/agent-handoffs/fog-of-war-memory-initial.md",
+        "docs/agent-handoffs/lens-native-validation-2026-11-20.md"
       ]
     },
     "documentation": {
@@ -238,11 +251,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/fog-of-war-memory-linux-26d6ad17.json",
-    "docs/evidence/fog-of-war-memory-full-2838a2b0.json",
-    "docs/evidence/fog-of-war-3d-linux-12a0535b.json",
-    "docs/evidence/fog-of-war-3d-bank-linux-9a3990e5.json",
-    "docs/evidence/fog-of-war-3d-shroud-linux-5bfd57da.json",
-    "docs/evidence/fog-of-war-3d-relief-linux-35d0e85b.json"
+    "docs/evidence/combined-5-sync-view.json"
   ]
 }

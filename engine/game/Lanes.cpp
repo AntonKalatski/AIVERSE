@@ -66,15 +66,21 @@ Vec3 exitCell(const MapGrid& g, const Footprint& f, Vec3 toward) {
 }
 } // namespace
 
-std::vector<int> GameCore::lanesBetween(Simulation& sim, Entity a, Entity b) const {
-    auto* gs = sim.world().resource<GameState>();
+std::vector<int> connectingLanes(const World& w, Entity a, Entity b) {
+    auto* gs = w.resourceConst<GameState>();
     std::vector<int> out;
+    // SIMD: exempt — endpoint matching selects indices for a stable, offset-ordered list.
+    // GPU-TWIN: exempt — existing sparse lookup for an individual route query.
     for (size_t i = 0; i < gs->lanes.size(); ++i) {
         const Lane& l = gs->lanes[i];
         if ((l.a == a && l.b == b) || (l.a == b && l.b == a)) out.push_back(int(i));
     }
     std::stable_sort(out.begin(), out.end(), [&](int x, int y) { return std::abs(gs->lanes[size_t(x)].offset) < std::abs(gs->lanes[size_t(y)].offset); });
     return out;
+}
+
+std::vector<int> GameCore::lanesBetween(Simulation& sim, Entity a, Entity b) const {
+    return connectingLanes(sim.world(), a, b);
 }
 
 void GameCore::rebuildLanes(Simulation& sim) {

@@ -1,0 +1,11 @@
+{
+  "sha": "fa2b075b8f10a56fff168777c1ff949d66598747",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\nexport AIVERSE_METAL_LATE_DRAWABLE=1\npython3 tools/compute/check_twin_catalog.py\npython3 tools/site/build.py check\npython3 tools/layers/check_layers.py\n\"$B/aiverse_net_tests\" net_render_alpha >\"$Q/net-clock2.log\" 2>&1\ngrep -E \"OK|checks,\" \"$Q/net-clock2.log\"\ngrep -q \"129 checks, 0 failed\" \"$Q/net-clock2.log\"\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -j 2 -R \"^(project_migrate|studio_plugin_.*|studio_bundle_tools|studio_frame_policy|pulse_recovery|splat_.*|liqua_mesh|liqua_lattice|liqua_flip|liqua_nereid|xr_.*|animation_video_mocap_.*|video_clip|season_cover_frame|perf_a05s_fps30|webgpu_twin_results|webgpu_chrome_flags|camera_client_adapter|camera_behavior|camera_rig|camera_temporal|compute_twin_catalog)$\" >\"$Q/clock-focus.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/clock-focus.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/clock-focus.log\"\nif grep -E \"Skipped|Not Run\" \"$Q/clock-focus.log\"; then exit 1; fi\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-clock-platforms.log.txt",
+  "sha256": "d22f8143b75f78e650bb30fb115ec86b373e02c84ad85b568aa2ea46f21a0eed"
+}

@@ -51,8 +51,9 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "The production panel in a native Studio window rendered the completed eight-tick native capture with tick timings and individual system measurements. Compatibility review for issues #210–224: Simulation.h adds default-empty presentation event metadata; profiling ownership and timing API remain unchanged. Current simulation_profile_test and native studio_session passed, including existing simulation/checksum and session contracts.",
+      "note": "The production panel in a native Studio window rendered the completed eight-tick native capture with tick timings and individual system measurements. Compatibility review for issues #210–224: Simulation.h adds default-empty presentation event metadata; profiling ownership and timing API remain unchanged. Current simulation_profile_test and native studio_session passed, including existing simulation/checksum and session contracts. MARKUP review at 282ad7c08d. Simulation adds opt-in field observation to both system dispatch loops. The profiling API is unchanged. The measured system duration includes active observation. simulation_profile_test and a two-tick profile window with the watch enabled passed. Studio UI was not rerun.",
       "evidence": [
+        "docs/evidence/markup-causal-mac.log.txt",
         "docs/evidence/studio-play-ad676e70c/simulation_profiler.png",
         "apps/studio-native/StudioGameSurface.cpp",
         "docs/evidence/issues-mac-quick-final-retained-20261127.json",

@@ -1,0 +1,7 @@
+Studio XR: 3 read-only operations, unchanged map history and 6 live component readers passed
+exit 0
+PASS native recording, replayed inspector responses native XR recording reads and four refusals ArAttached XrGrabbable XrHeld XrRig XrTeleporter XrWorldPanel
+png: True
+frame.png c0163ea54ad28f0824215c86d1ce62577dd9bfc55ee1bf3270e59700d3d06035
+check.js 126369037c4f5e60dd242f757feb463ec787bf88321b4e8330ba60c6b4345126
+XR Runtime frame matches the bilingual site asset

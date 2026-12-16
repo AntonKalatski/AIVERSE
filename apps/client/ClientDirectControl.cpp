@@ -1,6 +1,7 @@
-// directly controlled heroes in the client (rules / game.json "topDown"): touch sticks and ability buttons, WASD / arrows +
+// directly controlled heroes in the client (rules / game.json "directControl"): touch sticks and ability buttons, WASD / arrows +
 // mouse aim (held left button) + Space / keys, the follow camera, and the commands they send (kCmdDirectControl on
 // change, kCmdDirectControlAbility per press). The model is engine/view/game/DirectControls.h; the sim side DirectControl.h.
+#include "engine/data/ProjectKeys.h"
 #include "GameClient.h"
 #include "engine/view/game/GameView.h"
 #include <cmath>
@@ -22,7 +23,6 @@ bool GameClient::directControlTouchUi() const {
 }
 
 void GameClient::directControlConfigure() {
-    tdMouseHeld_ = tdFireHeld_ = false;
     tdHooked_ = nullptr;
     tdInput_ = {};
     tdAbilityKeysHeld_.clear();
@@ -30,7 +30,7 @@ void GameClient::directControlConfigure() {
     if (!td) { directControl_ = {}; tdPredict_.reset(); return; }
     directControl_.configure(manifest_, (*td), mod().rules(), mapCamera_);   // game.json directControl.camera + the map's "camera"
     {   // game.json directControl.prediction (render only)
-        const Json& pj = manifest_["topDown"]["prediction"];
+        const Json& pj = project_keys::control(manifest_)["prediction"];
         DirectControlPredictionConfig pc;
         if (pj.isObject()) {
             pc.enabled = pj.getBool("enabled", true);
@@ -81,17 +81,43 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
     const auto triggered=[&](const std::string& name){
         return std::find(actions.begin(),actions.end(),name)!=actions.end();
     };
-    const bool semantic=inputShortcuts_.system().context("Units.DirectControl")!=nullptr;
-    // game.json topDown.moduleActions: project InputFlow actions that send a native module command
+    // game.json directControl.moduleActions: project InputFlow actions that send a native module command
     if (!uiWants && !ui_.textInputFocused())
         for (const auto& ma : directControl_.config().moduleActions)
             if (triggered(ma.action)) {
                 Command c; c.type = ma.command; c.param = ma.param;
                 issue(c);
             }
+    if (!actions.empty() && !uiWants && !ui_.textInputFocused()) {
+        for(std::size_t i=0;i<directControl_.config().buttons.size();++i) {
+            const auto name="TopDownAbility"+std::to_string(i);
+            if(triggered(name)) {
+                directControl_.buttonDown(int(i));
+                tdAbilityKeysHeld_[i]=true;
+                return true;
+            }
+        }
+        if (triggered("DirectControlInteract") && commerceAction(0)) return true;
+        for (int n=1;n<=9;++n)
+            if (triggered("DirectControlChoice"+std::to_string(n)) && commerceAction(n)) return true;
+        if (game::arsenalRules(sim_->world())) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
+            int64_t pick = 0;
+            if (triggered("TopDownWeaponNext"))pick=kWeaponNext;
+            else if (triggered("TopDownWeaponPrev"))pick=kWeaponPrev;
+            else for(int slot=1;slot<=9;++slot)
+                if(triggered("TopDownWeapon"+std::to_string(slot))) {
+                    pick=kWeaponSlot+slot-1;break;
+                }
+            if (pick != 0) { Command c; c.type = kCmdDirectControlWeapon; c.param = pick; issue(c); return true; }
+        }
+        if (triggered("TopDownEnter")) {
+            if (game::drivingData(sim_->world()) && game::drivingData(sim_->world())->rules.enabled) { Command c; c.type = kCmdDirectControlEnter; issue(c); }
+            return true;
+        }
+    }
     switch (e.type) {
     case EventType::FocusLost:   // held buttons cancel; the escape preview stops (Drone Fall: losing focus stops it)
-        directControl_.cancelAll(); directControl_.escape().cancel(); tdMouseHeld_ = tdFireHeld_ = false;
+        directControl_.cancelAll(); directControl_.escape().cancel();
         std::fill(tdAbilityKeysHeld_.begin(),tdAbilityKeysHeld_.end(),false);
         return false;
     case EventType::TouchBegin:
@@ -103,51 +129,16 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
     case EventType::MouseDown:
         if (uiWants) return false;
         if (directControlTouchUi() && directControl_.pointerDown(-100 - e.button, e.x, e.y, W, H, true)) return true;   // desktop clicks on drawn sticks
-        if (!semantic && e.button == 0) tdMouseHeld_ = true;
-        if (!semantic && e.button == 1) tdFireHeld_ = true;
-        return e.button != 2;   // middle button still pans
+        return true;   // the rig uses the separate CameraOrbitHold action
     case EventType::MouseMove:
         directControl_.pointerMove(-100, e.x, e.y);
         return false;
     case EventType::MouseUp:
         if (directControl_.pointerUp(-100 - e.button, e.x, e.y)) return true;
-        if (!semantic && e.button == 0) tdMouseHeld_ = false;
-        if (!semantic && e.button == 1) tdFireHeld_ = false;
-        return e.button != 2;
+        return true;
     case EventType::KeyDown:
         if (uiWants || e.repeat || ui_.textInputFocused()) return false;
         if (e.key == Key::Escape) return false;   // pause menu
-        for(std::size_t i=0;i<directControl_.config().buttons.size();++i) {
-            const auto name="TopDownAbility"+std::to_string(i);
-            if(triggered(name)) {
-                directControl_.buttonDown(int(i));
-                tdAbilityKeysHeld_[i]=true;
-                return true;
-            }
-        }
-        if (commerceKey(e.key)) return true;   // deals at a door (rules "commerce"): E, then 1..9
-        if (game::arsenalRules(sim_->world())) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
-            int64_t pick = 0;
-            if (semantic) {
-                if (triggered("TopDownWeaponNext"))pick=kWeaponNext;
-                else if (triggered("TopDownWeaponPrev"))pick=kWeaponPrev;
-                else for(int slot=1;slot<=9;++slot)
-                    if(triggered("TopDownWeapon"+std::to_string(slot))) {
-                        pick=kWeaponSlot+slot-1;break;
-                    }
-            } else {
-                if(e.key==Key::X||e.key==Key::Tab)pick=kWeaponNext;
-                else if(e.key==Key::Z)pick=kWeaponPrev;
-                else if(int(e.key)>=int(Key::Num1)&&int(e.key)<=int(Key::Num9))
-                    pick=kWeaponSlot+(int(e.key)-int(Key::Num1));
-            }
-            if (pick != 0) { Command c; c.type = kCmdDirectControlWeapon; c.param = pick; issue(c); return true; }
-        }
-        if ((semantic && triggered("TopDownEnter")) ||
-            (!semantic && (e.key == Key::F || e.key == Key::Enter))) {   // get into the nearest vehicle / out of the car (rules "driving")
-            if (game::drivingData(sim_->world()) && game::drivingData(sim_->world())->rules.enabled) { Command c; c.type = kCmdDirectControlEnter; issue(c); }
-            return true;
-        }
         return true;   // WASD etc. steer the hero, not RTS hotkeys
     case EventType::KeyUp:
         for(std::size_t i=0;i<tdAbilityKeysHeld_.size();++i) {
@@ -212,20 +203,13 @@ void GameClient::directControlFrame(double dt) {
             in.down=move->value.y< -0.01f;
             in.right=move->value.x>0.01f;
             in.left=move->value.x< -0.01f;
-        } else {
-            auto key=[&](Key key){return keys_[int(key)];};
-            in.up=key(Key::W)||key(Key::Up);
-            in.down=key(Key::S)||key(Key::Down);
-            in.left=key(Key::A)||key(Key::Left);
-            in.right=key(Key::D)||key(Key::Right);
         }
         if(const auto* fire=input.state("TopDownFire"))in.fireKey=fire->active;
-        else in.fireKey=keys_[int(Key::Space)]||tdFireHeld_;
     }
     float3 g;
     const auto* aim=inputShortcuts_.system().state("TopDownAim");
     const bool wantMouse=directControl_.config().mouseAim==DirectControlControlConfig::MouseAim::Always ||
-                         (aim?aim->active:tdMouseHeld_);
+                         (aim && aim->active);
     if (wantMouse && hero.valid() && !ui_.pointerOverUi() && groundAt(mouseX_, mouseY_, g)) {
         const Vec3 p = w.get<Transform>(hero).pos;
         const float dx = g.x - float(p.x.toDouble()), dz = g.z - float(p.z.toDouble());

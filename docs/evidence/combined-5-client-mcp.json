@@ -1,0 +1,11 @@
+{
+  "sha": "64d0e210cfebaf7c0186705c0b008f50bec7e133",
+  "argv": [
+    "bash",
+    "-ec",
+    "\ngit diff --quiet a161f048004c58eaf3fca736879996d721f20a4e HEAD -- \":!docs/**\"\ncmake -S . -B \"$B\" -DAIVERSE_BUILD_CLIENT=ON -DAIVERSE_CLIENT_BUNDLE_CONTENT=OFF >\"$Q/client-configure.log\" 2>&1\ncmake --build \"$B\" --target aiverse_client aiversemcp -j 5 >\"$Q/client-compile.log\" 2>&1\ngrep -E \"Built target (aiverse_client|aiversemcp)$\" \"$Q/client-compile.log\"\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^video_clip_ops$\" >\"$Q/client-test.log\" 2>&1\ngrep -E \"video_clip_ops .*Passed|tests passed|Total Test time\" \"$Q/client-test.log\"\ngrep -q \"video_clip_ops .*Passed\" \"$Q/client-test.log\"\n"
+  ],
+  "exit_code": 8,
+  "log": "docs/evidence/combined-5-client-mcp.log.txt",
+  "sha256": "f174e87215c9070ecfd44a6f9b30055f2acae94ec72238c5854733ed61e8b8ed"
+}

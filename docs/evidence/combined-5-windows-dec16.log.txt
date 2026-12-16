@@ -1,0 +1,183 @@
+0 error(s), 0 warning(s)
+runtime flags: 382 listed, 0 problems
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.006s
+
+OK
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 217 algorithms (62 bit-exact, 59 tolerance/conservative, 96 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+PASS ecs_only_engine: 321 known debt hit(s) in 141 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+294 entries, 0 errors
+[100%] Built target aiverse_client
+[100%] Built target aiversemcp
+[100%] Built target aiverse_lens_metal_frame
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+604: LENS Metal pixels: primary/replay mismatch=0 other-camera changes=25920 nonuniform=38713
+1/1 Test #604: lens_metal_frame .................   Passed    5.54 sec
+508:   ffprobe: h264,45 | aac,73
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+  6/997 Test #822: nav_sparse_hierarchy ............................   Passed  138.39 sec
+ 13/997 Test #989: liqua_cpu .......................................   Passed  129.43 sec
+ 20/997 Test #477: animation_video_mocap_ops .......................   Passed   52.97 sec
+ 25/997 Test #995: liqua_data ......................................   Passed   33.22 sec
+ 28/997 Test #996: liqua_gamecore ..................................   Passed   30.02 sec
+ 38/997 Test #708: liqua_mcp .......................................   Passed   20.42 sec
+ 43/997 Test #504: video_clip ......................................   Passed   13.90 sec
+ 60/997 Test   #1: engine_layers ...................................   Passed   14.95 sec
+ 71/997 Test #997: liqua_game_view .................................   Passed   11.49 sec
+ 74/997 Test #714: strata_editor ...................................   Passed    6.50 sec
+ 95/997 Test #503: video_codec_interop .............................   Passed    5.18 sec
+ 97/997 Test #219: pulse_mcp .......................................   Passed    6.10 sec
+100/997 Test #695: lens_ops ........................................   Passed    6.03 sec
+116/997 Test #191: webgpu_record_pack_python .......................   Passed    3.21 sec
+133/997 Test #190: webgpu_pack_extend ..............................   Passed    5.28 sec
+138/997 Test #102: animation_video_mocap_estimate ..................   Passed    4.73 sec
+140/997 Test #214: pulse_baseline ..................................   Passed    5.45 sec
+149/997 Test #509: splat_ops .......................................   Passed    6.92 sec
+150/997 Test #993: liqua_ecs .......................................   Passed    4.42 sec
+162/997 Test #508: video_clip_ops ..................................   Passed   24.93 sec
+165/997 Test #601: model_triplanar_frame ...........................   Passed    4.22 sec
+178/997 Test #449: studio_plugin_manager ...........................   Passed    1.28 sec
+182/997 Test #218: pulse_pipeline ..................................   Passed    3.47 sec
+187/997 Test #215: pulse_overhead ..................................   Passed    2.83 sec
+192/997 Test #364: ecs_native_unit_integration_test ................   Passed    4.01 sec
+203/997 Test #994: liqua_nereid ....................................   Passed    3.07 sec
+204/997 Test #505: video_camera ....................................   Passed    2.62 sec
+212/997 Test #510: video_ffmpeg_interop ............................   Passed    5.83 sec
+217/997 Test #452: studio_plugin_loader ............................   Passed    4.78 sec
+230/997 Test #597: material_technique_frame ........................   Passed    1.97 sec
+235/997 Test #213: pulse_diagnose ..................................   Passed    2.04 sec
+237/997 Test #485: strata_cooked ...................................   Passed    1.56 sec
+251/997 Test #506: video_player ....................................   Passed    1.50 sec
+258/997 Test #604: lens_metal_frame ................................   Passed    4.88 sec
+262/997 Test #212: pulse_resolve ...................................   Passed    1.53 sec
+268/997 Test #992: liqua_flip ......................................   Passed    1.54 sec
+271/997 Test #698: lens_mcp_stdio ..................................   Passed    1.73 sec
+277/997 Test #595: lens_sprite_gpu_faults ..........................   Passed    1.42 sec
+278/997 Test #300: xr_tools ........................................   Passed    0.32 sec
+279/997 Test #507: video_ops .......................................   Passed    1.80 sec
+283/997 Test #991: liqua_lattice ...................................   Passed    1.54 sec
+290/997 Test #209: pulse_survey ....................................   Passed    0.74 sec
+303/997 Test #211: pulse_reproduce .................................   Passed    1.21 sec
+304/997 Test #602: prisma_compositor_metal .........................   Passed    1.37 sec
+319/997 Test #490: strata_gpu_culling ..............................   Passed    1.12 sec
+320/997 Test #217: pulse_analysis ..................................   Passed    1.19 sec
+326/997 Test #301: xr_mcp_recording ................................   Passed    1.07 sec
+327/997 Test #294: xr_panel_view ...................................   Passed    0.33 sec
+329/997 Test #297: xr_ar_native_mapping ............................   Passed    0.22 sec
+341/997 Test #295: xr_haptics ......................................   Passed    0.22 sec
+350/997 Test #246: camera_client_adapter ...........................   Passed    1.22 sec
+351/997 Test #216: pulse_experiment ................................   Passed    0.88 sec
+364/997 Test #517: compute_twin_catalog ............................   Passed    1.50 sec
+399/997 Test #296: xr_ar_session ...................................   Passed    0.98 sec
+426/997 Test #453: studio_plugin_op_calls ..........................   Passed    1.04 sec
+439/997 Test  #65: splat_import ....................................   Passed    0.74 sec
+448/997 Test  #87: strata_auto_select ..............................   Passed    1.41 sec
+450/997 Test #484: strata_model_adapter ............................   Passed    1.15 sec
+462/997 Test #247: camera_model_snapshot ...........................   Passed    0.80 sec
+485/997 Test #496: strata_disk_pages ...............................   Passed    0.46 sec
+492/997 Test  #99: animation_video_mocap_lift ......................   Passed    0.71 sec
+494/997 Test #486: strata_source_seams .............................   Passed    0.62 sec
+502/997 Test #268: project_migrate .................................   Passed    1.01 sec
+519/997 Test #491: strata_render_routing ...........................   Passed    0.45 sec
+521/997 Test #205: pulse_route .....................................   Passed    1.05 sec
+525/997 Test #493: strata_debug_view ...............................   Passed    1.21 sec
+530/997 Test #492: strata_portable .................................   Passed    1.78 sec
+533/997 Test #207: pulse_source ....................................   Passed    1.45 sec
+537/997 Test #494: strata_index_residency ..........................   Passed    1.76 sec
+546/997 Test  #97: animation_video_mocap_solve .....................   Passed    4.41 sec
+555/997 Test #497: strata_streaming_coordinator ....................   Passed    0.85 sec
+565/997 Test  #98: animation_video_mocap_feet ......................   Passed    0.85 sec
+580/997 Test #489: strata_gpu_scene ................................   Passed    0.86 sec
+590/997 Test  #96: animation_video_mocap_core ......................   Passed    0.73 sec
+597/997 Test #495: strata_index_pages ..............................   Passed    0.96 sec
+602/997 Test #100: animation_video_mocap_face ......................   Passed    2.83 sec
+605/997 Test #293: xr_world_ui .....................................   Passed    0.78 sec
+610/997 Test #372: ecs_native_persistence_test .....................   Passed    0.85 sec
+612/997 Test  #66: splat_project ...................................   Passed    1.37 sec
+618/997 Test  #67: splat_proxy_scene ...............................   Passed    1.10 sec
+619/997 Test #482: strata_builder ..................................   Passed    0.49 sec
+623/997 Test #233: camera_behavior .................................   Passed    0.66 sec
+631/997 Test #204: pulse_client ....................................   Passed    0.25 sec
+640/997 Test #292: xr_teleport .....................................   Passed    0.47 sec
+649/997 Test #193: perf_a05s_fps30 .................................   Passed    2.10 sec
+654/997 Test #237: camera_layout ...................................   Passed    0.27 sec
+658/997 Test #230: camera_scheduler ................................   Passed    0.28 sec
+673/997 Test #249: camera_sprite_vfx_prepared_api ..................   Passed    0.65 sec
+695/997 Test #210: pulse_regression ................................   Passed    0.48 sec
+702/997 Test #248: camera_terrain_prepared_api .....................   Passed    0.40 sec
+705/997 Test #487: strata_view .....................................   Passed    0.52 sec
+713/997 Test #291: xr_grab .........................................   Passed    0.66 sec
+714/997 Test  #68: splat_scene .....................................   Passed    0.57 sec
+717/997 Test #244: camera_frustum ..................................   Passed    0.21 sec
+718/997 Test #990: liqua_mesh ......................................   Passed    0.28 sec
+729/997 Test #298: xr_ar_probe .....................................   Passed    0.24 sec
+736/997 Test #513: skill_audit .....................................   Passed    1.93 sec
+751/997 Test #299: xr_webxr_protocol ...............................   Passed    0.26 sec
+756/997 Test #236: camera_temporal .................................   Passed    0.20 sec
+776/997 Test #483: strata_seams ....................................   Passed    0.34 sec
+781/997 Test #101: animation_video_mocap_fingers ...................   Passed    0.44 sec
+786/997 Test #290: xr_rig ..........................................   Passed    0.42 sec
+790/997 Test #501: video_core ......................................   Passed    0.48 sec
+796/997 Test #239: camera_scene_asset ..............................   Passed    0.77 sec
+797/997 Test #537: webgpu_wgsl_pack ................................   Passed    0.24 sec
+817/997 Test #232: camera_rig ......................................   Passed    0.27 sec
+822/997 Test #234: camera_rail_path ................................   Passed    0.28 sec
+827/997 Test #231: camera_rt_pool ..................................   Passed    0.20 sec
+830/997 Test #240: camera_lens_physics .............................   Passed    0.49 sec
+864/997 Test #242: camera_oblique ..................................   Passed    0.20 sec
+884/997 Test #208: pulse_match .....................................   Passed    0.41 sec
+890/997 Test #241: camera_capture_graph ............................   Passed    0.32 sec
+903/997 Test #238: camera_capture_views ............................   Passed    0.22 sec
+922/997 Test #243: camera_png ......................................   Passed    0.22 sec
+923/997 Test #488: strata_lod_benchmark ............................   Passed    0.24 sec
+933/997 Test #235: camera_exr ......................................   Passed    0.23 sec
+958/997 Test #538: webgpu_web_graphics_settings ....................   Passed    0.27 sec
+977/997 Test #245: camera_hdr_resolve ..............................   Passed    0.21 sec
+980/997 Test #502: video_codec_config ..............................   Passed    0.27 sec
+981/997 Test #302: xr_webxr_pack ...................................   Passed    0.18 sec
+982/997 Test #196: webgpu_twin_results .............................   Passed    0.07 sec
+984/997 Test #195: webgpu_chrome_flags .............................   Passed    0.09 sec
+985/997 Test #514: skill_audit_parser ..............................   Passed    0.43 sec
+986/997 Test #203: pulse_recorder ..................................   Passed    0.24 sec
+987/997 Test #206: pulse_recovery ..................................   Passed    0.29 sec
+996/997 Test #522: tool_playtest ...................................   Passed    4.18 sec
+997/997 Test #598: season_cover_frame ..............................   Passed    1.62 sec
+100% tests passed, 0 tests failed out of 997
+Total Test time (real) = 1797.32 sec
+PASS ctest
+Studio native/web, animation tests, audio, compute (except catalog), render tests, WebGPU tools, XR tests, input and migration paths match 1da6f21ff6.
+PHYSIS integration: PASS
+terrain quality low
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality medium
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+terrain quality high
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+PASS season cover
+  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4
+  platform: mixer click at 1.000 s
+  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s
+video_clip: all checks passed
+REEL video player: PASS
+PULSE recovery 50/50

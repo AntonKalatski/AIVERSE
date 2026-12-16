@@ -10,6 +10,17 @@ static void check(bool ok,const char* why) {
 }
 
 int main() {
+    ClipSubmissions submissions;
+    submissions.remember(37,99,1.);
+    submissions.remember(38,100,1.05);
+    const auto delayed=submissions.find(38);
+    check(delayed&&delayed->tick==100&&delayed->seconds==1.05,"match submitted frame, not request");
+    check(submissions.find(37)->tick==99,"same frame delivered after later submissions");
+    submissions.remember(45,{},1.1);
+    check(!submissions.find(37)&&!submissions.find(0)&&!submissions.find(39),"never invent a tick");
+    check(!submissions.find(45)->tick,"unknown simulation state");
+    submissions={};
+    check(!submissions.find(38),"new request clears old submissions");
     // 4x2 -> factor 2 -> 2x1, box-averaged, opaque.
     std::vector<std::uint8_t> img(4*2*4,0);
     for(int y=0;y<2;++y)for(int x=0;x<4;++x){auto* p=img.data()+(y*4+x)*4;p[0]=std::uint8_t(x<2?100:200);p[1]=std::uint8_t(y*10);p[2]=7;p[3]=0;}

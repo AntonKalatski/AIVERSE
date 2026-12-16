@@ -3,12 +3,25 @@
   "id": "xr-ar-session",
   "owner": "xr",
   "changed_paths": [
+    "docs/evidence/xr-5-site.json",
+    "docs/evidence/xr-5-site.log.txt",
+    "docs/evidence/xr-5-combined.json",
+    "docs/evidence/xr-5-combined.log.txt",
     "CMakeLists.txt",
     "docs/agents/xr.md",
     "docs/enhanced-input.md",
     "engine/compute/ComputeTwinCatalog.h",
     "engine/xr/ArSession.h",
-    "tests/xr/ar_session_tests.cpp"
+    "tests/xr/ar_session_tests.cpp",
+    "docs/agent-handoffs/xr-5-native.md",
+    "docs/evidence/xr-5-native.json",
+    "docs/evidence/xr-5-native.log.txt",
+    "docs/evidence/xr-5-attached.json",
+    "docs/evidence/xr-5-attached.log.txt",
+    "engine/xr/XrTools.h",
+    "apps/editor/core/XrOps.cpp",
+    "apps/studio-native/tests/StudioXrContract.h",
+    "tests/xr/xr_tools_tests.cpp"
   ],
   "traits": {
     "editable": false,
@@ -18,46 +31,65 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Stage X7: AR backend interface, session (planes, anchors, light, hit tests), recorded playback, ECS mirror.",
+      "status": "pass",
+      "note": "Recorded AR session, filters, planes, hit tests, anchors, playback and client scene attachment passed.",
       "evidence": [
-        "engine/xr/ArSession.h"
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
+      "note": "Queries use the presentation-only AR playback timeline and InputFlow assets. No commands or tracking data enter the authoritative tick.",
       "evidence": [
         "engine/xr/ArSession.h",
         "docs/agents/xr.md"
       ]
     },
     "native_api": {
-      "status": "not_run",
-      "note": "ArBackend, ArSession, ArRecorder, ArRecordedBackend, ArSceneSync, ArPlane, ArAnchor, ArAttached public.",
+      "status": "pass",
+      "note": "ArSession, ArRecordedBackend, ArRecorder and ArSceneSync exercised in Mac tests.",
       "evidence": [
-        "engine/xr/ArSession.h"
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "tests/xr/ar_session_tests.cpp"
       ]
     },
     "skill": {
-      "status": "not_run",
-      "note": "aiverse-xr skill in X10.",
-      "evidence": []
+      "status": "pass",
+      "note": "aiverse-xr covers recorded sessions, InputFlow and simulated input.",
+      "evidence": [
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "skills/ui/aiverse-xr/SKILL.md"
+      ]
     },
     "mcp": {
-      "status": "not_run",
-      "note": "XR MCP tools in X10.",
-      "evidence": []
+      "status": "pass",
+      "note": "Built aiversemcp checked the registered XR family, summary, timed hits, invalid inputs and project boundaries.",
+      "evidence": [
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "tests/xr/mcp_recording.py"
+      ]
     },
     "studio": {
       "status": "not_run",
-      "note": "AR session panel (recording playback) in X10.",
-      "evidence": []
+      "note": "Recorded queries passed through native StudioSession. A dedicated playback panel remains pending.",
+      "evidence": [
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "docs/evidence/xr-5-attached.json"
+      ]
     },
     "inspector": {
-      "status": "not_run",
-      "note": "ArAttached fields in X10.",
-      "evidence": []
+      "status": "pass",
+      "note": "StudioRuntimeInspect reads all six registered component pools including ArAttached and reflects live removal.",
+      "evidence": [
+        "docs/evidence/xr-5-attached.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "apps/studio-native/tests/StudioXrContract.h"
+      ]
     },
     "persistence": {
       "status": "pass",
@@ -74,17 +106,17 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "O(commands + held) per tick; no benchmark.",
+      "note": "Single parse and stable timestamp sort reused for playback and summaries. No hardware benchmark.",
       "evidence": []
     },
     "platforms": {
       "status": "not_run",
-      "note": "Linux GCC/Clang, both numeric modes.",
+      "note": "Mac focused native tests and MCP passed. Windows and headset or mobile device runs were not performed.",
       "evidence": []
     },
     "dependencies": {
       "status": "pass",
-      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "note": "XR recorded session and shared InputFlow configuration. No hardware SDK dependency for playback.",
       "evidence": [
         "engine/xr/ArSession.h"
       ]
@@ -97,25 +129,35 @@
       ]
     },
     "examples": {
-      "status": "not_run",
-      "note": "Docs; sample scene in X11.",
+      "status": "pass",
+      "note": "Runnable synthetic recording with timed hit before and after detecting the floor.",
       "evidence": [
-        "docs/enhanced-input.md"
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "tests/xr/mcp_recording.py"
       ]
     },
     "tests": {
       "status": "pass",
       "note": "xr_ar_session: GCC -Werror -pedantic in Fixed and float modes, Clang; root ctest xr_ 6/6.",
       "evidence": [
+        "docs/evidence/xr-5-site.json",
+        "docs/evidence/xr-5-combined.json",
         "tests/xr/ar_session_tests.cpp",
-        "docs/evidence/xr-ar-session-x7-linux.json"
+        "docs/evidence/xr-ar-session-x7-linux.json",
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "docs/evidence/xr-5-attached.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "X4 entry in docs/agents/xr.md.",
+      "note": "X10d and X10e native acceptance and hardware follow-up.",
       "evidence": [
-        "docs/agents/xr.md"
+        "docs/agents/xr.md",
+        "docs/evidence/xr-5-native.json",
+        "docs/agent-handoffs/xr-5-native.md",
+        "docs/evidence/xr-5-attached.json"
       ]
     },
     "documentation": {
@@ -133,13 +175,17 @@
   },
   "integrations": {
     "skills": [
-      "aiverse-input"
+      "aiverse-input",
+      "aiverse-xr"
     ],
-    "mcp_tools": [],
+    "mcp_tools": [
+      "xr_ar_recording_info",
+      "xr_ar_recording_hit"
+    ],
     "studio_panels": [],
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/xr-ar-session-x7-linux.json"
+    "docs/evidence/xr-5-site.json"
   ]
 }

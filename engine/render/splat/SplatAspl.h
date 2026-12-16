@@ -20,6 +20,7 @@
 #include "SplatImport.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -42,5 +43,14 @@ bool writeSplatAspl(const SplatCloud& cloud, std::vector<uint8_t>& out, std::str
 
 // Decodes .aspl: cloud in draw order plus its chunk table (SplatImportResult::chunks).
 SplatImportResult decodeSplatAspl(std::span<const uint8_t> bytes, const SplatImportOptions& options);
+
+// Block reads of loose, uncompressed .aspl. Nullopt means a zstd stream requiring
+// ordinary import. Read errors, malformed files and unsupported headers fail closed.
+// The optional callback runs once on the caller's thread, for the first page of
+// a multi-page scan. The returned full cloud retains a single global draw order.
+using SplatRangeRead = std::function<bool(uint64_t offset, void* dst, size_t bytes)>;
+using SplatPageReady = std::function<void(SplatImportResult&&)>;
+std::optional<SplatImportResult> streamSplatAspl(uint64_t fileBytes, const SplatRangeRead& read,
+    const SplatImportOptions& options = {}, const SplatPageReady& firstPage = {}, uint32_t chunksPerPage = 256);
 
 } // namespace aiverse::render::splat

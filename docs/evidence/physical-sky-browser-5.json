@@ -1,0 +1,11 @@
+{
+  "sha": "dacece374817ac35bd5c7668a5cfc6b01c0f7722",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n./run-tests.sh --no-build --build-dir \"$OUT/debug\" --filter \"^physical_sky$\" > \"$OUT/focused-repeat.log\" 2>&1\ngrep -E \"physical_sky .*Passed|100% tests passed\" \"$OUT/focused-repeat.log\"\ngit diff --exit-code 5f5c59414f HEAD -- engine/render/PhysicalSky.cpp engine/render/MobileGlslPolicy.h tests/render/physical_sky.cpp engine/gfx/webgpu/GfxWebGPU.cpp\ntest -n \"$AIVERSE_SKY_WEB_DIR\"\npython3 tests/site_web_demos.py\nnode \"$G/qa.cjs\" > \"$OUT/wgpu-final.log\" 2>&1\ngrep -E \"^log SKY|^misses |^Chrome |^log \\[gfx\\]\" \"$OUT/wgpu-final.log\"\ntest \"$(grep -c \"^log SKY PASS\" \"$OUT/wgpu-final.log\")\" = 3\n(cd \"$G\" && shasum -a 256 run.cpp qa.cjs run.wasm shaders.wgslpack)\n(cd \"$WEB\" && shasum -a 256 index.html viewer.js engine.js engine.wasm THIRD_PARTY_NOTICES.txt)\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/physical-sky-browser-5.log.txt",
+  "sha256": "df27ea8ba64b6e9bbf6a6f2329d63a77767c8744ea70ffcf7047d07217b49400"
+}

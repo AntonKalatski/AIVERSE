@@ -1,8 +1,14 @@
 #include "engine/view/game/GameLiquids.h"
 #include "engine/fluid/LiquaData.h"
+#include "engine/fluid/GpuLiquaSurface.h"
+#include "engine/view/View.h"
+#include <cstdlib>
+#include <optional>
+#include <cstdio>
 #include "engine/fluid/LiquaEcs.h"
 #include "engine/fluid/LiquaZone.h"
 #include "engine/render/Renderer3D.h"
+#include "engine/render/CompositeMesh.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
@@ -32,7 +38,24 @@ int liquidResolutionScale(uint8_t resolution) {
 #endif
 }
 
+static void collectLiquids(const World&, float, uint32_t, LiquidSceneFrame&, std::optional<bool>);
+
 void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, LiquidSceneFrame& out) {
+    const char* mode = world.countExisting<fluid::LiquaVolume>() ? std::getenv("AIVERSE_LIQUA_MESH") : nullptr;
+    std::optional<bool> overrideMesh;
+    if (mode && (mode[0]=='1' || mode[0]=='0') && !mode[1]) overrideMesh = mode[0]=='1';
+    collectLiquids(world,alpha,tickRate,out,overrideMesh);
+}
+
+void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, LiquidSceneFrame& out, bool mesh) {
+    collectLiquids(world,alpha,tickRate,out,mesh);
+}
+
+static void collectLiquids(const World& world, float alpha, uint32_t tickRate,
+                           LiquidSceneFrame& out, std::optional<bool> mesh) {
+    out.surface.clear();
+    out.grid = {};
+    out.surfaceStart = 0;
     out.particles.clear();
     out.walls.clear();
     out.bounds.clear();
@@ -80,6 +103,26 @@ void liquidsFromWorld(const World& world, float alpha, uint32_t tickRate, Liquid
                                        float(w.y.toDouble()) + float(vel[i].y.toDouble()) * k,
                                        float(w.z.toDouble()) + float(vel[i].z.toDouble()) * k,
                                        float(temp[i].toDouble()), slot[mat[i] < slot.size() ? mat[i] : 0]};
+        }
+        if (mesh.value_or(look.mesh) && out.surface.empty() && !p.open && n <= 65536 &&
+            std::all_of(out.particles.begin()+base,out.particles.end(),[](const auto& a) {
+                return a.material == uint32_t(fluid::LiquaPreset::Water);
+            })) {
+            const float spacing = float(p.spacing.toDouble()) * h;
+            const auto grid = fluid::liquaSurfaceGrid({box.lo[0],box.lo[1],box.lo[2]},
+                                                      {box.hi[0],box.hi[1],box.hi[2]},spacing);
+            const auto nodes = fluid::liquaMeshNodes(grid,n);
+            if (nodes && nodes <= fluid::kLiquaSurfaceMaxNodes) {
+                out.surfaceStart = base;
+                out.grid = grid;
+                out.surface.reserve(n);
+                for (size_t i = 0; i < n; ++i) {
+                    const auto& a = out.particles[base+i];
+                    const auto v = s.worldVelocity(i);
+                    out.surface.push_back({{a.x,a.y,a.z},1.7f*spacing,
+                        {float(v.x.toDouble()),float(v.y.toDouble()),float(v.z.toDouble())},0.12f});
+                }
+            }
         }
         ++out.volumes;
     });
@@ -258,12 +301,31 @@ void GameLiquidsView::drawWalls(render::Renderer3D& r, gfx::Device& dev, const L
     }
 }
 
+bool GameLiquidsView::prepareSurface(gfx::Device& dev, const LiquidSceneFrame& frame) {
+    static_assert(sizeof(render::MeshVertex)==28 && offsetof(render::MeshVertex,rgba)==24);
+    if (frame.surface.empty() || frame.surfaceStart > frame.particles.size() ||
+        frame.surface.size() > frame.particles.size()-frame.surfaceStart) return false;
+    if (!surface_) surface_ = std::make_unique<fluid::GpuLiquaSurface>();
+    fluid::GpuLiquaSurface::Output output;
+    if (!surface_->encode(dev,frame.grid,frame.surface,render::rgba(38,151,202),output)) return false;
+    const auto& g = frame.grid;
+    if (!water_) {
+        water_ = std::make_unique<render::Mesh>();
+        std::fprintf(stderr,"LIQUA resident mesh: %zu particles, %ux%ux%u samples, %u index slots\n",
+                     frame.surface.size(),g.nx,g.ny,g.nz,output.indexCount);
+    }
+    *water_ = {output.vb,output.ib,output.indexCount,g.origin,
+               g.origin + render::float3{float(g.nx-1),float(g.ny-1),float(g.nz-1)}*g.step};
+    return true;
+}
+
 bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const LiquidSceneFrame& frame) {
     if (r.sceneWidth() <= 0 || r.sceneHeight() <= 0) return false;
     if (dev_ && dev_ != &dev) shutdown();   // GPU objects belong to the old device
     dev_ = &dev;
     drawWalls(r, dev, frame);
-    if (failed_ || frame.particles.empty()) return false;
+    if (frame.particles.empty()) return false;
+    if (failed_) return false;
     if (!renderer_) {
         renderer_ = std::make_unique<fluid::LiquaRenderer>();
         if (!renderer_->init(dev)) {
@@ -290,7 +352,20 @@ bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const Liquid
         renderer_->setFadeCircles(fade);
     }
     renderer_->setResolutionScale(frame.resolutionScale);
-    if (!renderer_->upload(frame.particles)) return false;
+    const bool resident = prepareSurface(dev,frame);
+    std::span<const fluid::LiquaRenderParticle> particles(frame.particles);
+    if (resident && frame.surfaceStart + frame.surface.size() < particles.size()) {
+        // Put mesh water last. The original splat shader and WebGPU pack
+        // stay unchanged. Thickness still sees every particle exactly once.
+        const auto start = frame.surfaceStart, end = start + frame.surface.size();
+        ordered_.clear();
+        ordered_.reserve(particles.size());
+        ordered_.insert(ordered_.end(),particles.begin(),particles.begin()+start);
+        ordered_.insert(ordered_.end(),particles.begin()+end,particles.end());
+        ordered_.insert(ordered_.end(),particles.begin()+start,particles.begin()+end);
+        particles = ordered_;
+    }
+    if (!renderer_->upload(particles)) return false;
     fluid::LiquaCamera cam;
     const int w = r.sceneWidth(), h = r.sceneHeight();
     const bool zeroToOne = r.clipDepthZeroToOne();
@@ -302,7 +377,14 @@ bool GameLiquidsView::draw(render::Renderer3D& r, gfx::Device& dev, const Liquid
     const auto sun = r.lighting.sunDir;
     const float len = std::sqrt(sun.x * sun.x + sun.y * sun.y + sun.z * sun.z);
     if (len > 1e-6f) cam.lightDir = {sun.x / len, sun.y / len, sun.z / len};
-    if (!renderer_->prepare(cam)) return false;
+    if (resident && renderer_->prepare(cam, {water_->vb,water_->ib,water_->indexCount,frame.surface.size()})) {
+        view::MeshObject packet;
+        packet.mesh = water_.get();
+        packet.world = render::mat4::identity();
+        packet.flags = render::detail::kCompositeMainView;
+        packet.specular = 0.95f;
+        View::submitMesh(r,packet);
+    } else if (!renderer_->prepare(cam)) return false;
     // Clear liquids refract the opaque scene behind them: ask the renderer for its opaque capture this frame.
     r.requestOpaqueCapture();
     fluid::LiquaRenderer* lr = renderer_.get();
@@ -317,6 +399,8 @@ void GameLiquidsView::shutdown() {
         if (cube_->ib.valid()) dev_->destroyBuffer(cube_->ib);
     }
     cube_.reset();
+    surface_.reset();
+    water_.reset();
     if (renderer_) renderer_->shutdown();
     renderer_.reset();
     dev_ = nullptr;

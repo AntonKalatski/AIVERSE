@@ -17,7 +17,8 @@ namespace aiverse::audio::gen {
 
 struct alignas(16) GpuNote {
     std::array<uint32_t, 4> a{};   // start, gate, instrument, seed
-    std::array<float, 4> b{};      // freq, velocity, pan, 0
+    std::array<float, 3> b{};      // freq, velocity, pan
+    uint32_t increment{};          // unsigned turns per frame, scaled by 2^32
 };
 static_assert(sizeof(GpuNote) == 32);
 
@@ -40,7 +41,8 @@ inline GpuScorePack gpuPackScore(const Score& s) {
     for (const auto& n : s.notes) {
         GpuNote g;
         g.a = {n.start, n.gate, n.instrument, n.seed};
-        g.b = {n.freq, n.velocity, n.pan, 0.0f};
+        g.b = {n.freq, n.velocity, n.pan};
+        g.increment = math::phaseIncrement(n.freq, s.sampleRate);
         p.notes.push_back(g);
         p.spans.push_back(noteSpan(s, n));
     }
@@ -53,10 +55,13 @@ inline GpuScorePack gpuPackScore(const Score& s) {
     return p;
 }
 
+// Four contiguous vectors follow the three instrument parameter vectors.
+static_assert(kMaxHarmonics == 16 && sizeof(PackedInstrument) == 7 * 16);
+
 namespace gpu_note_render_detail {
 inline constexpr char kDecl[] = R"S(
-struct GNote { uvec4 a; vec4 b; };
-struct GInst { vec4 adsr; vec4 motion; vec4 mix; vec4 amps[4]; };
+struct GNote { uvec4 a; float freq; float velocity; float pan; uint increment; };
+struct GInst { vec4 adsr; vec4 motion; vec4 mix; vec4 amp0; vec4 amp1; vec4 amp2; vec4 amp3; };
 float gnHash(uint seed,uint local){
     uint h=seed^(local*0x9E3779B9u);
     h^=h>>16u;h*=0x7FEB352Du;
@@ -70,7 +75,7 @@ float gnEnv(GInst g,float t){
     if(t<a+d)return 1.0-(1.0-s)*((t-a)/d);
     return s;
 }
-float gnVoice(GInst g,uint local,uint gate,uint seed,float freq,float velocity,float sr){
+float gnVoice(GInst g,uint local,uint gate,uint seed,float freq,float velocity,float sr,uint increment){
     float t=float(local)/sr;
     float gateT=float(gate)/sr;
     float env;
@@ -81,7 +86,7 @@ float gnVoice(GInst g,uint local,uint gate,uint seed,float freq,float velocity,f
         float k=max(0.0,1.0-rel);
         env=gnEnv(g,gateT)*k*k;
     }
-    float cycles=freq*t;
+    float cycles=float(local*increment)*(1.0/4294967296.0);
     if(g.motion.x>0.0)cycles+=freq*g.motion.x*g.motion.y*(1.0-exp(-t/g.motion.y));
     if(g.motion.z>0.0){
         float w=6.28318530718*g.motion.z;
@@ -96,7 +101,9 @@ float gnVoice(GInst g,uint local,uint gate,uint seed,float freq,float velocity,f
         float k=1.0+float(i)*step;
         if(k*freq>=nyquist)break;
         float q=k*ph;
-        tone+=g.amps[i/4][i%4]*sin(6.28318530718*(q-floor(q)));
+        // Some GLES drivers read zero for dynamically indexed arrays inside a struct parameter.
+        vec4 amps=i<4?g.amp0:(i<8?g.amp1:(i<12?g.amp2:g.amp3));
+        tone+=amps[i%4]*sin(6.28318530718*(q-floor(q)));
     }
     float n=g.mix.x;
     float raw=n>0.0?(1.0-n)*tone+n*gnHash(seed,local):tone;
@@ -119,9 +126,9 @@ inline constexpr char kBody[] = R"S(
         uint local=f-n.a.x;
         if(local>=spans[idx])continue;
         GInst ins=instruments[n.a.z];
-        float v=gnVoice(ins,local,n.a.y,n.a.w,n.b.x,n.b.y,sr);
-        l+=v*min(1.0,1.0-n.b.z);
-        r+=v*min(1.0,1.0+n.b.z);
+        float v=gnVoice(ins,local,n.a.y,n.a.w,n.freq,n.velocity,sr,n.increment);
+        l+=v*min(1.0,1.0-n.pan);
+        r+=v*min(1.0,1.0+n.pan);
     }
     outp[f]=vec2(l,r);
 )S";

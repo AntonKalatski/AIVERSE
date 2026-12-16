@@ -314,11 +314,16 @@ void GameCore::effectPlayer(Simulation& sim, const EffectDef& e, EffectCtx& ctx)
 
 // ================================================================= player skills
 
-const PlayerAbilityDef& GameCore::playerAbilityFor(Simulation& sim, uint8_t player, int index) const {
-    const PlayerAbilityDef& base = rules_->playerAbilities[size_t(index)];
-    int level = player < game::sideCount<game::SideAbilities>(sim.world()) ? game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)].level : 1;
+const PlayerAbilityDef& abilityDefinition(const World& w, uint8_t player, int index) {
+    const Rules& rules = *gameRules(w);
+    const PlayerAbilityDef& base = rules.playerAbilities[size_t(index)];
+    int level = player < game::sideCount<game::SideAbilities>(w) ? game::sideOf<game::SideAbilities>(w, player).list[size_t(index)].level : 1;
     if (level >= 2 && !base.levels.empty()) return base.levels[size_t(std::min<int>(level - 2, int(base.levels.size()) - 1))];
     return base;
+}
+
+const PlayerAbilityDef& GameCore::playerAbilityFor(Simulation& sim, uint8_t player, int index) const {
+    return abilityDefinition(sim.world(), player, index);
 }
 
 void GameCore::setupSkills(Simulation& sim, const Json& map) {

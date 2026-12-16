@@ -36,3 +36,20 @@ Lua API that remains): `docs/lua-coverage.md`.
 5. `python3 tools/agent_bridge/lua_policy.py <project>`: no errors.
 
 Runtime library: none. Workflow over the native module API, the headless harness and the policy audit.
+
+## Reading existing Lua data from native systems
+
+For an existing script fixture or preview, include `engine/game/Script.h` and declare `.read<game::ScriptData>()`.
+After scripts, use `game::hasScriptDataKey(world, entity, "marked")` with a const World.
+A false value is present. A stale entity is absent. Check the script_data CTest for same-tick reads and rollback.
+
+## Reading seats
+
+For a native port of an existing player query, declare `.readResource<PlayerRoster>().read<PlayerInfo>()`
+and call `game::playerInfoAt(world, slot)` before narrowing the slot. Check for nullptr first, then
+read the team or alive flag. Re-query after rollback. See [the example](../../../docs/native-modules.md#read-a-player-seat).
+
+For a native port include `engine/game/GameQueries.h`. Match the declared reads in
+[match queries](../../../docs/native-modules.md#native-and-lua-match-queries) and pass a configured
+world to hostileSides, mapLevel, abilityAvailable and scriptCommands. Query Lua without a module
+pointer in the script_data test. Run `python3 tests/game/script_queries.py` after binding changes.

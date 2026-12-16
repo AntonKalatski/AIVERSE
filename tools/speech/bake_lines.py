@@ -71,6 +71,9 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--json", action="store_true", help="print one JSON report (Studio / MCP speech_lines, speech_bake)")
     a = ap.parse_args()
+    if a.json:
+        # The native MCP host reads UTF-8 bytes even on legacy Windows code pages.
+        sys.stdout.reconfigure(encoding="utf-8")
     game = pathlib.Path(a.game).resolve()   # providers run in the game folder: {out} must not be relative to ours
     bank = read_json(game / "audio.json", {})
     voices = {n: v for n, v in bank.get("speech", {}).get("voices", {}).items() if v.get("baked")}
@@ -119,7 +122,7 @@ def main():
                 stdin = stdin.replace("{markup}", text)
             try:
                 r = subprocess.run(cmd, input=(stdin.replace("{text}", say) if stdin else None), text=True,
-                                   capture_output=True, cwd=game, timeout=prov.get("timeoutSeconds", 120))
+                                   encoding="utf-8", errors="replace", capture_output=True, cwd=game, timeout=prov.get("timeoutSeconds", 120))
                 code, err = r.returncode, r.stderr
             except (OSError, subprocess.TimeoutExpired) as e:
                 code, err = -1, str(e)

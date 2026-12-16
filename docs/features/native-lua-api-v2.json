@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "id": "native-lua-api-v2",
+  "owner": "ecs",
+  "changed_paths": [
+    "docs/agents/ecs.md",
+    "docs/agents/feature-policy.json",
+    "docs/agent-handoffs/native-lua-api-v2-initial.md",
+    "docs/native-modules.md",
+    "docs/scripting.md",
+    "engine/game/Script.cpp",
+    "engine/game/Script.h",
+    "engine/game/ScriptApi.cpp",
+    "engine/game/ScriptEngine.cpp",
+    "skills/workflow/aiverse-lua-gameplay/SKILL.md",
+    "tests/game/script_data.cpp",
+    "docs/agent-handoffs/native-lua-api-v2.md",
+    "engine/game/GameQueries.h",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameCoreAccess.cpp",
+    "engine/game/Dungeon.cpp",
+    "engine/game/Skills.cpp",
+    "engine/game/SkillObjects.cpp",
+    "engine/game/MechEconomy.cpp",
+    "tests/checksums/baseline.txt",
+    "tests/game/script_queries.py",
+    "engine/game/GameCore.h",
+    "engine/game/Routes.cpp",
+    "engine/game/Lanes.cpp",
+    "engine/game/ScriptRoutes.cpp",
+    "engine/game/ScriptTerritory.cpp",
+    "engine/game/ProgressionApi.cpp",
+    "engine/game/ServicesApi.cpp",
+    "engine/game/DrivingApi.cpp",
+    "engine/game/EncountersApi.cpp",
+    "engine/game/RaidApi.cpp",
+    "engine/game/CommerceApi.cpp",
+    "engine/game/GridFieldsApi.cpp",
+    "engine/game/NativeLua.cpp",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/lua-lab-seat-indices.md",
+    "docs/agent-handoffs/native-lua-api-v2-queries.md",
+    "docs/ru/native-modules.md",
+    "docs/ru/scripting.md",
+    "docs/devlog/entries/2026-12-16-ecs-lua-queries.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Script data and player reads share const World queries. Validate the full-width seat number before conversion. Full conversion of module lifecycle entry points and adapters remains open. Migrate the entire game.bindQ table to shared ECS reads and existing narrow services, with no direct GameCore access. Exercise deterministic and performance controls.",
+      "evidence": [
+        "engine/game/Script.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Pure const World lookup with generation validation and no new authority. Pending edits stay visible to the running Lua handler.",
+      "evidence": [
+        "engine/game/ScriptEngine.cpp",
+        "engine/game/Script.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "GameQueries.h exposes ECS queries for match state. Existing lifecycle signatures remain in use.",
+      "evidence": [
+        "engine/game/GameQueries.h",
+        "engine/game/Script.h",
+        "tests/game/script_data.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Native consumer query and access declaration.",
+      "evidence": [
+        "skills/workflow/aiverse-lua-gameplay/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Read-only simulation query adds no editor operations.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No new tool or panel in this runtime slice.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No authorable fields.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "No layout changes. The test compares deep and COW replay, save bytes, successful and rejected loads.",
+      "evidence": [
+        "tests/game/script_data.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph data or authoring.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Mac arm64 lua_lab 120 s control and candidate, seven alternating pairs with identical checksums. Median 430 vs 427 ms within timing noise. No numerical kernel added.",
+      "evidence": [
+        "tests/game/script_queries.py",
+        "docs/agents/ecs.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Mac arm64 focused tests. Header-only probe ran in fixed and float modes, with syntax checks on Windows x64 and iOS simulator. Full platform gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/ecs-only-migration-e7-1.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing ECS and Lua component codec in aiverse_game.",
+      "evidence": [
+        "engine/game/Script.cpp"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Declared read-only system checked without rendering.",
+      "evidence": [
+        "tests/game/script_data.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Native example and test consumer.",
+      "evidence": [
+        "docs/native-modules.md",
+        "tests/game/script_data.cpp"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Focused deterministic Mac scope only. Three lua_lab references and all 2629 control rows, deep and COW rollback, disk and replay passed. Full matrix pending.",
+      "evidence": [
+        "docs/evidence/ecs-e71-scene-queries-mac.json",
+        "docs/agent-handoffs/ecs-only-migration-e7-1.md",
+        "docs/agent-handoffs/native-lua-api-v2-queries.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Local code SHA, test scope, control comparison and remaining work.",
+      "evidence": [
+        "docs/agent-handoffs/native-lua-api-v2-queries.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Key semantics, seat validation, pointer lifetime, system ordering and access.",
+      "evidence": [
+        "docs/native-modules.md",
+        "docs/scripting.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal runtime query without a visual change.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-lua-gameplay"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/ecs-e71-scene-queries-mac.json"
+  ]
+}

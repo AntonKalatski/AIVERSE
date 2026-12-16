@@ -1,0 +1,14 @@
+MinGW x64 and Android NDK arm64 API 26 syntax passed
+runtime flags: 382 listed, 0 problems
+Validated 339 skills, 26 intents and isolated library mappings
+294 entries, 0 errors
+Feature gate: 1 manifest(s), 0 error(s)
+[pulse] invalid threshold; capture disabled
+[pulse] invalid threshold; capture disabled
+[pulse] expected 1-1800 gameplay frames and no threshold
+[pulse] expected 1-1800 gameplay frames and no threshold
+[pulse] expected 1-1800 gameplay frames and no threshold
+[pulse] expected 1-1800 gameplay frames and no threshold
+[pulse] expected 1-1800 gameplay frames and no threshold
+[pulse] expected 1-1800 gameplay frames and no threshold
+Recovery 50/50 with single-offer shutdown and original live timeout

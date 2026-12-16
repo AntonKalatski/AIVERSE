@@ -29,7 +29,7 @@ struct Context {
     }
 };
 }
-int main() {
+int main(int argc, char** argv) {
     Context context;
     if(!context.init())return 77;
     GLint major=0,minor=0;
@@ -38,5 +38,5 @@ int main() {
     auto d=aiverse::gfx::createGLDevice(aiverse::gfx::Backend::GLES3);
     if(!d)return 1;
     if(!aiverse::spatial::GpuFlatQuery::supported(*d))return 77;
-    return aiverse::computegpu::test::run(*d);
+    return aiverse::computegpu::test::run(*d, argc, argv);
 }

@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-16-render-selection-outline",
+  "date": "2026-12-16",
+  "system": "render",
+  "title": "Как контур выделения следует за движением",
+  "summary": "Обводку выделенных объектов вынесли в отдельный проход рендерера. На двух кадрах шага видно, как линия повторяет силуэт и огибает руки и ноги.",
+  "body": [
+    "Для маски выделения движок рисует модель в той же позе, что и в основном кадре. Буфер глубины сцены скрывает части модели, которые заслоняет другой объект.",
+    "Голубая линия проходит снаружи маски. Когда ноги перекрывают друг друга, на стыке не появляется внутренняя граница."
+  ],
+  "status": "in-progress",
+  "verified": "Снимки сделаны в окне приложения на macOS с Metal. На двух фазах шага изображение с выделением и без него совпало с соответствующими кадрами до переноса кода.",
+  "limits": "Сравнение охватывает Metal. Проверка других графических API и перенос данных вида в ECS ещё впереди.",
+  "branch": "codex/renderer3d-selection",
+  "commit": "cf157d692c",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-16-render-selection-outline/01.png",
+      "caption": "Начало шага. Контур огибает каждую ногу.",
+      "captionEn": "At the start of the step the outline follows each leg."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-render-selection-outline/02.png",
+      "caption": "Перенос веса. Контур следует за согнутым коленом.",
+      "captionEn": "As the weight shifts, the outline follows the bent knee."
+    }
+  ],
+  "links": [
+    {
+      "title": "Модели и анимация",
+      "titleEn": "Models and animation",
+      "href": "docs/models.md"
+    }
+  ],
+  "author": "render",
+  "titleEn": "How a selection outline follows a moving character",
+  "summaryEn": "The renderer now keeps selection outlines in a separate pass. Two frames of a walk show how the line follows the silhouette around the arms and legs.",
+  "bodyEn": [
+    "The engine draws the selection mask using the same pose as the main frame. Scene depth hides parts of the model behind other objects.",
+    "The cyan line runs along the outside of the mask. When the legs overlap, the outline skips the seam between them."
+  ],
+  "verifiedEn": "Captured in a macOS application window using Metal. For both walk poses, the selected and unselected images matched their counterparts from before the code move.",
+  "limitsEn": "The comparison covers Metal. Checks on other graphics APIs and the migration of view data to ECS are still pending."
+}

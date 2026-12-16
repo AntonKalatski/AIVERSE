@@ -1,0 +1,4 @@
+1/2 Test #303: client_controls_frame ............   Passed   17.55 sec
+2/2 Test #305: aiverse_hosted_view_tests ........   Passed    6.02 sec
+100% tests passed, 0 tests failed out of 2
+Total Test time (real) =  23.63 sec

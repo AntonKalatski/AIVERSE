@@ -233,6 +233,9 @@ def plugin_files(info):
     unknown = [p for p in permissions if not KNOWN_PERMISSION_RE.fullmatch(p)]
     if unknown:
         raise ValueError("Unknown plugin permission: " + unknown[0])
+    if "minApiVersion" in info and (not isinstance(info["minApiVersion"], str)
+                                    or not re.fullmatch(r"(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})", info["minApiVersion"])):
+        raise ValueError("Invalid minApiVersion: expected major.minor")
     if "studio" in info and (not isinstance(info["studio"], str)
                              or not all(RANGE_RE.fullmatch(part.strip()) for part in info["studio"].split())):
         raise ValueError("Invalid Studio version range")

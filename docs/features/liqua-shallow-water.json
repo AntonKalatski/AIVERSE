@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "id": "liqua-shallow-water",
+  "owner": "liqua",
+  "changed_paths": [
+    "apps/editor/core/LiquaOps.cpp",
+    "apps/studio-native/tests/StudioLiquaTests.cpp",
+    "docs/agent-handoffs/liqua-authoring-f25.md",
+    "docs/agent-handoffs/liqua-gpu-f22.md",
+    "docs/agent-handoffs/liqua-shallow-water.md",
+    "docs/agent-handoffs/liqua-validation-f24.md",
+    "docs/agent-handoffs/native-ecs-persistence.md",
+    "docs/agents/feature-policy.json",
+    "docs/agents/liqua.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/liqua-authoring-f26.json",
+    "docs/evidence/liqua-authoring-f26.log.txt",
+    "docs/evidence/liqua-game-f30.json",
+    "docs/evidence/liqua-game-f30.log.txt",
+    "docs/evidence/liqua-gpu-f22-device.json",
+    "docs/evidence/liqua-gpu-f22.json",
+    "docs/evidence/liqua-gpu-f22.log.txt",
+    "docs/evidence/liqua-mesh-f19-mac.json",
+    "docs/evidence/liqua-mesh-f19-mac.log.txt",
+    "docs/evidence/liqua-mesh-f23-compute.json",
+    "docs/evidence/liqua-mesh-f23-compute.log.txt",
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-neighbors-f30.log.txt",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-optics-f30.log.txt",
+    "docs/evidence/liqua-shallow-f18-mac.json",
+    "docs/evidence/liqua-shallow-f18-mac.log.txt",
+    "docs/evidence/liqua-validation-f24.json",
+    "docs/evidence/liqua-validation-f24.log.txt",
+    "docs/features/liqua-shallow-water.json",
+    "docs/liqua.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/fluid/GpuLiquaFlood.h",
+    "engine/fluid/LiquaData.h",
+    "engine/fluid/LiquaFlood.h",
+    "engine/fluid/LiquaFloodScene.h",
+    "engine/game/GameCore.cpp",
+    "skills/world/aiverse-liqua/SKILL.md",
+    "tests/fluid/liqua_data_test.cpp",
+    "tests/fluid/liqua_gamecore_test.cpp",
+    "tests/fluid/liqua_gpu_runner_test.py",
+    "tests/fluid/liqua_nereid_test.cpp",
+    "tests/liqua_mcp.py",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_gles.cpp",
+    "tests/render/compute_gpu_liqua_fixture.h",
+    "tests/render/compute_gpu_liqua_flood_fixture.h",
+    "tests/render/compute_gpu_metal.mm",
+    "tests/render/compute_gpu_vulkan.cpp",
+    "tools/compute/check_liqua_gpu.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The scene loader binds two-way exchange ports to a NEREID surface by stable ID. NEREID routes the grid. GPU classification remains optional.",
+      "evidence": [
+        "tests/fluid/liqua_nereid_test.cpp",
+        "engine/fluid/LiquaFloodScene.h",
+        "engine/game/GameCore.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "NEREID retains exclusive ownership of dynamic flood cell routing, ports and velocities.",
+      "evidence": [
+        "engine/fluid/LiquaFlood.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "liquaParseFlood, liquaSpawn and the optional post-tick callback in liquaRunWith bind the existing exchange and routing APIs.",
+      "evidence": [
+        "tests/fluid/liqua_nereid_test.cpp",
+        "engine/fluid/LiquaFloodScene.h",
+        "engine/fluid/LiquaData.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "The existing LIQUA skill covers native setup, map binding, inspection and the volume ledger.",
+      "evidence": [
+        "skills/world/aiverse-liqua/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Standalone map authoring, validation, undo, redo, reload and repeatable six-tick transfer preview passed.",
+      "evidence": [
+        "tests/liqua_mcp.py",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native StudioSession through the existing Liquids operations passed with a bound surface and rejected a missing ID. No graphical window capture.",
+      "evidence": [
+        "apps/studio-native/tests/StudioLiquaTests.cpp",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "Verified liqua_get before and after reload via both native Studio and standalone MCP.",
+      "evidence": [
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Map reload plus a live GameCore save and 10 matching replay ticks with fractional carry and routed water.",
+      "evidence": [
+        "tests/fluid/liqua_nereid_test.cpp",
+        "tests/fluid/liqua_gamecore_test.cpp",
+        "docs/evidence/liqua-authoring-f26.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The existing Liquids volume stores port data. No graph fields, node operations or graph persistence participate.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "F24 measured eight CPU routing steps on the full 16384-cell grid at 0.8423 ms/step. Volume including fractional carry was conserved.",
+      "evidence": [
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/agent-handoffs/liqua-validation-f24.md"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "F22 passed this compute fixture on physical Galaxy A05s Vulkan and GLES and macOS Metal. Linux execution and full-game acceptance remain separate. F23 passed Chrome WebGPU over Metal. F24 repeated native Metal. F30 Chrome WebGPU on Apple Metal and native Metal passed. Earlier F22 device results are historical. No fresh Android run.",
+      "evidence": [
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "docs/evidence/liqua-optics-f30.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Reuses NEREID WaterFloodResource and the common RHI. Layer and twin audits passed. The seven LIQUA catalogue keys have independent profiler counters. Exact kernels and mesh tolerance were checked separately.",
+      "evidence": [
+        "docs/evidence/liqua-shallow-f18-mac.log.txt",
+        "docs/evidence/liqua-neighbors-f30.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "A two-cell transfer and replay run via Simulation.",
+      "evidence": [
+        "tests/fluid/liqua_nereid_test.cpp"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "F26 includes a runnable two-cell volume, scene validation and map preview checks.",
+      "evidence": [
+        "docs/liqua.md",
+        "tests/fluid/liqua_gamecore_test.cpp"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "F24 passed ten selected Mac CTests, the Metal fixtures and seven GPU runner checks. F23 browser evidence covers the unchanged Compute fixtures only. F26 reran the shared host tests and Metal fixtures. F30 reran the bounded CPU and Metal neighbour cases, full LIQUA solver fixture and nine browser compute comparisons. No skipped WebGPU family.",
+      "evidence": [
+        "docs/evidence/liqua-shallow-f18-mac.json",
+        "docs/evidence/liqua-mesh-f19-mac.json",
+        "docs/evidence/liqua-gpu-f22.json",
+        "docs/evidence/liqua-gpu-f22-device.json",
+        "docs/evidence/liqua-validation-f24.json",
+        "docs/evidence/liqua-mesh-f23-compute.json",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md",
+        "docs/evidence/liqua-neighbors-f30.json",
+        "docs/evidence/liqua-optics-f30.json",
+        "docs/evidence/liqua-game-f30.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "F18 implementation, evidence and remaining work. F22 records successful Galaxy A05s Vulkan and GLES and macOS Metal parity. F24 records CPU scale and separate native and browser device coverage. F25 and F26 record the shared scene verification.",
+      "evidence": [
+        "docs/agent-handoffs/liqua-shallow-water.md",
+        "docs/agent-handoffs/liqua-gpu-f22.md",
+        "docs/agent-handoffs/liqua-validation-f24.md",
+        "docs/evidence/liqua-authoring-f26.json",
+        "docs/agent-handoffs/liqua-authoring-f25.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "API, units, lifecycle and limits.",
+      "evidence": [
+        "docs/liqua.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "This stage is a nonvisual adapter.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-liqua"
+    ],
+    "mcp_tools": [
+      "liqua_set",
+      "liqua_get",
+      "liqua_list",
+      "liqua_preview"
+    ],
+    "studio_panels": [
+      "liqua"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-optics-f30.json",
+    "docs/evidence/liqua-game-f30.json"
+  ]
+}

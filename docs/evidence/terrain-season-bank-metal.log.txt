@@ -1,0 +1,47 @@
+PHYSIS integration: PASS
+[ OK ] game_season_cover
+
+41 checks, 0 failed
+[ OK ] terrain_map_water_authored_level_is_atomic_and_clears_on_switch
+
+9 checks, 0 failed
+[ OK ] terrain_full_map_stages_all_chunks_apron_and_water_before_publish
+[ OK ] terrain_full_map_texture_allocation_and_upload_failure_preserve_old_frame
+
+35 checks, 0 failed
+[ OK ] terrain_detail_synthesis_is_deterministic_and_keeps_corners
+[ OK ] terrain_detail_levels_bevels_cliffs_and_samples_like_the_mesh
+[ OK ] terrain_detail_codec_roundtrip
+[ OK ] terrain_detail_stage_rolls_back_late_lod_and_normal_splat_failures
+[ OK ] terrain_detail_incremental_rebuild_only_uploads_dirty_chunk_and_rolls_back
+[ OK ] terrain_detail_incremental_explicit_splat_edit_keeps_all_chunk_buffers
+
+324 checks, 0 failed
+[ OK ] lens_stage47b_terrain_external_map_candidate_rolls_back_late_owner_failure
+[ OK ] lens_stage47b_terrain_external_detail_candidate_keeps_published_surface
+
+29 checks, 0 failed
+[ OK ] terrain_chunk_rebuild_preserves_old_gpu_mesh_on_index_failure
+
+12 checks, 0 failed
+terrain quality low
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover
+terrain quality medium
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover
+terrain quality high
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=10 pipelines=14 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+snow changes land=28800 lake=0
+frozen changes land=0 lake=28800
+flood changes shore=14933 ridge=0
+PASS season cover

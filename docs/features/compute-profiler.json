@@ -36,6 +36,8 @@
     "docs/agent-handoffs/compute-profiler-c5a.md",
     "docs/agent-handoffs/compute-profiler-initial.md",
     "docs/agent-handoffs/compute-tuning-metal.md",
+    "docs/agent-handoffs/liqua-authoring-f25.md",
+    "docs/agent-handoffs/liqua-mesh-surface.md",
     "docs/agent-handoffs/tuning-compute-merged-mac.md",
     "docs/agents/feature-policy.json",
     "docs/compute-gpu.md",
@@ -57,6 +59,8 @@
     "docs/evidence/compute-profiler/studio-switches.png",
     "docs/evidence/compute-tuning-metal.json",
     "docs/evidence/compute-tuning-metal.log.txt",
+    "docs/evidence/liqua-neighbors-f30.json",
+    "docs/evidence/liqua-neighbors-f30.log.txt",
     "docs/evidence/tuning-compute-merged-mac.json",
     "docs/evidence/tuning-compute-merged-mac.log.txt",
     "docs/features/compute-profiler.json",
@@ -83,6 +87,7 @@
     "tests/compute/game_orca_gpu_gles.cpp",
     "tests/compute/game_orca_gpu_metal.mm",
     "tests/compute/game_orca_gpu_vulkan.cpp",
+    "tests/fluid/liqua_profile_test.cpp",
     "tools/compute/check_twin_catalog.py",
     "tools/compute/gpu_support_headers.json",
     "tools/skills/catalog.py"
@@ -190,9 +195,11 @@
     },
     "dependencies": {
       "status": "pass",
-      "note": "No new dependencies; reuses gfx::GpuScopeTimingRouter for GPU time (C1).",
+      "note": "No new dependencies; reuses gfx::GpuScopeTimingRouter for GPU time (C1). The LIQUA catalogue consumer independently exercised seven distinct profiler counters and verified exact versus tolerance policy. Existing owner reports are retained as historical evidence. No change to profiler implementation or UI.",
       "evidence": [
-        "engine/compute/ComputeTwinCatalog.h"
+        "engine/compute/ComputeTwinCatalog.h",
+        "docs/evidence/liqua-neighbors-f30.json",
+        "tests/fluid/liqua_profile_test.cpp"
       ]
     },
     "headless": {
@@ -214,7 +221,7 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Mac hardware Metal bench, game ORCA, Studio session, catalog, TypeScript and dock tests. Linux reports retained for historical context. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable.",
+      "note": "Mac hardware Metal bench, game ORCA, Studio session, catalog, TypeScript and dock tests. Linux reports retained for historical context. Rechecked on the local squash candidate. CMake targets rebuilt from the combined tree. Workspace probes reused the arm64 source branch executable. F30 reran the profile and policy executables, the 211-row catalogue audit and the scoped LIQUA consumer.",
       "evidence": [
         "docs/evidence/compute-profiler-linux-gpu.json",
         "docs/evidence/compute-profiler-studio-web.json",
@@ -223,7 +230,8 @@
         "docs/evidence/tuning-compute-merged-mac.json",
         "docs/evidence/tuning-compute-merged-mac.log.txt",
         "docs/agent-handoffs/tuning-compute-merged-mac.md",
-        "docs/evidence/tuning-main-mac.json"
+        "docs/evidence/tuning-main-mac.json",
+        "docs/evidence/liqua-neighbors-f30.json"
       ]
     },
     "handoff": {
@@ -267,6 +275,6 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/tuning-main-mac.json"
+    "docs/evidence/liqua-neighbors-f30.json"
   ]
 }

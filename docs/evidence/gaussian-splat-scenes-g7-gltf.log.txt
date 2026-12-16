@@ -1,0 +1,13 @@
+1/3 Test #64: splat_import .....................   Passed    0.18 sec
+2/3 Test #65: splat_project ....................   Passed    0.09 sec
+3/3 Test #66: splat_scene ......................   Passed    0.13 sec
+100% tests passed, 0 tests failed out of 3
+Total Test time (real) =   0.50 sec
+FEATURE {"declared_status": "pass", "id": "gaussian-splat-scenes", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["splat_convert", "splat_info", "splat_light", "splat_list", "splat_place", "splat_preview", "splat_proxy"]}
+splat ops: PASS
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 205 algorithms (57 bit-exact, 58 tolerance/conservative, 90 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+292 entries, 0 errors

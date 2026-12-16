@@ -17,6 +17,7 @@
 #include "Components.h"
 #include "Stats.h"
 #include "GameState.h"
+#include "GameQueries.h"
 #include "GameHost.h"
 #include "AIControllers.h"
 #include "engine/nav/MapGrid.h"
@@ -90,12 +91,6 @@ inline CoreScratch& coreScratch(World& w) {
 // Entity spawned for each map "entities" item of the last setup (kNullEntity for static colliders): the world
 // resource MapPlacement. Editor tooling (Studio "Keep play changes") and native modules map authored indices to
 // entities with it; not part of the simulation state or its checksum (never hashed or saved).
-// rules.json of the match (read-only after setup): the world resource RulesConfig; GameCore keeps the same object.
-struct RulesConfig { std::shared_ptr<const Rules> rules; };
-inline const Rules* gameRules(const World& w) {
-    const RulesConfig* c = w.resourceConst<RulesConfig>();
-    return c ? c->rules.get() : nullptr;
-}
 struct MapPlacement { std::vector<Entity> placed; };
 inline const std::vector<Entity>& mapPlaced(const World& w) {
     static const std::vector<Entity> kNone;

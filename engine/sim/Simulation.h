@@ -31,6 +31,7 @@
 namespace aiverse {
 
 class Simulation;
+class ExecutionTrace;
 
 // Something that happened during a tick, for the presentation layer (sounds, VFX, UI).
 struct MatchMessage {
@@ -247,7 +248,7 @@ public:
     // player's next seq) instead of queuing it; the sink returns the tick it will execute on.
     // The net session feeds confirmed/predicted commands back through inject().
     using CommandSink = std::function<uint32_t(Command&&)>;
-    void setCommandSink(CommandSink sink) { sink_ = std::move(sink); }
+    void setCommandSink(CommandSink sink) { if(sink)executionTrace_.reset(); sink_ = std::move(sink); }
     bool hasCommandSink() const { return bool(sink_); }
     // Lockstep LivePatch (docs/livepatch.md Stage 50): the session lets live edits through its command sink while the
     // whole match is paused for MARKUP at one stop tick; the server relays them so every client applies them there.
@@ -396,6 +397,21 @@ public:
     // could run in one wave. An undeclared system is a group of its own and a barrier. Diagnostics and tools only:
     // step() always runs systems one after another.
     std::vector<std::vector<size_t>> dependencyWaves() const;
+    // A local, opt-in field watch. Use between ticks. Reports expire at restore,
+    // a new match or network handoff. No callbacks are stored in the World.
+    bool traceField(Entity entity,const std::string& component,const std::string& field);
+    const ExecutionTrace* executionTrace() const { return executionTrace_.get(); }
+    void stopTracing();
+    void clearTrace() { executionTrace_.reset(); }
+    // Wrap an actual consumer of events()[index] inside an executing system.
+    // The consumer still runs exactly once, with or without a watch.
+    template<class Fn> void deliverEvent(std::size_t index,Fn&& consumer) {
+        if(!executionTrace_){consumer();return;}
+        beginDelivery(index);
+        try { consumer(); } catch(...) { executionTrace_.reset();throw; }
+        endDelivery();
+    }
+
     // Access audit (tests, Studio profiler, headless tools; never changes the simulation): while on, step() records
     // the mutable World access of each declared system and reports every component or resource it changed without
     // declaring it as written. Undeclared systems are not audited (they are counted as debt instead).
@@ -478,6 +494,9 @@ private:
     void hashHeader(Hasher& h, bool liveDataMarks) const;
     struct System { std::string name; SystemFn fn; SystemAccess access; bool declared = false; };
     void runSystem(System& s);
+    void beginDelivery(std::size_t index);
+    void endDelivery();
+    std::shared_ptr<ExecutionTrace> executionTrace_;
     System commandSystem_{"commands", {}, SystemAccess::named("commands"), false};
 
     SimConfig cfg_;

@@ -1,0 +1,11 @@
+{
+  "sha": "583dac5621360ce193095cdec31876057e26c9e6",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -o pipefail\ngit diff --exit-code 6627814451b14a6fb3a9bb79fa22bb3b9f4a835b HEAD -- skills/world/aiverse-genesis-world/SKILL.md\nexport E=\"$M/e42-proof\"\nmkdir -p \"$E\"\ngit show 1bd874ccf6fba6be38d0b3322132cb2d87fb186d:tests/project_migrate_test.cpp >\"$E/main.cpp\"\ngit show 6627814451b14a6fb3a9bb79fa22bb3b9f4a835b:tests/project_migrate_test.cpp >\"$E/studio.cpp\"\nfor src in tools/migrate/ProjectMigrate.cpp engine/data/Json.cpp engine/core/Fixed.cpp;do\n name=$(basename \"$src\")\n clang++ -arch x86_64 -std=c++20 -Wall -Wextra -Werror -pedantic -I. -Ilibraries/include -c \"$src\" -o \"$E/$name.o\"\ndone\nfor testName in main studio combined;do\n src=\"$E/$testName.cpp\";if [ \"$testName\" = combined ];then src=tests/project_migrate_test.cpp;fi\n clang++ -arch x86_64 -std=c++20 -Wall -Wextra -Werror -pedantic -I. -Ilibraries/include \"$src\" \"$E/ProjectMigrate.cpp.o\" \"$E/Json.cpp.o\" \"$E/Fixed.cpp.o\" -o \"$E/$testName\"\n echo \"Testing $testName\"\n \"$E/$testName\"\ndone\nnode --experimental-strip-types --test --test-concurrency=1 apps/studio-web/tests/projectMigration.test.mjs apps/studio-web/tests/bridge.test.mjs |tail -9\npython3 tools/agents/check_feature.py docs/features/project-migrate-5.json\necho \"E4.2 migration checks passed\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-migrate-e42-1216.log.txt",
+  "sha256": "4088b4d5db9cae1e1cb38c6a5dfad3ca36f7b724711f144c52ddba0395374437"
+}

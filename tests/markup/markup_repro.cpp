@@ -106,7 +106,18 @@ int main() {
     for(int i=0;i<4;++i)live->step();
 
     // Marked frame captured, then a further edit at the same paused tick.
+    const auto entity=firstEntity(*live);
+    const Entity recycled{entity.index,entity.gen+1};
+    SimEvent event;
+    event.a=entity;event.b=Entity{32,5};event.type=29;
+    for(int i=0;i<65;++i)live->emit(SimEvent{});
+    live->emit(event);
+    event.a=recycled;event.type=30;live->emit(event);
+    const auto before=live->checksum();
     const auto marked=markup::reproPoint(*live);
+    check(marked.checksum==before&&live->checksum()==before,"event capture is read-only");
+    check(marked.eventTail.size()==64&&marked.skippedEvents==3,"last 64 events only");
+    event.a=entity;event.type=31;live->emit(event);
     check(developerEdit(*live,-2,{0,0,0}),"edit after capture");
     check(live->checksum()!=marked.checksum,"edit changed the authoritative state");
     auto replay=markup::reproReplay(*live,src,marked);
@@ -122,6 +133,48 @@ int main() {
         char hex[24];std::snprintf(hex,sizeof hex,"%016llx",static_cast<unsigned long long>(marked.checksum));
         check(manifest.find(hex)!=std::string::npos&&manifest.find("\"tick\": "+std::to_string(marked.tick))!=std::string::npos&&
               manifest.find("\"serial\": 41")!=std::string::npos,"manifest names tick, checksum and frame");
+        check(!Json::parse(manifest).has("entityTrace"),"no trace without selection");
+        Replay quoted=decoded;
+        quoted.mapPath="maps/\"entityTrace\".json";
+        check(Json::parse(markup::reproManifest(quoted,{3,41,1280,720},2,"repro.rpl")).getStr("map")==quoted.mapPath,
+              "escaped content path cannot change trace structure");
+        const auto traced=markup::reproManifest(decoded,{3,41,1280,720},2,"repro.rpl",&marked,
+            markup::ReproSelection{entity.packed(),false});
+        const auto root=Json::parse(traced);
+        const auto& trace=root["entityTrace"];
+        check(trace.getStr("entity")==*markup::entityTarget(entity.packed())&&
+              trace.getStr("selection")=="opaquePixel"&&trace.getStr("evidence")=="referencesOnly",
+              "generation-safe mark and evidence source");
+        check(trace["commands"].size()==2&&trace["commands"][0].getInt("tick")==5&&
+              trace["commands"][0].getStr("field")=="value"&&trace["commands"][1].getStr("component")=="Transform"&&
+              trace["commands"][1].getStr("edit")=="setField"&&trace["commands"][1].getInt("index")==1,
+              "only replay edits before capture in execution order");
+        check(trace["captureEvents"].size()==1&&trace["captureEvents"][0].getInt("type")==29&&
+              trace["captureEvents"][0].getStr("other")=="entity:32:5"&&trace.getInt("eventsSkipped")==3,
+              "event buffer frozen before later events, no generation aliasing");
+        const std::vector<std::string> terms{"score","pos"};
+        const auto scrubbed=markup::reproEntityTrace(decoded,marked,{entity.packed(),true},terms);
+        check(scrubbed.getStr("selection")=="projectedCandidate"&&
+              scrubbed["commands"][0].getStr("component")=="[redacted]"&&
+              scrubbed["commands"][1].getStr("field")=="[redacted]","scrubbed labels on projected candidate");
+        auto stale=marked;++stale.checksum;
+        check(markup::reproEntityTrace(decoded,stale,{entity.packed(),false}).isNull()&&
+              markup::reproEntityTrace(decoded,marked,{kNullEntity.packed(),false}).isNull(),
+              "stale capture and null handle refused");
+        Replay many;
+        many.commands.resize(4300);
+        auto point=markup::ReproPoint{0,0,many.commands.size(),true};
+        for(auto& c:many.commands)c.target=recycled;
+        many.commands.front().target=entity;
+        many.commands.back().units={entity,entity};
+        const auto source=markup::reproEntityTrace(many,point,{entity.packed(),false});
+        check(source["commands"].size()==1&&source["commands"][0].getStr("role")=="source"&&
+              source.getInt("commandsSkipped")==204,"bounded scan, selection and generation filter");
+        for(auto& c:many.commands)c.target=entity;
+        const auto capped=markup::reproEntityTrace(many,point,{entity.packed(),false});
+        check(capped["commands"].size()==24&&capped["commands"][0].getInt("index")==4276&&
+              capped["commands"][23].getStr("role")=="both"&&capped.getInt("commandsSkipped")==4276,
+              "last 24 references, one per command");
         auto wrong=toy();
         for(int i=0;i<1;++i)wrong->step();
         check(!markup::reproReaches(*wrong,decoded),"refuses a simulation that already advanced");

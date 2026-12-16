@@ -153,12 +153,46 @@ void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
     }
 }
 
+bool LiquaRenderer::ensureWaterPipeline() {
+    if (waterPipe_.valid()) return true;
+    if (!waterShader_.valid()) {
+        const auto msl = metalWith("vs_mesh", "fs_mesh");
+        gfx::ShaderDesc s;
+        s.glslVertex = shaders::kMeshVertex;
+        s.glslFragment = shaders::kMeshFragment;
+        s.msl = msl.empty() ? nullptr : msl.c_str();
+        s.uniformSlots = 1;
+        s.textureSlots = 0;
+        s.label = "liqua mesh depth";
+        waterShader_ = device_->createShader(s);
+        if (!waterShader_.valid()) return false;
+    }
+    gfx::PipelineDesc p;
+    p.attrs[0] = {0, gfx::VertexFormat::Float3, 0};
+    p.attrCount = 1;
+    p.stride = 28;
+    p.indexType = gfx::IndexType::UInt32;
+    p.cull = gfx::CullMode::None;
+    p.colorFormat = gfx::PixelFormat::RGBA16F;
+    p.shader = waterShader_;
+    p.label = "liqua mesh depth";
+    waterPipe_ = device_->createPipeline(p);
+    return waterPipe_.valid();
+}
+
 bool LiquaRenderer::prepare(const LiquaCamera& camera) {
+    return prepare(camera, {});
+}
+
+bool LiquaRenderer::prepare(const LiquaCamera& camera, const WaterSurface& surface) {
     prepared_ = false;
     if (!device_ || !count_ || camera.width <= 0 || camera.height <= 0) return false;
     // Own targets at 1/scale_ of the caller's pass (half resolution for weak GPUs); the composite upsamples.
     const int tw = (camera.width + scale_ - 1) / scale_, th = (camera.height + scale_ - 1) / scale_;
     if (!particleTex_[size_t(slot_)].valid() || !ensureTargets(tw, th)) return false;
+    if (surface.count && (surface.count > count_ ||
+        !surface.indices || surface.indices % 3 || !surface.vb.valid() || !surface.ib.valid() ||
+        !ensureWaterPipeline())) return false;
     fillUniforms(camera);
     auto& d = *device_;
     const gfx::Rect vp{0, 0, width_, height_};
@@ -166,9 +200,18 @@ bool LiquaRenderer::prepare(const LiquaCamera& camera) {
     gfx::PassDesc pass; pass.colorTarget = surface_[0]; pass.depthTarget = depth_;
     for (float& c : pass.clearColor) c = 0;
     d.beginPass(pass); d.setViewport(vp);
-    d.setPipeline(depthPipe_); d.setVertexBuffer(quadVb_); d.setIndexBuffer(quadIb_);
-    d.setTexture(0, particleTex_[size_t(slot_)]); d.setUniforms(0, &u_, sizeof u_);
-    d.drawIndexed(6, 0, 0, uint32_t(count_));
+    if (surface.count) {
+        d.setPipeline(waterPipe_);
+        d.setVertexBuffer(surface.vb);
+        d.setIndexBuffer(surface.ib);
+        d.setUniforms(0, &u_, sizeof u_);
+        d.drawIndexed(surface.indices);
+    }
+    if (count_ > surface.count) {
+        d.setPipeline(depthPipe_); d.setVertexBuffer(quadVb_); d.setIndexBuffer(quadIb_);
+        d.setTexture(0, particleTex_[size_t(slot_)]); d.setUniforms(0, &u_, sizeof u_);
+        d.drawIndexed(6, 0, 0, uint32_t(count_ - surface.count));
+    }
     d.endPass();
 
     pass.colorTarget = thickness_; pass.clearDepthEnabled = false;
@@ -218,15 +261,15 @@ void LiquaRenderer::composite(gfx::PixelFormat format, gfx::TextureHandle scene,
 void LiquaRenderer::shutdown() {
     if (!device_) return;
     auto& d = *device_;
-    for (auto* s : {&depthShader_, &thicknessShader_, &smoothShader_, &compositeShader_}) if (s->valid()) d.destroyShader(*s);
-    for (auto* p : {&depthPipe_, &thicknessPipe_, &smoothPipe_}) if (p->valid()) d.destroyPipeline(*p);
+    for (auto* s : {&waterShader_, &depthShader_, &thicknessShader_, &smoothShader_, &compositeShader_}) if (s->valid()) d.destroyShader(*s);
+    for (auto* p : {&waterPipe_, &depthPipe_, &thicknessPipe_, &smoothPipe_}) if (p->valid()) d.destroyPipeline(*p);
     for (auto& c : compositePipes_) d.destroyPipeline(c.pipe);
     for (auto* b : {&quadVb_, &quadIb_, &triangle_}) if (b->valid()) d.destroyBuffer(*b);
     for (auto& t : particleTex_) if (t.valid()) d.destroyTexture(t);
     for (auto* t : {&surface_[0], &surface_[1], &thickness_, &depth_, &dummy_}) if (t->valid()) d.destroyTexture(*t);
     device_ = nullptr;
-    depthShader_ = thicknessShader_ = smoothShader_ = compositeShader_ = {};
-    depthPipe_ = thicknessPipe_ = smoothPipe_ = {};
+    waterShader_ = depthShader_ = thicknessShader_ = smoothShader_ = compositeShader_ = {};
+    waterPipe_ = depthPipe_ = thicknessPipe_ = smoothPipe_ = {};
     compositePipes_.clear(); quadVb_ = quadIb_ = triangle_ = {};
     particleTex_ = {}; particleRows_ = {}; slot_ = 0;
     surface_[0] = surface_[1] = thickness_ = depth_ = dummy_ = {};

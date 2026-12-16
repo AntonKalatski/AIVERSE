@@ -1,0 +1,31 @@
+1/8 Test #1005: liqua_data .......................   Passed   86.72 sec
+2/8 Test #1003: liqua_ecs ........................   Passed   22.80 sec
+3/8 Test #1002: liqua_flip .......................   Passed   13.53 sec
+4/8 Test #1001: liqua_lattice ....................   Passed   11.48 sec
+5/8 Test #1000: liqua_mesh .......................   Passed    0.26 sec
+6/8 Test  #833: simd_neighbor ....................   Passed    0.29 sec
+7/8 Test  #999: liqua_cpu ........................   Passed  218.17 sec
+8/8 Test  #838: spatium_gpu_metal ................   Passed  521.61 sec
+100% tests passed, 0 tests failed out of 8
+LIQUA tank fixed PBF: 1000 particles, 0.244140625 m3, front 0.67329 m, 361.1480 ms/step (12)
+LIQUA tank fixed FLIP: 512 particles, 0.244140625 m3, front 0.64792 m, 2.5545 ms/step (12)
+LIQUA tank fixed APIC: 512 particles, 0.244140625 m3, front 0.64377 m, 63.0257 ms/step (12)
+LIQUA tank float PBF: 1000 particles, 0.244140625 m3, front 0.67334 m, 254.5678 ms/step (12)
+LIQUA tank float FLIP: 512 particles, 0.244140625 m3, front 0.64795 m, 13.9479 ms/step (12)
+LIQUA tank float APIC: 512 particles, 0.244140625 m3, front 0.64379 m, 33.5435 ms/step (12)
+LIQUA smoke fixed: 8192 cells, 2654208 payload bytes, 535.8213 ms/step (8), sealed
+LIQUA smoke float: 8192 cells, 2654208 payload bytes, 460.0056 ms/step (8), sealed
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+neighbor parity scalar PASS
+neighbor parity neon PASS
+neighbor parity auto PASS
+SPATIUM native GPU neighbour grid parity PASS (clamped, hashed, k-nearest)
+LIQUA Compute Profiler PASS 7 independent catalogue counters, mesh tolerance, six exact twins
+compute_profile: OK (211 catalogued algorithms)
+compute_policy: OK
+compute_twin_catalog: OK, 211 algorithms (62 bit-exact, 59 tolerance/conservative, 90 exempt), 40 support headers
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+Validated 340 skills, 26 intents and isolated library mappings
+299 entries, 0 errors

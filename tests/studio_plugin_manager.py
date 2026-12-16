@@ -288,7 +288,9 @@ with tempfile.TemporaryDirectory() as tmp:
     for bad in ({"trust": "root"}, {"permissions": ["../x"]}, {"permissions": ["fs.write"]}, {"permissions": ["ops:*"]}, {"entry": {"ui": "other.js"}}, {"studio": "latest"},
                 {"contributes": {"ops": [{"name": "studio_save", "description": "not mine"}]}},
                 {"contributes": {"ops": [{"name": "x_run"}]}}, {"contributes": {"ops": [{"name": "x_run", "description": "a"}] * 2}},
-                {"contributes": {"ops": "x_run"}}):
+                {"contributes": {"ops": "x_run"}}, {"minApiVersion": 5}, {"minApiVersion": None},
+                {"minApiVersion": "5.0.0"}, {"minApiVersion": "05.0"}, {"minApiVersion": ">=5.0"},
+                {"minApiVersion": "5.-1"}, {"minApiVersion": "5.0 "}, {"minApiVersion": "5"}):
         info = dict(id="x", version="1.0.0", abi="aiverse-studio-plugin-1", trust="sandboxed", permissions=[],
                     entry={"ui": "main.js"}, files={"main.js": "0" * 64})
         info.update(bad)
@@ -302,6 +304,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 entry={"ui": "main.js"}, files={"main.js": "0" * 64},
                 contributes={"ops": [{"name": "x_run", "description": "Run", "schema": {"type": "object"}}]})
     assert m.plugin_files(good) == {"main.js": "0" * 64}
+    assert m.plugin_files(dict(good, minApiVersion="5.0")) == m.plugin_files(good)
 
     # Signatures (P6): author keys decide verified and, once listed, gate full-access installs.
     import sign as signer

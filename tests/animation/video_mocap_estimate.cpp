@@ -256,6 +256,23 @@ int main(int argc, char** argv) {
         }
         check(videoErr < 2.5f, "video keypoints within 2.5 px after JPEG");
         check(r.face.frames.empty() && r.hands.empty(), "no face / hands from a body-only set");
+        check(r.videoPtsUs.size() == size_t(frames) && r.videoPtsUs.front() == 0, "source presentation timestamps");
+        VideoCaptureSettings cut;
+        cut.startUs = 81000; cut.endUs = 300000; cut.stride = 2;
+        auto sample = captureFromVideo(reader, est, cut);
+        check(sample.ok && sample.pictures == 4 && sample.videoPtsUs.size() == 4 &&
+              sample.videoPtsUs.front() == 100000 && sample.videoPtsUs.back() == 300000 &&
+              std::abs(sample.track.frames.front().time - 0.019f) < 1e-6f, "trim keeps source time separate from capture time");
+        cut.stride = 0;
+        check(!captureFromVideo(reader, est, cut).ok, "invalid stride refused");
+        if (argc == 2 && std::string(argv[1]) == "--files-only") {
+            std::printf("video_mocap_estimate files only: MJPEG %.2f px, trim %d pictures, errors %d\n",
+                        double(videoErr), sample.pictures, failures);
+            std::error_code ec;
+            std::filesystem::remove(modelPath, ec);
+            std::filesystem::remove(dir, ec);
+            return failures == 0 ? 0 : 1;
+        }
         // Live: the same clip as a REEL file camera (real-time playback, newest picture only).
         std::filesystem::create_directories(dir);
         const auto clip = dir / "live.mp4";

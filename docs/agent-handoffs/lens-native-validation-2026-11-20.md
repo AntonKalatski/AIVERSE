@@ -784,3 +784,69 @@ newer main requires another merge. No primary checkout changes.
 ## 2026-11-21 captured NEREID flow texture lease
 
 Codeff84b6648bd3825eea62471614611fced9f196fc adds optional NereidFlowBinding to CameraGeometryCommand/DrawItem; CameraModelSnapshot forwards the field and rejects revoked water packets BEFORE mesh dereference. Cache pins old texture for CPU replay leases, then GPU fence retirement; shutdown revokes before idle drain/quarantine. Native aiverse_tests rebuildPASS and lens_440checks0failed (BUILD_VOLUMEflow-lens-build/tests.log); signed-half/lease/fence/revocation/version-cap CPU testsPASS. Actual Metal+GL primary water pixelsPASS, retained-camera GPU capture parity NOTRUN this stage. Full bounds/API/source/evidence/risks in docs/nereid/HANDOFF.md latest entry. No gameplay/save schema or renderer batching flag changes.
+
+## 2026-12-16 — LENS first-frame fog replay
+
+Code `65c0299a52efbd7a7ad39bd46ff9b9963dadbd6f` on
+`codex/fix-5-lens-fog-replay`. Continued the idle endless fog branch at
+`2b82b567ceed88573778125ddac979cc758e1588`. Sync commit
+`b6d747ff223bb4eb14100849f6a7a6873ba34e1d` has the same tree as main
+`87dc304cd1117feb9d3ec849113437c1bd6ec06b`, which already includes both
+fog branch patches. The generated feed conflict retained the main version.
+
+The edge sheet added in `3278bee471` used the live fog resources while the
+primary heightfield frame still held its new sheet and R8 texture privately.
+On a cold start those live handles could be empty. Replay then saw the newly
+published sheet. In `engine/view/game/GameView.cpp`, the primary capture
+now queues the candidate when a surface lease is present, including when
+the terrain shader covers the interior. `engine/view/VisibilityField.h` and
+`engine/view/VisibilityField.cpp` forward the same outside-only flag through
+`drawCandidate`. Existing source calls default to full-sheet drawing.
+Rebuild native users of the changed C++ signature. No new asset, save, shader,
+simulation or camera configuration. Publication timing, rollback and the
+ordinary rendering path are preserved.
+
+### Mac Metal regression
+
+The integrated run on `a161f048004c58eaf3fca736879996d721f20a4e` reported
+31,529 mismatching RGBA channels. Reproduced the failure separately against
+`49e4aae99855468d0b3333d9a198ebd88c0af481` with its updated Metal backend.
+Linked the baseline from the existing CMake target inputs into an isolated
+directory. Applied this branch's three-file diff to copies of those files at
+that revision. Compiled GameView and VisibilityField sequentially with the
+matching target flags. Linked those objects before the same archives in a
+second isolated directory. The original objects and archives did not change.
+Both runs used the original test object and generated CTest registration
+with only the executable location redirected. The threshold is unchanged.
+
+```sh
+AIVERSE_LENS_METAL_VALIDATE=1 ctest --test-dir "$LENS_BUILD" -V --no-tests=error -R '^lens_metal_frame$' --output-on-failure
+AIVERSE_LENS_METAL_VALIDATE=1 ctest --test-dir "$LENS_BUILD" -V --no-tests=error -R '^lens_metal_frame$' --repeat until-fail:3 --output-on-failure
+python3 tools/layers/check_layers.py
+git diff --check
+```
+
+| Metal result | Channels differing by more than 2 | Other view changes | Nonuniform channels |
+|---|---:|---:|---:|
+| Baseline failed | 31529 | 46046 | 33205 |
+| Patched pass and three identical repeats | 0 | 25920 | 38713 |
+
+Layer check passed with zero inversions. Diff check passed. The first
+isolated compilation needed the original sibling include directory for
+GameViewParts.h. The corrected build and all four patched runs passed.
+This covers the integrated source plus the patch on Mac Metal. No full
+rebuild of the standalone branch, CI, Vulkan or GLES run in this stage.
+
+Next, rebuild `aiverse_lens_metal_frame` in the combined checkout and
+repeat the opt-in command there. Keep the integrated Mac gate and any
+cross-platform decisions with the integrator.
+
+### 2026-12-16 — fog manifest follow-up
+
+Commit `0efb45f81fe16771ad8ca3301f1c020bded04f08` on
+`codex/fix-5-lens-fog-replay` records the isolated Metal results above in
+`docs/features/fog-of-war-memory.json`. All previous check statuses and
+report references are unchanged. No further code, API or save changes.
+`python3 tools/agents/check_feature.py docs/features/fog-of-war-memory.json`
+passed structural validation with zero errors. CI and full Mac acceptance
+remain with the integrator. Attach the new integrated report after that run.

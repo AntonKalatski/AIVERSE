@@ -1,0 +1,25 @@
+PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog, Dev mode folder installs
+PASS Studio workflow YAML and Windows Release smoke wiring
+PASS packaged Studio Plugin Manager: offline catalog and signing enabled
+PASS Studio Debug workflow argument routing only: Windows
+PASS Studio Debug workflow argument routing only: Linux
+PASS Windows CMake copy commands run on macOS and isolated plugin catalog from staged files
+PASS rejected stale or missing tools/studio-plugins/verified-authors.json without repair
+PASS rejected stale or missing tools/pkg/asset_packs.py without repair
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS Studio plugin loader relinked with current StudioPlugin.cpp
+PASS isolated Mac MCP relinked with current StudioPlugin.cpp and empty engine directory
+Mac WebView regression reuses a previous native Studio host and its companion MCP
+PASS studio bundle tools: staged Plugin Manager Python imports and runs in isolation
+PASS packaged Studio Plugin Manager: offline catalog and signing enabled
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS migration preview, conflict without writes, confirmed update and idempotence
+PASS offline Plugin Manager catalog and signing over MCP
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS linked WebView plugin activation and negotiated APIs
+PASS migration preview, conflict without writes, confirmed update and idempotence
+Feature gate: 1 manifest(s), 0 error(s)
+PASS focused Studio package verification

@@ -1,0 +1,11 @@
+{
+  "sha": "904183760b1613f8a53b87749703cbe21366fa22",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/layers/check_layers.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/ecs/check_ecs.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/site/build.py check\n./run-tests.sh --quick --debug-info none --jobs 6 --ctest-jobs 4 --build-dir \"$B\" >\"$Q/quick-synced.log\" 2>&1 || { grep -E \"tests passed,|^Total Test time|^ *[0-9]+ - [[:alnum:]_]+ \" \"$Q/quick-synced.log\" || true; exit 1; }\ngrep -E \"tests passed,|^Total Test time|^PASS ctest|Test +#[0-9]+: (splat_|project_migrate|liqua_|video_|studio_session|engine_layers|compute_twin_catalog|webgpu_|animation_video_|season_cover|xr_|inputflow_|tool_playtest|pulse_recovery|nav_sparse_hierarchy|terrain_season)\" \"$Q/quick-synced.log\"\n"
+  ],
+  "exit_code": 1,
+  "log": "docs/evidence/combined-5-synced-dec16.log.txt",
+  "sha256": "52dd9c9c5f7784bd17fdcaee43f8d346e5a8cd7bdb87664ed4f51d2575e46a67"
+}

@@ -1,0 +1,52 @@
+1/1 Test #612: physical_sky .....................   Passed    0.04 sec
+100% tests passed, 0 tests failed out of 1
+Chrome 159.0.8154.60
+desktop layout cold {"ms":359,"bytes":267708,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+desktop layout repeat {"ms":86,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+touch layout cold {"ms":232,"bytes":267708,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+touch layout repeat {"ms":88,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 21.211s
+
+OK
+Chrome 159.0.8154.60
+log SKY GPU WebGPU apple metal-3 slots 16
+log SKY WebGPU 320x180 day, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 320x180 night, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 1024x768 day, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 1024x768 night, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY PASS
+misses 0
+log [gfx] WebGPU texture slots 16 (adapter binds 16 per stage)
+log SKY GPU WebGPU apple metal-3 slots 16
+log SKY WebGPU 320x180 day, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 320x180 night, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 1024x768 day, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY WebGPU 1024x768 night, 5 mobile-profile comparisons vs same-tier Low no-rays max RGB error 0
+log SKY PASS
+misses 0
+log [gfx] WebGPU texture slots 17 (adapter binds 16 per stage)
+log SKY GPU WebGPU apple metal-3 slots 17
+log SKY desktop High shafts on/off delta 1.341797, repeat 0
+log SKY desktop High shafts on/off delta 1.342285, repeat 0
+log SKY PASS
+misses 0
+8666d1a5d9b77ec4ce0137db9c3bebe42dbfbefc6a3b4ff99a304d4509a9b631  run.cpp
+77a6240bc7c1f8176bf27fbe2bd16c63da049cb6b11ff56f29290d0112759297  qa.cjs
+c004e4a90a8ce81e797022538a4779dbdbff7806fb672d7bd4713f319307974f  run.wasm
+a1b8edca54cd45e8f05c03d0f1318d64e9640e04f5f904da5ff149452237146c  shaders.wgslpack
+0e7bf036f44de4fe43ffbf875d103b94cfaa0760c4c1884c793d941603d1afe2  index.html
+fb7bcd40417be84a738873a64a15a8827362f2328b80ea645571065303809670  viewer.js
+f94b493613cea36ccb30705edaa942665a949bfb267d63efe346315b1511d0f8  engine.js
+39846d288a68bbd5af380901bb575146bb162c6db4f84e1e959c932363b60dac  engine.wasm
+69c23fb72c9363638fc9e768ed05046b07faeddd9a7ce690e06b8b8633607e65  THIRD_PARTY_NOTICES.txt
+298 entries, 0 errors

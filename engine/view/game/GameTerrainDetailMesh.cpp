@@ -314,7 +314,7 @@ bool TerrainRenderer::tryBuildDetailIncremental(gfx::Device& dev,const MapGrid& 
         if(x1>x0 && y1>y0)
             staged.updateDetailTextures(dev,x0,y0,x1,y1);
         staged.buildWater(dev,g,flatDig);
-        staged.updateDynamic(dev,g,true);
+        staged.updateDynamic(dev,g,true,coverPx_);
         const int coarse=staged.lodLevels_-1;
         for(size_t i:dirty) {
             Chunk& c=staged.chunks_[i];
@@ -344,6 +344,7 @@ bool TerrainRenderer::tryBuildDetailIncremental(gfx::Device& dev,const MapGrid& 
         water_=staged.water_;
         hasWater_=staged.hasWater_;
         waterSheet_=staged.waterSheet_;
+        waterTop_=staged.waterTop_;
         detail_=std::move(staged.detail_);
         detailK_=staged.detailK_;
         lodLevels_=staged.lodLevels_;

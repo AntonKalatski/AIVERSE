@@ -1,0 +1,8 @@
+Galaxy A05s, Android API 35 arm64-v8a, test binary SHA-256 d70b67afc775dced2dd3d2353bf0175ebc593f06e56a2ca3dddc5be6e6f26dc8
+backend=vulkan execution=physical
+intervals=32 gpuRows=32 positive=32 peakMs=3.787969
+backend=vulkan execution=physical
+intervals=32 gpuRows=32 positive=32 peakMs=3.787187
+backend=vulkan execution=physical
+intervals=32 gpuRows=32 positive=32 peakMs=3.797500
+Temporary test executable and directory removed

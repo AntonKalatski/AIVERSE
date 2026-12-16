@@ -27,7 +27,7 @@ int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
 
 // A clip whose frame number is readable from the picture: the red channel of pixel 0 is 10 * frame.
-std::vector<uint8_t> makeClip(int frames, int fps, bool sound) {
+std::vector<uint8_t> makeClip(int frames, int fps, bool sound, uint32_t priming = 0) {
     MemorySink sink;
     MovieWriter mw;
     mw.begin(sink, MovieWriter::Brand::QuickTime);
@@ -38,7 +38,9 @@ std::vector<uint8_t> makeClip(int frames, int fps, bool sound) {
     venc->begin(vc);
     aenc->begin(48000, 2);
     const uint32_t vt = mw.addVideoTrack({Codec::Mjpeg, 32, 16, uint32_t(fps), {}});
-    const uint32_t at = sound ? mw.addAudioTrack({Codec::PcmS16LE, 48000, 2, {}}) : 0;
+    MovieWriter::AudioTrackDesc audio{Codec::PcmS16LE, 48000, 2, {}};
+    audio.primingFrames = priming;
+    const uint32_t at = sound ? mw.addAudioTrack(audio) : 0;
     for (int i = 0; i < frames; ++i) {
         VideoFrame f;
         f.width = 32; f.height = 16;
@@ -57,6 +59,21 @@ std::vector<uint8_t> makeClip(int frames, int fps, bool sound) {
     return sink.bytes;
 }
 int frameOf(const VideoFrame* f) { return f ? int(std::lround(double(f->rgba[0] & 255u) / 10.0)) : -1; }
+
+void testMixerEdit() {
+    // Cross a packet boundary, then cut partway into a stereo packet.
+    for (uint32_t priming : {0u, 2400u, 2413u}) {
+        const auto bytes = makeClip(5, 20, true, priming);
+        VideoPlayer player;
+        VideoPlayer::Options options;
+        options.threaded = false;
+        CHECK(player.open(std::make_unique<MemorySource>(bytes), options));
+        AudioBlock mix;
+        CHECK(player.readAllAudio(mix));
+        CHECK(mix.channels == 2 && mix.sampleRate == 48000 && mix.ptsUs == 0);
+        CHECK(mix.frames() == 12000 - priming);
+    }
+}
 
 void testDeterministic() {
     const auto bytes = makeClip(20, 20, false);   // 1 s, 50 ms per picture
@@ -406,6 +423,7 @@ void testFullscreen() {
 int main() {
     testScreen();
     testFullscreen();
+    testMixerEdit();
     testDeterministic();
     testLoop();
     testThreaded();

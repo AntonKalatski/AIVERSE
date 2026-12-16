@@ -57,6 +57,8 @@ public:
 
     // Advance by real time. Returns ticks newly simulated (not counting re-simulation).
     int update(double seconds, uint64_t nowMs);
+    // Previous-to-current tick fraction for rendering, including frames where update() ran no ticks.
+    double renderAlpha() const;
 
     // Game speed (GameModule::speedScale): the session reports the rate its simulation is at through `send`
     // whenever it changes, and paces with the rate the server confirmed (clockRate()). Without a sender, or with

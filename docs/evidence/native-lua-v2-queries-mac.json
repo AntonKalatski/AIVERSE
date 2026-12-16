@@ -1,0 +1,11 @@
+{
+  "sha": "61a82c7333827a456c23ae5c19b34d498a78d2d8",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\n\"$B/script_data\"\nfor seed in 1 2 3; do\n \"$B/queries\" --project tests/checksums/games/lua_lab --seed \"$seed\" --quiet --checksum-log \"$B/query$seed.log\" | grep \"^Checksum:\"\n cmp -s \"$B/query$seed.log\" \"$B/control$seed.log\"\n hash=$(tail -1 \"$B/query$seed.log\" | cut -d\" \" -f2)\n grep -Fx \"lua_lab $seed $hash\" tests/checksums/baseline.txt\n echo \"seed $seed matches control and golden\"\ndone\n\"$B/queries\" --project tests/checksums/games/lua_lab --seed 1 --quiet --record \"$B/q.rpl\" --verify-restore-at 2 --verify-restore-ticks 100 | grep -E \"^(Restore OK|Checksum:)\"\n\"$B/queries\" --replay \"$B/q.rpl\"\npython3 tools/ecs/check_ecs.py\npython3 tools/genre/check_registry.py\npython3 tools/layers/check_layers.py\npython3 tests/game/script_queries.py --benchmark \"$B/v2\" \"$B/queries\"\npython3 tools/skills/audit.py --strict"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/native-lua-v2-queries-mac.log.txt",
+  "sha256": "e6fadb1637eafeba588dd48b085eeb913238f600fc9be262700cfe812a6bd982"
+}

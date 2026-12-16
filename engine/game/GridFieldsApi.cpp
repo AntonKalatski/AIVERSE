@@ -14,7 +14,7 @@ namespace {
 struct FieldArg { const GridFieldsData* gf = nullptr; int index = -1; const GridFieldDef* def = nullptr; };
 
 bool fieldArg(lua_State* L, Vm& vm, int idx, FieldArg& out) {
-    const GridFieldsData* gf = vm.module && vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
+    const GridFieldsData* gf = vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
     if (lua_type(L, idx) != LUA_TSTRING) { vm.err = "field id (string) expected"; return false; }
     const std::string id = lua_tostring(L, idx);
     const int i = gf ? gridFieldFind(*gf, id) : -1;
@@ -90,7 +90,7 @@ int modeArg(lua_State* L, Vm& vm, int idx) {
 
 // ---- queries
 int fIds(lua_State* L, Vm& vm) {
-    const GridFieldsData* gf = vm.module && vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
+    const GridFieldsData* gf = vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
     lua_newtable(L);
     if (gf) for (size_t i = 0; i < gf->defs.size(); ++i) { lua_pushstring(L, gf->defs[i].id.c_str()); lua_rawseti(L, -2, lua_Integer(i + 1)); }
     return 1;

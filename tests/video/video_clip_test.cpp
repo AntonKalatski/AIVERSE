@@ -3,6 +3,7 @@
 // sync (a white flash and a click at the same instant land together), sound before the first picture trimmed,
 // silence padding, dropped pictures when the worker is behind, threaded == unthreaded output, the audio tap, and the
 // platform H.264/AAC encoders where the build has them (stage V4b; skipped with only the built-in codecs).
+//   aiverse_video_clip_test --require-mp4           require H.264 and AAC in both recorded outputs
 //   aiverse_video_clip_test                         unit checks
 //   aiverse_video_clip_test --record <out> <seconds>   writes a synthetic clip (moving pattern, flash + click each
 //                                                      second) through ClipRecorder and prints its status as JSON
@@ -11,6 +12,7 @@
 #include "engine/video/ClipRecorder.h"
 #include "engine/video/Mp4.h"
 #include "engine/video/VideoFrameReader.h"
+#include "engine/video/VideoPlayer.h"
 
 #include <chrono>
 #include <cmath>
@@ -422,14 +424,87 @@ void testReplay(const fs::path& dir) {
     }
 }
 
+double firstMixedClick(const std::string& path) {
+    VideoPlayer player;
+    VideoPlayer::Options options;
+    options.threaded = false;
+    AudioBlock mix;
+    if (!player.open(path, options) || !player.readAllAudio(mix) || !mix.sampleRate) return -1;
+    for (size_t i = 0; i < mix.frames(); ++i)
+        if (mix.samples[i * mix.channels] > 0.5f) return double(i) / mix.sampleRate;
+    return -1;
+}
+
+// Inspect the saved container. A successful encoder request alone does not rule out a fallback.
+void checkMp4Tracks(const Movie* movie) {
+    CHECK(movie && !movie->quicktime);
+    if (!movie) return;
+    const auto* video = movie->firstTrack(TrackKind::Video);
+    const auto* audio = movie->firstTrack(TrackKind::Audio);
+    CHECK(video && video->codec == Codec::H264 && !video->samples.empty());
+    CHECK(audio && audio->codec == Codec::Aac && !audio->samples.empty());
+}
+
+// Save after the first keyframe has left the ring. At 48 kHz, one second
+// cuts an AAC packet between samples. A click on that boundary must survive.
+void testPlatformReplay(const fs::path& dir, bool requireMp4 = false) {
+    ClipConfig c;
+    c.replaySeconds = 2;
+    c.sampleRate = 48000;
+    c.channels = 2;
+    c.fps = 30;
+    c.threaded = false;
+    c.maxQueuedFrames = 1000;
+    ClipRecorder r;
+    CHECK(r.start(c));
+    std::vector<float> pcm;
+    for (int i = 0; i < 210; ++i) {
+        const auto t = int64_t(i) * 1000000 / 60;
+        sound(pcm, uint64_t(i) * 800, 800, 48000);
+        r.pushSound(pcm);
+        if (r.frameDue(t)) CHECK(r.pushFrame(320, 180, picture(320, 180, t, 30), t));
+        r.pump();
+    }
+    CHECK(r.saveReplay((dir / "replay").string()));
+    r.pump();
+    const auto rs = r.replayStatus();
+    r.stop();
+    CHECK(rs.ok && rs.saved == 1 && rs.frames > 0);
+    if (!rs.ok || !rs.frames) return;
+    if (requireMp4) {
+        FileSource src;
+        CHECK(fs::path(rs.path).extension() == ".mp4");
+        CHECK(src.open(rs.path));
+        auto movie = readMovie(src);
+        checkMp4Tracks(movie ? &*movie : nullptr);
+    }
+    double flash = -1;
+    {
+        VideoFrameReader rd;
+        CHECK(rd.open(rs.path));
+        VideoFrame f;
+        while (rd.next(f))
+            if (brightness(f) > 240) { flash = double(f.ptsUs) / 1e6; break; }
+    }
+    const double click = firstMixedClick(rs.path);
+    std::printf("  replay platform: %llu pictures, first flash %.3f s, first click %.3f s\n",
+                (unsigned long long)rs.frames, flash, click);
+    CHECK(flash >= 0 && click >= 0 && std::fabs(flash - click) <= 0.010);
+}
+
 // The platform encoders (VideoToolbox / MediaCodec / Media Foundation / WebCodecs) when this build has them: H.264 +
 // AAC in MP4, decoded back with the same platform's decoders; pictures close to what was handed over, flash and
 // click within 10 ms (the audio edit list hides the AAC encoder's priming). Skipped where only the built-in codecs exist.
-void testPlatform(const fs::path& dir) {
+void testPlatform(const fs::path& dir, bool requireMp4 = false) {
     ClipConfig cfg;   // best available
     cfg.maxQueuedFrames = 1000;
     const auto r = record((dir / "platform").string(), 2.0, 320, 180, cfg);
     if (r.status.ok && r.status.videoBackend == "builtin") {
+        if (requireMp4) {
+            std::fprintf(stderr, "video_clip: --require-mp4 rejected built-in Motion-JPEG fallback\n");
+            ++failures;
+            return;
+        }
         std::printf("  platform encoders: none in this build (built-in Motion-JPEG), skipped\n");
         return;
     }
@@ -465,6 +540,7 @@ void testPlatform(const fs::path& dir) {
     FileSource src;
     src.open(r.path);
     auto movie = readMovie(src);
+    if (requireMp4) checkMp4Tracks(movie ? &*movie : nullptr);
     const Track* a = movie ? movie->firstTrack(TrackKind::Audio) : nullptr;
     CHECK(a);
     double clickSec = -1;
@@ -491,6 +567,11 @@ void testPlatform(const fs::path& dir) {
     std::printf("  platform: min PSNR %.1f dB, flash at %.3f s, click at %.3f s\n", worstPsnr, flashSec, clickSec);
     CHECK(worstPsnr >= 30);
     CHECK(std::fabs(flashSec - 1.0) < 0.02);
+    // Verify the actual PCM for the game voice as well as the raw packet timestamps.
+    rd = VideoFrameReader{};
+    const double mixedClick = firstMixedClick(r.path);
+    std::printf("  platform: mixer click at %.3f s\n", mixedClick);
+    CHECK(mixedClick >= 0 && std::fabs(mixedClick - flashSec) <= 0.010);
     CHECK(clickSec >= 0 && std::fabs(clickSec - flashSec) <= 0.010);   // the edit list hides the encoder's priming
 }
 
@@ -547,6 +628,11 @@ int recordCli(const std::string& out, double seconds) {
 
 int main(int argc, char** argv) {
     if (argc >= 4 && std::string(argv[1]) == "--record") return recordCli(argv[2], std::atof(argv[3]));
+    const bool requireMp4 = argc == 2 && std::string(argv[1]) == "--require-mp4";
+    if (argc != 1 && !requireMp4) {
+        std::fprintf(stderr, "usage: video_clip [--require-mp4 | --record <out> <seconds>]\n");
+        return 2;
+    }
     const fs::path dir = fs::temp_directory_path() / ("aiverse_video_clip_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(dir);
     testClipSize();
@@ -555,7 +641,8 @@ int main(int argc, char** argv) {
     testFitAndTrim(dir);
     testDrops(dir);
     testSlowGame(dir);
-    testPlatform(dir);
+    testPlatform(dir, requireMp4);
+    testPlatformReplay(dir, requireMp4);
     testReplay(dir);
     testReplaySoundBehind(dir);
     testErrors(dir);

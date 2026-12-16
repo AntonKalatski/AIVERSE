@@ -2,7 +2,7 @@ import * as React from 'react';
 import { invoke, nativeConnected, onNativeEvent } from './bridge';
 import { contributeMenuItem, contributeSlot, overrideMenuItem, overridePart, setOwnerLabel, type Disposable, type MenuItemContribution,
   type MenuItemOverride, type PartOverride, type SlotContribution } from './contributions';
-import { createPluginRuntime, type PluginInfo, type PluginRuntime } from './pluginRuntime';
+import { checkedPluginScript, createPluginRuntime, pluginApiVersions, type PluginInfo, type PluginRuntime } from './pluginRuntime';
 import * as ui from './ui';
 import { openSandboxFrame, SandboxSlot, SandboxWindow } from './pluginSandbox';
 import SpectraDockViewport from './panels/SpectraDockViewport';
@@ -11,13 +11,14 @@ import { answerPluginOp, pluginOpOwner, registerPluginOp, runPluginOp, type Plug
 
 /**
  * Browser side of the trusted plugin runtime: loads module text from the native host, gives each plugin its
- * `studio` API (apiVersion 1) and keeps the windows plugins register. Started once per page from App.
+ * `studio` API and keeps the windows plugins register. Started once per page from App.
  */
 export interface PluginWindowProps { projectPath: string }
 
 /** The object a trusted plugin's activate(studio) receives. Everything it adds is removed when it stops. */
 export interface StudioPluginApi {
-  apiVersion: 1;
+  apiVersion: 1 | string;
+  engineApiVersion?: string;
   plugin: { id: string; version: string; title: string };
   /** Studio's own React and UI library: plugins use these instead of bundling their own. */
   React: typeof React;
@@ -85,7 +86,7 @@ function makeApi(plugin: PluginInfo, track: (d: Disposable | (() => void)) => vo
   const prefix = 'aiverse.plugin.' + owner + '.';
   const tag = '[' + owner + ']';
   return Object.freeze({
-    apiVersion: 1 as const,
+    ...pluginApiVersions(plugin),
     plugin: Object.freeze({ id: plugin.id, version: plugin.version, title: plugin.title }),
     React, ui,
     menus: Object.freeze({
@@ -152,8 +153,9 @@ async function loadModule(script: string) {
  * through the plugin's own owner-bound API, so everything it adds is removed with it (see pluginSandbox.ts). */
 function sandboxModule(script: string, plugin: PluginInfo) {
   let opened: ReturnType<typeof openSandboxFrame> | undefined;
-  const sandboxPlugin = { id: plugin.id, version: plugin.version, title: plugin.title, permissions: plugin.permissions ?? [] };
-  const moduleScript = () => invoke('studio.pluginModule', { plugin: plugin.id }).then(m => m.script);
+  const sandboxPlugin = { id: plugin.id, version: plugin.version, title: plugin.title,
+    permissions: plugin.permissions ?? [], revision: plugin.revision, ...pluginApiVersions(plugin) };
+  const moduleScript = () => invoke('studio.pluginModule', { plugin: plugin.id }).then(m => checkedPluginScript(plugin, m));
   const onlyBackground = () => { throw new Error('Only activate(studio) may add menus, windows, slots and part changes.'); };
   return {
     async activate(studio: unknown) {

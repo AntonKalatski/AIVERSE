@@ -1,0 +1,17 @@
+Testing main
+project migrate: 0 failures
+Testing studio
+project migrate: 0 failures
+Testing combined
+project migrate: 0 failures
+✔ migration rejects absent, failed, applied or stale previews (0.096542ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 239.576542
+Feature gate: 1 manifest(s), 0 error(s)
+E4.2 migration checks passed

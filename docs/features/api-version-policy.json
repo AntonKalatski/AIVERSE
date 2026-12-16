@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "id": "api-version-policy",
+  "owner": "build",
+  "changed_paths": [
+    "apps/editor/core/StudioPlugin.cpp",
+    "apps/studio-web/src/pluginHost.ts",
+    "apps/studio-web/src/pluginRuntime.ts",
+    "apps/studio-web/src/pluginSandbox.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/pluginRuntime.test.mjs",
+    "apps/studio-web/tests/pluginSandbox.test.mjs",
+    "tools/studio-plugins/manager.py",
+    "tests/studio_plugin_manager.py",
+    "tests/studio_plugins/loader_test.cpp",
+    "skills/workflow/aiverse-editor-extension/SKILL.md",
+    "docs/api-versioning.md",
+    "docs/handoff/studio-html5/plugin-extensions.md",
+    "docs/devlog/systems.json",
+    "docs/devlog/live/site.json",
+    "docs/agent-handoffs/api-version-policy-plugins.md",
+    "docs/features/api-version-policy.json",
+    "docs/evidence/api-version-policy-plugins.json",
+    "docs/evidence/api-version-policy-plugins.log.txt",
+    "tests/studio_plugins/project_compatibility.py",
+    "docs/agent-handoffs/studio-5-acceptance.md",
+    "docs/evidence/studio-5-acceptance.json",
+    "docs/evidence/studio-5-acceptance.log.txt",
+    "docs/devlog/entries/2026-12-16-studio-project-migration.json",
+    "docs/devlog/media/2026-12-16-studio-project-migration/review.png",
+    "docs/devlog/media/2026-12-16-studio-project-migration/conflict.png",
+    "docs/devlog/media/2026-12-16-studio-project-migration/confirm.png",
+    "docs/devlog/live/entries/2026-12-16.json",
+    "apps/studio-native/win/StudioWindows.cmake",
+    "tests/studio_plugins/bundle_tools.py",
+    "docs/agent-handoffs/studio-plugin-package-1216.md",
+    "docs/agent-handoffs/studio-compat-1216.md",
+    "docs/evidence/studio-compat-1216.json",
+    "docs/evidence/studio-compat-1216.log.txt",
+    "apps/editor/core/Workspace.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/editor/core/ProjectDocumentJournal.h",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioProjectMigration.h",
+    "tools/mcp/main.cpp",
+    "docs/agent-handoffs/studio-finish-5.md",
+    "docs/evidence/studio-project-linux-1216.json",
+    "docs/evidence/studio-project-linux-1216.log.txt",
+    "docs/agent-handoffs/studio-project-linux-1216.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Studio plugin API slice only. The loader checks declared minima and publishes the version to trusted and sandboxed plugins.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Reuses engine/core/ApiVersion.h and apiCompatible. No change to the ABI, grants, or project authority.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "studioPluginRuntime and studioPluginModule use the native package admission check and identical revision.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-editor-extension documents manifest opt-in, runtime output, legacy behavior and validation.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json",
+        "skills/workflow/aiverse-editor-extension/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Native and linked tools/call studio_plugin_runtime checked negotiated API, startup state and rejection of incompatible packages.",
+      "evidence": [
+        "docs/agent-handoffs/studio-5-acceptance.md",
+        "docs/evidence/studio-5-acceptance.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Mac WebView: actual trusted and sandboxed API calls, legacy numeric contract, future minimum rejected.",
+      "evidence": [
+        "docs/agent-handoffs/studio-5-acceptance.md",
+        "docs/evidence/studio-5-acceptance.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No entity or component property.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "The optional minApiVersion value is preserved by existing package staging and digest workflows.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Manifest validation at load only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Mac native and linked Studio passed. Linux GCC and MSVC passed plugin loader, manager, operations, bundle and frame policy tests. Native Studio plugin activation on those hosts remains open. Follow up with the staged Windows manager and linked WebView on both hosts.",
+      "evidence": [
+        "docs/agent-handoffs/studio-5-acceptance.md",
+        "docs/evidence/studio-5-acceptance.json",
+        "docs/evidence/combined-5-ci-windows-linux.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Existing loader, manifest parser and TypeScript runtime. No new dependencies.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Standalone Mac loader, op calls and Python package tests use isolated fixtures.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Version examples in docs/api-versioning.md and native fixtures in tests/studio_plugins/loader_test.cpp.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac 3bb0fb2667 InputFlow and mixed-map checks, Linux GCC planner, loader, CLI and standalone MCP, 94 web tests, 77 Studio tool tests and Windows cross-links. Mac 6377bf7987 passed ARM64 Studio, standalone and linked MCP, plugin API negotiation and the 108-file catalog copy. CLI and Studio migrated only the reviewed files. No cross-platform or full parity claim. On 4881b1188d the Mac loader and packaged MCP passed with a rebuilt StudioPlugin object. The migration fixture verified InputFlow and CMake changes, conflicts and idempotence. The linked WebView regression reused the previous Mac acceptance host. Focused Mac retest after the network clock change passed studio_plugin_manager, loader, op calls, bundle tools and frame policy. Previous evidence follows with its original scope. Mac standalone loader, manager, frame policy, op calls, bundled tools, skills, tsc, 108 dock and 22 bridge tests. Clean Mac MCP, WebView and panel regression run on 8fde4a8bad. Mac a161f04800 passed studio_plugin_loader, studio_plugin_manager. See the combined handoff for scope and historical reports. On 1da6f21ff6, Mac passed studio_plugin_manager, studio_plugin_loader. Earlier results remain in the evidence history. On 01ece50cb2, Mac passed studio_plugin_manager, studio_plugin_loader. Earlier results remain in the evidence history.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json",
+        "docs/evidence/studio-5-acceptance.json",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-studio-proof-1216.json",
+        "docs/evidence/combined-5-capture-dec16.json",
+        "docs/evidence/combined-5-f21-retest.json",
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/agent-handoffs/studio-plugin-package-1216.md",
+        "docs/evidence/studio-plugin-package-1216.json",
+        "docs/evidence/studio-compat-1216.json",
+        "docs/agent-handoffs/studio-compat-1216.md",
+        "docs/evidence/studio-project-linux-1216.json",
+        "docs/agent-handoffs/studio-project-linux-1216.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Plan and verified stage recorded with SHA, paths and next steps.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json",
+        "docs/agent-handoffs/studio-5-acceptance.md",
+        "docs/agent-handoffs/legacy-removal-5-input.md",
+        "docs/evidence/legacy-removal-5-input.json",
+        "docs/agent-handoffs/studio-plugin-package-1216.md",
+        "docs/agent-handoffs/studio-compat-1216.md",
+        "docs/agent-handoffs/studio-finish-5.md",
+        "docs/agent-handoffs/studio-project-linux-1216.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Shared API and legacy behavior documented for plugin authors.",
+      "evidence": [
+        "docs/agent-handoffs/api-version-policy-plugins.md",
+        "docs/evidence/api-version-policy-plugins.json",
+        "docs/api-versioning.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal plugin API change with no new visual surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-editor-extension"
+    ],
+    "mcp_tools": [
+      "studio_plugin_runtime"
+    ],
+    "studio_panels": [
+      "plugin_manager"
+    ],
+    "studio_methods": [
+      "studio.pluginRuntime",
+      "studio.pluginModule"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/studio-project-linux-1216.json"
+  ]
+}

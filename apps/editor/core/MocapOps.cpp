@@ -26,6 +26,8 @@
 #include "engine/animation/capture/PoseImage.h"
 #include "engine/render/Model.h"
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <thread>
 #include <chrono>
 #include <cstring>
@@ -98,10 +100,27 @@ struct LiveSession { std::string key; std::unique_ptr<cap::PoseEstimator> estima
 std::mutex& liveMutex() { static std::mutex m; return m; }
 std::vector<LiveSession>& liveSessions() { static std::vector<LiveSession> v; return v; }
 
+// GPU-TWIN: exempt — validate file operation arguments and convert units before opening a model.
+int64_t videoTimeUs(const Json& p, const char* field, int64_t fallback) {
+    if (!p.has(field)) return fallback;
+    const double seconds = p[field].toDouble(-1);
+    require(std::isfinite(seconds) && seconds >= 0 && seconds * 1e6 < double(std::numeric_limits<int64_t>::max()),
+            std::string(field) + " must be a non-negative time in seconds");
+    return std::llround(seconds * 1e6);
+}
+int videoCount(const Json& p, const char* field, int minimum) {
+    if (!p.has(field)) return minimum;
+    const double n = p[field].toDouble(-1);
+    require(n >= minimum && n <= std::numeric_limits<int>::max() && std::floor(n) == n,
+            std::string(field) + " must be an integer >= " + std::to_string(minimum));
+    return int(n);
+}
+
 struct Capture {
     cap::CaptureTrack track;
     Json meta = Json::object();
     std::optional<cap::FaceTrack> face;
+    Json videoPtsUs; // separate from summary metadata so mocap_get only returns timestamps for the requested page
 };
 Capture loadCapture(const Workspace& ws, const std::string& name) {
     const auto p = capturePath(ws, name);
@@ -112,6 +131,8 @@ Capture loadCapture(const Workspace& ws, const std::string& name) {
     Capture c;
     c.track = std::move(r.track);
     if (doc["mimic"].isObject()) c.meta = doc["mimic"];
+    if (doc["videoPtsUs"].isArray() && doc["videoPtsUs"].size() == c.track.frames.size())
+        c.videoPtsUs = doc["videoPtsUs"];
     const auto fp = capturePath(ws, name, ".face.json");
     if (fs::is_regular_file(fp)) {
         auto f = cap::parseFaceJson(readText(fp), c.track.fps);
@@ -122,6 +143,7 @@ Capture loadCapture(const Workspace& ws, const std::string& name) {
 void saveCapture(const Workspace& ws, const std::string& name, const Capture& c) {
     Json doc = cap::toJson(c.track);
     doc.set("mimic", c.meta);
+    if (c.videoPtsUs.isArray() && c.videoPtsUs.size() == c.track.frames.size()) doc.set("videoPtsUs", c.videoPtsUs);
     writeJson(capturePath(ws, name), doc);
     const auto fp = capturePath(ws, name, ".face.json");
     if (c.face) writeJson(fp, cap::toJson(*c.face));
@@ -269,7 +291,7 @@ void registerMocapOps(Workspace& ws) {
         }});
 
     ws.registerOp({"mocap_estimate", "Estimate keypoints from a project video with an in-engine estimator (default neural: an ONNX pose model "
-        "of the project through SYNAPSE; options model, preset, set, decoder, ...). Writes an image-space capture (+ face for whole-body models).",
+        "of the project through SYNAPSE; options model, preset, set, decoder, ...). Start and end are inclusive seconds. Stride selects every n-th picture. Writes an image-space capture (+ face for whole-body models).",
         schema(R"({"type":"object","properties":{"name":{"type":"string"},"video":{"type":"string"},"estimator":{"type":"string"},"options":{"type":"object"},"start":{"type":"number"},"end":{"type":"number"},"stride":{"type":"integer"},"maxFrames":{"type":"integer"},"replace":{"type":"boolean"}},"required":["name","video"]})"),
         [&ws](const Json& p) {
             ensureEstimators();
@@ -278,6 +300,12 @@ void registerMocapOps(Workspace& ws) {
                 std::lock_guard lock(fileMutex());
                 require(p.getBool("replace") || !fs::exists(capturePath(ws, name)), "capture already exists (pass replace)");
             }
+            cap::VideoCaptureSettings vs;
+            vs.startUs = videoTimeUs(p, "start", 0);
+            vs.endUs = videoTimeUs(p, "end", -1);
+            require(vs.endUs == -1 || vs.endUs >= vs.startUs, "end must not precede start");
+            vs.stride = videoCount(p, "stride", 1);
+            vs.maxFrames = videoCount(p, "maxFrames", 0);
             cap::EstimatorOptions opts;
             if (p["options"].isObject()) for (const auto& [k, v] : p["options"].members()) opts[k] = v.isString() ? v.str() : v.dump(-1);
             if (opts.count("model")) opts["model"] = projectFile(ws, opts["model"], "pose model").string();
@@ -288,17 +316,18 @@ void registerMocapOps(Workspace& ws) {
             require(est != nullptr, err);
             video::VideoFrameReader reader;
             require(reader.open(videoPath.string(), &err), "video: " + err);
-            cap::VideoCaptureSettings vs;
-            vs.startUs = int64_t(p["start"].isNumber() ? p["start"].toDouble() * 1e6 : 0);
-            vs.endUs = p["end"].isNumber() ? int64_t(p["end"].toDouble() * 1e6) : -1;
-            vs.stride = int(std::max<int64_t>(1, p.getInt("stride", 1)));
-            vs.maxFrames = int(std::max<int64_t>(0, p.getInt("maxFrames", 0)));
             auto r = cap::captureFromVideo(reader, *est, vs);
             require(r.ok, r.error);
             Capture c;
             c.track = std::move(r.track);
             c.meta.set("origin", Json::string("estimate"));
             c.meta.set("video", Json::string(video));
+            c.meta.set("start", num(double(vs.startUs) * 1e-6));
+            if (vs.endUs >= 0) c.meta.set("end", num(double(vs.endUs) * 1e-6));
+            c.meta.set("stride", Json::number(int64_t(vs.stride)));
+            c.meta.set("maxFrames", Json::number(int64_t(vs.maxFrames)));
+            c.videoPtsUs = Json::array();
+            for (int64_t pts : r.videoPtsUs) c.videoPtsUs.push(Json::number(pts));
             c.meta.set("estimator", Json::string(r.backend));
             if (!r.face.frames.empty()) c.face = std::move(r.face);
             std::lock_guard lock(fileMutex());
@@ -388,8 +417,7 @@ void registerMocapOps(Workspace& ws) {
             std::string err;
             require(reader.open(path.string(), &err), "video: " + err);
             require(reader.videoTrack() != nullptr, "video has no picture track");
-            const double t = p["time"].isNumber() ? std::max(0.0, p["time"].toDouble()) : 0.0;
-            const int64_t us = int64_t(t * 1e6);
+            const int64_t us = videoTimeUs(p, "time", 0);
             if (us > 0) require(reader.seek(us), "seek failed: " + reader.error());
             video::VideoFrame frame;
             bool got = false;
@@ -492,7 +520,7 @@ void registerMocapOps(Workspace& ws) {
         }});
 
     ws.registerOp({"mocap_get", "Read a capture: summary (space, frames, fps, joint coverage, steps) and optionally frames [from, from+count) "
-        "for overlays (joints, positions, confidence; face channels when present).",
+        "for overlays (joints, positions, confidence, videoTime in source seconds and face channels when present).",
         schema(R"({"type":"object","properties":{"name":{"type":"string"},"from":{"type":"integer"},"count":{"type":"integer"},"contacts":{"type":"boolean"}},"required":["name"]})"),
         [&ws](const Json& p) {
             const std::string name = p.getStr("name");
@@ -525,6 +553,7 @@ void registerMocapOps(Workspace& ws) {
                         conf.push(Json::number(double(f.confidence[j]), 3));
                     }
                     o.set("t", num(f.time));
+                    if (c.videoPtsUs[i].isNumber()) o.set("videoTime", num(c.videoPtsUs[i].toDouble() * 1e-6));
                     o.set("p", pos);
                     o.set("c", conf);
                     if (c.face && i < c.face->frames.size()) {

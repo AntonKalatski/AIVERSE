@@ -1,0 +1,11 @@
+{
+  "sha": "cdfd6566fc869497228a8d98d3eb214e8f304034",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -euo pipefail\nexport AIVERSE_ENGINE_DIR=\"$PWD\" HOME=\"$D/home\" CFFIXED_USER_HOME=\"$D/home\" AIVERSE_NO_FOCUS=1 AIVERSE_BACKGROUND=1 AIVERSE_AUDIO=null\nR=\"$D/reel\"\ngit diff --quiet a01f03307b HEAD -- engine/video engine/gfx/metal/GfxMetal.mm tests/video\nfor unit in VideoPlayer ClipRecorder; do test \"$R/$unit.o\" -nt \"engine/video/$unit.cpp\"; done\nfor unit in video_core_test video_player_test video_clip_test; do test \"$R/$unit\" -nt \"tests/video/$unit.cpp\"; done\n(\n cd \"$R\"\n ./video_core_test >core.log 2>&1\n tail -2 core.log\n ./video_player_test >player.log 2>&1\n tail -3 player.log\n ./video_clip_test --require-mp4 >clip.log 2>&1\n grep -E \"platform encoders|platform: .*pictures|mixer|all checks|click\" clip.log\n)\npython3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-5-native-arm.log.txt",
+  "sha256": "92b21e124467436cda1b8560c4556ce4478de7ad1bbcb4ecde21b0edf8a75d8a"
+}

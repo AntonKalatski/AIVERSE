@@ -6,28 +6,49 @@
     "CMakeLists.txt",
     "apps/client/GameClient.cpp",
     "apps/client/GameClientMatch.cpp",
+    "docs/a05s-fps30.md",
     "docs/agent-handoffs/a05s-30fps-initial.md",
     "docs/agent-handoffs/a05s-30fps-stage3.md",
     "docs/agent-handoffs/a05s-30fps-stage4.md",
+    "docs/agent-handoffs/a05s-30fps-stage5.md",
+    "docs/agent-handoffs/a05s-30fps-stage6.md",
+    "docs/agent-handoffs/a05s-30fps-stage7.md",
+    "docs/agent-handoffs/a05s-30fps-stage8.md",
+    "docs/agent-handoffs/a05s-30fps-stage9.md",
     "docs/agents/feature-policy.json",
     "docs/agents/lighting.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/a05s-fps30-baseline.json",
+    "docs/evidence/a05s-fps30-stage6-device.json",
+    "docs/evidence/a05s-fps30-stage7-device.json",
+    "docs/evidence/a05s-fps30-stage8-device.json",
+    "docs/evidence/a05s-fps30-stage9-device.json",
     "docs/features/a05s-30fps.json",
     "docs/nereid/ocean-lod.md",
+    "engine/compute/ComputeTwinCatalog.h",
     "engine/gfx/vulkan/GfxVulkan.cpp",
     "engine/gfx/vulkan/VkDevice.h",
     "engine/gfx/vulkan/VkDraw.cpp",
     "engine/platform/Platform.h",
     "engine/platform/PlatformCommon.cpp",
     "engine/platform/android/PlatformAndroid.cpp",
+    "engine/render/GeometryScene.cpp",
+    "engine/render/GeometryScene.h",
     "engine/render/NereidMobileLite.h",
     "engine/render/QualityGovernor.cpp",
     "engine/render/QualityGovernor.h",
     "engine/render/Renderer3D.cpp",
     "engine/render/Renderer3D.h",
     "engine/render/Shaders.h",
+    "engine/render/StrataTriangleBudget.h",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/GameView.h",
+    "tests/perf/a05s_fps30_test.py",
     "tests/render/nereid_gles_parity.cpp",
     "tests/render/nereid_mobile_lite.cpp",
-    "tests/tests.cpp"
+    "tests/tests.cpp",
+    "tests/tests_view.cpp",
+    "tools/perf/a05s_fps30.py"
   ],
   "traits": {
     "editable": false,
@@ -38,101 +59,137 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Stage 1: exact lite NEREID mobile program (opt-in). Stage 2: QualityGovernor resolution rung + platform::setRenderScaleFactor (Android). Stage 3: Vulkan on mobile GPUs takes the mobile GLSL path (host prelude in the Vulkan backend, Renderer3D::mobileGlslBackend), fewer descriptor-set rewrites. Device numbers pending.",
+      "note": "Stage 1: exact lite NEREID mobile program (opt-in). Stage 2: QualityGovernor resolution rung + platform::setRenderScaleFactor (Android). Stage 3: Vulkan on mobile GPUs takes the mobile GLSL path (host prelude in the Vulkan backend, Renderer3D::mobileGlslBackend), fewer descriptor-set rewrites. Stage 5 adds a test-only device probe and guards the Vulkan-only helper in GLES-only builds. Stage 6 compares the same content on the current engine with optional STRATA triangle limits. Stage 7 checks current APKs for rejected cooked hierarchies before measuring geometry budgets. Stage 8 checks frame-time governor sampling on a still-rendered results screen. Stage 9 evaluates reversible adaptive STRATA targets with explicit settings taking precedence. Device acceptance pending.",
       "evidence": [
-        "engine/render/NereidMobileLite.h"
+        "engine/render/NereidMobileLite.h",
+        "tools/perf/a05s_fps30.py",
+        "engine/platform/android/PlatformAndroid.cpp"
       ]
     },
     "architecture": {
-      "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
-      "evidence": []
+      "status": "pass",
+      "note": "Scalar host control reuses QualityGovernor and the existing GeometryScene selector. No new GPU algorithm. The compute catalog records render.strata_triangle_budget as exempt.",
+      "evidence": [
+        "engine/render/StrataTriangleBudget.h",
+        "docs/a05s-fps30.md",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
     },
     "native_api": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "skill": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "mcp": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "studio": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "inspector": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "persistence": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "graphs": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Galaxy A05s, 09-terrain-gles-a05s (04 on fix/webgl-terrain-shader-dec05, resolution step on): dry 59.9/59.9 GLES, 59.8 Vulkan; wet 38.7/38.0 GLES, 37.2 Vulkan at 800x360 (governor 2/3), fps30 PASS on every gated 04 row. Before stage 3 Vulkan: dry 22, wet 4.4. 03/05/08/10/11 pending.",
+      "status": "fail",
+      "note": "Automatic sphere budgets verified on A05s. The full scene matrix remains open, including prior Vulkan skirmish misses. Explicit target and trace rows are comparisons only.",
       "evidence": [
-        "docs/agent-handoffs/a05s-30fps-stage4.md"
+        "docs/evidence/a05s-fps30-baseline.json",
+        "docs/a05s-fps30.md",
+        "docs/agent-handoffs/a05s-30fps-stage4.md",
+        "docs/evidence/a05s-fps30-stage6-device.json",
+        "docs/evidence/a05s-fps30-stage7-device.json",
+        "docs/evidence/a05s-fps30-stage8-device.json",
+        "docs/evidence/a05s-fps30-stage9-device.json"
       ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
-      "evidence": []
+      "note": "Release Android arm64 measured on real Galaxy A05s over GLES and Vulkan. Full acceptance matrix remains open.",
+      "evidence": [
+        "docs/agent-handoffs/a05s-30fps-stage5.md",
+        "docs/agent-handoffs/a05s-30fps-stage7.md",
+        "docs/agent-handoffs/a05s-30fps-stage8.md",
+        "docs/agent-handoffs/a05s-30fps-stage9.md"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
-      "evidence": []
+      "status": "pass",
+      "note": "Python standard library only. Device mode uses the existing Android SDK adb. No new runtime dependency.",
+      "evidence": [
+        "tools/perf/a05s_fps30.py",
+        "docs/a05s-fps30.md"
+      ]
     },
     "headless": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     },
     "examples": {
-      "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
-      "evidence": []
+      "status": "pass",
+      "note": "Installed, candidate, STRATA diagnostics and recooked comparisons documented.",
+      "evidence": [
+        "docs/a05s-fps30.md"
+      ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "Container (llvmpipe EGL): nereid_gles_parity --mobile-lite PASS (1728 exact images), nereid_mobile_lite PASS. Mac CTest and device not run yet.",
+      "status": "pass",
+      "note": "At 2f3aa5322f, 29 measurement parser and budget tests passed. Older evidence retains its original scope. Focused Mac retest after the network clock change passed perf_a05s_fps30 and lighting_quality_governor_strata_triangle_budget. Previous evidence follows with its original scope. 29 probe tests, 7 isolated QualityGovernor cases (263 checks) and 6 focused STRATA CTests passed. Full integrated Mac and CI gates remain separate. Mac a161f04800 passed perf_a05s_fps30, strata_portable. See the combined handoff for scope and historical reports. On 1da6f21ff6, Mac passed perf_a05s_fps30, strata_portable. Earlier results remain in the evidence history.",
       "evidence": [
-        "tests/render/nereid_mobile_lite.cpp",
-        "tests/render/nereid_gles_parity.cpp"
+        "tests/perf/a05s_fps30_test.py",
+        "docs/evidence/a05s-fps30-stage9.json",
+        "docs/agent-handoffs/verify-5-stages-dec16.md",
+        "docs/evidence/combined-5-verified-dec16.json",
+        "docs/evidence/combined-5-browser-verified.json",
+        "docs/evidence/combined-5-capture-dec16.json",
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/evidence/combined-5-clock-view.json",
+        "docs/evidence/combined-5-sync-view.json",
+        "docs/evidence/combined-5-session-refresh.json"
       ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Stage handoffs: initial, stage1, stage2, stage2b, stage3 (device evidence pending for stage 2 and 3).",
+      "status": "pass",
+      "note": "Stage 9 records adaptive STRATA targets, extended runs, explicit limits and remaining frame-rate gaps.",
       "evidence": [
-        "docs/agent-handoffs/a05s-30fps-stage3.md"
+        "docs/agent-handoffs/a05s-30fps-stage5.md",
+        "docs/agent-handoffs/a05s-30fps-stage6.md",
+        "docs/agent-handoffs/a05s-30fps-stage7.md",
+        "docs/agent-handoffs/a05s-30fps-stage8.md",
+        "docs/agent-handoffs/a05s-30fps-stage9.md"
       ]
     },
     "documentation": {
-      "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
-      "evidence": []
+      "status": "pass",
+      "note": "Stage 9 documents adaptive geometry targets and extended device measurements.",
+      "evidence": [
+        "docs/a05s-fps30.md"
+      ]
     },
     "publishing": {
       "status": "not_run",
-      "note": "Stage 0: acceptance definition and baseline only; not implemented yet (see the initial handoff).",
+      "note": "Stage 5 measures existing APKs only. This feature-wide check remains unverified.",
       "evidence": []
     }
   },
@@ -142,5 +199,8 @@
     "studio_panels": [],
     "studio_methods": []
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/combined-5-session-refresh.json",
+    "docs/evidence/combined-5-sync-view.json"
+  ]
 }

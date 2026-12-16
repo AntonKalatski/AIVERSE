@@ -3,6 +3,7 @@ import ModelingWorkbench from './ModelingWorkbench';
 import ModelingPackExport from './ModelingPackExport';
 import { ChevronDown, ChevronRight, Play, RefreshCw, Search } from 'lucide-react';
 import { invoke } from '../bridge';
+import TerrainSeasonInspector, { type SeasonSettings } from './TerrainSeasonInspector';
 import TerrainClipmapInspector, { type TerrainClipmapState } from './TerrainClipmapInspector';
 import type { StudioSnapshot } from '../types';
 import { buildParams, fieldDraft, opLabel, resultLine, schemaFields, stateOps, type ToolField, type ToolOpInfo } from './toolSchema';
@@ -144,9 +145,10 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
   };
   if (!projectPath) return <div className="tool__empty">Open a project to use this panel.</div>;
   const q = filter.trim().toLowerCase();
-  const shown = ops.filter(o => !o.name.startsWith('terraweave_clipmap_') && o.name!=='physis_demo' && !o.name.startsWith('physis_zone') && !(panel==='project_import' && (o.name==='port_scan'||o.name==='port_import')) && !o.name.startsWith('material_techniques_') && !spec.state.includes(o.name) && (!q || opLabel(o.name, spec.prefix).toLowerCase().includes(q) || o.name.includes(q) || o.description.toLowerCase().includes(q)));
+  const season = state.terrain_season_get as SeasonSettings | undefined;
+  const shown = ops.filter(o => !o.name.startsWith('terrain_season_') && !o.name.startsWith('terraweave_clipmap_') && o.name!=='physis_demo' && !o.name.startsWith('physis_zone') && !(panel==='project_import' && (o.name==='port_scan'||o.name==='port_import')) && !o.name.startsWith('material_techniques_') && !spec.state.includes(o.name) && (!q || opLabel(o.name, spec.prefix).toLowerCase().includes(q) || o.name.includes(q) || o.description.toLowerCase().includes(q)));
   const operationCards=<>
-      {Object.entries(state).map(([name, value]) => <div key={name} className="tool__state">
+      {Object.entries(state).filter(([name]) => name !== 'terrain_season_get' || !season?.fields).map(([name, value]) => <div key={name} className="tool__state">
         <JsonTree value={value} name={opLabel(name, spec.prefix)} open={false}/>
       </div>)}
       {q && !shown.length && <p role="status" className="tool__empty">No matching operations.</p>}
@@ -179,6 +181,8 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
           <PhysisDiagnosticsPanel route={natureRoute} epoch={snapshot?.graphDocument?.epoch??''} key={snapshot?.graphDocument?.epoch??projectPath} projectPath={projectPath}/>}</>}
       {panel==='raid' && snapshot?.graphDocument && <RaidPanel key={snapshot.graphDocument.epoch} scope={snapshot.graphDocument} info={state.raid_info as RaidInfo | undefined} onChanged={()=>done(true)}/>}
       {panel==='water' && snapshot?.graphDocument && <WaterShorePanel key={snapshot.graphDocument.epoch} scope={snapshot.graphDocument} onChanged={()=>done(true)}/>}
+      {panel==='terrain' && season?.fields && (!q || 'seasonal cover snow ice water physis'.includes(q)) &&
+        <TerrainSeasonInspector key={projectPath+JSON.stringify(season)} value={season} project={projectPath} onChanged={()=>done(true)}/>}
       {panel==='terrain' && typeof (state.terraweave_clipmap_get as TerrainClipmapState | undefined)?.map==='string' &&
         <TerrainClipmapInspector value={state.terraweave_clipmap_get as TerrainClipmapState} onChanged={()=>done(true)}/>}
       {BRUSHES[panel] && <SceneBrushBar project={projectPath} tileCatalog={state.tileset_list as Parameters<typeof SceneBrushBar>[0]['tileCatalog']} kinds={BRUSHES[panel]!} fields={(state.field_list as {fields?:BrushField[]} | undefined)?.fields}/>}

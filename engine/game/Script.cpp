@@ -973,6 +973,16 @@ int64_t instructionsUsed(const Vm& vm) {
 
 } // namespace script
 
+bool hasScriptDataKey(const World& world, Entity entity, const char* key) {
+    const auto* data = world.tryGetConst<ScriptData>(entity);
+    return key && data && script::blobHasKey(data->blob, key);
+}
+
+const PlayerInfo* playerInfoAt(const World& world, int64_t slot) {
+    if (slot < 1 || slot > 254) return nullptr; // validate before narrowing a Lua integer
+    return world.tryGetConst<PlayerInfo>(ConstPlayerList(&world).entity(size_t(slot - 1)));
+}
+
 // ================================================================= files
 
 std::vector<std::string> scriptFiles(const Json& rules, const Json& map, bool view) {

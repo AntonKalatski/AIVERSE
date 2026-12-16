@@ -1,0 +1,11 @@
+{
+  "sha": "fe7d7dd37f89de86bb9bba11d5273bf49733e177",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^(aiverse_hosted_view_tests|client_controls_frame|studio_plugin_loader|studio_bundle_tools|studio_plugin_manager|studio_plugin_op_calls|studio_frame_policy|project_migrate)$\" >\"$Q/host-clock.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/host-clock.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/host-clock.log\"\ngrep -q \"aiverse_hosted_view_tests .*Passed\" \"$Q/host-clock.log\"\ngrep -q \"studio_plugin_loader .*Passed\" \"$Q/host-clock.log\"\ngrep -q \"client_controls_frame .*Passed\" \"$Q/host-clock.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-sync-host.log.txt",
+  "sha256": "6449d4b2bb793640822a3010208339101838930c5d4b9a809f6257d33b77fc0a"
+}

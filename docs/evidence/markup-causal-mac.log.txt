@@ -1,0 +1,41 @@
+Mac arm64 Release, deterministic
+ 1/12 Test #511: ecs_only_engine ..................   Passed   14.50 sec
+ 2/12 Test #836: simulation_profile_test ..........   Passed    0.25 sec
+ 3/12 Test #881: markup_ui_coverage ...............   Passed    0.21 sec
+ 4/12 Test #889: markup_drawing_input .............   Passed    0.24 sec
+ 5/12 Test #890: markup_view ......................   Passed    0.17 sec
+ 6/12 Test #900: markup_scene_capture .............   Passed    0.18 sec
+ 7/12 Test #901: markup_edits .....................   Passed    0.20 sec
+ 8/12 Test #902: markup_redact ....................   Passed    0.29 sec
+ 9/12 Test #905: markup_causes ....................   Passed    0.20 sec
+10/12 Test #906: markup_causes_game ...............   Passed    0.31 sec
+11/12 Test #907: markup_repro .....................   Passed    0.07 sec
+12/12 Test #908: markup_causes_metal ..............   Passed    0.47 sec
+100% tests passed, 0 tests failed out of 12
+Total Test time (real) =  18.27 sec
+601 ticks, two systems, one field, watch off: 11 us
+601 ticks, two systems, one field, watch on: 110 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+Owner.player 2 -> 1 via scripts, captured, command 28763 at tick 1. Replay matched.
+sample matches 36 failed 0 skirmish/mushrooms restore 2 winners 2
+host
+bridge
+release
+success
+601 ticks, two systems, one field, watch off: 13 us
+601 ticks, two systems, one field, watch on: 58 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+android-arm64-api26-ok
+iOS
+Simulator
+mac-x86
+windows
+cross-ok
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+294 entries, 0 errors

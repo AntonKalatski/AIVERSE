@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-16-xr-recording-ray",
+  "date": "2026-12-16",
+  "system": "xr",
+  "status": "in-progress",
+  "branch": "claude/project-thread-gn64qd",
+  "commit": "6f878b6cd0",
+  "author": null,
+  "title": "Проверка попаданий по записи AR",
+  "titleEn": "Checking hits in an AR recording",
+  "summary": "Точку пересечения луча с плоскостью можно проверить на выбранной секунде записи AR. Для повтора достаточно сохранённых данных.",
+  "summaryEn": "Check where a ray meets a plane at a chosen point in an AR recording. Playback uses the saved data.",
+  "body": [
+    "В Studio и MCP запрос с отрицательным временем, текстом вместо числа или неверной формой вектора теперь возвращает ошибку. В окне Runtime можно сверить идентификатор якоря, смещение и поворот привязанного объекта."
+  ],
+  "bodyEn": [
+    "Studio and MCP now reject negative times, text in place of numbers and malformed vectors. The Runtime panel shows the anchor ID, offset and rotation of an attached entity."
+  ],
+  "verified": "На Mac в Studio один и тот же луч прошёл мимо до появления плоскости и попал в неё позже. Для кадра Runtime использованы ответы инспектора тестовой сцены ECS.",
+  "verifiedEn": "In Studio on Mac the same ray missed before the plane appeared and hit it later. The Runtime frame uses inspector responses from an ECS test scene.",
+  "limits": "Проверка выполнена по записи. Работа на устройстве и в шлеме остаётся отдельной проверкой.",
+  "limitsEn": "This check used a recording. Phone and headset validation remains separate.",
+  "media": [
+    {
+      "src": "docs/evidence/xr-5-ray-webview.png",
+      "caption": "Компонент ArAttached в окне Runtime. Видны точный идентификатор якоря, смещение и поворот.",
+      "captionEn": "ArAttached in Runtime shows the exact anchor ID, offset and rotation."
+    }
+  ],
+  "links": [
+    {
+      "title": "XR room",
+      "href": "demos/xr-room/README.md"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+Ran 50 tests in 225.022s
+OK
+PASS Agent Bridge MCP: five MARKUP tools, synthetic roundtrip, session isolation and role refusal

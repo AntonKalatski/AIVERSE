@@ -1,0 +1,11 @@
+{
+  "sha": "8bd31fa32aeedec22edee46933b87c4244155ef6",
+  "argv": [
+    "bash",
+    "-ec",
+    "for mode in 0 1; do \"$D/mesh-$mode\"; clang++ -std=c++20 -I. -DAIVERSE_NUMERIC_FLOAT=\"$mode\" -fconstexpr-steps=10000 \"$D/f21.cpp\" \"$D/upload.cpp\" -o \"$D/shared-$mode\"; \"$D/shared-$mode\" > \"$D/f21-table-$mode.txt\"; cmp \"$D/f19-table.txt\" \"$D/f21-table-$mode.txt\"; echo \"Mode $mode: shared table address across CPU and GPU fixture translation units, all 2816 words identical to F19\"; x86_64-w64-mingw32-g++ -std=c++20 -I. -DAIVERSE_NUMERIC_FLOAT=\"$mode\" -fsyntax-only \"$D/upload.cpp\"; echo \"Mode $mode: MinGW GPU fixture compiled (syntax only)\"; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-mesh-f21-portability.log.txt",
+  "sha256": "f48ff9d28a75d46df52946c1e6629938e49ad92df26b5472e6c993dcda9e9698"
+}

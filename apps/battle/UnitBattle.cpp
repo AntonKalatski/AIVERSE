@@ -1,3 +1,4 @@
+#include "engine/data/ProjectKeys.h"
 #include "UnitBattle.h"
 #include "engine/data/JsonCompose.h"
 #include <algorithm>
@@ -39,9 +40,14 @@ public:
         std::string err;
         if (!game::applyTilesToMap(map, read, &err)) throw std::runtime_error("map: " + err);
         Json rules = readComposedJson(dir + "/" + manifest.getStr("rules", "rules.json"), fileReader());
-        if (!o.rulesPatch.empty()) merge(rules, Json::parse(o.rulesPatch));
+        project_keys::upgradeControl(rules);
+        if (!o.rulesPatch.empty()) {
+            auto patch = Json::parse(o.rulesPatch);
+            project_keys::upgradeControl(patch);
+            merge(rules, patch);
+        }
         if (!game::embedScripts(rules, map, read, &err)) throw std::runtime_error("scripts: " + err);
-        if (!rules["topDown"].isObject()) throw std::runtime_error(dir + ": rules have no \"topDown\" block (no heroes to steer)");
+        if (!rules["directControl"].isObject()) throw std::runtime_error(dir + ": rules have no \"directControl\" block (no heroes to steer)");
         map_ = map.dump(-1);
         rules_ = rules.dump(-1);
         id_ = manifest.getStr("id", "rts");

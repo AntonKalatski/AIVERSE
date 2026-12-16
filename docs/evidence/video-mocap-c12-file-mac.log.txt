@@ -1,0 +1,29 @@
+video_mocap_estimate files only: MJPEG 1.23 px, trim 4 pictures, errors 0
+mocap file: rotated trim 3 samples, exact pictures, invalid ranges rejected, REEL demo [0.1, 0.25, 0.4, 0.55, 0.7]
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']
+  video mocap cleanup: 162216 frames, loess 8.66e-06 m / 4.40e-03 px, bones 7.25e-07 m, lift scale rel 2.35e-07
+  video mocap solve: 240 frames x 53 bones x 3 root modes, body 1.83e-04 deg, fingers 3.93e-05 deg, hips 0.00e+00 m
+  video mocap face: 600 frames, channels 1.43e-06, smoothing 1.19e-07
+  video mocap feet: 300 frames, foot lock + knee IK 4.16e-06 m
+  video mocap pose image: 36 crops (4 rotations, RGB/BGR, edge boxes) tensor 5.96e-07; heatmap + SimCC decode 0.00e+00 px, scores equal
+VIDEO MOCAP GPU twins PASS
+video mocap core PASS
+video mocap feet PASS
+video mocap solve PASS
+video mocap lift PASS
+video mocap fingers PASS
+video mocap face PASS
+FEATURE {"declared_status": "pass", "id": "video-mocap", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["mocap_estimate", "mocap_estimate_picture", "mocap_estimators", "mocap_frame", "mocap_get", "mocap_import", "mocap_list", "mocap_process", "mocap_solve"]}
+TypeScript and Vite passed
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 95.16225
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+293 entries, 0 errors

@@ -1,0 +1,11 @@
+{
+  "sha": "c5108e05f3033ba392d62726af54817e511674a9",
+  "argv": [
+    "bash",
+    "-ec",
+    "set -eu\ncmake --build \"$L/mac\" --target aiverse_liqua_tests aiverse_liqua_render_metal aiverse_compute_profile_test aiverse_compute_policy_test --parallel 3 >\"$B/build27.log\" 2>&1\ngrep -E 'Built target aiverse_(liqua_tests|liqua_render_metal|compute_profile_test|compute_policy_test)$' \"$B/build27.log\"\n./run-tests.sh --no-build --build-dir \"$L/mac\" --ctest-jobs 2 --filter \"^(liqua_cpu|liqua_render_metal|compute_profile|compute_policy)$\" >\"$B/base27.log\" 2>&1\ngrep -E 'Test +#|tests passed' \"$B/base27.log\"\ntest \"$(grep -cE 'Test +#.*Passed' \"$B/base27.log\")\" = 4\ngrep -E '^LIQUA resident geometry|^LIQUA render PASS' \"$L/mac/Testing/Temporary/LastTest.log\"\npython3 tools/compute/check_twin_catalog.py\npython3 tools/agents/check_feature.py docs/features/liqua-flip-apic.json docs/features/liqua-lattice-boltzmann.json docs/features/liqua-shallow-water.json --ready"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-base-f27.log.txt",
+  "sha256": "c0d121a06f7355851c0bb8ebc515cc210314e62417660446c1a5fac5dbb9f745"
+}

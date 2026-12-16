@@ -1,0 +1,38 @@
+0 error(s), 0 warning(s)
+runtime flags: 382 listed, 0 problems
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 0.008s
+
+OK
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+compute_twin_catalog: OK, 217 algorithms (62 bit-exact, 59 tolerance/conservative, 96 exempt), 39 support headers
+Validated 339 skills, 26 intents and isolated library mappings
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+294 entries, 0 errors
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+7 checks, 0 failed
+7 checks, 0 failed
+7 checks, 0 failed
+7 checks, 0 failed
+7 checks, 0 failed
+  grid fields 256x256: 2.396 ms per sim tick, whole step (diffuse8 + decay on 65536 live cells every 5 ticks, 5242880 cells visited)
+  grid fields 256x256 idle: 0.0145 ms per tick for the whole sim step, 0 field cells visited
+  grid fields 256x256: 12.437 ms per kernel pass (diffuse8 + decay + effects), 5-tick period -> 2.487 ms per tick
+[ OK ] grid_fields_perf_256
+2 checks, 0 failed
+    Test #202: collab_studio_tests ..............   Passed    2.58 sec
+    Test #202: collab_studio_tests ..............   Passed    2.64 sec
+1/1 Test #202: collab_studio_tests ..............   Passed    3.45 sec
+100% tests passed, 0 tests failed out of 1
+604: LENS Metal pixels: primary/replay mismatch=0 other-camera changes=25920 nonuniform=38713
+1/1 Test #604: lens_metal_frame .................   Passed    4.46 sec
+508:   ffprobe: h264,45 | aac,73
+508:   captures/clips/replay.mp4: replay of the last 1.033 s, 31 pictures
+508:   captures/clips/match.mp4: 45 pictures 480x270, 821593 bytes
+508: REEL clip ops: PASS
+The following tests passed:
+100% tests passed, 0 tests failed out of 1

@@ -1,4 +1,4 @@
-// directly controlled heroes (rules "topDown", DirectControl.h; client model DirectControls.h): input packing, movement, walls,
+// directly controlled heroes (rules "directControl", DirectControl.h; client model DirectControls.h): input packing, movement, walls,
 // unit bodies, auto-fire / aim policy, abilities, bots, determinism, saves and rollback snapshots.
 #include "engine/game/DirectControl.h"
 #include "engine/view/game/DirectControls.h"
@@ -8,7 +8,7 @@ namespace {
 const char* kDirectControlRules = R"J({
   "victory": "noUnits",
   "resources": {"gold": {"start": 0}},
-  "topDown": {
+  "directControl": {
     "heroes": ["drone"],
     "move": {"accel": 36, "decel": 54, "turnRate": 720},
     "input": {"sectors": 45, "magnitudeSteps": 1, "deadzone": 0.05},
@@ -307,7 +307,7 @@ TEST(direct_control_controls_sticks_keys_quantize_and_camera) {
     rts.types[0].id = "drone";
     game::AbilityDef ab; ab.id = "missile";
     rts.types[0].abilities.push_back(ab);
-    Json gj = Json::parse(R"({"topDown": {"touchControls": "always",
+    Json gj = Json::parse(R"({"directControl": {"touchControls": "always",
         "joystick": {"mode": "floating", "radius": 50, "deadzone": 0.1, "area": [0, 0.5, 0.5, 1]},
         "aimStick": {"enabled": true, "radius": 50, "area": [0.5, 0.5, 1, 1]},
         "buttons": [{"ability": "missile", "key": "Q", "anchor": [1, 1], "offset": [-60, -200], "radius": 30}],
@@ -318,7 +318,7 @@ TEST(direct_control_controls_sticks_keys_quantize_and_camera) {
     CHECK(tc.config().buttons[0].key == int(platform::Key::Q) && tc.config().buttons[0].weaponStep == 0);
     {   // weapon switch buttons: a press on one is reported like an ability press, with weaponStep set
         game::DirectControls wc;
-        wc.configure(Json::parse(R"({"topDown": {"touchControls": "always", "buttons": [
+        wc.configure(Json::parse(R"({"directControl": {"touchControls": "always", "buttons": [
             {"weapon": "prev", "anchor": [1, 0.3], "offset": [-126, -40], "radius": 30},
             {"weapon": "next", "anchor": [1, 0.3], "offset": [-50, -40], "radius": 30}]}})"), r, rts);
         CHECK(wc.config().buttons.size() == 2 && wc.config().buttons[0].weaponStep == -1 && wc.config().buttons[1].weaponStep == 1);
@@ -396,7 +396,7 @@ TEST(direct_control_module_actions_parse_and_reject_out_of_range) {
     rts.types.resize(1);
     rts.types[0].id = "bear";
     game::DirectControls tc;
-    tc.configure(Json::parse(R"({"topDown": {"moduleActions": [
+    tc.configure(Json::parse(R"({"directControl": {"moduleActions": [
         {"action": "TaigaSwat", "command": 32768, "param": 0},
         {"action": "TaigaTrack", "command": 65535, "param": 9},
         {"action": "Engine", "command": 61, "param": 1},
@@ -639,7 +639,7 @@ TEST(direct_control_controls_aim_buttons_and_escape_preview) {
     rts.types[0].id = "drone";
     game::AbilityDef ab; ab.id = "missile";
     rts.types[0].abilities.push_back(ab);
-    Json gj = Json::parse(R"({"topDown": {"touchControls": "always",
+    Json gj = Json::parse(R"({"directControl": {"touchControls": "always",
         "buttons": [{"ability": "missile", "mode": "aim", "key": "Q", "anchor": [1, 1], "offset": [-60, -200], "radius": 30, "dragRadius": 100},
                     {"ability": "escape", "anchor": [1, 1], "offset": [-60, -60], "radius": 30}]}})");
     game::DirectControls tc;
@@ -687,7 +687,7 @@ TEST(direct_control_aim_assist_bends_touch_aim_and_taps_fire) {
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
-    Json gj = Json::parse(R"({"topDown": {"touchControls": "always",
+    Json gj = Json::parse(R"({"directControl": {"touchControls": "always",
         "joystick": {"mode": "floating", "radius": 50, "area": [0, 0.5, 0.5, 1]},
         "aimStick": {"enabled": true, "radius": 50, "deadzone": 0.2, "area": [0.5, 0.5, 1, 1]},
         "aimAssist": {"cone": 30, "tapTime": 0.25, "tapFireTime": 0.4}}})");
@@ -741,7 +741,7 @@ TEST(direct_control_aim_assist_bends_touch_aim_and_taps_fire) {
     CHECK(!tc.compose(in, 0).fire);
     // without the block: no assist
     game::DirectControls plain;
-    plain.configure(Json::parse(R"({"topDown": {"aimStick": true}})"), r, rts);
+    plain.configure(Json::parse(R"({"directControl": {"aimStick": true}})"), r, rts);
     CHECK(!plain.config().assist.any());
 }
 
@@ -752,7 +752,7 @@ TEST(direct_control_speed_camera_zooms_out_and_looks_ahead) {
     rts.types.resize(1);
     rts.types[0].id = "drone";
     game::DirectControls tc;
-    tc.configure(Json::parse(R"({"topDown": {"camera": {"pitch": 90, "distance": 16, "minDistance": 8, "maxDistance": 30,
+    tc.configure(Json::parse(R"({"directControl": {"camera": {"pitch": 90, "distance": 16, "minDistance": 8, "maxDistance": 30,
         "smoothing": 0, "lookAhead": 0, "lookAheadSmoothing": 0, "velocityLookAhead": 0.5, "maxLookAhead": 3,
         "speedZoom": {"from": 1, "to": 5, "distance": 28, "smoothing": 0}}}})"), r, rts);
     render::Camera cam;
@@ -780,7 +780,7 @@ TEST(direct_control_speed_camera_zooms_out_and_looks_ahead) {
     CHECK(std::abs(cam.distance - 20) < 0.05f);
     // without the keys: the old camera
     game::DirectControls plain;
-    plain.configure(Json::parse(R"({"topDown": {"camera": {"distance": 16, "smoothing": 0, "lookAhead": 0}}})"), r, rts);
+    plain.configure(Json::parse(R"({"directControl": {"camera": {"distance": 16, "smoothing": 0, "lookAhead": 0}}})"), r, rts);
     render::float3 h2{20, 0, 50};
     plain.snapCamera(cam, h2, 200, 100);
     for (int i = 0; i < 30; ++i) { h2.x += 10 * dt; plain.updateCamera(cam, h2, true, dt, 200, 100); }
@@ -886,7 +886,7 @@ TEST(direct_control_bot_tuning_pickups_kiting_and_reachability) {
     CHECK(!game::directControlSteerCommand(*k0, mod(*k0), 1, tdPos(*k0, game::directControlHeroOf(*k0, 1)), Real::fromInt(1000), c));
     // errors
     bool threw = false;
-    try { makeSimJson(rulesWith(R"("bot": {"orbRange": "far"},)"), boxMap(ents)); } catch (const std::exception& e) { threw = std::string(e.what()).find("topDown.bot.orbRange") != std::string::npos; }
+    try { makeSimJson(rulesWith(R"("bot": {"orbRange": "far"},)"), boxMap(ents)); } catch (const std::exception& e) { threw = std::string(e.what()).find("directControl.bot.orbRange") != std::string::npos; }
     CHECK(threw);
 }
 
@@ -898,7 +898,7 @@ TEST(direct_control_camera_fov_far_yaw_ortho_and_map_override) {
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
-    const Json gj = Json::parse(R"({"topDown": {"camera": {"pitch": 57.8, "yaw": 180, "distance": 320, "minDistance": 116,
+    const Json gj = Json::parse(R"({"directControl": {"camera": {"pitch": 57.8, "yaw": 180, "distance": 320, "minDistance": 116,
         "maxDistance": 320, "smoothing": 6, "lookAhead": 0, "aimLookAhead": 0, "bounds": false, "fov": 20}}})");
     game::DirectControls tc;
     tc.configure(gj, r, rts);
@@ -933,7 +933,7 @@ TEST(direct_control_camera_fov_far_yaw_ortho_and_map_override) {
     CHECK(std::abs(tc.fogScale() - std::tan(10 * kDeg) / std::tan(21.5f * kDeg)) < 1e-3f);
     // orthographic: same framing, the far plane past the camera
     game::DirectControls oc;
-    oc.configure(Json::parse(R"({"topDown": {"camera": {"pitch": 60, "distance": 320, "maxDistance": 320, "smoothing": 0, "lookAhead": 0,
+    oc.configure(Json::parse(R"({"directControl": {"camera": {"pitch": 60, "distance": 320, "maxDistance": 320, "smoothing": 0, "lookAhead": 0,
         "fov": 20, "projection": "ortho", "bounds": false, "fogFollow": false}}})"), r, rts);
     render::Camera ocam;
     oc.snapCamera(ocam, hero, 200, 120);
@@ -950,7 +950,7 @@ TEST(direct_control_camera_fov_far_yaw_ortho_and_map_override) {
     CHECK(std::abs(mcam.distance - 150) < 0.01f && std::abs(mcam.fovY - 30 * kDeg) < 1e-4f);
     // without "fov" the client's lens and the engine clip planes stay
     game::DirectControls plain;
-    plain.configure(Json::parse(R"({"topDown": {"camera": {"distance": 20, "smoothing": 0}}})"), r, rts);
+    plain.configure(Json::parse(R"({"directControl": {"camera": {"distance": 20, "smoothing": 0}}})"), r, rts);
     render::Camera pcam;
     const float fov0 = pcam.fovY;
     plain.snapCamera(pcam, hero, 200, 120);

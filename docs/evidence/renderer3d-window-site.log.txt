@@ -1,0 +1,18 @@
+299 entries, 0 errors
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[render] slow frame: 2039.1 ms CPU in render/resolve: rt.prepare 212.3 | shadow.sun 65.1 | main.opaqueMeshes 271.2 | main.gbufferModels 1438.3 | post 51.9
+[render] slow frame: 198.3 ms CPU in render/resolve: main.overlays 198.1
+[metal-assets] libraries=0 sourceMisses=15 pipelines=19 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal drawable 960x640, skinned walk edge pixels 4174 / 3580, moved 7278
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[metal-assets] libraries=0 sourceMisses=15 pipelines=19 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+Metal drawable 960x640, skinned walk edge pixels 4174 / 3580, moved 7278
+ce58381caaa7dea0ae4b943ea78ec58dc15c5ccfb06d3ebaf9434708498d5b12
+186ba75a8bf04e0d8f7b43093bcf53354ca0304e892e080b5e94582b01491195
+913101318a1d3a9b0a9ad61862a627df87deec18a0ac2b9a0a0789fd954f401f
+81eff2460eb80b6391a88207ba89052d6e6ed4210a50f2cd63e903bbc7b371ef
+Matching drawable captures from cf157d692c, fixed-seed checks repeated with site files.

@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "id": "rollback-view-clock",
+  "owner": "network",
+  "changed_paths": [
+    "engine/net/Rollback.h",
+    "apps/client/GameClient.cpp",
+    "engine/view/game/GameView.h",
+    "tests/net_tests.cpp",
+    "tests/tests_script_commands.cpp",
+    "docs/scripting.md",
+    "docs/lockstep.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/rollback-view-clock.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/net/Rollback.cpp",
+    "tests/ecs_cow_rollback_session_test.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The network session supplies the interpolation fraction. The client exposes the current interpolated and predicted scene to view scripts during their frame callback.",
+      "evidence": [
+        "apps/client/GameClient.cpp",
+        "engine/net/Rollback.h",
+        "engine/view/game/GameView.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-only reads of the existing rollback clock and live scene. Checksums, simulation timing and authority are unchanged. The compute catalog records the single-target lookup.",
+      "evidence": [
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/lockstep.md",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Uses the single renderAlpha API from PR #627 and the existing Lua visual_position query.",
+      "evidence": [
+        "engine/net/Rollback.h",
+        "apps/client/GameClient.cpp",
+        "docs/scripting.md",
+        "docs/evidence/combined-5-627-f22.json"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "This bug fix restores an existing view-script query. There is no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "A 20 Hz synthetic session at 60 updates per second passed. No device frame-time measurement on the reporting game.",
+      "evidence": [
+        "docs/evidence/combined-5-clock-platforms.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Focused macOS tests passed. Cross-platform client checks remain pending.",
+      "evidence": [
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/evidence/combined-5-clock-view.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "The existing lockstep and game view APIs suffice. The layer audit passed without inversions.",
+      "evidence": [
+        "docs/evidence/combined-5-clock-platforms.json"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation timing and an existing read-only Lua query only. No changes to the headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "The follow-camera example uses the reported scene position and a tick-based velocity.",
+      "evidence": [
+        "docs/scripting.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "After E4.2b and PR #627 the network assertions and COW regression passed. Earlier runs follow with their original scope. Mac regression tests passed 129 network assertions and 17 direct Lua follow-target checks. No external game was used. The linked Mac GameClient passed client_controls_frame and aiverse_hosted_view_tests.",
+      "evidence": [
+        "docs/evidence/combined-5-clock-platforms.json",
+        "docs/evidence/combined-5-clock-view.json",
+        "docs/evidence/combined-5-clock-host.json",
+        "docs/evidence/combined-5-627-f22.json",
+        "docs/evidence/combined-5-627-network.json",
+        "docs/evidence/combined-5-sync-view.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "The handoff identifies the patch, impacted paths, tested commits and remaining checks.",
+      "evidence": [
+        "docs/agent-handoffs/rollback-view-clock.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Clock ownership, visibility limits, Lua axes, lead and rollback behavior are documented.",
+      "evidence": [
+        "docs/lockstep.md",
+        "docs/scripting.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "An integration build only. Capture and release publication remain open.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/combined-5-627-network.json",
+    "docs/evidence/combined-5-sync-view.json"
+  ]
+}

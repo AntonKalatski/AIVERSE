@@ -114,6 +114,23 @@ static void noteRenderer() {
     float l = 0, r = 0;
     renderFrame(s, blocks, 5000, l, r);
     CHECK(l == out[5000 * 2] && r == out[5000 * 2 + 1], "renderFrame == renderScore");
+    // Non-integral pitch near the end of a long score. Compare directly
+    // against double precision, independently of the packed increment.
+    {
+        const auto instrument = packInstrument(sine);
+        const float hz = 2731.25f;
+        const auto increment = math::phaseIncrement(hz, 48000);
+        const double step = double(increment) / 4294967296.0;
+        CHECK(std::abs(step * 48000.0 - hz) <= 48000.0 / 8589934592.0, "bounded pitch error");
+        double worst = 0;
+        for (uint32_t i = kMaxScoreFrames - 4096; i < kMaxScoreFrames; ++i) {
+            const double expected = std::sin(6.283185307179586 * double(i) * hz / 48000.0);
+            const float actual = math::voiceSample(instrument, i, kMaxScoreFrames, 0, hz, 1, 48000, increment);
+            worst = std::max(worst, std::abs(double(actual) - expected));
+        }
+        CHECK(worst < 0.0062, "long note phase error bounded by half an increment per frame");
+        CHECK(math::phaseIncrement(0, 48000) == 0 && math::phaseIncrement(48000, 48000) == 0, "whole turns wrap");
+    }
     // pan law
     s.notes[0].pan = 1;
     const auto right = renderScore(s);

@@ -1,0 +1,11 @@
+{
+  "sha": "1a707acb9315e3b4178e679bc02baca16e2af84e",
+  "argv": [
+    "bash",
+    "-ec",
+    "\n\"$BUILD_ROOT/mac/aiverse_splat_proxy_scene_tests\"\nctest --test-dir \"$BUILD_ROOT/mac\" --output-on-failure -R \"^splat_(import|scene|project|proxy_scene)$\" >\"$BUILD_ROOT/gs7-ctest.log\" 2>&1\ngrep -E \"^ *[1-4]/4 Test|^100% tests passed|^Total Test time\" \"$BUILD_ROOT/gs7-ctest.log\"\ngrep -q \"100% tests passed, 0 tests failed out of 4\" \"$BUILD_ROOT/gs7-ctest.log\"\npython3 tools/mcp/audit_registry.py \"$BUILD_ROOT/aiversemcp\" --engine . --feature-manifest docs/features/gaussian-splat-scenes.json >\"$BUILD_ROOT/g7-reg.log\" 2>&1\ngrep \"^FEATURE \" \"$BUILD_ROOT/g7-reg.log\"\npython3 tests/render/splat_ops.py \"$BUILD_ROOT/aiversemcp\" >\"$BUILD_ROOT/g7-ops.log\" 2>&1\ngrep \"splat ops: PASS\" \"$BUILD_ROOT/g7-ops.log\"\npython3 tools/layers/check_layers.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g6c-proxy.log.txt",
+  "sha256": "cb57698d23f992a33e0189e7928e43e0396b7e70993becefe66cab8e26dcb955"
+}

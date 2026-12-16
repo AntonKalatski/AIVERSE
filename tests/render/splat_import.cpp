@@ -2,8 +2,11 @@
 // and v4 (zstd). Files are written by this test with the reference encodings, so no binary
 // fixtures are checked in. Also checks the axis conversion against covariance and SH evaluation.
 #include "engine/render/splat/SplatAspl.h"
+#include "engine/render/splat/SplatConvert.h"
 #include "engine/render/splat/SplatImport.h"
 #include "../TestCheck.h"
+#include "engine/data/Json.h"
+#include "engine/data/Base64.h"
 
 #include <algorithm>
 #include <array>
@@ -378,6 +381,39 @@ void testAxisConversion() {
 
 // G4 .aspl: round trip through the writer and importSplats, compressed and stored, against the source
 // cloud in chunk draw order; header validation; chunk spheres contain the decoded splats.
+void testConversion() {
+    SplatImportResult scan;
+    scan.ok = true;
+    auto& c = scan.cloud;
+    c.resize(4, 1);
+    c.position = {-1, 0, 2, 1, 3, 5, 2, -7, 5, 3, 6, 9};
+    c.scale.assign(12, 0.5f);
+    c.opacity = {1, 0.5f, 0.25f, 1};
+    for (size_t i = 0; i < 4; ++i) {
+        c.rotation[i*4+3] = 1;
+        c.shRest[i*9] = float(i);
+    }
+    scan.chunks.resize(1);
+    SplatConvertOptions edit;
+    std::string error;
+    AIVERSE_TEST_CHECK(prepareSplatConversion(scan, edit, error) && scan.chunks.size() == 1);
+    edit.crop = {{1, -8, 0}, {3, 6, 9}, true};
+    edit.minOpacity = 0.5f;
+    edit.alignGround = true;
+    edit.scale = 2;
+    AIVERSE_TEST_CHECK(prepareSplatConversion(scan, edit, error));
+    AIVERSE_TEST_CHECK(scan.chunks.empty() && scan.dropped == 2 && c.count == 2 && c.sizesConsistent());
+    AIVERSE_TEST_CHECK(c.position == std::vector<float>({-2, 0, -4, 2, 6, 4}));
+    AIVERSE_TEST_CHECK(c.scale[1] == 1 && c.shRest[0] == 1 && c.shRest[9] == 3 && c.opacity[0] == 0.5f);
+    edit.scale = -1;
+    AIVERSE_TEST_CHECK(!prepareSplatConversion(scan, edit, error));
+    edit.scale = 1;
+    edit.crop.hi[0] = 0;
+    AIVERSE_TEST_CHECK(!prepareSplatConversion(scan, edit, error));
+    edit.crop.hi[0] = 1;
+    AIVERSE_TEST_CHECK(!prepareSplatConversion(scan, edit, error));
+}
+
 void testAspl() {
     const auto refs = makeRefs(1000);
     const auto ply = writePly(refs, 3, "binary_little_endian", false);
@@ -397,6 +433,45 @@ void testAspl() {
         const SplatImportResult r = importSplats("scan.aspl", file);
         AIVERSE_TEST_CHECK(r.ok && r.format == SplatFormat::Aspl && r.cloud.count == c.count && r.cloud.shDegree == c.shDegree);
         AIVERSE_TEST_CHECK(r.chunks.size() == order.chunks.size());
+        size_t bytesRead = 0, largest = 0, previews = 0;
+        auto read = [&](uint64_t offset, void* dst, size_t size) {
+            if (offset > file.size() || size > file.size() - offset) return false;
+            std::memcpy(dst, file.data() + offset, size);
+            bytesRead += size;
+            largest = std::max(largest, size);
+            return true;
+        };
+        auto preview = [&](SplatImportResult&& page) {
+            ++previews;
+            AIVERSE_TEST_CHECK(bytesRead < file.size() && page.ok && page.cloud.count == kSplatChunkSize);
+            AIVERSE_TEST_CHECK(std::equal(page.cloud.position.begin(), page.cloud.position.end(), r.cloud.position.begin()));
+        };
+        auto streamed = streamSplatAspl(file.size(), read, {}, preview, 1);
+        if (compress && splatAsplCanCompress()) {
+            AIVERSE_TEST_CHECK(!streamed && previews == 0 && bytesRead == 64);
+        } else {
+            AIVERSE_TEST_CHECK(streamed && streamed->ok && previews == 1 && bytesRead == file.size());
+            AIVERSE_TEST_CHECK(largest <= kSplatChunkSize * 45);
+            const auto& a = streamed->cloud;
+            AIVERSE_TEST_CHECK(a.position == r.cloud.position && a.scale == r.cloud.scale && a.rotation == r.cloud.rotation);
+            AIVERSE_TEST_CHECK(a.opacity == r.cloud.opacity && a.shDc == r.cloud.shDc && a.shRest == r.cloud.shRest);
+            AIVERSE_TEST_CHECK(streamed->chunks.size() == r.chunks.size());
+            for (size_t j = 0; j < r.chunks.size(); ++j) {
+                AIVERSE_TEST_CHECK(streamed->chunks[j].first == r.chunks[j].first);
+                AIVERSE_TEST_CHECK(streamed->chunks[j].count == r.chunks[j].count);
+                AIVERSE_TEST_CHECK(streamed->chunks[j].radius == r.chunks[j].radius);
+            }
+            SplatImportOptions reduced;
+            reduced.maxShDegree = 0;
+            const auto small = streamSplatAspl(file.size(), read, reduced, {}, 3);
+            AIVERSE_TEST_CHECK(small && small->ok && small->cloud.shRest.empty() && small->cloud.position == a.position);
+            const auto failed = streamSplatAspl(file.size(), [&](uint64_t offset, void* dst, size_t size) {
+                return offset + size < file.size() && read(offset, dst, size);
+            }, {}, {}, 1);
+            AIVERSE_TEST_CHECK(failed && !failed->ok && !failed->error.empty());
+            AIVERSE_TEST_CHECK(!streamSplatAspl(file.size() - 1, read)->ok);
+            AIVERSE_TEST_CHECK(!streamSplatAspl(file.size(), read, {}, {}, 0)->ok);
+        }
         if (compress && splatAsplCanCompress()) AIVERSE_TEST_CHECK(file.size() * 3 < ply.size());
         std::printf("splat aspl %s: %zu splats, PLY %zu bytes -> %zu bytes\n", compress ? "zstd" : "stored", size_t(c.count),
                     ply.size(), file.size());
@@ -444,8 +519,141 @@ void testAspl() {
     AIVERSE_TEST_CHECK(r.ok && r.cloud.shDegree == 1 && r.chunks.size() == order.chunks.size());
 }
 
+
+// Generated glTF/GLB pair. Two interleaved records, normalized byte quaternion and opacity,
+// integer scales, optional SH bands and an embedded buffer, also reused as a sidecar.
+void testGltf() {
+    using aiverse::Json;
+    std::vector<uint8_t> data;
+    for (int i = 0; i < 2; ++i) {
+        putF(data, float(i+1)); putF(data, 0); putF(data, -2);
+        data.insert(data.end(), {0,0,0,129, 1,2,3,0, uint8_t(100+i),0,0,0});
+        for (int k = 0; k < 48; ++k) putF(data, float(k + i) * 0.015f);
+    }
+    const size_t stride = data.size()/2;
+    AIVERSE_TEST_CHECK(stride == 216);
+    Json root = Json::parse(R"({"asset":{"version":"2.0"},"extensionsUsed":["KHR_gaussian_splatting"],
+        "buffers":[{"byteLength":432}],"bufferViews":[{"buffer":0,"byteLength":432,"byteStride":216}],
+        "accessors":[],"meshes":[{"primitives":[{"mode":4},{"mode":0,"extensions":{"KHR_gaussian_splatting":{
+        "kernel":"ellipse","colorSpace":"lin_rec709_display"}},"attributes":{}}]}],
+        "nodes":[{"translation":[4,0,0],"children":[1]},{"mesh":0,"scale":[2,2,2],"rotation":[0,0,0.70710678,0.70710678]},
+                 {"mesh":0,"matrix":[1,0,0,0,0,3,0,0,0,0,1,0,0,0,0,1]}],
+        "scene":1,"scenes":[{"nodes":[]},{"nodes":[0,2]}]})");
+    const auto number = [](size_t v) { return Json::number(int64_t(v)); };
+    Json& primitive = root.member("meshes").at(0).member("primitives").at(1);
+    auto field = [&](const std::string& name, const char* type, int component, bool norm, size_t off) {
+        Json a = Json::object();
+        a.set("count",number(2)); a.set("bufferView",number(0)); a.set("byteOffset",number(off));
+        a.set("type",Json::string(type)); a.set("componentType",number(component)); a.set("normalized",Json::fromBool(norm));
+        primitive.member("attributes").set(name, number(root["accessors"].size()));
+        root.member("accessors").push(a);
+    };
+    field("POSITION","VEC3",5126,false,0);
+    field("KHR_gaussian_splatting:ROTATION","VEC4",5120,true,12);
+    field("KHR_gaussian_splatting:SCALE","VEC3",5121,false,16);
+    field("KHR_gaussian_splatting:OPACITY","SCALAR",5121,true,20);
+    for (int l = 0; l <= 3; ++l)
+        for (int k = 0; k <= 2*l; ++k)
+            field("KHR_gaussian_splatting:SH_DEGREE_" + std::to_string(l) + "_COEF_" + std::to_string(k),
+                  "VEC3",5126,false,24 + size_t(l*l+k)*12);
+    auto glb = [&](const Json& doc) {
+        auto json = doc.dump(-1);
+        while (json.size()%4) json += ' ';
+        std::vector<uint8_t> bytes;
+        putText(bytes,"glTF"); put32(bytes,2); put32(bytes,uint32_t(28 + data.size() + json.size()));
+        put32(bytes,uint32_t(json.size())); put32(bytes,0x4e4f534a); putText(bytes,json);
+        put32(bytes,uint32_t(data.size())); put32(bytes,0x004e4942);
+        bytes.insert(bytes.end(),data.begin(),data.end());
+        return bytes;
+    };
+    auto jsonBytes = [](const Json& doc) {
+        const auto text = doc.dump(-1);
+        return std::vector<uint8_t>(text.begin(), text.end());
+    };
+    const auto binary = glb(root);
+    AIVERSE_TEST_CHECK(detectSplatFormat("model.glb",binary) == SplatFormat::Gltf);
+    AIVERSE_TEST_CHECK(detectSplatFormat("model.gltf",jsonBytes(Json::parse(R"({"asset":{"version":"2.0"}})"))) == SplatFormat::Unknown);
+    auto r = importSplats("scan.glb",binary);
+    AIVERSE_TEST_CHECK(r.ok && r.cloud.sizesConsistent() && r.cloud.count == 4 && r.sourceShDegree == 3);
+    const auto& c = r.cloud;
+    AIVERSE_TEST_CHECK(std::abs(c.position[0]-4) < 1e-5f && std::abs(c.position[1]-2) < 1e-5f && c.position[2] == -4);
+    AIVERSE_TEST_CHECK(std::abs(c.scale[1]-4) < 1e-5f && c.scale[7] == 6);
+    AIVERSE_TEST_CHECK(std::abs(c.rotation[2]-0.7071068f) < 1e-5f && c.rotation[3] > 0);
+    AIVERSE_TEST_CHECK(std::abs(c.opacity[1]-101.0f/255) < 1e-6f);
+    AIVERSE_TEST_CHECK(std::abs(c.shRest[2*45+44]-47*0.015f) < 1e-5f);
+    const auto a = evalSplatSh(c,0,{-0.8f,0.6f,0}), b = evalSplatSh(c,2,{0.6f,0.8f,0});
+    for (int i=0; i<3; ++i) AIVERSE_TEST_CHECK(std::abs(a[i]-b[i]) < 3e-6f);
+    std::vector<uint8_t> aspl;
+    AIVERSE_TEST_CHECK(writeSplatAspl(c,aspl) && importSplats("roundtrip.aspl",aspl).cloud.count == 4);
+    SplatImportOptions opts;
+    opts.maxSplats = 3;
+    AIVERSE_TEST_CHECK(!importSplats("limit.glb",binary,opts).ok);
+    opts.maxSplats = 4;
+    opts.maxShDegree = 1;
+    auto bad = binary;
+    bad.pop_back();
+    AIVERSE_TEST_CHECK(!importSplats("bad.glb",bad).ok);
+    auto reject = [&](Json d) {
+        auto result = importSplats("bad.glb",glb(d));
+        AIVERSE_TEST_CHECK(!result.ok && !result.error.empty() && result.cloud.count==0);
+    };
+    Json wrong = root;
+    wrong.member("meshes").at(0).member("primitives").at(1).member("attributes").erase("KHR_gaussian_splatting:SH_DEGREE_1_COEF_1");
+    reject(wrong);
+    wrong = root; wrong.member("nodes").at(1).set("children",Json::parse("[0]")); reject(wrong);
+    wrong = root; wrong.member("accessors").at(3).set("normalized",Json::fromBool(false)); reject(wrong);
+    wrong = root; wrong.member("accessors").at(3).set("byteOffset",number(UINT32_MAX)); reject(wrong);
+    wrong = root; wrong.member("accessors").at(1).set("count",number(1)); reject(wrong);
+    wrong = root; wrong.set("scene",number(0)); reject(wrong);
+    wrong = root; wrong.member("bufferViews").at(0).set("byteStride",number(1)); reject(wrong);
+    wrong = root; wrong.member("meshes").at(0).member("primitives").at(1).set("mode",number(4)); reject(wrong);
+
+    // Rotated axes with anisotropic node scale must preserve A*Sigma*A^T.
+    data[14]=49; data[15]=117;
+    auto stretch = importSplats("scan.glb",glb(root));
+    AIVERSE_TEST_CHECK(stretch.ok);
+    const auto cov = covariance(stretch.cloud.rotation.data()+8,stretch.cloud.scale.data()+6);
+    const float len = std::sqrt(49.f*49.f+117.f*117.f);
+    const float q[] = {0,0,49.f/len,117.f/len}, radii[] = {1,2,3}, factors[] = {1,3,1};
+    const auto source = covariance(q,radii);
+    for (size_t j=0; j<9; ++j)
+        AIVERSE_TEST_CHECK(near(cov[j], source[j]*factors[j/3]*factors[j%3], 2e-5f));
+    data[14]=0; data[15]=129;
+
+    // Override the second vertex's alpha sparsely, draw in reverse order.
+    data.insert(data.end(),{1,0,0,0, 204,0,0,0});
+    root.member("buffers").at(0).set("byteLength", number(data.size()));
+    root.member("bufferViews").push(Json::parse(R"({"buffer":0,"byteOffset":432,"byteLength":2})"));
+    root.member("bufferViews").push(Json::parse(R"({"buffer":0,"byteOffset":436,"byteLength":1})"));
+    root.member("accessors").at(3).set("sparse",Json::parse(R"({"count":1,"indices":{"componentType":5121,
+                "bufferView":1},"values":{"bufferView":2}})"));
+    primitive.set("indices", number(root["accessors"].size()));
+    root.member("accessors").push(Json::parse(R"({"componentType":5121,"bufferView":1,"count":2,"type":"SCALAR"})"));
+    auto uri = [&](std::string value) {
+        root.member("buffers").at(0).set("uri", Json::string(std::move(value)));
+        return importSplats("scan.gltf",jsonBytes(root),opts);
+    };
+    auto embedded = uri("data:application/octet-stream;base64," + aiverse::data::base64Encode(data.data(),data.size()));
+    AIVERSE_TEST_CHECK(embedded.ok && embedded.cloud.shDegree == 1 && embedded.sourceShDegree == 3);
+    AIVERSE_TEST_CHECK(embedded.cloud.position[6] == 2 && std::abs(embedded.cloud.opacity[0]-0.8f) < 1e-6f);
+    int reads = 0;
+    opts.readBuffer = [&](const std::string& file, std::string& out) {
+        ++reads;
+        out.assign(reinterpret_cast<const char*>(data.data()), data.size());
+        return file == "room data.bin";
+    };
+    AIVERSE_TEST_CHECK(!uri("%2e%2e/outside.bin").ok && !uri("file:///outside.bin").ok && !uri("invalid%00.bin").ok && !reads);
+    const auto external = uri("room%20data.bin");
+    AIVERSE_TEST_CHECK(external.ok && reads==1 && external.cloud.shRest==embedded.cloud.shRest);
+    data[432]=3;
+    AIVERSE_TEST_CHECK(!uri("room%20data.bin").ok);
+}
+
+
 int main() {
+    testGltf();
     testAspl();
+    testConversion();
     testPly();
     testDotSplat();
     testSpz();

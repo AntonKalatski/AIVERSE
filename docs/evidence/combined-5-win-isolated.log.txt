@@ -1,0 +1,8 @@
+    Test #255: editor_shell_command .............   Passed    3.83 sec
+    Test #255: editor_shell_command .............   Passed    2.16 sec
+1/1 Test #255: editor_shell_command .............   Passed    2.24 sec
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) =   8.54 sec
+1/1 Test #557: sun_vsm_renderer_casters_metal ...   Passed  104.22 sec
+100% tests passed, 0 tests failed out of 1
+Total Test time (real) = 109.49 sec

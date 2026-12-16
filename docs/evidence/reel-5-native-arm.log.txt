@@ -1,0 +1,14 @@
+REEL video core: PASS
+REEL video player: PASS
+  sync: flash at 1.000 s, click at 1.000 s (expected 1.000)
+  sync: flash at 0.500 s, click at 0.500 s (expected 0.500)
+  platform encoders: video videotoolbox/h264, audio audiotoolbox/aac, 60 pictures, .mp4
+  platform: min PSNR 34.2 dB, flash at 1.000 s, click at 1.000 s
+  platform: mixer click at 1.000 s
+  replay platform: 74 pictures, first flash 0.000 s, first click 0.000 s
+    replay_1_255.mov: 2.033 s, first flash 0.767 s, first click 0.767 s
+    replay_1_359.mov: 2.033 s, first flash 0.033 s, first click 0.033 s
+    replay_0_255.mov: 2.033 s, first flash 0.767 s, first click 0.767 s
+    replay_0_359.mov: 2.033 s, first flash 0.033 s, first click 0.033 s
+video_clip: all checks passed
+298 entries, 0 errors

@@ -3,6 +3,7 @@
 #include "SplatAspl.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -167,29 +168,140 @@ bool writeSplatAspl(const SplatCloud& c, std::vector<uint8_t>& out, std::string*
     return true;
 }
 
-SplatImportResult decodeSplatAspl(std::span<const uint8_t> bytes, const SplatImportOptions& options) {
-    SplatImportResult r;
+namespace {
+
+struct Envelope {
+    uint32_t n = 0, chunkCount = 0;
+    uint8_t degree = 0, flags = 0;
+    float shScale = 0;
+    uint64_t payloadSize = 0, storedSize = 0;
+    size_t rest = 0;
+};
+
+bool readHeader(std::span<const uint8_t> header, uint64_t fileBytes, const SplatImportOptions& options,
+                Envelope& info, SplatImportResult& r) {
     r.format = SplatFormat::Aspl;
     r.sourceFrame = SplatFrame::RUB;
-    if (bytes.size() < kHeaderBytes || std::memcmp(bytes.data(), "ASPL", 4) != 0) { r.error = "not an .aspl file"; return r; }
-    const uint8_t* h = bytes.data();
-    const uint32_t version = get<uint32_t>(h + 4), n = get<uint32_t>(h + 8), chunkCount = get<uint32_t>(h + 12);
-    const uint8_t degree = h[16], flags = h[17];
-    const float shScale = get<float>(h + 20);
-    const uint64_t payloadSize = get<uint64_t>(h + 24), storedSize = get<uint64_t>(h + 32);
+    if (header.size() < kHeaderBytes || std::memcmp(header.data(), "ASPL", 4) != 0) {
+        r.error = "not an .aspl file";
+        return false;
+    }
+    const uint8_t* h = header.data();
+    const uint32_t version = get<uint32_t>(h + 4);
+    auto& [n, chunkCount, degree, flags, shScale, payloadSize, storedSize, rest] = info;
+    n = get<uint32_t>(h + 8);
+    chunkCount = get<uint32_t>(h + 12);
+    degree = h[16];
+    flags = h[17];
+    shScale = get<float>(h + 20);
+    payloadSize = get<uint64_t>(h + 24);
+    storedSize = get<uint64_t>(h + 32);
     r.declaredCount = n;
-    if (version != kAsplVersion) { r.error = ".aspl version " + std::to_string(version) + " is not supported"; return r; }
-    if (n == 0 || n > options.maxSplats || degree > kMaxShDegree || !std::isfinite(shScale) ||
+    if (version != kAsplVersion) { r.error = ".aspl version " + std::to_string(version) + " is not supported"; return false; }
+    if (n == 0 || n > std::min(options.maxSplats, kMaxSplatsPerCloud) || degree > kMaxShDegree || !std::isfinite(shScale) ||
         chunkCount != (n + kSplatChunkSize - 1) / kSplatChunkSize) {
         r.error = ".aspl header is invalid";
-        return r;
+        return false;
     }
-    const size_t rest = size_t(shRestCount(degree)) * 3;
-    if (payloadSize != payloadBytes(n, chunkCount, rest) || storedSize != bytes.size() - kHeaderBytes ||
+    rest = size_t(shRestCount(degree)) * 3;
+    const uint64_t expected = uint64_t(chunkCount) * kChunkFloats * 4 + uint64_t(n) * (20 + rest);
+    if (payloadSize != expected || storedSize != fileBytes - kHeaderBytes ||
         (!(flags & 2u) && storedSize != payloadSize)) {
         r.error = ".aspl is truncated or its sizes do not match";
-        return r;
+        return false;
     }
+    return true;
+}
+
+} // namespace
+
+std::optional<SplatImportResult> streamSplatAspl(uint64_t fileBytes, const SplatRangeRead& read,
+    const SplatImportOptions& options, const SplatPageReady& firstPage, uint32_t chunksPerPage) {
+    SplatImportResult out;
+    std::array<uint8_t, kHeaderBytes> header{};
+    if (!chunksPerPage || chunksPerPage > 4096 || !read || fileBytes < kHeaderBytes || !read(0, header.data(), header.size())) {
+        out.error = "cannot read .aspl header or invalid page size";
+        return out;
+    }
+    Envelope e;
+    if (!readHeader(header, fileBytes, options, e, out)) return out;
+    if (e.flags & 2u) return std::nullopt;
+    out.sourceShDegree = e.degree;
+    auto opts = options;
+    opts.dropInvalid = false;  // drop once at the end, including pages consisting entirely of discarded splats
+    auto finish = [&](SplatImportResult& result) {
+        if (options.dropInvalid) result.dropped = dropInvalidSplats(result.cloud);
+        if (result.dropped) {
+            result.chunks.clear();
+            result.warnings.push_back(std::to_string(result.dropped) + " invalid splats removed");
+        }
+        result.ok = result.cloud.count != 0;
+        if (!result.ok) result.error = "file has no usable splats";
+    };
+    for (uint32_t start = 0; start < e.chunkCount;) {
+        const uint32_t chunks = std::min(chunksPerPage, e.chunkCount - start);
+        const uint32_t first = start * kSplatChunkSize;
+        const uint32_t count = std::min(e.n - first, chunks * kSplatChunkSize);
+        // Slice the table and six streams into a self-contained v1 page. Reuse
+        // the normal decoder, including SH truncation and conservative spheres.
+        std::vector<uint8_t> page(header.begin(), header.end());
+        const uint64_t payload = payloadBytes(count, chunks, e.rest);
+        std::memcpy(page.data() + 8, &count, sizeof count);
+        std::memcpy(page.data() + 12, &chunks, sizeof chunks);
+        std::memcpy(page.data() + 24, &payload, sizeof payload);
+        std::memcpy(page.data() + 32, &payload, sizeof payload);
+        page.resize(kHeaderBytes + size_t(payload));
+        size_t dst = kHeaderBytes;
+        uint64_t source = kHeaderBytes;
+        auto slice = [&](size_t stride, uint32_t offset, uint32_t amount, uint32_t total) {
+            const size_t size = stride * amount;
+            if (size && !read(source + uint64_t(offset) * stride, page.data() + dst, size)) return false;
+            dst += size;
+            source += uint64_t(total) * stride;
+            return true;
+        };
+        bool ok = slice(kChunkFloats * 4, start, chunks, e.chunkCount);
+        for (size_t stride : std::array<size_t, 6>{6, 3, 1, 4, 6, e.rest}) ok = ok && slice(stride, first, count, e.n);
+        if (!ok) { out.error = "cannot read .aspl page"; return out; }
+        auto part = importSplats("page.aspl", page, opts);
+        if (!part.ok) return part;
+        if (chunks == e.chunkCount) { finish(part); return part; }
+        if (!start) {
+            out.cloud.count = e.n;
+            out.cloud.shDegree = part.cloud.shDegree;
+            out.cloud.antialiased = part.cloud.antialiased;
+            out.chunks.reserve(e.chunkCount);
+        }
+        auto copy = [&](auto& target, const auto& src, size_t stride) {
+            if (!start) target.reserve(size_t(e.n) * stride);
+            target.insert(target.end(), src.begin(), src.end());
+        };
+        copy(out.cloud.position, part.cloud.position, 3);
+        copy(out.cloud.rotation, part.cloud.rotation, 4);
+        copy(out.cloud.scale, part.cloud.scale, 3);
+        copy(out.cloud.opacity, part.cloud.opacity, 1);
+        copy(out.cloud.shDc, part.cloud.shDc, 3);
+        copy(out.cloud.shRest, part.cloud.shRest, part.cloud.restPerSplat());
+        for (auto chunk : part.chunks) {
+            chunk.first += first;
+            out.chunks.push_back(chunk);
+        }
+        if (!start && firstPage) {
+            finish(part);
+            if (part.ok) firstPage(std::move(part));
+        }
+        start += chunks;
+    }
+    finish(out);
+    return out;
+}
+
+SplatImportResult decodeSplatAspl(std::span<const uint8_t> bytes, const SplatImportOptions& options) {
+    SplatImportResult r;
+    Envelope info;
+    if (!readHeader(bytes, bytes.size(), options, info, r)) return r;
+    const auto& [n, chunkCount, degree, flags, shScale, payloadSize, storedSize, rest] = info;
+    if (uint64_t(size_t(payloadSize)) != payloadSize) { r.error = ".aspl payload exceeds the address space"; return r; }
     std::vector<uint8_t> inflated;
     const uint8_t* p = bytes.data() + kHeaderBytes;
     if (flags & 2u) {

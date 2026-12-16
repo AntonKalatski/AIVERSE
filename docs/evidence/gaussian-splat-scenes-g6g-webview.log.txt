@@ -1,0 +1,13 @@
+Widget probe SHA-256 16cfcf8fc2802d48796cdde6868650d6b2fd974629e95920d01a86edf9baff9b
+WKWebView save PASS {"offsetX":1.125,"offsetY":0.25,"offsetZ":3,"yaw":90,"pitch":-15,"roll":8,"scale":2,"lodBias":0.5,"visible":false} offsetX=1.125 offsetY=0.25 offsetZ=3 yaw=90 pitch=-15 roll=8 scale=2 lodBias=0.5 visible=false undo redo save
+Garden map, soldier and scan bytes verified
+WKWebView PNG SHA-256 6db8ecfc45b93230575853f03432ea65fd20dc4f23ce1c68c4e021870fd0ec09
+WKWebView reopen PASS {"offsetX":1.125,"offsetY":0.25,"offsetZ":3,"yaw":90,"pitch":-15,"roll":8,"scale":2,"lodBias":0.5,"visible":false} reopen
+Garden map, soldier and scan bytes verified
+WKWebView PNG SHA-256 6db8ecfc45b93230575853f03432ea65fd20dc4f23ce1c68c4e021870fd0ec09
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.004s
+
+OK
+298 entries, 0 errors

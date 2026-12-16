@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-16-markup-causal-chains",
+  "date": "2026-12-16",
+  "system": "markup",
+  "title": "Как проследить изменение поля в MARKUP",
+  "titleEn": "Follow a field change in MARKUP",
+  "summary": "Выберите объект и поле, продолжите игру и снова поставьте её на паузу. MARKUP покажет значения до и после изменения и вызовы, которые к нему привели.",
+  "summaryEn": "Mark an object, choose a field, resume play and pause again. MARKUP shows the values before and after each observed change and the calls behind it.",
+  "body": [
+    "В меню «…» откройте «История поля», нажмите «Взять последнюю отметку» и выберите поле. Во время следующей паузы раскройте нужное изменение. Если его внёс обработчик события, можно увидеть это событие, исходную команду и того, кто поставил её в очередь раньше.",
+    "В примере на первом такте обработчик поставил команду в очередь. На следующем такте она вызвала событие, и значение выросло с 10 до 23. Дальше другая система изменила его до 24. MARKUP показывает, что источник данных этой системы неизвестен.",
+    "На втором кадре отмечены рабочие, месторождение и путь между ними. Если нужен более ранний момент, включите запись клипа перед паузой. При переходе к другому кадру MARKUP убирает рисунки, подписи и маски. Если такт выбранного изображения неизвестен, MARKUP не подставляет такт соседнего кадра."
+  ],
+  "bodyEn": [
+    "Open Trace field changes in the More menu, choose Use last mark and select a field. On the next pause, expand a change. For an event handler, follow the event to the command that emitted it and the earlier call that queued the command.",
+    "In the example, a handler queues a command. On the following tick that command emits an event and the value rises from 10 to 23. Another system raises it to 24. MARKUP labels the inputs to that system as unknown.",
+    "The second image shows the workers, the gold deposit and the route between them. To inspect an earlier moment, enable clip recording before pausing. When you switch frames, MARKUP clears drawings, notes and masks. If the tick is unknown, it stays unknown even when a nearby frame has a timestamp."
+  ],
+  "status": "in-progress",
+  "verified": "На Mac проверили оба окна на Metal. В отдельной сцене видны две записи изменения поля. В упакованном клиенте Skirmish проверили рисование, переход к истории клипа и обновление кадра на том же такте.",
+  "verifiedEn": "Both views ran on Metal on a Mac. The isolated history view shows two writes. The packaged Skirmish client exercised drawing, clip navigation and a refresh at the same simulation tick.",
+  "limits": "История поля начинается с момента выбора и охватывает одно поле локального матча. Ранний кадр клипа сохраняет изображение без данных живой сцены. Обычная веб-игра не включает этот инструмент отладки. Проверки на телефонах и в браузере остаются открытыми.",
+  "limitsEn": "A local watch begins when armed and follows one field. An earlier clip frame retains the image without live scene data. This debugging tool is excluded from a standard web game. Phone and browser sessions remain unverified.",
+  "branch": "feature/aiv202612161_markup_trace",
+  "commit": "5a7b7263f053bfe4c60259a096edce83e8c225d3",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-16-markup-causal-chains/history.png",
+      "caption": "История Meter.value с обработчиками, событиями и командами на тактах 0 и 1",
+      "captionEn": "Meter.value with handlers, events and commands at ticks 0 and 1"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-16-markup-causal-chains/overlay.png",
+      "caption": "Упакованный Skirmish на паузе. Прямоугольник, стрелка и овал отмечают месторождение, маршрут и рабочих.",
+      "captionEn": "The packaged Skirmish game on pause. A box, arrow and ellipse mark the deposit, route and workers."
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    }
+  ],
+  "author": "studio"
+}

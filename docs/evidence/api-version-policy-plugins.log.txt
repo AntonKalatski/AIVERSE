@@ -1,0 +1,173 @@
+PASS studio plugin loader: legacy and studio-plugin-1 packages, dependencies, ranges, state, digests, ops, windows, progress, UI runtime, sandbox permissions, JS operations
+PASS studio frame policy: child frames load only about:srcdoc/about:blank
+PASS studio plugin op calls: tickets, single claim, replies, expiry, dropped clients
+PASS studio bundle tools: staged Plugin Manager Python imports and runs in isolation
+PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog, Dev mode folder installs
+Validated 339 skills, 26 intents and isolated library mappings
+project migrate: 0 failures
+Studio project migration PASS
+......................................................................s......
+----------------------------------------------------------------------
+Ran 77 tests in 0.083s
+
+OK (skipped=1)
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @aiverse/studio-web@0.1.0 test:dock
+> node --experimental-strip-types --test tests/dock-layout.mjs tests/nested-dock.mjs tests/layoutPresets.test.mjs tests/workspaceTabs.test.mjs tests/pluginWindows.test.mjs tests/contributions.test.mjs tests/pluginCatalog.test.mjs tests/pluginRuntime.test.mjs tests/pluginSandbox.test.mjs tests/pluginOps.test.mjs tests/motionDirector.test.mjs tests/videoMocap.test.mjs tests/pulse.test.mjs
+
+✔ plugins add items to menus and submenus in the requested place (1.283209ms)
+✔ plugins rename, disable and hide built-in items but cannot enable them (0.176ms)
+✔ slots keep order, and disposing an owner removes all of its contributions (0.216667ms)
+✔ invalid owners, ids and duplicates are rejected (0.243166ms)
+✔ parts: wraps compose inner-first by order, the last replace wins, hide wins over all (0.222791ms)
+✔ parts: unknown or protected parts, bad overrides and duplicates are refused (0.156375ms)
+✔ every catalogued slot and part is placed in a built-in window (101.232125ms)
+✔ part changes and owner labels name the plugin behind a replaced or wrapped window (70.922916ms)
+✔ defaults contain each panel once (0.7265ms)
+✔ moving tab across zones preserves identity and updates active selection (0.174583ms)
+✔ reordering tabs within same area preserves other tabs (0.056458ms)
+✔ close/open and activation support empty groups (0.132875ms)
+✔ invalid input ignores duplicate/unknown panel IDs and clamps dimensions (0.062333ms)
+✔ legacy v1 sidebar and tab selection migrates without game data (0.06125ms)
+✔ unknown/missing layout returns safe defaults (0.071875ms)
+✔ source layout is not mutated when dragging tabs (0.045417ms)
+✔ Scene factory preset puts Assets in a full-height left column (0.923708ms)
+✔ saved presets stay in this browser and can be deleted (0.395291ms)
+✔ reset puts every workspace back on its factory dock and keeps named presets (5.558584ms)
+✔ a layout file round-trips and rejects anything else (2.980375ms)
+✔ empty sequence has no lanes; root path adds a timed lane (0.8335ms)
+✔ effector keys stay sorted, frame-snapped and reuse a key on the same frame (0.220583ms)
+✔ moveItem keeps order and returns the new index; removeItem drops empty tracks (0.212833ms)
+✔ prompts keep their length when moved; key poses and prompts show as lanes and key times (0.197875ms)
+✔ path polyline passes through the control points and the top-down view fits the box (0.268583ms)
+✔ Motion Director panel is registered but hidden until the host reports its operations (2.001ms)
+✔ provider parameters: JSON object only, empty clears; single params set and drop (0.261125ms)
+✔ overlay gizmos: plane views invert, handles pick and move only the view axes (0.418958ms)
+✔ default tree has 4 nested stacks and exactly one copy of each default panel (1.705292ms)
+✔ maximized stack stays expanded when switching sibling tabs and releases on layout changes (0.590333ms)
+✔ on-demand tools reopen in their registered home exactly once (1.41325ms)
+✔ move reorders within a tab stack (0.093417ms)
+✔ dragging panels across stacks retains identity (0.070792ms)
+✔ closing and reopening recreates a panel only once (0.116833ms)
+✔ nested split adds a stack to left edge and preserves panels (0.2135ms)
+✔ window edge dock lifts a bottom tab into a full-height column (0.129209ms)
+✔ window edge dock refuses the only remaining tab (0.085667ms)
+✔ sole tab can still dock onto another stack (0.154458ms)
+✔ cannot split away sole tab from its own stack (0.089792ms)
+✔ split every direction and preserve first stack (0.113958ms)
+✔ resize ratio clamps and ignores nonfinite (0.320834ms)
+✔ activate tab does not create a ghost panel (0.122ms)
+✔ normalization guards malformed nodes, dup tabs and invalid ratios (0.179334ms)
+✔ migration from v2 preserves tabs and active (0.335459ms)
+✔ AI panel registry metadata matches every registered panel (0.246792ms)
+✔ moving a last tab prunes the source split and expands its neighbor (0.126583ms)
+✔ closing last right panels removes their obsolete split (5.770083ms)
+✔ reopening Inspector restores pruned right-hand dock (0.588708ms)
+✔ reopening Assets restores pruned bottom dock (4.182917ms)
+✔ when all tabs closed a single empty center stack allows reopening (1.511959ms)
+✔ old saved empty leaves are compacted upon restoration (0.083667ms)
+✔ Add Tab drops a closed panel into the stack that was clicked (0.057667ms)
+✔ saved layouts with the old built-in Human Creator windows open the plugin windows (0.060667ms)
+✔ character studio opens Creator with embedded preview in the central stack (0.1195ms)
+✔ top tab strip wins over the window edge and inserts on either side of a tab (0.411834ms)
+✔ dropping on self, its existing seam, or its own body never reorders tabs (0.113375ms)
+✔ narrow edge bands split the intended panel and corners choose the closest edge (0.08275ms)
+✔ only explicit window grips request outer splits; collapsed shelf accepts a new tab (5.761875ms)
+✔ preview accounts for the closed shelf and a disappearing source stack (0.18825ms)
+✔ exceeding saved layout depth cannot replace a custom workspace with defaults (0.685333ms)
+✔ search matches every word in title, id, summary and description, title matches first (8.870708ms)
+✔ filters and their counts (0.17175ms)
+✔ requirements and dependents (0.130542ms)
+✔ text, size, logo and progress formatting (0.139625ms)
+✔ description paragraphs and lists (0.131792ms)
+✔ removal and disabling are blocked by installed and enabled dependents; search finds the author (0.144417ms)
+✔ only declared, unclaimed names register; dispose frees the name (48.993583ms)
+✔ a slow or failing handler becomes an error (22.211167ms)
+✔ a page answers a native call only for its own running plugin, after winning the claim (0.427459ms)
+✔ activate, contributions, styles and disposal on disable (1.475291ms)
+✔ an update reloads the plugin; reload restarts it on request (0.185291ms)
+✔ a failing or hanging activate is reported and leaves nothing behind (0.23375ms)
+✔ not ready plugins stay off with the native reason; safe mode turns everything off (15.443458ms)
+✔ a start that never finished in an earlier page skips that version until tried again (21.704ms)
+✔ a changed revision with the same version restarts the plugin (Dev mode reload) (0.241917ms)
+✔ API negotiation preserves unversioned plugins and reports the native version for opt-ins (33.676459ms)
+✔ a different API declaration at module load prevents script execution even at the same package version (0.238375ms)
+✔ permissions: methods by permission, ops by name or prefix, everything else refused (6.524583ms)
+✔ rpc: allowed invoke reaches the bridge, refused one never does (0.736042ms)
+✔ rpc: menus run back in the frame, only plain fields pass, handles dispose (0.222833ms)
+✔ rpc: a window frame may read and call but not add menus; storage is per plugin (0.082584ms)
+✔ rpc: slots only where frames are allowed, height bounded; parts hide; slot frames add nothing (0.4805ms)
+✔ slot props cross into frames as plain JSON only (17.31525ms)
+✔ rpc: JS operations register from activate and run in the frame (0.966ms)
+✔ sandbox initialization transports the negotiated API without granting permissions (2.73425ms)
+✔ plugin window ids are strict (0.416416ms)
+✔ installed plugin windows register titles and open in the center dock (0.987584ms)
+✔ locale protocol messages and catalog texts (0.093666ms)
+✔ PULSE keeps Y and yaw groups distinct, maps a peak to the matching full group (1.740209ms)
+✔ PULSE checks the capture digest, operation and exact frame before linking to a result (0.872583ms)
+✔ PULSE timeline and resource drill-downs use valid measured frame IDs, including zero (0.549667ms)
+✔ PULSE survey accepts independent reports, links only matching lane recordings (0.51325ms)
+✔ PULSE experiments retain both ABBA pairs, null GPU coverage and control deltas (22.91525ms)
+✔ PULSE displays a native scene only for this exact capture, project and saved map revision (0.439ms)
+✔ PULSE maps world XZ without compressing gaps, clips the last cell and never clamps off-map samples (0.211334ms)
+✔ PULSE host scope filters preserve diagnostics outside the top list and never double count a label (0.77725ms)
+✔ PULSE reproduction accepts the verified ABBA result and rejects inconsistent order, builds and replay (0.240167ms)
+✔ planted-flag strings become timeline ranges in seconds (0.673666ms)
+✔ lanes: feet from the engine, frames without a person and with few joints (0.204167ms)
+✔ image captures map back onto the picture (Y up -> rows down); world fits the frames (1.213833ms)
+✔ skeleton bones, frame lookup, confidence bands, names (0.180625ms)
+✔ webcam recordings become raw-set image documents for mocap_import (0.103834ms)
+✔ video mocap panel is hidden until the host reports its operations (0.071833ms)
+✔ world view follows a subject that crosses several metres (0.087042ms)
+✔ every tab stays in the bar when the row is wide enough (0.963417ms)
+✔ a narrow row keeps a prefix and leaves the rest for the menu (0.113084ms)
+✔ the active tab stays visible when it would otherwise be clipped (0.042458ms)
+✔ nothing is shown when there is no room at all (0.0335ms)
+ℹ tests 108
+ℹ suites 0
+ℹ pass 108
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 538.164375
+
+> @aiverse/studio-web@0.1.0 test:bridge
+> node --experimental-strip-types --test tests/bridge.test.mjs tests/projectMigration.test.mjs
+
+(node:59341) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ studio.openProject waits for native interaction without an RPC timeout (8.862375ms)
+✔ studio.openMap waits for native interaction without an RPC timeout (3.112291ms)
+✔ studio.newMap waits for native interaction without an RPC timeout (4.559416ms)
+✔ studio.saveAs waits for native interaction without an RPC timeout (1.795708ms)
+✔ studio.save waits for native interaction without an RPC timeout (1.558375ms)
+✔ studio.assetImportPreview waits for native interaction without an RPC timeout (1.561041ms)
+✔ slow native calls are logged, never failed, and late replies still resolve (1.803292ms)
+✔ two WebViews with pending requests resolve only their own broadcast reply (2.813667ms)
+✔ Linux window routes requests and replies through its injected transport (0.909625ms)
+✔ native replies clear ordinary call timers (0.74775ms)
+✔ project navigation carries the exact opaque version and reports native conflict (0.898875ms)
+✔ physical sceneCaptureAcquire times out and late reply cannot resolve another RPC (1.012625ms)
+✔ physical sceneCaptureHeartbeat times out and late reply cannot resolve another RPC (0.684584ms)
+✔ physical scenePointer times out and late reply cannot resolve another RPC (0.680375ms)
+✔ physical sceneKey times out and late reply cannot resolve another RPC (0.590209ms)
+✔ physical cameraDevice times out and late reply cannot resolve another RPC (0.591542ms)
+✔ physical cameraPhysical times out and late reply cannot resolve another RPC (0.584708ms)
+✔ programmatic viewport command retains diagnostic-only timeout (0.604125ms)
+✔ real bridge deadline releases FIFO even when best-effort cancellation never answers (17.962416ms)
+✔ lost acquire reply never guesses a lease or leaves a pending request (2.150083ms)
+✔ migration submits only a confirmed native review for this workspace (0.663875ms)
+✔ migration rejects absent, failed, applied or stale previews (0.076292ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 214.686625

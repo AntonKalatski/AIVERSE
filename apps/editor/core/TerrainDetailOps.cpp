@@ -10,6 +10,7 @@
 #include <cstring>
 #include <stdexcept>
 #include "TerrainOps.h"
+#include "FieldOps.h"
 #include "engine/view/game/GameTerrainDetail.h"
 #include "engine/view/game/GameTerrainSurface.h"
 #include "engine/world/TerrainBrush.h"
@@ -150,6 +151,91 @@ void registerTerrainDetailOps(Workspace& ws) {
                 r.set("maxDeviation", Json::number(double(dv.maxDev), 2)); r.set("cellsOver", Json::number(int64_t(dv.cellsOver)));
             }
             return r;
+        });
+
+    // Season bindings are project settings. Keep the existing set_manifest
+    // transaction and history, including on projects with split rules files.
+    auto season = [w, needMap]() {
+        needMap();
+        const Json& rules = w->project.rulesJson["terrain"];
+        const Json& game = w->project.manifest["terrain"];
+        Json result = Json::object();
+        for (const char* key : {"cover", "water"}) {
+            const Json& base = rules[key];
+            const Json& over = game[key];
+            Json value = base.isObject() ? base : Json::object();
+            if (base.isString()) value.set("mode", base);
+            if (over.isString()) value.set("mode", over);
+            if (over.isObject()) for (const auto& [name, item] : over.members()) {
+                if (name == "ice" && item.isObject()) {
+                    for (const auto& [k, v] : item.members()) value.member("ice").set(k, v);
+                } else value.set(name, item);
+            }
+            result.set(key, value);
+        }
+        Json available = Json::array();
+        for (const auto& def : mapFieldDefs(w->project.rules, w->map))
+            if (!def.perPlayer) available.push(str(def.id));
+        result.set("fields", available);
+        result.set("ok", Json::fromBool(true));
+        return result;
+    };
+    add("terrain_season_get", "Read snow, ice and water settings plus shared fields on the current map.",
+        R"({"properties":{}})", [season](const Json&) { return season(); });
+    add("terrain_season_set",
+        "Bind seasonal cover to shared map fields. Amount uses the field directly. PHYSIS uses it as a threshold. "
+        "Flood max limits NEREID rise in metres. Only supplied settings change.",
+        R"({"additionalProperties":false,"minProperties":1,"properties":{
+          "snowField":{"type":"string","description":"Shared snow field ID. Empty unbinds it."},
+          "snowMode":{"type":"string","enum":["amount","physis"]},
+          "snowLift":{"type":"number","minimum":0,"maximum":2},
+          "iceField":{"type":"string","description":"Shared ice field ID. Empty unbinds it."},
+          "iceMode":{"type":"string","enum":["amount","physis"]},
+          "floodMax":{"type":"number","minimum":0,"maximum":10}
+        }})", [w, season](const Json& p) {
+            const Json current = season();
+            if (!p.isObject() || !p.size()) throw std::runtime_error("Specify at least one season setting");
+            Json terrain = w->project.manifest["terrain"];
+            if (terrain.isNull()) terrain = Json::object();
+            if (!terrain.isObject()) throw std::runtime_error("terrain must be an object");
+            for (const auto& [key, v] : p.members()) {
+                if (key == "floodMax" || key == "snowLift") {
+                    const double hi = key == "floodMax" ? 10 : 2;
+                    if (!v.isNumber() || !(v.toDouble() >= 0 && v.toDouble() <= hi))
+                        throw std::runtime_error(key + " outside the supported range");
+                    if (key == "floodMax") {
+                        if (terrain["water"].isString()) {
+                            Json mode = terrain["water"];
+                            terrain.set("water", Json::object());
+                            terrain.member("water").set("mode", mode);
+                        }
+                        terrain.member("water").set("floodMax", v);
+                    } else terrain.member("cover").set("lift", v);
+                    continue;
+                }
+                const bool ice = key == "iceField" || key == "iceMode";
+                if (!v.isString() || (!ice && key != "snowField" && key != "snowMode"))
+                    throw std::runtime_error("Invalid season setting: " + key);
+                Json& cover = terrain.member("cover");
+                Json& layer = ice ? cover.member("ice") : cover;
+                if (key == "snowField" || key == "iceField") {
+                    const auto& fields = current["fields"].items();
+                    if (!v.str().empty() && std::none_of(fields.begin(), fields.end(),
+                        [&](const Json& field) { return field.str() == v.str(); }))
+                        throw std::runtime_error("Unknown shared field: " + v.str());
+                    layer.set("field", v);
+                } else {
+                    if (v.str() != "amount" && v.str() != "physis")
+                        throw std::runtime_error("Choose amount or physis");
+                    layer.set("level", v);
+                }
+            }
+            Json request = Json::object();
+            request.set("path", str("terrain"));
+            request.set("value", terrain);
+            const Json saved = w->call("set_manifest", request);
+            if (saved.has("error") || !saved.getBool("ok", true)) return saved;
+            return season();
         });
 
     add("terrain_layer_tiling",

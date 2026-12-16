@@ -331,6 +331,11 @@
       "index.js": "c5c1aaa114e7c71d8ec91bfe7fbcb84ca3fda634c37d069a6d8a7b4ad30767ca",
       "index.wasm": "133c17cabdf8bceb4702afa98fd2e1840dea3fefb3397fe86f8952f0d84fe9c4"
     },
+    "liqua-optics": {
+      "index.wasm": "30d4363b33d1dbc5fd1759827dbd7a45e28d5aa9a3f499f978bf676f6c57c6ba",
+      "index.js": "e1b647cc597bfc928cc2dacf21b24752fef15a69379d546045f2e8c331a70527",
+      "index.html": "67c6fe3a7c3e281f130c7397d39fac9e6e9b94f752134711513821c2fd8281e0"
+    },
     "liqua-pools": {
       "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",
       "apple-touch-icon.png": "0a0dc87a6eb8e8e0d8451bc776ba5602b15ac5e59a73a75d6233ee40521a1700",

@@ -2,6 +2,7 @@
 // enable state, digest checks, operation naming and windows. Usage: <base module> <dependent module>.
 #include "apps/editor/core/StudioPlugin.h"
 #include "engine/pack/Sha256.h"
+#include "engine/core/ApiVersion.h"
 #include "tests/TestCheck.h"
 #include <cstdlib>
 #include <filesystem>
@@ -84,6 +85,19 @@ int main(int argc, char** argv) {
     package(root, "outline", R"({"id":"outline","abi":"aiverse-studio-plugin-1","version":"1.0.0","trust":"sandboxed",
         "entry":{"ui":"main.js","style":"main.css"},"contributes":{"windows":[{"id":"main","title":"Outline"}]}})", ui);
     auto native = ui; native["plugin.module"] = dependent;
+    package(root, "future-native", R"({"id":"future-native","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "minApiVersion":"99.0","trust":"trusted","entry":{"ui":"main.js","native":{")" + target + R"(":"plugin.module"}},
+        "contributes":{"windows":[{"id":"main","title":"Future"}]}})", native);
+    package(root, "old-api", R"({"id":"old-api","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "trust":"sandboxed","minApiVersion":"4.0","entry":{"ui":"main.js"}})", ui);
+    package(root, "invalid-api", R"({"id":"invalid-api","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "trust":"sandboxed","minApiVersion":5,"entry":{"ui":"main.js"}})", ui);
+    package(root, "next-api", R"({"id":"next-api","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "trust":"trusted","minApiVersion":"5.999","entry":{"ui":"main.js"}})", ui);
+    package(root, "uses-next", R"({"id":"uses-next","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "trust":"sandboxed","requires":["next-api"],"entry":{"ui":"main.js"}})", ui);
+    package(root, "shared-api", R"({"id":"shared-api","abi":"aiverse-studio-plugin-1","version":"1.0.0",
+        "trust":"sandboxed","minApiVersion":"5.0","entry":{"ui":"main.js"}})", ui);
     package(root, "outline-pro", R"({"id":"outline-pro","abi":"aiverse-studio-plugin-1","version":"1.0.0","trust":"trusted",
         "requires":{"outline":">=1.0.0","medical-kit":">=1.5.3 <2.0.0"},
         "entry":{"ui":"main.js","native":{")" + target + R"(":"plugin.module"}},
@@ -177,6 +191,18 @@ int main(int argc, char** argv) {
         std::map<std::string, Json> by;
         for (const auto& p : rt["plugins"].items()) by[p.getStr("id")] = p;
         AIVERSE_TEST_CHECK(by.count("hot-ui") && by["hot-ui"].getBool("ready") && !by["hot-ui"].getBool("native"));
+        AIVERSE_TEST_CHECK(!by["hot-ui"].has("minApiVersion") && by["hot-ui"].getStr("engineApiVersion")==aiverse::kApiVersionString);
+        AIVERSE_TEST_CHECK(by["shared-api"].getBool("ready") && by["shared-api"].getStr("minApiVersion")=="5.0");
+        const auto revision=ed::studioPluginModule("shared-api").getStr("revision");
+        AIVERSE_TEST_CHECK(!revision.empty() && revision==by["shared-api"].getStr("revision"));
+        for (const char* id : {"future-native","old-api","invalid-api","next-api","uses-next"}) {
+            AIVERSE_TEST_CHECK(by.count(id) && !by[id].getBool("ready") && !by[id].getStr("reason").empty());
+            bool rejected=false;
+            try { ed::studioPluginModule(id); } catch (const std::exception&) { rejected=true; }
+            AIVERSE_TEST_CHECK(rejected);
+        }
+        AIVERSE_TEST_CHECK(by["invalid-api"].getStr("reason").find("minApiVersion")!=std::string::npos);
+        AIVERSE_TEST_CHECK(by["future-native"].getStr("reason").find("99.0")!=std::string::npos);
         AIVERSE_TEST_CHECK(by["hot-ui"].getStr("title") == "Hot UI" && by["hot-ui"].getStr("version") == "1.2.0");
         AIVERSE_TEST_CHECK(by.count("outline-pro") && by["outline-pro"].getBool("ready") && by["outline-pro"].getBool("native"));
         AIVERSE_TEST_CHECK(by.count("rogue") && !by["rogue"].getBool("ready") && by["rogue"].getStr("reason").find("Invalid operation") != std::string::npos);

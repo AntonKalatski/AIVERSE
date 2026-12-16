@@ -1,0 +1,31 @@
+# Optional Agent Bridge host SDK. Tested pins for macOS arm64 and Python 3.12.
+# SPDX expression and SHA256 of installed license files in lexical order.
+# These are license file digests, not wheel hashes. No client runtime dependency.
+annotated-types==0.8.0  # MIT fe1049884b1a0d9342901e88e07f32925d24b3121d9972b6a6805fb9824b095d
+anyio==4.16.0  # MIT 5361ac9dc58f2ef5fd2e9b09c68297c17f04950909bbc8023bdb82eacf22c2b0
+attrs==26.1.0  # MIT 882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f
+cffi==2.1.1  # MIT-0 5ba24ddc57067f9249add644c3afc41a5d6dc37e23433ef759d95df370b0af63
+click==8.5.1  # BSD-3-Clause 9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d
+cryptography==51.0.1  # Apache-2.0 OR BSD-3-Clause 794a3f0ab8797e0a56065c9d9c619d6e548493f3eb72b1c976c6f1e759408e6c
+h11==0.16.0  # MIT 37db5bb85926db28a427a25867f10b1232003aea1be69ccb851138adb8e6f361
+httpcore2==2.18.1  # BSD-3-Clause c4df125c807b0613501e943a5c92496dd11d2c16604ce396097a8dde396304d9
+httpx2==2.18.1  # BSD-3-Clause 7e7d6dbaf7fe160d39fd6e84fd02c33cab96bcbea34d36998d545bceb4a19c30
+idna==3.22  # BSD-3-Clause 1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04
+jsonschema==4.26.0  # MIT 4f92a015a13c4d1a040bef018aa13430b4f1bc73b41b16bb846c346766de7439
+jsonschema-specifications==2025.9.1  # MIT 42dcd63495f87b4eb7c7757afa379bb55a53f94afd7a5f657d9adf57236e515c
+mcp==2.2.0  # MIT 5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d
+mcp-types==2.2.0  # MIT 5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d
+opentelemetry-api==1.46.1  # Apache-2.0 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4
+pycparser==3.12  # BSD-3-Clause 0a9e78156ae8b96caf1b4f11ac2df424b83de29736f9e757630548a6272fdf90
+pydantic==2.14.4  # MIT a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3
+pydantic-core==2.50.5  # MIT 2afdd30d54b4d62b6f488a6bcc1546e84ec5061f13f4209c03d012348783795a
+pyjwt==2.15.1  # MIT 8c8b64cf3f3227c06cd73cf0f744a7ffe0221cc79a5ce58930a3112b3783d42e
+python-multipart==0.0.34  # Apache-2.0 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+referencing==0.37.0  # MIT 42dcd63495f87b4eb7c7757afa379bb55a53f94afd7a5f657d9adf57236e515c
+rpds-py==2026.9.1  # MIT 314e4e91be3baa93c0fb4bccc9e4e97cd643eb839b065af921782c2175fe9909
+sse-starlette==4.0.1  # BSD-3-Clause fa1e027875b1a0f84ec358a87134bc50984958d6b20471d1c1a4d788291926c5
+starlette==1.10.0  # BSD-3-Clause dcb95677a02240243187e964f941847d19b17821cf99e5afae684fab328c19bf
+truststore==0.10.5  # MIT 33be7b7e8fa4fd19b1760e1a8ed8a668bdab852c91b692dd41424bcb725a9fca
+typing-extensions==4.16.0  # PSF-2.0 3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf
+typing-inspection==0.4.5  # MIT 804b59b25f2c31bd278f9202a19ae49a3945aa2664387e2d0a128c7cacc61ec3
+uvicorn==0.57.0  # BSD-3-Clause efe1acf3e62fb99c288b0ec73e5a773b7268ef4320fe757ea994214e4b63c371

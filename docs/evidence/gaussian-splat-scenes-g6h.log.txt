@@ -1,0 +1,21 @@
+Widget probe SHA-256 276e79b2090c150eb2a7e4976c65f76bc2b26a95a2f449dc10832b39c4598284
+WKWebView save PASS Scans turned proxy ambient copy placed Map · scan #2 (4.5, 5.5) save
+Original entities preserved, placement (4.5,5.5), map proxy triangles 5110 ambient probes 1
+WKWebView PNG SHA-256 7c41a13a44e6766382e6f114951fed8ceb2ed4b916fc2733b408ea621574b277
+WKWebView reopen PASS reopen
+Original entities preserved, placement (4.5,5.5), map proxy triangles 5110 ambient probes 1
+WKWebView PNG SHA-256 92fdae49769099a3f786811df6e6a4bf83e4c14e4317a8407a277d4e485f0411
+Scans captures match both site images
+Widget probe SHA-256 16cfcf8fc2802d48796cdde6868650d6b2fd974629e95920d01a86edf9baff9b
+WKWebView save PASS {"offsetX":1.125,"offsetY":0.25,"offsetZ":3,"yaw":90,"pitch":-15,"roll":8,"scale":2,"lodBias":0.5,"visible":false} offsetX=1.125 offsetY=0.25 offsetZ=3 yaw=90 pitch=-15 roll=8 scale=2 lodBias=0.5 visible=false undo redo save
+Garden map, soldier and scan bytes verified
+WKWebView PNG SHA-256 6db8ecfc45b93230575853f03432ea65fd20dc4f23ce1c68c4e021870fd0ec09
+WKWebView reopen PASS {"offsetX":1.125,"offsetY":0.25,"offsetZ":3,"yaw":90,"pitch":-15,"roll":8,"scale":2,"lodBias":0.5,"visible":false} reopen
+Garden map, soldier and scan bytes verified
+WKWebView PNG SHA-256 6db8ecfc45b93230575853f03432ea65fd20dc4f23ce1c68c4e021870fd0ec09
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.007s
+
+OK
+301 entries, 0 errors

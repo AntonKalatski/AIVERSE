@@ -1,0 +1,142 @@
+neighbor parity scalar PASS
+neighbor parity neon PASS
+neighbor parity auto PASS
+neighbor parity scalar PASS
+neighbor parity sse2 PASS
+neighbor parity auto PASS
+neighbor parity scalar PASS
+neighbor parity wasm128 PASS
+neighbor parity auto PASS
+Apple M3 Ultra
+run 1 old
+hash Fixed 2745176553785128818
+CPU Fixed median 3.061 p95 3.369 max 3.491 at wall peak 3.491 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.074 ms, p95 3.369 ms, max 3.490 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.203 p95 1.379 max 1.489 at wall peak 1.489 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.206 ms, p95 1.379 ms, max 1.497 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            22626304  maximum resident set size
+run 1 scalar
+hash Fixed 2745176553785128818
+CPU Fixed median 3.001 p95 3.350 max 3.422 at wall peak 3.422 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.001 ms, p95 3.353 ms, max 3.446 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.169 p95 1.334 max 1.436 at wall peak 1.436 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.174 ms, p95 1.333 ms, max 1.448 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12320768  maximum resident set size
+run 1 auto
+hash Fixed 2745176553785128818
+CPU Fixed median 2.917 p95 3.217 max 3.295 at wall peak 3.278 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.926 ms, p95 3.242 ms, max 3.568 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.042 p95 1.153 max 1.207 at wall peak 1.207 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.046 ms, p95 1.153 ms, max 1.216 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12419072  maximum resident set size
+run 2 old
+hash Fixed 2745176553785128818
+CPU Fixed median 3.154 p95 3.786 max 5.116 at wall peak 5.116 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.221 ms, p95 4.308 ms, max 5.715 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.219 p95 2.296 max 3.124 at wall peak 2.886 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.220 ms, p95 2.673 ms, max 4.059 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            25903104  maximum resident set size
+run 2 scalar
+hash Fixed 2745176553785128818
+CPU Fixed median 3.015 p95 3.411 max 4.840 at wall peak 4.840 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.019 ms, p95 3.427 ms, max 5.039 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.190 p95 1.367 max 1.436 at wall peak 1.436 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.191 ms, p95 1.367 ms, max 1.453 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12288000  maximum resident set size
+run 2 auto
+hash Fixed 2745176553785128818
+CPU Fixed median 2.905 p95 3.210 max 3.348 at wall peak 3.348 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.905 ms, p95 3.232 ms, max 3.590 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.038 p95 1.182 max 1.365 at wall peak 1.365 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.038 ms, p95 1.189 ms, max 1.537 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12386304  maximum resident set size
+run 3 old
+hash Fixed 2745176553785128818
+CPU Fixed median 3.054 p95 3.425 max 3.451 at wall peak 3.447 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.056 ms, p95 3.425 ms, max 3.466 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.181 p95 1.408 max 1.466 at wall peak 1.463 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.183 ms, p95 1.409 ms, max 1.467 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            23789568  maximum resident set size
+run 3 scalar
+hash Fixed 2745176553785128818
+CPU Fixed median 3.005 p95 3.409 max 3.504 at wall peak 3.504 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.014 ms, p95 3.413 ms, max 3.520 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.151 p95 1.329 max 1.373 at wall peak 1.373 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.155 ms, p95 1.329 ms, max 1.376 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12419072  maximum resident set size
+run 3 auto
+hash Fixed 2745176553785128818
+CPU Fixed median 2.896 p95 3.209 max 3.485 at wall peak 3.485 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.899 ms, p95 3.210 ms, max 3.717 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.049 p95 1.200 max 1.275 at wall peak 1.275 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.051 ms, p95 1.222 ms, max 1.453 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12353536  maximum resident set size
+run 4 old
+hash Fixed 2745176553785128818
+CPU Fixed median 3.134 p95 3.522 max 3.897 at wall peak 3.897 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.152 ms, p95 3.608 ms, max 4.077 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.208 p95 1.403 max 1.471 at wall peak 1.452 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.209 ms, p95 1.403 ms, max 1.481 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            22642688  maximum resident set size
+run 4 scalar
+hash Fixed 2745176553785128818
+CPU Fixed median 2.990 p95 3.355 max 4.286 at wall peak 4.286 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.992 ms, p95 3.373 ms, max 6.472 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.177 p95 1.344 max 1.434 at wall peak 1.434 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.181 ms, p95 1.347 ms, max 1.658 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12353536  maximum resident set size
+run 4 auto
+hash Fixed 2745176553785128818
+CPU Fixed median 2.900 p95 3.176 max 3.271 at wall peak 3.271 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.910 ms, p95 3.210 ms, max 3.856 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.040 p95 1.162 max 1.207 at wall peak 1.150 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.040 ms, p95 1.207 ms, max 1.325 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12632064  maximum resident set size
+run 5 old
+hash Fixed 2745176553785128818
+CPU Fixed median 3.069 p95 3.779 max 6.947 at wall peak 6.947 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.074 ms, p95 3.947 ms, max 8.033 ms. C++ new per step mean 595.05 calls 284842.0 bytes, max 627 calls 285668 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.199 p95 1.372 max 1.444 at wall peak 1.444 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.204 ms, p95 1.373 ms, max 1.454 ms. C++ new per step mean 594.97 calls 284881.7 bytes, max 624 calls 285808 bytes
+            23560192  maximum resident set size
+run 5 scalar
+hash Fixed 2745176553785128818
+CPU Fixed median 3.022 p95 3.405 max 6.162 at wall peak 6.162 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 3.029 ms, p95 3.432 ms, max 7.463 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.161 p95 1.347 max 1.442 at wall peak 1.442 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.162 ms, p95 1.352 ms, max 1.471 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12320768  maximum resident set size
+run 5 auto
+hash Fixed 2745176553785128818
+CPU Fixed median 2.896 p95 3.193 max 3.321 at wall peak 3.321 ms
+PBF Fixed 1000 particles, 10 warmup, 120 steps: median 2.904 ms, p95 3.192 ms, max 3.333 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+hash FloatReal 8032511086948165258
+CPU FloatReal median 1.040 p95 1.184 max 1.230 at wall peak 1.227 ms
+PBF FloatReal 1000 particles, 10 warmup, 120 steps: median 1.041 ms, p95 1.190 ms, max 1.282 ms. C++ new per step mean 0.00 calls 0.0 bytes, max 0 calls 0 bytes
+            12386304  maximum resident set size
+5-run CPU medians old Fixed [3.069, 3.522, 3.897, 3.897]
+5-run medians old Fixed [3.074, 3.608, 4.077]
+5-run CPU medians old FloatReal [1.203, 1.403, 1.471, 1.463]
+5-run medians old FloatReal [1.206, 1.403, 1.481]
+5-run CPU medians scalar Fixed [3.005, 3.405, 4.286, 4.286]
+5-run medians scalar Fixed [3.014, 3.413, 5.039]
+5-run CPU medians scalar FloatReal [1.169, 1.344, 1.436, 1.436]
+5-run medians scalar FloatReal [1.174, 1.347, 1.453]
+5-run CPU medians auto Fixed [2.9, 3.209, 3.321, 3.321]
+5-run medians auto Fixed [2.905, 3.21, 3.59]
+5-run CPU medians auto FloatReal [1.04, 1.182, 1.23, 1.227]
+5-run medians auto FloatReal [1.041, 1.19, 1.325]

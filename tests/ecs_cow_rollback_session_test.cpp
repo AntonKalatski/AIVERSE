@@ -2,6 +2,7 @@
 // Build via tests/run_ecs_experiment_suite.sh.
 #include "engine/net/Rollback.h"
 #include "tests/AlwaysCheck.h"
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -39,6 +40,47 @@ public:
     int result(Simulation&) override{return 0;}
 };
 struct Result {uint64_t hash;uint32_t tick,rollbacks;};
+static void checkPresentation(bool incremental) {
+    Simulation sim({99,20,1,true},std::make_unique<Toy>());
+    sim.setup(Json::object(),Json::object());
+    SessionConfig cfg;
+    cfg.rollbackWindow=1;
+    cfg.incrementalWorldSnapshots=incremental;
+    RollbackSession session(sim,cfg,{1},
+        [](uint32_t,const std::vector<Command>&){}, [](uint32_t,uint64_t){});
+    auto fraction=[&](double expected) {
+        const double alpha=session.renderAlpha();
+        AIVERSE_TEST_CHECK(std::abs(alpha-expected)<1e-9);
+    };
+    // Two intermediate frames per tick at 60 Hz. Rendering must not advance the world.
+    const auto initial=sim.checksum();
+    fraction(0);
+    AIVERSE_TEST_CHECK(session.update(1.0/60,16)==0);
+    fraction(1.0/3);
+    AIVERSE_TEST_CHECK(session.update(1.0/60,33)==0);
+    fraction(2.0/3);
+    AIVERSE_TEST_CHECK(sim.checksum()==initial);
+    AIVERSE_TEST_CHECK(session.update(1.0/60,50)==1);
+    fraction(0);
+    // A full prediction window holds the latest state until confirmation arrives.
+    AIVERSE_TEST_CHECK(session.update(0.06,110)==0);
+    fraction(1);
+    AIVERSE_TEST_CHECK(sim.tick()==1);
+    // A long frame hits the step budget. Never extrapolate, even with multiple ticks queued.
+    session.confirm(0,20,{});
+    AIVERSE_TEST_CHECK(session.update(0.6,710)==8);
+    fraction(1);
+    session.setStopTick(sim.tick());
+    AIVERSE_TEST_CHECK(session.update(0.05,760)==0);
+    fraction(1);
+    session.setStopTick(UINT32_MAX);
+    AIVERSE_TEST_CHECK(session.update(0,760)==1);
+    fraction(0);
+    session.clockRate(sim.tick(),32768,0,760);
+    AIVERSE_TEST_CHECK(session.update(0.05,810)==0);
+    fraction(0.5);
+}
+
 static Result run(bool incremental) {
     Simulation sim({99,20,1,true},std::make_unique<Toy>());
     sim.setup(Json::object(),Json::object());
@@ -55,15 +97,19 @@ static Result run(bool incremental) {
         AIVERSE_TEST_CHECK(sim.tick()==5);
         Command delayed;
         delayed.tick=2;delayed.player=2;delayed.seq=1;delayed.type=1;delayed.param=37;
+        session.update(0.0125,250);
         session.confirm(0,3,{delayed});
         // Update with zero seconds still applies correction and replay.
         session.update(0.0,250);
         AIVERSE_TEST_CHECK(session.stats().rollbacks>=1);
+        AIVERSE_TEST_CHECK(std::abs(session.renderAlpha()-0.25)<1e-9);
         for(int i=5;i<8;++i)session.update(0.05,uint64_t(i*50));
         return {sim.checksum(),sim.tick(),session.stats().rollbacks};
     }
 }
 int main(){
+    checkPresentation(false);
+    checkPresentation(true);
     const auto deep=run(false),cow=run(true);
     AIVERSE_TEST_CHECK(deep.hash==cow.hash);
     AIVERSE_TEST_CHECK(deep.tick==cow.tick && deep.rollbacks==cow.rollbacks);

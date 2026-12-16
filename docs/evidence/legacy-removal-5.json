@@ -1,0 +1,11 @@
+{
+  "sha": "8a82ac0b58c10c04cf1626a7591560688876a44c",
+  "argv": [
+    "bash",
+    "-ec",
+    "\"$M/legacy\"; python3 tools/flags/runtime_flags.py; clang++ -std=c++20 -Wall -Wextra -Werror -I. -Ithird_party/vulkan/include -DAIVERSE_WITH_VULKAN=1 -fsyntax-only engine/gfx/vulkan/GfxVulkan.cpp engine/gfx/vulkan/VkDraw.cpp engine/gfx/vulkan/VkResources.cpp; python3 tests/studio_plugins/project_compatibility.py --mcp \"$M/mcp\"; python3 tests/studio_plugins/project_compatibility.py --mcp \"$M/mcp\" --studio \"$M/StudioAcceptance.app/Contents/MacOS/AiverseStudioHTML5\"; python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/legacy-removal-5.log.txt",
+  "sha256": "8a4e905b99756a8ab30757ccc81e7ec98e442a121365e334ddafc022870b11c1"
+}

@@ -1,7 +1,8 @@
 // Project migration to the current API major (build/project-migrate-5, docs/api-versioning.md#project-migration).
 // One library behind `aiversebuild --migrate`, the MCP operation project_migrate and the Studio wizard: a plan
 // (what would change, file by file) and the same steps applied. Steps only rewrite what they own, as text, so
-// comments and formatting of the user's files survive; the project file (<Title>.aiverse / .rtsproj) gets
+// comments and formatting of the user's files survive. This includes nested actor rules, project InputFlow
+// data and CMake link declarations. The project file (<Title>.aiverse / .rtsproj) gets
 // "format": 5 and the engine version last. A dry run writes nothing.
 #pragma once
 #include <filesystem>
@@ -43,6 +44,19 @@ struct MigrationReport {
 // written once, after all steps planned their edits on it; a project already at the current format with no
 // pending edits reports no changes.
 MigrationReport migrateProject(const std::filesystem::path& dir, bool dryRun, const std::string& engineVersion);
+
+// Exact bytes for native hosts that publish through their own document journal.
+// Never serialize these bytes to the browser or accept edits from a caller.
+struct MigrationEdit {
+    std::filesystem::path path;
+    std::string before, after;
+    bool create;
+};
+struct MigrationPlan {
+    MigrationReport report;
+    std::vector<MigrationEdit> edits;
+};
+MigrationPlan reviewProject(const std::filesystem::path& dir, const std::string& engineVersion);
 
 // ---- single steps, exposed for tests (pure text in, text out)
 

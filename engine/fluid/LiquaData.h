@@ -1,4 +1,5 @@
 #pragma once
+#include <stdexcept>
 // LIQUA scene data: the "liqua" section of a map / scene JSON, its validation, the round trip back to JSON (Studio,
 // MCP) and spawning of the ECS entities (volume, emitters, drains, NEREID hand-over). Numbers are read from their
 // JSON literals into Real (exact decimal parsing in the deterministic mode), never through a platform float.
@@ -22,6 +23,7 @@
 //       "render":   { "radius": 0.03, "resolution": "auto", "walls": true }   // presentation only (LiquaRenderer)
 //   } ] }
 #include "LiquaEcs.h"
+#include "LiquaFloodScene.h"
 #include "LiquaNereid.h"
 #include "LiquaZone.h"
 #include "engine/data/Json.h"
@@ -48,11 +50,15 @@ struct LiquaVolumeDesc {
     std::vector<LiquaFillDesc> fills;
     std::vector<BasicLiquaEmitter<Real>> emitters;
     std::vector<LiquaDrainDesc> drains;
+    bool flip = false;      // pressure-grid family
+    bool apic = false;      // affine transfer instead of FLIP
     bool nereid = false;
+    std::optional<LiquaFloodScene> flood;
     bool terrain = false;    // the host turns its ground into `sdf` (liquaHeightSdf) before spawning
     BasicLiquaSdf<Real> sdf; // static geometry the liquid flows over (empty: none); not part of the JSON
     double renderRadius = 0; // metres; 0 = 0.6 * spacing * h
     uint8_t renderResolution = 0; // 0 auto, 1 full, 2 half (render.resolution "auto" | "full" | "half")
+    bool renderMesh = false;
     bool renderWalls = false;     // render.walls: draw the container as glass walls
     bool limitAuthored = false;   // "limit" given (else the host sets params.limitLo/Hi, e.g. to the map)
     bool zone = false;            // "zone": particles only around a point (LiquaZone)
@@ -131,6 +137,10 @@ inline bool liquaParseVolume(const Json& j, LiquaVolumeDesc& d, std::string& err
     if (!j.isObject()) { err = "volume: expected an object"; return false; }
     d.id = j["id"].str();
     if (!detail::validId(d.id)) { err = "id: 1-48 characters of A-Z a-z 0-9 _ -"; return false; }
+    const auto solver = j.has("solver") ? j.getStr("solver") : "pbf";
+    if (solver != "pbf" && solver != "flip" && solver != "apic") { err = "solver: pbf | flip | apic"; return false; }
+    d.apic = solver == "apic";
+    d.flip = d.apic || solver == "flip";
     auto& p = d.params;
     if (!readVec(j["box"]["lo"], p.boxLo, "box.lo", err) || !readVec(j["box"]["hi"], p.boxHi, "box.hi", err)) return false;
     p.h = liquaJsonReal(j["h"], p.h);
@@ -220,6 +230,16 @@ inline bool liquaParseVolume(const Json& j, LiquaVolumeDesc& d, std::string& err
         }
         d.limitAuthored = true;
     }
+    if (j.has("render") && !j["render"].isObject()) { err = "render: expected an object"; return false; }
+    if (j["render"].has("surface")) {
+        const auto surface = j["render"].getStr("surface");
+        if (surface != "mesh" && surface != "splats") { err = "render.surface: mesh or splats"; return false; }
+        d.renderMesh = surface == "mesh";
+        if (d.renderMesh && (p.open || d.materialCount != 1 || d.presets[0] != "water")) {
+            err = "render.surface: mesh requires a closed water tank";
+            return false;
+        }
+    }
     if (p.open && d.renderWalls) { err = "render.walls: an open volume has no walls"; return false; }
     if (j.has("zone")) {
         const Json& z = j["zone"];
@@ -246,6 +266,25 @@ inline bool liquaParseVolume(const Json& j, LiquaVolumeDesc& d, std::string& err
         d.zone = true;
         if (!d.fills.empty() || !d.emitters.empty()) { err = "zone: a zone volume is filled from its water, no fills or emitters"; return false; }
     }
+    if (j.has("flood")) {
+        const auto spacing = p.spacing*p.h;
+        if (d.nereid || p.open || d.materialCount!=1 || d.presets[0]!="water" ||
+            spacing>Real::fromInt(1) || (spacing*Real::fromInt(1000)+Real::fromRatio(1,2)).toInt()<1) {
+            err = "flood: use a closed water tank without static handover and 1..1000 mm rest spacing";
+            return false;
+        }
+        try { d.flood = liquaParseFlood(j["flood"],p); }
+        catch (const std::invalid_argument& e) { err = std::string("flood: ")+e.what(); return false; }
+    }
+    if (d.flip) {
+        LiquaSolver check;
+        FlipGrid grid;
+        if (d.terrain || p.open || d.materialCount != 1 || d.presets[0] != "water" ||
+            !flipWater(p.materials[0]) || !check.configure(p) || !flipGrid(check,grid)) {
+            err = "solver: flip/apic needs one water material and a closed bounded box aligned to h";
+            return false;
+        }
+    }
     return true;
 }
 
@@ -254,6 +293,7 @@ inline Json liquaVolumeJson(const LiquaVolumeDesc& d) {
     const auto& p = d.params;
     Json j = Json::object();
     j.set("id", Json::string(d.id));
+    if (d.flip || d.apic) j.set("solver", Json::string(d.apic ? "apic" : "flip"));
     Json box = Json::object(); box.set("lo", vecJson(p.boxLo)); box.set("hi", vecJson(p.boxHi)); j.set("box", std::move(box));
     j.set("h", liquaRealJson(p.h));
     j.set("spacing", liquaRealJson(p.spacing));
@@ -317,14 +357,28 @@ inline Json liquaVolumeJson(const LiquaVolumeDesc& d) {
         z.set("follow", Json::string(d.zoneCamera ? "camera" : "fixed"));
         j.set("zone", std::move(z));
     }
-    if (d.renderRadius > 0 || d.renderResolution || d.renderWalls) {
+    if (d.flood) j.set("flood",liquaFloodJson(*d.flood));
+    if (d.renderRadius > 0 || d.renderResolution || d.renderWalls || d.renderMesh) {
         Json r = Json::object();
         if (d.renderRadius > 0) r.set("radius", Json::number(d.renderRadius, 4));
         if (d.renderResolution) r.set("resolution", Json::string(d.renderResolution == 1 ? "full" : "half"));
+        if (d.renderMesh) r.set("surface", Json::string("mesh"));
         if (d.renderWalls) r.set("walls", Json::fromBool(true));
         j.set("render", std::move(r));
     }
     return j;
+}
+
+inline bool liquaValidateVolumes(const std::vector<LiquaVolumeDesc>& volumes, std::string& err) {
+    if (std::count_if(volumes.begin(), volumes.end(), [](const auto& v) { return v.flood.has_value(); }) > 1) {
+        err = "flood: only one NEREID grid per world";
+        return false;
+    }
+    if (std::count_if(volumes.begin(), volumes.end(), [](const auto& v) { return v.renderMesh; }) > 1) {
+        err = "render.surface: select mesh on at most one tank per map";
+        return false;
+    }
+    return true;
 }
 
 // Parses a whole "liqua" section (null or missing = no volumes). Rejects duplicate ids.
@@ -341,7 +395,7 @@ inline bool liquaParseSection(const Json& section, std::vector<LiquaVolumeDesc>&
         for (const auto& o : out) if (o.id == d.id) { err = "liqua.volumes[" + std::to_string(i) + "]: duplicate id " + d.id; return false; }
         out.push_back(std::move(d));
     }
-    return true;
+    return liquaValidateVolumes(out, err);
 }
 
 // "bounds": "open" without an authored "limit": the map's extents (its "size" in metres), 16 m below the box and
@@ -359,6 +413,8 @@ inline void liquaDefaultLimit(LiquaVolumeDesc& d, const Json& map) {
 inline bool liquaBuildVolume(const LiquaVolumeDesc& d, LiquaVolume& vol) {
     vol = LiquaVolume{};
     vol.substeps = d.substeps;
+    vol.flip = d.flip || d.apic;
+    vol.solver.setApic(d.apic);
     if (!vol.solver.configure(d.params) || !vol.solver.setSdf(d.sdf)) return false;
     for (const auto& f : d.fills) vol.solver.fillBox(f.lo, f.hi, f.material, f.temperature);
     if (!d.sdf.values.empty()) {   // fills stop at the static geometry: no particle starts inside the ground
@@ -369,6 +425,10 @@ inline bool liquaBuildVolume(const LiquaVolumeDesc& d, LiquaVolume& vol) {
             Vec3 n;
             return s.sampleSdf((w - d.params.boxLo) * invH, dist, n) && dist < s.params().particleRadius;
         });
+    }
+    if (vol.flip) {
+        FlipGrid grid;
+        return !d.terrain && d.materialCount == 1 && flipWater(d.params.materials[0]) && flipGrid(vol.solver,grid);
     }
     return true;
 }
@@ -428,8 +488,15 @@ struct LiquaSpawned { Entity volume = kNullEntity; std::vector<Entity> links; };
 // Creates the volume entity and its emitter / drain / NEREID link entities. The NEREID link needs
 // installNereidHandover in setup; without it the link component cannot be added and nereid is ignored. A zone
 // (not "follow": "camera") gets a LiquaZone on the volume entity: installZones in setup.
-inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nereidInstalled) {
+// A flood volume requires a resolved live NEREID body and a free flood resource.
+inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nereidInstalled,
+                               Entity floodBody = kNullEntity) {
     LiquaSpawned s;
+    if (d.flood) {
+        const auto* body = world.alive(floodBody) ? world.tryGetConst<lib::nereid::WaterBodyComponent>(floodBody) : nullptr;
+        if (!body || !lib::nereid::validWaterBody(*body) || world.resourceConst<lib::nereid::WaterFloodResource>())
+            return s;
+    }
     LiquaVolume vol;
     if (!liquaBuildVolume(d, vol)) return s;
     s.volume = world.create();
@@ -441,6 +508,7 @@ inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nere
     }
     look.radiusMm = uint32_t(d.renderRadius * 1000.0 + 0.5);
     look.resolution = d.renderResolution;
+    look.mesh = d.renderMesh;
     look.walls = d.renderWalls ? 1 : 0;
     world.add<LiquaLook>(s.volume, look);
     if (d.zone) {
@@ -460,6 +528,15 @@ inline LiquaSpawned liquaSpawn(World& world, const LiquaVolumeDesc& d, bool nere
         world.add<LiquaDrainLink>(le, link);
         s.links.push_back(le);
     }
+    if (d.flood) {
+        world.setResource<lib::nereid::WaterFloodResource>(d.flood->bind(floodBody));
+        for (auto link : d.flood->links) {
+            link.volume = s.volume;
+            const auto entity = world.create();
+            world.add<LiquaFloodLink>(entity,link);
+            s.links.push_back(entity);
+        }
+    }
     if (d.nereid && nereidInstalled) {
         Entity le = world.create();
         LiquaNereidLink link; link.volume = s.volume;
@@ -477,7 +554,9 @@ struct LiquaRunStats {
     double meanY = 0, maxY = 0, maxSpeed = 0, minX = 0, maxX = 0, minZ = 0, maxZ = 0, meanTemp = 0;
     uint64_t steps = 0, hash = 0;
 };
-inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
+template<class Step> inline LiquaRunStats liquaRunWith(const LiquaVolumeDesc& d, int ticks, Step step,
+    const std::function<void(LiquaSolver&,uint32_t)>& afterTick = {}) {
+    if (d.flood && !afterTick) throw std::invalid_argument("flood: preview requires a bound NEREID grid");
     LiquaRunStats st;
     LiquaVolume vol;
     if (!liquaBuildVolume(d, vol)) return st;
@@ -492,12 +571,13 @@ inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
     for (int t = 0; t < ticks; ++t) {   // same order as stepVolumes: substeps, then the drains once per tick
         for (uint32_t s = 0; s < vol.substeps; ++s) {
             for (auto& e : emitters) st.emitted += vol.solver.emit(e);
-            vol.solver.step();
+            step(vol.solver);
             ++st.steps;
         }
         for (const auto& r : d.drains) st.drained += vol.solver.drainBox(r.lo, r.hi);
         st.lost += vol.solver.removeOutsideLimit();
         zoneTick();
+        if (afterTick) afterTick(vol.solver,uint32_t(t));
     }
     const auto& sv = vol.solver;
     st.particles = uint32_t(sv.size());
@@ -518,6 +598,14 @@ inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
     else st.minX = st.maxX = st.minZ = st.maxZ = st.maxY = 0;
     st.hash = sv.hash();
     return st;
+}
+
+inline LiquaRunStats liquaRun(const LiquaVolumeDesc& d, int ticks) {
+    if (!d.flip && !d.apic) return liquaRunWith(d,ticks,[](LiquaSolver& s){ s.step(); });
+    FlipWork<Real> work;
+    return liquaRunWith(d,ticks,[&](LiquaSolver& s) {
+        if (!flipStep(s,work)) throw std::runtime_error("FLIP refused the preview batch");
+    });
 }
 
 } // namespace aiverse::fluid

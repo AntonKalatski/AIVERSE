@@ -6,12 +6,15 @@ solved onto an authoring humanoid; the clip lands in the model through modeling_
 Stage C9 adds the Studio-side operations: mocap_frame (video picture for the overlay, display rotation), picture
 estimation errors, inline documents (webcam recordings) and contact flags for the timeline.
 
+With the final --files-only argument, use only generated files and the repository REEL test asset.
+
 Usage: video_mocap_ops.py <aiverse_modeling-binary> <engine-root> [aiverse_video_core_test (writes a test clip)]
        [aiverse_video_mocap_estimate_tests (writes a test SimCC model for mocap_record_camera)]"""
 import base64
 import json
 import math
 import random
+import shutil
 import struct
 import subprocess
 import sys
@@ -176,12 +179,46 @@ with tempfile.TemporaryDirectory() as tmp:
     assert solved2d['modelRevision'] == 3, solved2d
 
     sequence = call('motion_create', name='scene', skeleton='hero', duration=3, fps=30)
+    if '--require-motion-director' in sys.argv or '--studio-takes' in sys.argv:
+        assert 'error' not in sequence, 'Motion Director is required for this check'
     if 'error' not in sequence:   # Motion Director is built (AIVERSE_MOTION_DIRECTOR=ON): the clip joins the sequence
         linked = call('mocap_solve', name='walk_clean', model='hero', expectedModelRevision=3, clip='walk_seq',
                       sequence='scene', expectedSequenceRevision=sequence['revision'])
         assert linked['sequenceRevision'] == sequence['revision'] + 1, linked
         doc = call('motion_get', name='scene')['document']
         assert [c['clip'] for c in doc['clips']] == ['walk_seq'], doc['clips']
+
+        print('PASS Motion Director sequence and clip readback')
+
+    # Optional file-only acceptance. Supply two saved three-sample Studio
+    # captures, without an estimator, model download or capture device.
+    if '--studio-takes' in sys.argv:
+        assert '--files-only' in sys.argv
+        folder = Path(sys.argv[sys.argv.index('--studio-takes') + 1])
+        revision = linked['sequenceRevision']
+        expected = ['walk_seq']
+        for index, take in enumerate(('cut', 'wide')):
+            name = 'review_' + take
+            filename = name + '.landmarks.json'
+            data = (folder / (take + '.landmarks.json')).read_bytes()
+            (project / 'mocap' / filename).write_bytes(data)
+            read = call('mocap_get', name=name, count=3)
+            assert read['frames'] == 3 and read['space'] == 'image'
+            for i, sample in enumerate(read['frameData']):
+                assert abs(sample['videoTime'] - (3 + 2*i) / 30) < 2e-6
+            assert len(read['frameData']) == 3
+            processed = call('mocap_process', name=name, out=name + '_3d')
+            assert processed['capture']['space'] == 'world' and processed['capture']['frames'] == 3
+            result = call('mocap_solve', name=name + '_3d', model='hero', clip=name,
+                          expectedModelRevision=4 + index, sequence='scene', expectedSequenceRevision=revision)
+            assert result['modelRevision'] == 5 + index and result['sequenceRevision'] == revision + 1
+            assert result['keys'] > 0
+            revision = result['sequenceRevision']
+            expected.append(name)
+            clips = call('motion_get', name='scene')['document']['clips']
+            assert sorted(c['clip'] for c in clips) == sorted(expected)
+            assert (project / 'mocap' / filename).read_bytes() == data
+            print('PASS saved Studio take', name, 'solved keys', result['keys'], 'sequence revision', revision)
 
     assert 'error' in call('mocap_estimate', name='v', video='capture/none.mp4')
     assert 'error' in call('mocap_estimate', name='v', video='capture/walk.json', estimator='nope')
@@ -235,13 +272,50 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 'error' in call('mocap_frame', video='../clip.mov')
         assert 'error' in call('mocap_frame', video='capture/walk.json')
 
-        # Live camera: the clip replayed as a REEL file camera, the test SimCC graph as the estimator.
-        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0)
-        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=1)   # no model
         if model_writer:
             (project / 'models').mkdir(exist_ok=True)
             subprocess.run([model_writer, '--write-model', str(project / 'models' / 'simcc17.onnx')], check=True)
             opts = {'model': 'models/simcc17.onnx', 'preset': 'rtmpose-coco17', 'simcc_ratio': '1', 'mean': '0,0,0', 'std': '255,255,255'}
+
+            def estimate(name, path='video/clip.mov', **params):
+                return call('mocap_estimate', name=name, video=path, options=opts, **params)
+
+            cut = estimate('cut', start=.081, end=.30, stride=2, maxFrames=3)
+            assert cut.get('pictures') == 3 and cut['capture']['image'] == [64, 96], cut
+            reopened = call('mocap_get', name='cut', count=10)
+            meta = reopened['meta']
+            assert meta['start'] == .081 and meta['end'] == .30 and meta['stride'] == 2 and meta['maxFrames'] == 3, meta
+            samples = reopened['frameData']
+            assert abs(samples[0]['t'] - .019) < 1e-6 and samples[0]['videoTime'] == .1
+            assert 'videoPtsUs' not in meta and 'videoPtsUs' not in reopened
+            assert call('mocap_get', name='cut', **{'from': 1}, count=1)['frameData'] == [samples[1]]
+            for sample, index in zip(samples, [3, 5, 7]):
+                assert abs(sample['videoTime'] - index / 30) < 1e-6
+                picture = call('mocap_frame', video='video/clip.mov', time=sample['videoTime'])
+                assert picture['time'] == sample['videoTime'], (picture['time'], sample['videoTime'])
+                reference = call('mocap_frame', video='video/clip.mov', time=(index + .5) / 30)
+                assert picture['image'] == reference['image']
+            for params in [dict(start=-1), dict(start=1, end=.2), dict(end=1e20), dict(stride=0),
+                           dict(stride=1.5), dict(maxFrames=-1), dict(maxFrames=2**32)]:
+                assert 'error' in estimate('bad', **params), params
+            assert 'bad' not in call('mocap_list')['captures']
+            assert 'error' in call('mocap_frame', video='video/clip.mov', time=-.1)
+            assert 'error' in call('mocap_frame', video='video/clip.mov', time=1e20)
+            # The shipped test video is a procedural fractal. A synthetic graph verifies the pipeline only.
+            shutil.copyfile(Path(root) / 'demos/video-screen/videos/reel-demo.mov', project / 'video/reel-demo.mov')
+            demo = estimate('reel', 'video/reel-demo.mov', start=.1, stride=3, maxFrames=5)
+            assert demo.get('pictures') == 5, demo
+            movie = call('mocap_get', name='reel', count=5)
+            pts = [f['videoTime'] for f in movie['frameData']]
+            assert pts[0] >= .1 and all(a < b for a, b in zip(pts, pts[1:])), pts
+            assert call('mocap_frame', video=movie['meta']['video'], time=pts[-1])['time'] == pts[-1]
+            print(f"mocap file: rotated trim {len(samples)} samples, exact pictures, invalid ranges rejected, REEL demo {pts}")
+
+    if writer and '--files-only' not in sys.argv:
+        # Live camera: the clip replayed as a REEL file camera, the test SimCC graph as the estimator.
+        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0)
+        assert 'error' in call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=1)   # no model
+        if model_writer:
             assert 'error' in call('mocap_record_camera', name='cam', device='file:../clip.mov', seconds=0.3, options=opts)
             cam = call('mocap_record_camera', name='cam', device='file:video/clip.mov', seconds=0.3, options=opts)
             assert 'error' not in cam, cam

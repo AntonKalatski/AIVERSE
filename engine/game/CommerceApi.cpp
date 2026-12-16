@@ -10,7 +10,7 @@ namespace {
 
 const char* const kOps[] = {"", "rent", "leave", "buy", "sell", "open", "close", "borrow", "repay", "hire", "fire", "manager", "purchase", "stash", "unstash", "stash_weapons", "take_weapons"};
 
-const CommerceRules* commerceOf(Vm& vm) { return vm.module && vm.sim ? commerceRules(vm.sim->world()) : nullptr; }
+const CommerceRules* commerceOf(Vm& vm) { return vm.sim ? commerceRules(vm.sim->world()) : nullptr; }
 bool need(Vm& vm, const CommerceRules*& c) {
     c = commerceOf(vm);
     if (!c) { vm.err = "the game has no commerce (rules \"commerce\")"; return false; }
@@ -159,7 +159,7 @@ int cOffers(lua_State* L, Vm& vm) {
         lua_pushstring(L, o.name.c_str()); lua_setfield(L, -2, "name");
         pushFx(L, o.price); lua_setfield(L, -2, "price");
         if (!o.weapon.empty()) { lua_pushstring(L, o.weapon.c_str()); lua_setfield(L, -2, "weapon"); lua_pushinteger(L, o.ammo); lua_setfield(L, -2, "ammo"); }
-        if (o.vehicle >= 0) { lua_pushstring(L, vm.module->rules().types[size_t(o.vehicle)].id.c_str()); lua_setfield(L, -2, "vehicle"); }
+        if (o.vehicle >= 0) { lua_pushstring(L, gameRules(vm.sim->world())->types[size_t(o.vehicle)].id.c_str()); lua_setfield(L, -2, "vehicle"); }
         lua_newtable(L);
         for (size_t k = 0; k < o.kinds.size(); ++k) { lua_pushstring(L, o.kinds[k].c_str()); lua_rawseti(L, -2, lua_Integer(k + 1)); }
         lua_setfield(L, -2, "kinds");
@@ -207,7 +207,7 @@ int cSellOut(lua_State* L, Vm& vm) {
 int cCan(lua_State* L, Vm& vm) {
     const CommerceRules* c; int64_t s; CommerceOp op; int premise; int64_t value;
     if (!need(vm, c) || !argInt(L, vm, 1, s, "player") || !dealArgs(L, vm, c, 2, op, premise, value)) return -1;
-    const char* why = commerceRefusal(*vm.sim, *vm.module, uint8_t(std::clamp<int64_t>(s, 0, 255)), op, premise, value);
+    const char* why = commerceRefusal(*vm.sim, hostOf(*vm.sim), uint8_t(std::clamp<int64_t>(s, 0, 255)), op, premise, value);
     lua_pushboolean(L, !why);
     if (!why) return 1;
     lua_pushstring(L, why);

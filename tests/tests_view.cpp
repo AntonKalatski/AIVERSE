@@ -1302,6 +1302,7 @@ TEST(vision_fast_equals_reference_planet) {
 // ---------------- Lighting (lighting agent): GPU-free logic ----------------
 #include "engine/view/game/GameLights.h"
 #include "engine/render/QualityGovernor.h"
+#include "engine/render/StrataTriangleBudget.h"
 
 TEST(lighting_day_night_cycle) {
     const game::Rules rules = game::loadRules(Json::parseFile(kSkirmish + "/rules.json"));
@@ -1806,6 +1807,95 @@ TEST(lighting_quality_governor_absolute_materials) {
     const auto ra = run(a, 90, noisy(7)), rb = run(b, 90, noisy(7));
     CHECK(!ra.empty() && ra == rb && a.stepsDown() == b.stepsDown() && a.stepsUp() == b.stepsUp());
 }
+
+// The adaptive STRATA target follows the same resolution steps in both directions.
+TEST(lighting_quality_governor_strata_triangle_budget) {
+    using render::QualityGovernor;
+    using render::strata::TriangleBudget;
+    using render::strata::adaptiveTriangleTarget;
+    const auto feed = [](QualityGovernor& q, int count, double seconds) {
+        while (count-- > 0) q.update(seconds);
+    };
+    QualityGovernor g;
+    g.reset(1, 1, 0);
+    feed(g, 240, 0.095);
+    CHECK(adaptiveTriangleTarget(g, 1200, 540) == 0); // no resolution opt-in
+    g.setResolutionSteps(2);
+    g.reset(1, 1, 0);
+    feed(g, 600, 1.0 / 30);
+    CHECK(adaptiveTriangleTarget(g, 1200, 540) == 0);
+    feed(g, 150, 0.095);
+    CHECK(g.resolutionLevel() == 2);
+    const auto reduced = adaptiveTriangleTarget(g, 800, 360);
+    CHECK(reduced == 128000);
+    CHECK(adaptiveTriangleTarget(g, 1600, 720) == 4 * reduced);
+    CHECK(adaptiveTriangleTarget(g, 0, 360) == 0);
+    CHECK(adaptiveTriangleTarget(g, 800, -1) == 0);
+    TriangleBudget b;
+    b.setAdaptive(reduced, 1234567);
+    CHECK(b.target == reduced && b.lastTotal == 1234567);
+    b.scale = 5.f;
+    b.setAdaptive(reduced, 1235000);
+    CHECK(b.lastTotal == 1234567 && b.scale == 5.f); // keep the next per-frame delta
+    feed(g, 3500, 0.010);
+    CHECK(g.resolutionLevel() == 1);
+    const auto recovering = adaptiveTriangleTarget(g, 960, 432);
+    CHECK(recovering == 265421 && recovering > reduced);
+    b.setAdaptive(recovering, 2000000);
+    CHECK(b.lastTotal == 2000000 && b.scale == 5.f);
+    feed(g, 7500, 0.010);
+    CHECK(g.resolutionLevel() == 0 && adaptiveTriangleTarget(g, 1200, 540) == 0);
+    b.setAdaptive(adaptiveTriangleTarget(g, 1200, 540), 5000000);
+    CHECK(!b.target && b.scale == 1.f);
+    g.reset(1, 1, 0);
+    feed(g, 160, 0.095);
+    CHECK(adaptiveTriangleTarget(g, 800, 360) == reduced);
+    g.lock();
+    CHECK(adaptiveTriangleTarget(g, 800, 360) == 0);
+    for (double authored : {0.0, 90000.0, 420000.0}) {
+        b.configure(true, authored, nullptr);
+        b.setAdaptive(reduced, 200);
+        CHECK(b.pinned && b.target == uint64_t(authored));
+        b.setAdaptive(0, 250);
+        CHECK(b.target == uint64_t(authored));
+    }
+    for (bool authored : {true, false}) {
+        b.configure(authored, 420000, "0");
+        b.setAdaptive(reduced, 0);
+        CHECK(b.pinned && !b.target);
+        b.configure(authored, 420000, "150000");
+        b.setAdaptive(reduced, 0);
+        CHECK(b.pinned && b.target == 150000);
+        b.configure(authored, 420000, "nan");
+        CHECK(b.pinned && !b.target);
+    }
+    b.configure(false, 0, "");
+    CHECK(!b.pinned && !b.target && b.scale == 1.f && b.lastTotal == 0);
+    b.setAdaptive(reduced, 0);
+    CHECK(b.target == reduced);
+    const char* setting = std::getenv("AIVERSE_ADAPTIVE");
+    const std::string saved = setting ? setting : "";
+#ifdef _WIN32
+    _putenv_s("AIVERSE_ADAPTIVE", "off");
+#else
+    setenv("AIVERSE_ADAPTIVE", "off", 1);
+#endif
+    g.reset(1, 1, 0);
+#ifdef _WIN32
+    _putenv_s("AIVERSE_ADAPTIVE", saved.c_str());
+#else
+    if (setting) setenv("AIVERSE_ADAPTIVE", saved.c_str(), 1);
+    else unsetenv("AIVERSE_ADAPTIVE");
+#endif
+    feed(g, 240, 0.095);
+    CHECK(g.resolutionLevel() == 0 && adaptiveTriangleTarget(g, 800, 360) == 0);
+    g.setMinFps(0);
+    g.reset(1, 1, 0);
+    feed(g, 240, 0.010);
+    feed(g, 240, 0.095);
+    CHECK(adaptiveTriangleTarget(g, 800, 360) == 0);
+}
+
 // A05s 30 fps: resolution steps after the tiers (host opt-in: platform::setRenderScaleFactor on Android).
 // Fill-bound synthetic cost: frame = 10 ms + 45 ms x pixel share (scale^2). CPU only.
 TEST(lighting_quality_governor_resolution) {

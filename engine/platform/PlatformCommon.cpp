@@ -1,4 +1,5 @@
 #include "PlatformCommon.h"
+#include "ContentStream.h"
 #include "PluginJson.h"
 #include "Plugins.h"
 
@@ -465,6 +466,14 @@ bool mountPack(const std::string& path) {
     return detail::mountPackWith(openStdPack, full);
 }
 
+std::unique_ptr<pack::Source> openLooseContent(const std::string& rel) {
+    if (rel.empty() || rel.front() == '/' || rel.find_first_of(":\\") != std::string::npos ||
+        rel.find(char(0)) != std::string::npos || rel.find("..") != std::string::npos) return {};
+    detail::ensurePacks(openStdPack);
+    if (!state().packs.empty() || hasContentOverlay() || pack::isProtectedBuild()) return {};
+    return pack::openFileSource(contentRootFor() + "/" + rel);
+}
+
 static bool readOwnContentFile(const std::string& rel, std::string& out) {
     if (!state().packs.empty()) {
         if (state().packs.read(rel, out)) return true;
@@ -486,6 +495,8 @@ bool readContentFile(const std::string& rel, std::string& out) {
     if (detail::overlayRead(rel, out, readOwnContentFile)) return true;
     return readOwnContentFile(rel, out);
 }
+#else
+std::unique_ptr<pack::Source> openLooseContent(const std::string&) { return {}; }
 #endif
 
 ContentState contentState(const std::string& rel) {

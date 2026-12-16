@@ -1,3 +1,4 @@
+#include "engine/data/ProjectKeys.h"
 #include "ActorModule.h"
 #include "engine/mechanics/world/RegionResidencyConfig.h"
 #include "engine/mechanics/LocomotionMap.h"
@@ -57,20 +58,14 @@ void io(Archive& a,State& s) {
     }
     lastStandingIo(a,s.lastStanding);
 }
-// Moves a block written under its legacy name to the current one; both names at once is an error.
-void legacyKey(Json& o,const char* legacy,const char* key,const std::string& where){
-    if(!o.has(legacy))return;
-    if(o.has(key))throw JsonError(where+legacy+" and "+where+key+": keep one of them");
-    o.set(key,o[legacy]);o.erase(legacy);
-}
 Config readConfig(const Json& root) {
     if(!root["actor"].isObject())throw JsonError("rules.actor: expected object");
     // Capability blocks that are not specific to this host may sit at the top level of the rules (shared names,
     // docs/no-genre-split-audit.md G6); the legacy place rules.actor.<key> still loads. One place per block.
     Json j=root["actor"];
     Json top=root;
-    // "royale" is the legacy name of the lastStanding block, in either place.
-    legacyKey(top,"royale","lastStanding","rules.");legacyKey(j,"royale","lastStanding","rules.actor.");
+    project_keys::upgradeStanding(top);
+    project_keys::upgradeStanding(j);
     for(const char* key:{"lastStanding","gear","crate","vehicleTypes","bots","weapons","weapon","locomotion"}){
         if(!top.has(key))continue;
         if(j.has(key))throw JsonError(std::string("rules.")+key+" and rules.actor."+key+": keep one of them");
@@ -85,8 +80,7 @@ Config readConfig(const Json& root) {
     c.inputTimeout=uint32_t(integer(j,"inputTimeout",15,1,120));
     c.interestRadius=number(j,"interestRadius",250_fx,10_fx,10000_fx);
     c.worldLimit=number(j,"worldLimit",100000_fx,10_fx,100000_fx);
-    c.mode=j.getStr("mode","deathmatch");
-    if(c.mode=="battleRoyale")c.mode="lastStanding";   // legacy name of the mode
+    c.mode=project_keys::actorMode(j);
     if(c.mode!="deathmatch"&&c.mode!="elimination"&&c.mode!="lastStanding"&&c.mode!="bomb")throw JsonError("actor.mode: unknown mode");
     c.friendlyFire=j.getBool("friendlyFire",false);
     c.roundTicks=uint32_t(integer(j,"roundTicks",7200,1,10000000));

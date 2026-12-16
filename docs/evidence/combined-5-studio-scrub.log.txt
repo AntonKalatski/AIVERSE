@@ -1,0 +1,26 @@
+602 Studio Web sources and tests match
+ℹ tests 536
+ℹ suites 0
+ℹ pass 536
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13755.306208
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+Mac native test host with rebuilt Studio bundle
+PASS StudioSession --splats
+cut 0.13333 15.00004 [(0.019, 0.1), (0.08567, 0.166666), (0.15233, 0.233333)]
+second 0.13333 15.00004 [(0.019, 0.1), (0.08567, 0.166666), (0.15233, 0.233333)]
+PASS two generated MOV files and synthetic SimCC reference frames
+PASS MCP initialization, plugin admission and incompatible minimum rejection
+PASS linked WebView plugin activation and negotiated APIs
+PASS MIMIC first, last and switched file match offline PNG byte for byte
+PASS Scans garden image and selected SplatScene with lodBias, rotation, offset, scale in Inspector
+scrub {'chips': ['cut', 'second'], 'preview': 0, 'caption': '0.13 s · frame 3/3 · picture 0.23 s', 'garden': False, 'marks': 20,
+PASS 1/3 -> 2/3 -> 1/3 -> 3/3 -> other file 1/3, and read-only garden reference
+mocap file: rotated trim 3 samples, exact pictures, invalid ranges rejected, REEL demo [0.1, 0.25, 0.4, 0.55, 0.7]
+mocap ops: 90 frames; clean jitter 0.0158 -> 0.0048, filled 26; feet slide 0.4367 -> 0.0033 m/s, 6 contacts; lift depth 3.61 m; solve scale 0.999, missing ['Chest', 'LeftToes', 'RightToes']

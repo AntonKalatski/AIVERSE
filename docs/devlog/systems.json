@@ -431,10 +431,10 @@
           "status": "in-progress",
           "date": "2026-12-14",
           "target": "5.0.0",
-          "title": "Сезонный покров рельефа: снег на земле и лёд на воде из полей карты, подъём воды по переменной",
-          "titleEn": "Seasonal terrain cover: snow on land and ice on water from grid fields, water level from a variable",
-          "text": "terrain.cover рисует снег (подъём вершин, рваные края) и лёд (ровная замёрзшая поверхность) из двух полей карты, которые пишет симуляция; в пороговом режиме поле хранит постоянный порог клетки, а сезон задаёт одна переменная. terrain.water.levelVar поднимает воду (обычная сетка и NEREID) для приливов и паводков.",
-          "textEn": "terrain.cover draws snow (lifted vertices, ragged edges) and ice (a flat frozen surface) from two grid fields the simulation writes; in threshold mode the field keeps a static per-cell threshold and one variable drives the season. terrain.water.levelVar raises the water (legacy mesh and NEREID) for tides and floods."
+          "title": "Сезонный покров рельефа и подъём воды",
+          "titleEn": "Seasonal terrain cover and rising water",
+          "text": "Рельеф покрывается снегом, а водоёмы замерзают. Покров задают поля карты или пороги, с которыми движок сравнивает снег и лёд из PHYSIS. NEREID задаёт подъём воды в пределах terrain.water.floodMax. Проверили замерзание водоёма на возвышенности, оттепель и выход воды на низкий берег на Metal. Поля и пороги можно настроить в Studio и через MCP. Браузерный пример показывает цикл смены сезонов в WebGL2.",
+          "textEn": "Snow settles on land and ice forms on water. Map fields supply amounts or thresholds evaluated against PHYSIS snow and ice. NEREID controls the rise within terrain.water.floodMax. Metal checks cover an elevated lake freezing, thawing and flooding the low bank. Set fields and thresholds in Studio or through MCP. A WebGL2 demo shows the seasonal cycle."
         },
         {
           "id": "living-ecosystem-traits",
@@ -1276,9 +1276,9 @@
           "target": "5.0.0",
           "title": "Запись геймплея в MP4 одной кнопкой",
           "titleEn": "One-button gameplay recording to MP4",
-          "text": "Одна кнопка в игре или в Studio пишет кадр и звук игры в MP4 через аппаратный кодер платформы. Можно сохранить последние секунды игры задним числом.",
-          "textEn": "One button in the game or in Studio records the picture and game sound to MP4 with the platform's hardware encoder. The last seconds of play can also be saved after the fact.",
-          "date": "2026-12-12",
+          "text": "Одна кнопка в игре или в Studio пишет кадр и звук игры в MP4 через системный кодер. При сохранении повтора на Android звук AAC начинается вместе с первым кадром. На Mac проверяем число кадров при записи по игровому времени. Тест устройства должен подтвердить запись H.264 и AAC и для обычного клипа, и для повтора.",
+          "textEn": "One button in the game or in Studio records the picture and game sound to MP4 using the system encoder. Saved replays on Android align AAC audio with the first picture. On Mac, verify the frame count when recording on game time. Device checks must confirm H.264 and AAC for both clips and replays.",
+          "date": "2026-12-16",
           "displaySystem": "reel"
         },
         {
@@ -2163,8 +2163,8 @@
           "target": "5.0.0",
           "title": "Стабильный вывод физического неба на мобильных GPU",
           "titleEn": "Keep the physical sky responsive on mobile GPUs",
-          "text": "Чтобы избежать зависания кадра, ограничить качество прохода неба и отключить объёмные солнечные лучи на мобильных GPU. Сохранить исходные настройки сцены.",
-          "textEn": "Cap the sky pass at Low and disable volumetric sun rays on mobile GPUs to prevent a stalled frame. Keep the scene settings intact.",
+          "text": "На мобильных GPU ограничиваем качество неба уровнем Low и отключаем объёмные солнечные лучи. Доработали выбор режима для нераспознанных GPU. Проверяем результат на телефонах.",
+          "textEn": "Mobile GPUs use at most the Low sky setting with volumetric sun rays disabled. We refined the fallback for unidentified GPUs and are checking it on phones.",
           "displaySystem": "sky"
         },
         {
@@ -2613,10 +2613,11 @@
           "id": "video-mocap",
           "status": "in-progress",
           "target": "5.0.0",
+          "date": "2026-12-16",
           "title": "Мокап по обычному видео и веб-камере",
           "titleEn": "Motion capture from ordinary video and a webcam",
-          "text": "Анимация из ролика с телефона или с веб-камеры без костюма и маркеров: позы тела, кистей и лица по кадрам, сглаживание без дрожания, стопы без скольжения, перенос на любой скелет проекта и правка результата в Motion Director. Работает с готовыми ключевыми точками, внешним распознавателем или нейросетью на устройстве; у каждого вычислительного шага есть GPU-двойник.",
-          "textEn": "Animation from a phone clip or a webcam with no suit or markers: body, hand and face poses per frame, jitter-free smoothing, feet that do not slide, retargeting to any project skeleton and editing the result in Motion Director. Works from ready keypoints, an external estimator or an on-device neural network; every computational step has a GPU twin.",
+          "text": "В тестовых видеороликах проверили чтение кадров и наложение скелета. Точность распознавания движений ещё оцениваем. Съёмку с веб-камеры пока не проверяли.",
+          "textEn": "We checked frame decoding and skeleton overlays on test videos. Motion recognition accuracy is still under evaluation. Webcam capture has not been tested.",
           "displaySystem": "mimic"
         },
         {
@@ -3237,6 +3238,16 @@
           "titleEn": "Verification — Voxel host no longer crashes when it refuses a joining client",
           "text": "Проверить работу на целевых платформах и результаты тестов.",
           "textEn": "Verify target platforms and test results."
+        },
+        {
+          "id": "rollback-view-clock",
+          "status": "in-progress",
+          "date": "2026-12-16",
+          "target": "5.0.0",
+          "title": "Плавное движение и слежение камеры в сетевом матче",
+          "titleEn": "Smooth motion and camera tracking in network matches",
+          "text": "Клиент использует долю тика сетевого сеанса для отрисовки. Lua-камера может следить за видимой позицией героя между тиками.",
+          "textEn": "The client uses the network session’s tick fraction for rendering. Lua cameras can follow the visible hero position between ticks."
         }
       ],
       "name": "Сеть и сервер",
@@ -3504,42 +3515,42 @@
         },
         {
           "id": "liqua-flip-apic",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "LIQUA: FLIP/APIC — частицы плюс сетка",
           "titleEn": "LIQUA: FLIP/APIC — particles plus a grid",
-          "text": "Второй решатель объёмной воды: частицы переносят воду, а давление считается на сетке, поэтому вода не сжимается и не пружинит, а на тот же объём нужно меньше частиц. Как в киношных симуляциях. GPU-двойник, детерминированный и float режимы, те же сцены, MCP и Studio, что у LIQUA.",
-          "textEn": "A second volumetric water solver: particles carry the water and pressure is solved on a grid, so water does not compress or bounce and the same volume needs fewer particles, as in film simulations. GPU twin, deterministic and float modes, the same scenes, MCP and Studio as LIQUA.",
+          "text": "В тестовых резервуарах сравнили перенос жидкости методами FLIP и APIC на CPU и GPU. Проверяем, укладывается ли расчёт в бюджет кадра при большой нагрузке.",
+          "textEn": "We compared FLIP and APIC liquid transfers on CPU and GPU in test tanks. We are checking frame times under heavy loads.",
           "displaySystem": "liqua"
         },
         {
           "id": "liqua-shallow-water",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Динамическая вода на поле высот (мелкая вода)",
           "titleEn": "Dynamic heightfield water (shallow water)",
-          "text": "Вода как сетка высот и скоростей, которая течёт по рельефу: озёра, затопления, прорыв дамбы, реки, которые меняют уровень. Очень дешёвая, поэтому считает воду на всю карту; частицы LIQUA остаются там, где вода летит или льётся, и передают объём в поле и обратно. GPU-двойник, детерминированный режим для lockstep.",
-          "textEn": "Water as a grid of heights and velocities that flows over the terrain: lakes, floods, dam breaks, rivers whose level changes. Very cheap, so it covers the whole map; LIQUA particles stay where water flies or pours and hand volume to the field and back. GPU twin, deterministic mode for lockstep.",
+          "text": "Порты обмена водой на карте. Вода как сетка высот и скоростей, которая течёт по рельефу: озёра, затопления, прорыв дамбы, реки, которые меняют уровень. Очень дешёвая, поэтому считает воду на всю карту; частицы LIQUA остаются там, где вода летит или льётся, и передают объём в поле и обратно. GPU-двойник, детерминированный режим для lockstep.",
+          "textEn": "Map-authored exchange ports. Water as a grid of heights and velocities that flows over the terrain: lakes, floods, dam breaks, rivers whose level changes. Very cheap, so it covers the whole map; LIQUA particles stay where water flies or pours and hand volume to the field and back. GPU twin, deterministic mode for lockstep.",
           "displaySystem": "liqua"
         },
         {
           "id": "liqua-mesh-surface",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "LIQUA: поверхность жидкости мешем вместо сфер",
           "titleEn": "LIQUA: a meshed liquid surface instead of spheres",
-          "text": "Поверхность строится из частиц настоящим мешем: marching cubes по полю плотности с анизотропными ядрами, на GPU каждый кадр. Нет шариков и зернистости по краям, правильные преломление, тени и отражения, меш виден в любом проходе рендера.",
-          "textEn": "The surface is built from the particles as a real mesh: marching cubes over a density field with anisotropic kernels, on the GPU every frame. No spheres or grain at the edges, correct refraction, shadows and reflections, and the mesh is visible to every render pass.",
+          "text": "Выбор поверхности в настройках резервуара и проверка в сцене с ограниченным числом частиц. Поверхность строится из частиц настоящим мешем: marching cubes по полю плотности с анизотропными ядрами, на GPU каждый кадр. Нет шариков и зернистости по краям, правильные преломление, тени и отражения, меш виден в любом проходе рендера.",
+          "textEn": "Per-tank surface selection and scene validation with a bounded particle count. The surface is built from the particles as a real mesh: marching cubes over a density field with anisotropic kernels, on the GPU every frame. No spheres or grain at the edges, correct refraction, shadows and reflections, and the mesh is visible to every render pass.",
           "displaySystem": "liqua"
         },
         {
           "id": "liqua-lattice-boltzmann",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Жидкость решёткой Больцмана (LBM)",
           "titleEn": "Lattice Boltzmann liquid (LBM)",
-          "text": "Ещё один сеточный способ считать жидкость и газ: каждая клетка решётки хранит распределение скоростей, шаг полностью локальный и хорошо ложится на GPU. Для закрытых объёмов, течений вокруг препятствий и дыма; в 3D дорог по памяти, поэтому для ограниченных областей.",
-          "textEn": "Another grid method for liquid and gas: every lattice cell keeps a distribution of velocities, the step is fully local and suits the GPU. For enclosed volumes, flow around obstacles and smoke; costly in memory in 3D, so for bounded regions.",
+          "text": "Для расчёта потоков методом решётки Больцмана сравнили результаты CPU и GPU. В закрытом объёме проверяем, как меняется распределение дыма во времени.",
+          "textEn": "We compared CPU and GPU results for lattice Boltzmann flows. In a sealed volume we are checking how smoke spreads over time.",
           "displaySystem": "liqua"
         },
         {
@@ -3617,12 +3628,12 @@
         {
           "id": "accept-liqua-fluids",
           "acceptanceOf": "liqua-volumetric-liquids",
-          "status": "planned",
+          "status": "in-progress",
           "target": null,
           "title": "Приёмка — Объёмные жидкости: система LIQUA",
           "titleEn": "Verification — Volumetric liquids: the LIQUA system",
-          "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
-          "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
+          "text": "Сравнить время и выделения памяти при поиске соседей PBF, проверить детерминизм SIMD, оптику меша и зависимости профилировщика.",
+          "textEn": "Measure PBF neighbour time and allocations, check SIMD determinism, mesh optics and profiler dependencies.",
           "displaySystem": "liqua"
         }
       ],
@@ -3889,17 +3900,17 @@
           "target": "5.0.0",
           "title": "Строгий ECS во всём движке: только компоненты и системы",
           "titleEn": "Strict ECS across the engine: only components and systems",
-          "text": "Каждая система объявляет, какие компоненты и ресурсы читает и пишет, а проверка в Studio и тестах ловит запись мимо объявления. Игроки, зоны, регионы, лампы, физические тела и состояние вида становятся сущностями с компонентами; игровое ядро, нативный API игр и Lua переходят на компоненты и системы. Проверка ecs_only_engine не даёт долгу расти. Миграция меняет формат сохранений и API игр, поэтому выходит в 5.0.0; объявления систем и проверка долга уже в движке.",
-          "textEn": "Every system declares the components and resources it reads and writes, and a check in Studio and tests catches writes outside the declaration. Players, areas, regions, lights, physics bodies and view state become entities with components; the game core, the native game API and Lua move to components and systems. The ecs_only_engine check keeps the debt from growing. The migration changes the save format and the game API, so it ships in 5.0.0; system declarations and the debt check are already in the engine."
+          "text": "Состояние Lua записывается в компоненты каждый тик. Таймеры и сведения о нахождении в зонах перенесены в мир ECS. Перенос жизненного цикла нативных модулей и данных отображения продолжается.",
+          "textEn": "Lua state is committed to components every tick. Timers and area membership now live in the ECS world. Migration of the native module lifecycle and presentation data continues."
         },
         {
           "id": "native-lua-api-v2",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Нативный API и Lua v2 на компонентах",
           "titleEn": "Native API and Lua v2 on components",
-          "text": "Нативные модули игр и Lua работают с компонентами и запросами к миру, без доступа к игровому ядру. Модули старого API движок отказывается загружать и объясняет почему.",
-          "textEn": "Native game modules and Lua work with components and world queries, without access to the game core. The engine refuses modules built for the old API and says why."
+          "text": "Часть запросов Lua к данным игроков уже переведена на компоненты. Проверяем, что после загрузки и отката игра возвращается в то же состояние. Остальные запросы ещё предстоит перенести.",
+          "textEn": "Some Lua queries now read player data from components in the development build. We are checking that loading and rollback restore the same game state. Other queries still need to migrate."
         },
         {
           "id": "system-access-stage-default",
@@ -5037,8 +5048,8 @@
           "target": "5.0.0",
           "title": "Полноценное XR и AR на телефонах",
           "titleEn": "Full XR and phone AR",
-          "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема.",
-          "textEn": "Controller and hand input through InputFlow, grabbing and throwing objects, teleport and in-world UI for OpenXR and WebXR headsets. Phones get AR with planes, anchors and real-depth occlusion through ARKit and ARCore. An XR simulator lets you test everything without a headset.",
+          "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема. По записи AR можно проверить, какую плоскость пересечёт луч в заданный момент.",
+          "textEn": "Controller and hand input through InputFlow, grabbing and throwing objects, teleport and in-world UI for OpenXR and WebXR headsets. Phones get AR with planes, anchors and real-depth occlusion through ARKit and ARCore. An XR simulator lets you test everything without a headset. Query a recorded AR session to see which plane a ray hits at a given time.",
           "displaySystem": "xr"
         },
         {
@@ -5177,8 +5188,8 @@
           "status": "in-progress",
           "title": "Инструменты XR для агентов",
           "titleEn": "XR tools for agents",
-          "text": "Проверить через MCP привязки ввода, чтение записей AR и выбор точки на поверхности.",
-          "textEn": "Check input bindings, AR recording metadata and surface hit tests through MCP.",
+          "text": "Studio и MCP читают привязки и записи AR, проверяют попадание луча в выбранный момент и отклоняют ошибочные координаты и время.",
+          "textEn": "Studio and MCP read bindings and AR recordings, test a ray at a selected time and reject invalid coordinates and times.",
           "displaySystem": "xr"
         },
         {
@@ -5584,6 +5595,16 @@
           "text": "Проверить реализацию, архитектуру, нативный API, навык агента, операции MCP, работу в Studio, инспектор, сохранение и загрузку, графы, быстродействие, работу на целевых платформах, зависимости, работу без графического интерфейса, примеры, результаты тестов, отчёт об изменениях, документацию и материалы для публикации.",
           "textEn": "Verify implementation, architecture, native API, agent skill, MCP tools, Studio workflows, inspector, save and load, graphs, performance, target platforms, dependencies, headless execution, examples, test results, change report, documentation and publication materials.",
           "displaySystem": "voce"
+        },
+        {
+          "id": "webgpu-note-phase",
+          "status": "done",
+          "date": "2026-12-16",
+          "target": "5.0.0",
+          "title": "Точность длинных нот на GPU",
+          "titleEn": "Long-note accuracy on the GPU",
+          "text": "При синтезе музыки движок точнее рассчитывает фазу длинных нот. На устройствах с OpenGL ES снова слышны гармоники, которые могли пропадать целиком.",
+          "textEn": "Music synthesis now tracks the phase of long notes more accurately. OpenGL ES devices reproduce harmonics that could previously disappear."
         }
       ],
       "group": "interaction"
@@ -6543,12 +6564,13 @@
         },
         {
           "id": "imgui-editor-removal",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
+          "date": "2026-12-16",
           "title": "Только HTML5 Studio: старый редактор уходит",
           "titleEn": "HTML5 Studio only: the old editor goes",
-          "text": "Когда все инструменты перенесены в HTML5 Studio, старый редактор на ImGui удаляется из движка.",
-          "textEn": "Once every tool has moved to HTML5 Studio, the old ImGui editor is removed from the engine."
+          "text": "Сверяем инструменты старого редактора с HTML5 Studio. До проверки всех рабочих сценариев редактор ImGui остаётся доступен.",
+          "textEn": "We are checking each editor workflow in HTML5 Studio. The ImGui editor stays available until every workflow has been verified."
         },
         {
           "id": "modeling-fur",
@@ -6666,7 +6688,7 @@
         {
           "id": "accept-aiverse-markup",
           "acceptanceOf": "aiverse-markup",
-          "status": "planned",
+          "status": "in-progress",
           "target": null,
           "title": "Приёмка — MARKUP — визуальные задачи агентам",
           "titleEn": "Verification — MARKUP — visual feedback for agents",
@@ -7025,17 +7047,17 @@
           "target": "5.0.0",
           "title": "PULSE. Восстановление записи после сбоя",
           "titleEn": "PULSE. Capture recovery after a crash",
-          "text": "Сохранение недавних кадров при аварийном завершении игры. В браузере запись можно завершить до закрытия вкладки.",
-          "textEn": "Recover recent frames after an abnormal game exit. Finish a browser capture before the tab closes."
+          "text": "Фоновая запись сохраняет недавние кадры при сбое игры. Первая контрольная точка создаётся после первого завершённого интервала. В браузере запись можно завершить до закрытия вкладки.",
+          "textEn": "A background writer saves recent frames for crash recovery. The first checkpoint follows the first completed interval. Finish a browser capture before the tab closes."
         },
         {
           "id": "pulse-device-validation",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "PULSE. Замеры на устройстве Android и аппаратном Vulkan",
           "titleEn": "PULSE. Measurements on an Android device and hardware Vulkan",
-          "text": "Сверить замеры GPU с кадрами игры на физическом устройстве. Эмулятор Android и программный Vulkan уже проверены.",
-          "textEn": "Check frame timing on physical hardware. The Android emulator and software Vulkan checks have passed."
+          "text": "На Galaxy A05s сопоставили 96 кадров Vulkan с замерами GPU вне игровой сцены. Следующий шаг — сверить время и номера кадров во время игры.",
+          "textEn": "On a Galaxy A05s we matched 96 offscreen Vulkan frames with GPU measurements. Next we will check timing and frame numbers during gameplay."
         },
         {
           "id": "native-simulation-checks",
@@ -7203,6 +7225,16 @@
           "titleEn": "Verification — Skill search for gameplay wordings",
           "text": "Проверить результаты тестов.",
           "textEn": "Verify test results."
+        },
+        {
+          "id": "genesis-sdk-reference",
+          "status": "done",
+          "date": "2026-12-16",
+          "target": "5.0.0",
+          "title": "Ссылки на исходники GENESIS",
+          "titleEn": "GENESIS source links",
+          "text": "Инструкция для агента теперь ведёт к шаблону игры, исходникам плагина и заголовку Kit.h в репозитории GENESIS SDK.",
+          "textEn": "The agent guide now links to the game template, plugin sources and Kit.h in the GENESIS SDK repository."
         }
       ],
       "group": "studio"
@@ -8553,9 +8585,9 @@
           "target": "5.0.0",
           "title": "Одна версия API и правила устаревания",
           "titleEn": "One API version and deprecation rules",
-          "text": "Нативный API, Lua, операции MCP и плагины Studio получают общий номер версии. После 5.0 API меняется несовместимо только в мажорных версиях, а устаревшее сначала помечается предупреждением.",
-          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning.",
-          "date": "2026-12-15"
+          "text": "Нативный API, Lua, операции MCP и плагины Studio получают общий номер версии. Плагины смогут указать минимальную версию API в манифесте. После 5.0 API меняется несовместимо только в мажорных версиях, а устаревшее сначала помечается предупреждением.",
+          "textEn": "The native API, Lua, MCP operations and Studio plugins share one version number. Plugins can declare a minimum API in their manifest. After 5.0 the API breaks only in major versions, and anything deprecated first shows a warning.",
+          "date": "2026-12-16"
         },
         {
           "id": "project-migrate-5",
@@ -8563,18 +8595,19 @@
           "target": "5.0.0",
           "title": "Перевод проектов 4.x на формат 5",
           "titleEn": "Migrating 4.x projects to format 5",
-          "text": "Команда aiversebuild migrate и мастер в Studio переводят проект 4.x в формат 5 и показывают отчёт об изменениях. Шаблоны, примеры и пакеты каталога переводятся тем же инструментом. Сохранения 4.x в 5.0 не загружаются.",
-          "textEn": "The aiversebuild migrate command and a Studio wizard convert a 4.x project to format 5 and report what changed. Templates, examples and catalog packages are converted by the same tool. 4.x saves do not load in 5.0.",
+          "text": "На копии проекта 4.x проверили предпросмотр и перенос в формат 5. Повторный запуск оставил файлы без изменений. Остаётся проверить этот сценарий на Windows и Linux.",
+          "textEn": "We checked preview and conversion to format 5 on a copy of a 4.x project. A second run left all files unchanged. Windows and Linux checks remain.",
           "date": "2026-12-15"
         },
         {
           "id": "legacy-removal-5",
-          "status": "planned",
+          "status": "in-progress",
+          "date": "2026-12-16",
           "target": "5.0.0",
           "title": "Удаление устаревших флагов и старых имён",
           "titleEn": "Removing legacy flags and old names",
-          "text": "Уходят флаги старых путей, старые имена целей сборки, правил и контекстов ввода, а также запасной ввод мимо InputFlow. Перевод проекта заменяет старые имена сам.",
-          "textEn": "Legacy path flags, old build target, rules and input context names, and the fallback input path outside InputFlow are removed. Project migration replaces the old names itself."
+          "text": "Мастер переноса в тестовой версии обновляет старые имена контекстов ввода и обнаруживает конфликты до записи. Чтение старых настроек пока сохраняем для проектов 4.x.",
+          "textEn": "The migration preview in the development build updates old input context names and detects conflicts before writing. Legacy settings remain readable for 4.x projects."
         },
         {
           "id": "engine-layers-clean",
@@ -9296,6 +9329,16 @@
           "titleEn": "Verification — strata_editor test on Windows without symlink rights",
           "text": "Проверить быстродействие, работу на целевых платформах и результаты тестов.",
           "textEn": "Verify performance, target platforms and test results."
+        },
+        {
+          "id": "ci-windows-5",
+          "status": "in-progress",
+          "date": "2026-12-16",
+          "target": "5.0.0",
+          "title": "Проверка записи клипов, речи и сетевой игры в Windows",
+          "titleEn": "Clip recording, speech and online tests on Windows",
+          "text": "На машине без видеокарты тест записывает клип и повтор через программный OpenGL. Проверяем русские реплики, чтение проекта и закрытие баз после сетевой игры.",
+          "textEn": "On a runner without a GPU, record a clip and replay with software OpenGL. Verify Russian speech lines, project decoding and database cleanup after online play."
         }
       ],
       "group": "delivery"
@@ -9375,11 +9418,11 @@
         {
           "id": "a05s-30fps",
           "status": "in-progress",
-          "target": null,
+          "target": "5.0.0",
           "title": "Galaxy A05s: не меньше 30 кадров/с в каждой сцене",
           "titleEn": "Galaxy A05s: 30 fps minimum in every scene",
-          "text": "Цель: каждая сцена держит на Galaxy A05s не меньше 30 кадров в секунду. Мобильные упрощения шейдеров теперь выбираются по типу видеокарты, а не по графическому API, добавлены облегчённая вода NEREID и снижение разрешения при нехватке времени кадра (включено по умолчанию). В сцене с рельефом и водой телефон после шага разрешения держит 37–39 кадров/с на GLES и Vulkan, без воды — 60; до изменений на Vulkan было 4–22. Сцены со STRATA, первый кадр стычки и сравнительные замеры ещё впереди.",
-          "textEn": "Goal: every scene holds at least 30 frames per second on a Galaxy A05s. The mobile shader shortcuts are now chosen by GPU type rather than graphics API, and a lighter NEREID water program and a resolution step-down when frame time runs short (on by default) were added. In the terrain scene with water the phone holds 37–39 fps on GLES and Vulkan after the resolution step, 60 without water; Vulkan ran at 4–22 fps before. STRATA scenes, the first skirmish frame and comparison runs are still ahead."
+          "text": "Цель: каждая сцена держит на Galaxy A05s не меньше 30 кадров в секунду. Мобильные упрощения шейдеров теперь выбираются по типу видеокарты, а не по графическому API, добавлены облегчённая вода NEREID и снижение разрешения при нехватке времени кадра (включено по умолчанию). В сцене с рельефом и водой телефон после шага разрешения держит 37–39 кадров/с на GLES и Vulkan, без воды — 60; до изменений на Vulkan было 4–22. На установленных APK 0.1.0 в обычных прогонах замка минимум за 5 секунд составил 39,2 кадра/с, в стычке — 59,8. Сцена со сферами от 22 ноября держит лишь 9–10 кадров/с. На новой версии движка с прежними ресурсами сферы дали около 3 кадров/с. После повторной подготовки тех же моделей STRATA среднее составило 10,66 на GLES и 9,74 на Vulkan. Регулятор качества теперь продолжает работу на экране результатов. На сферах без ручных настроек минимум за 5 секунд вырос с 10,6 до 17,3 кадра/с на GLES и с 9,7 до 14,3 на Vulkan. При снижении разрешения регулятор теперь временно ограничивает детализацию STRATA, если автор её не зафиксировал. В длительных прогонах сфер минимум за 5 секунд достиг 50,5 кадра/с на GLES и 40,7 на Vulkan. Цель для всех сцен открыта, в стычке на Vulkan были просадки ниже 30 кадров/с.",
+          "textEn": "Goal: every scene holds at least 30 frames per second on a Galaxy A05s. The mobile shader shortcuts are now chosen by GPU type rather than graphics API, and a lighter NEREID water program and a resolution step-down when frame time runs short (on by default) were added. In the terrain scene with water the phone holds 37–39 fps on GLES and Vulkan after the resolution step, 60 without water; Vulkan ran at 4–22 fps before. On installed 0.1.0 APKs, the slowest five-second window reached 39.2 fps in regular castle runs and 59.8 fps in skirmish. The November 22 spheres scene managed only 9–10 fps. The new engine ran the old sphere content at about 3 fps. Recooking the same models for STRATA raised the mean to 10.66 fps on GLES and 9.74 fps on Vulkan. Adaptive quality now keeps running while the results screen draws the scene. With default settings the sphere scene’s five-second minimum rose from 10.6 to 17.3 fps on GLES and from 9.7 to 14.3 on Vulkan. At reduced resolution adaptive quality now temporarily limits STRATA detail when the author leaves it adjustable. In extended sphere runs the five-second minimum reached 50.5 fps on GLES and 40.7 on Vulkan. The target for all scenes remains open after earlier Vulkan skirmish runs dropped below 30 fps."
         },
         {
           "id": "gl-nonblocking-first-use-builds",
@@ -9801,8 +9844,8 @@
           "target": "5.0.0",
           "title": "Сцены из сканов: Gaussian splatting",
           "titleEn": "Scenes from scans: Gaussian splatting",
-          "text": "Снимите место на телефон и поставьте фотореалистичный скан в Studio. Импорт .ply, .splat, .spz и glTF KHR_gaussian_splatting, сортировка сплатов на GPU (Vulkan, Metal, GLES) с запасным путём для WebGL2, LOD и стриминг больших сканов. Персонажи, модели, свет и тени работают поверх скана, а прокси-меш даёт коллизии и навигацию.",
-          "textEn": "Capture a place on your phone and drop a photoreal scan into Studio. Import of .ply, .splat, .spz and glTF KHR_gaussian_splatting, GPU splat sorting (Vulkan, Metal, GLES) with a WebGL2 fallback, LOD and streaming for large scans. Characters, models, lights and shadows work on top of the scan, and a proxy mesh provides collision and navigation.",
+          "text": "В Studio на Mac проверены девять свойств скана, отмена, повтор, сохранение и повторное открытие карты. В окне Scans можно просмотреть скан и поместить его в сцену. Проверки на остальных платформах продолжаются.",
+          "textEn": "On Mac we checked nine scan properties, undo, redo, saving and reopening a map in Studio. The Scans window previews scans and places them in the scene. Verification on other platforms continues.",
           "date": "2026-12-12",
           "displaySystem": "splats"
         },
@@ -9860,21 +9903,21 @@
         },
         {
           "id": "renderer3d-split",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Разделение рендерера 3D на части",
           "titleEn": "Splitting the 3D renderer into parts",
-          "text": "Большой рендерер 3D делится на отдельные проходы и данные вида на компонентах, вместе с переходом вида на ECS.",
-          "textEn": "The large 3D renderer is split into separate passes and view data on components, together with moving the view onto ECS."
+          "text": "Обводка выделения, тени и другие проходы вынесены из основного рендерера. На Metal контур следует за движением модели. Перенос данных вида в ECS продолжается.",
+          "textEn": "Selection outlines, shadows and other passes now live outside the main renderer. On Metal the outline follows the moving model. Migration of view data to ECS continues."
         },
         {
           "id": "gpu-twins-webgpu",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "GPU-двойники проверяются и на WebGPU",
           "titleEn": "GPU twins also checked on WebGPU",
-          "text": "Тесты GPU-двойников запускаются на Vulkan, GLES, Metal и WebGPU из одного тела шейдера. Алгоритмы, перенесённые при переходе на ECS, получают двойников.",
-          "textEn": "GPU twin tests run on Vulkan, GLES, Metal and WebGPU from one shader body. Algorithms moved during the ECS migration get twins."
+          "text": "В Chrome на Mac сравнили результаты 21 группы вычислений WebGPU с эталонами CPU. Проверка прошла с локальным пакетом шейдеров. Пакет для выпуска ещё предстоит обновить.",
+          "textEn": "In Chrome on Mac, 21 groups of WebGPU computations passed comparisons with their CPU references using a local shader pack. The release pack still needs an update."
         },
         {
           "id": "webgpu-pack-quality-tiers",
@@ -10887,7 +10930,8 @@
         "Feed a stream into a NEREID river."
       ],
       "relatedEntries": [
-        "2026-12-13-liqua-volumetric-liquids"
+        "2026-12-13-liqua-volumetric-liquids",
+        "2026-12-16-liqua-optics"
       ],
       "cover": {
         "src": "docs/devlog/media/2026-12-13-liqua-volumetric-liquids/game-pools.jpg",
@@ -10895,9 +10939,9 @@
         "captionEn": "The liqua-pools demo in the game: a fountain, a mud slide and lava cooling into a crust",
         "approved": false
       },
-      "webDemo": "liqua-pools",
-      "demoTitle": "Открыть бассейны",
-      "demoTitleEn": "Explore the pools"
+      "webDemo": "liqua-optics",
+      "demoTitle": "Сравнить поверхности воды",
+      "demoTitleEn": "Compare water surfaces"
     },
     {
       "id": "archon",
@@ -11402,6 +11446,12 @@
           "nameEn": "Sorting",
           "text": "Порядок по глубине определяет смешивание прозрачных слоёв.",
           "textEn": "Depth order controls how transparent layers blend."
+        },
+        {
+          "name": "Копия скана",
+          "nameEn": "Scan copies",
+          "text": "В окне Scans можно повернуть превью, изменить масштаб и сохранить копию. Исходный файл останется на месте.",
+          "textEn": "Turn the preview, adjust the scale and save a copy in Scans. The original file stays intact."
         }
       ],
       "enables": [
@@ -11443,6 +11493,12 @@
           "nameEn": "Studio",
           "text": "Окно Video показывает ролики проекта.",
           "textEn": "The Video window lists project clips."
+        },
+        {
+          "name": "Запись MP4",
+          "nameEn": "MP4 recording",
+          "text": "При записи по игровому времени Metal дожидается кадра перед следующим шагом. Так полуторасекундный ролик при 30 кадрах в секунду получает все 45 кадров.",
+          "textEn": "When recording on the game clock, Metal waits for the captured frame before the next step. A 1.5-second clip at 30 fps now contains all 45 frames."
         }
       ],
       "enables": [
@@ -11634,6 +11690,12 @@
           "nameEn": "Teleport",
           "text": "Дуга показывает точку приземления на полу.",
           "textEn": "An arc marks the landing point on the floor."
+        },
+        {
+          "name": "Записи AR",
+          "nameEn": "AR recordings",
+          "text": "Точку пересечения луча с плоскостью можно проверить на выбранной секунде записи AR. Для повтора достаточно сохранённых данных.",
+          "textEn": "Check where a ray meets a plane at a chosen point in an AR recording. Playback uses the saved data."
         }
       ],
       "enables": [
@@ -11920,6 +11982,7 @@
         "Pause a multiplayer session for everyone."
       ],
       "relatedEntries": [
+        "2026-12-16-markup-causal-chains",
         "2026-12-11-studio-markup-redesign",
         "2026-12-12-markup-change-everything",
         "2026-12-13-markup-auto-pair",
@@ -11936,12 +11999,12 @@
       "roadmap": [
         {
           "id": "markup-causal-chains",
-          "status": "planned",
+          "status": "in-progress",
           "target": "5.0.0",
           "title": "Причинно-следственные цепочки в MARKUP",
           "titleEn": "Causal chains in MARKUP",
-          "text": "От отмеченного объекта переходите к изменению компонента, системе, событию и исходной команде по тактам. Для каждой связи показывайте подтверждающие данные и отмечайте пробелы в записи.",
-          "textEn": "Trace a marked object back through component changes, systems and events to the originating command by tick. Show evidence for each link and flag gaps in the recording."
+          "text": "В упакованном клиенте проверили, как от выбранного объекта перейти к изменению компонента и вызвавшей его команде. Продолжаем проверку базовых инструментов MARKUP.",
+          "textEn": "In a packaged client we checked how to trace a component change on a selected object back to the command that caused it. Verification of the underlying MARKUP tools continues."
         }
       ]
     },

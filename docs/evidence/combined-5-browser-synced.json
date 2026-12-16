@@ -1,0 +1,11 @@
+{
+  "sha": "0eabb63f67da1fa053a462632d23b2dda56f8eb4",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$G/fluid-wgsl\" --base-pack \"$G/extended.pack\" --out \"$G/build6/shaders.wgslpack\"\ncmp -s \"$G/fluid.pack\" \"$G/build6/shaders.wgslpack\"\npython3 tools/flags/runtime_flags.py\npython3 tools/skills/catalog.py check\npython3 tests/skills/catalog_test.py\npython3 tests/perf/a05s_fps30_test.py\npython3 tests/web/webgpu_pack_extend_test.py\nnode tests/web/webgpu_chrome_flags_test.mjs\npython3 tests/web/webgpu_record_pack_python_test.py\nnode tests/web/webgpu_twin_results_test.mjs\npython3 tools/agents/check_feature.py $(git diff --name-only origin/main HEAD -- docs/features)\npython3 tools/agents/audit_compliance.py --base 7e311614fe --allow-partial\npython3 tools/compute/check_twin_catalog.py\npython3 tools/layers/check_layers.py\npython3 tools/site/build.py check\nfor compiler in \"$NDK_CXX\" x86_64-w64-mingw32-g++; do\n for file in tests/fluid/liqua_mesh_test.cpp tests/fluid/liqua_nereid_test.cpp tests/render/splat_proxy_scene.cpp tests/video/video_clip_test.cpp tests/render/compute_gpu_liqua_fixture.h; do\n  echo \"#include \\\"$file\\\"\" | \"$compiler\" -std=c++20 -Wall -Wextra -Werror -fsyntax-only -I. -x c++ -\n  echo \"$file syntax passed\"\n done\ndone\nnode tools/webgpu/record_misses.mjs --dir \"$G/build6\" --corpus \"$G/late-corpus\" --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 360 > \"$G/synced.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)\" \"$G/synced.log\" | cut -c1-192; exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run|LIQUA flood|LIQUA mesh|D3Q19|APIC |FLIP \" \"$G/synced.log\"\nfor marker in \"LIQUA flood\" \"LIQUA mesh\" \"D3Q19\" \"APIC \" \"FLIP \"; do grep -q \"$marker\" \"$G/synced.log\" || { echo \"missing $marker\"; exit 1; }; done\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-browser-synced.log.txt",
+  "sha256": "f5e3bda5f6e0f482b2ec5aa70cdd0b75f5f8745842a81c0bad7f24ef156b7ad3"
+}

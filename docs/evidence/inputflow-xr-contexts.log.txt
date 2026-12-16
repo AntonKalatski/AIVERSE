@@ -1,0 +1,37 @@
+legacy_window_cpp_files: 51
+legacy_imgui_source_files: 77
+legacy_imgui_calls: 5148
+new_react_component_count: 42
+new_native_imgui_violations: none
+Counts are static source metrics, not an indication of rendering or feature parity.
+......................................................................s......
+----------------------------------------------------------------------
+Ran 77 tests in 4.222s
+
+OK (skipped=1)
+✔ blur while heartbeat is in flight orders cancellation before a fresh gesture (1.216541ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 478.978708
+InputFlow XR: gestures, hysteresis, controller and hand paths, focus loss, preset, JSON, simulator passed
+PASS standalone MCP XR bindings, recording, timed ray hits and invalid input rejection
+Verified Studio
+Verified test controls
+Verified XR.UI left hand
+Verified inactive XR warning
+Verified active context report
+Verified right hand
+Verified reverted warning
+Verified save enabled
+Verified explicit save
+PASS native WebView: inactive XR.UI duplicate, active-only report, opposite hands, revert and explicit save
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+TypeScript-pass

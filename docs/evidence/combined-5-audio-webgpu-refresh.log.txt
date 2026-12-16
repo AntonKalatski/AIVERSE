@@ -1,0 +1,46 @@
+bb5a2c5afc2c75cf4543f9b39cfb408a95bbc52b145990fe6127e0dae4ba0044  shaders.wgslpack
+86d68fd027ebded10a9e091fc7e428eb154ae3bc3e7b2b27b5a733c7fbeb2e59  compute-gpu-web.wasm
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.953s
+
+OK
+webgpu chrome flags: ok
+WebGPU twin result checks passed
+compute_twin_catalog: OK, 218 algorithms (62 bit-exact, 59 tolerance/conservative, 97 exempt), 39 support headers
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+TWIN audio-notes   audio note render long/chunked                 frames   288000 notes     1  max err 2.09e-07  PSNR 146.9 dB
+TWIN audio-notes   audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000357  PSNR 108.7 dB
+TWIN audio-notes PASS 2127 ms
+TWIN bake-sdf PASS 1579 ms
+TWIN bc PASS 797 ms
+TWIN caves PASS 6548 ms
+TWIN destruction PASS 1276 ms
+TWIN fx-evolution PASS 606 ms
+TWIN gen PASS 530 ms
+TWIN gi PASS 192 ms
+TWIN grid-fields PASS 1340 ms
+TWIN liqua   APIC 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   APIC 4 steps, 288 particles, float, max error 6.50114e-07
+TWIN liqua   D3Q19 24 steps, 105 cells with smoke, bit-exact, max error 0
+TWIN liqua   D3Q19 6 steps, 105 cells with smoke, float, max error 2.48455e-07
+TWIN liqua   FLIP 12 steps, 288 particles, bit-exact, max error 0
+TWIN liqua   FLIP 4 steps, 288 particles, float, max error 4.74656e-07
+TWIN liqua   LIQUA flood fixed 385 exact masks
+TWIN liqua   LIQUA flood float 385 exact masks
+TWIN liqua   LIQUA mesh 184 edges, exact topology, max error 3.09008e-06
+TWIN liqua PASS 7328 ms
+TWIN modeling-bake PASS 925 ms
+TWIN modeling-image PASS 175 ms
+TWIN modeling-sdf PASS 5436 ms
+TWIN neural PASS 1021 ms
+TWIN noise PASS 4451 ms
+TWIN orca PASS 113 ms
+TWIN speech PASS 381 ms
+TWIN terrain-brush PASS 424 ms
+TWIN video-color PASS 1226 ms
+TWIN vision PASS 124 ms
+TWIN voice-denoise PASS 147 ms
+TWINS 21/21 passed, 0 skipped
+TWINS device: WebGPU apple metal-3
+misses this run: 0, new pairs written: 0

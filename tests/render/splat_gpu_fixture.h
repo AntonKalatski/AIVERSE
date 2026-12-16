@@ -10,8 +10,11 @@
 #include "engine/render/CameraPng.h"
 #include "engine/render/Math3D.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include <algorithm>
 #include <cmath>
@@ -529,6 +532,82 @@ inline void runRender(gfx::Device& d) {
 }
 
 
+// G8 optional garden workload. Keep timing separate from correctness gates.
+// Wall time includes encoding, submission and a real GPU completion wait,
+// excluding asset I/O, upload, readback and PNG output. This is not game FPS.
+inline void runGarden(gfx::Device& d, const char* file) {
+    std::ifstream input(file, std::ios::binary);
+    require(bool(input), "open garden scan", d);
+    const std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(input), {});
+    const auto scan = importSplats("garden.aspl", bytes);
+    require(scan.ok && scan.format == SplatFormat::Aspl && scan.cloud.count == 40000, "load 40k garden", d);
+    constexpr int width = 960, height = 540;
+    SplatRenderer sr;
+    require(sr.init(d), "initialize garden renderer", d);
+    SplatDrawInstance instance;
+    require(sr.upload(instance, scan.cloud, false, &scan.chunks), "upload garden scan", d);
+    gfx::TextureDesc td{};
+    td.width = width;
+    td.height = height;
+    td.renderTarget = true;
+    td.filter = gfx::Filter::Nearest;
+    const auto colour = d.createTexture(td);
+    td.format = gfx::PixelFormat::Depth;
+    const auto depth = d.createTexture(td);
+    require(colour.valid() && depth.valid(), "garden render targets", d);
+    Camera3D camera;
+    camera.target = {0, 0.3f, 0};
+    camera.fovY = 0.8f;
+    camera.distance = 9.7f;
+    camera.yaw = 0.7f;
+    camera.pitch = 0.44f;
+    camera.zNear = 0.1f;
+    camera.zFar = 100.0f;
+    SplatDrawView view;
+    view.width = width;
+    view.height = height;
+    view.view = camera.view();
+    view.proj = camera.proj(float(width) / height, d.info().clipDepthZeroToOne);
+    view.eye = camera.eye();
+    view.nearCull = camera.zNear;
+    const auto model = mat4::identity();
+    using Clock = std::chrono::steady_clock;
+    constexpr int warmup = 10, samples = 60;
+    std::vector<double> timings;
+    timings.reserve(samples);
+    for (int i = -warmup; i < samples; ++i) {
+        const auto start = Clock::now();
+        d.beginFrame(width, height);
+        require(sr.prepare(instance, view, model), "prepare garden draw", d);
+        require(instance.lastFrameUsedGpu, "garden GPU path", d);
+        gfx::PassDesc pass{};
+        pass.colorTarget = colour;
+        pass.depthTarget = depth;
+        pass.clearColor[0] = pass.clearColor[1] = pass.clearColor[2] = pass.clearColor[3] = 0;
+        pass.clearDepth = 1;
+        d.beginPass(pass);
+        require(sr.draw(instance), "draw garden", d);
+        d.endPass();
+        d.endFrame();
+        require(d.waitForSubmittedGpuWork(), "garden GPU completion", d);
+        if (i >= 0) timings.push_back(std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+    }
+    std::sort(timings.begin(), timings.end());
+    bool usedGpu = false;
+    const auto pixels = renderFrame(d, sr, instance, view, model, colour, depth, 1, usedGpu);
+    size_t covered = 0;
+    for (size_t i = 3; i < pixels.size(); i += 4) covered += pixels[i] > 32;
+    require(usedGpu && covered > size_t(width * height / 10), "garden GPU frame has content", d);
+    writeCapture(std::getenv("AIVERSE_SPLAT_CAPTURE"), "splat-garden", pixels, width, height);
+    std::cout << "splat garden GPU 40000 at 960x540, covered=" << covered << " warmup=" << warmup
+              << " samples=" << samples << " submit+wait median_ms=" << 0.5 * (timings[(samples - 1) / 2] + timings[samples / 2])
+              << " p95_ms=" << timings[(samples * 95 + 99) / 100 - 1] << '\n';
+    sr.release(instance);
+    d.destroyTexture(colour);
+    d.destroyTexture(depth);
+    sr.shutdown();
+}
+
 // ---- Stage G6: proxy surface twin -----------------------------------------------------------------
 inline void runProxy(gfx::Device& d, const SplatCloud& cloud, const char* name, float cellSize) {
     GpuSplatProxy gpu;
@@ -630,6 +709,7 @@ inline int run(gfx::Device& d) {
             }
         gpu.shutdown(d);
         runRender(d);
+        if (const char* garden = std::getenv("AIVERSE_SPLAT_GARDEN")) runGarden(d, garden);
         runProxy(d, makeScanCloud(), "scan", 0.1f);
         runLight(d, makeScanCloud(), "scan centre", {0.0f, 1.0f, 0.0f});
         runLight(d, makeScanCloud(), "scan outside", {6.0f, 2.0f, 1.0f});

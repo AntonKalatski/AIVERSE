@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "id": "ci-windows-5",
+  "owner": "build",
+  "changed_paths": [
+    ".github/workflows/ci.yml",
+    "tests/online/online_backend_test.py",
+    "tests/online_mcp.py",
+    "tests/speech/speech_mcp.py",
+    "tests/speech/fake_tts_provider.py",
+    "tests/video/video_clip_ops.py",
+    "tools/mcp/workspace_stdio.py",
+    "tools/speech/bake_lines.py",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/verify-5-stages-dec16.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Bounded clip launches, scoped software GL, explicit UTF-8 streams and SQLite cleanup.",
+      "evidence": [
+        "docs/agent-handoffs/verify-5-stages-dec16.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Uses the same MCP, SQLite, recording and game client paths as ordinary runs.",
+      "evidence": [
+        "docs/agent-handoffs/verify-5-stages-dec16.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the native api surface.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "Native MCP passed the speech, online and REEL tests on Mac. Methods and payloads are unchanged.",
+      "evidence": [
+        "docs/evidence/combined-5-win-fixtures.json"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "The four failing fixtures passed on MSVC and Linux GCC on ec9974923c. The Windows test process used verified Mesa software GL. The archive was removed before packaging.",
+      "evidence": [
+        "docs/evidence/combined-5-ci-windows-linux.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Mesa 26.3.1 MSVC x64 for CTest only. SHA-256 verified locally and checked before extraction in CI.",
+      "evidence": [
+        "docs/agent-handoffs/verify-5-stages-dec16.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Mac cp1252 fixtures and all four MSVC and GCC regressions passed. CI 49754064859 covered ec9974923c.",
+      "evidence": [
+        "docs/evidence/combined-5-win-fixtures.json",
+        "docs/evidence/combined-5-ci-windows-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "The handoff identifies the previous failures, source revision, exact paths, results and remaining checks.",
+      "evidence": [
+        "docs/agent-handoffs/verify-5-stages-dec16.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The CI step and handoff describe driver lifetime, verification scope and test limits.",
+      "evidence": [
+        "docs/agent-handoffs/verify-5-stages-dec16.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Internal CI and UTF-8 transport fix. No change to the publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [
+      "speech_lines",
+      "speech_bake",
+      "speech_preview",
+      "online_project_get",
+      "online_project_set",
+      "online_server_config_get",
+      "online_server_config_set",
+      "clip_record",
+      "clip_list"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/combined-5-win-fixtures.json",
+    "docs/evidence/combined-5-ci-windows-linux.json"
+  ]
+}

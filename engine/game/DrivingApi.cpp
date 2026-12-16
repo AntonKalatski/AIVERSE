@@ -12,7 +12,7 @@ bool unitArg(lua_State* L, Vm& vm, int idx, Entity& e) {
     World& w = vm.sim->world();
     return argEntity(L, idx, e) && w.alive(e) && w.has<Unit>(e) && w.has<Transform>(e);
 }
-const DrivingData* drivingOf(Vm& vm) { return vm.module && vm.sim ? drivingData(vm.sim->world()) : nullptr; }
+const DrivingData* drivingOf(Vm& vm) { return vm.sim ? drivingData(vm.sim->world()) : nullptr; }
 // driving.car_of(player) -> the vehicle the player's hero drives, or nil
 int dCarOf(lua_State* L, Vm& vm) {
     const DrivingData* d = drivingOf(vm);

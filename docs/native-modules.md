@@ -211,6 +211,37 @@ Between modules (each is its own system) the engine runs `world.flush()`. A modu
 existing components, `sim.rng()` and `sim.emit()`. Lua keeps working through the existing API and sees the changes in the
 shared world.
 
+### Read committed Lua entity data
+
+Include `engine/game/Script.h`. In a system ordered after `scripts`, declare
+`.read<aiverse::game::ScriptData>()`. The query needs only a const world and an entity handle.
+
+```cpp
+bool marked(const aiverse::World& world, aiverse::Entity e) {
+    return aiverse::game::hasScriptDataKey(world, e, "marked");
+}
+```
+
+This checks presence, including a key set to false. A stale handle, absent component or missing key
+returns false. Reading does not create a component or open a VM. The query sees the last published
+table. Inside a Lua handler `game.has_data` also sees edits made since publication.
+
+### Read a player seat
+
+Include `engine/sim/Simulation.h` and `engine/game/Script.h`. Declare
+`.readResource<aiverse::PlayerRoster>().read<aiverse::PlayerInfo>()`. Pass the original integer slot.
+
+```cpp
+bool activeSeat(const aiverse::World& world, int64_t slot) {
+    const auto* info = aiverse::game::playerInfoAt(world, slot);
+    return info && info->alive;
+}
+```
+
+The query follows the roster entity and checks its generation. Invalid slots outside 1..254,
+missing seats and stale handles return nullptr. A defeated seat still has a PlayerInfo.
+Copy any fields needed later. Reacquire the pointer after structural changes, rollback or load.
+
 ### Module Lua functions
 
 `openLua(lua_State* L)` registers the module's C++ functions in the simulation's Lua state. The engine calls it on a
@@ -557,3 +588,25 @@ A loaded NativeModule can optionally override `Json viewSnapshot(GameCore&, Simu
 ### Confirmed system input source (optional server extension)
 
 `net::ServerConfig::systemInputFactory` creates a match-scoped `ConfirmedSystemInput` from `ConfirmedInputContext` (game/map identity, settings, seed and starting players). Reserve one explicit `systemInputType`, different from the seat-controller command, in a dedicated server config. Client frames cannot submit player-zero, seat-controller or that reserved command type. `take(tick)` may return at most one exact player-zero command for that tick, with sequence zero; the relay assigns canonical sequence and records/broadcasts it with other confirmed commands. `observe(tick,batch)` receives the exact canonical batch after confirmation; a producer must never invoke callbacks from a worker thread or mutate the relay. Optional `systemOwnedSlots()` can reserve starting bot seats against peer commands for the lifetime of the match. Optional `checksumAt(tick)` provides a bounded reference checksum; mismatch disables the producer. Exceptions, false returns and desync disable it without stopping the match. Limit producer work, external I/O, and per-match resources; catch-up is capped at eight producer steps per update. No live model invocation during client prediction or replay. This extends the lockstep input relay, not the thin-client snapshot servers. See docs/ai-llm-host-provider.md for the dedicated demo. Source acceptance pending.
+
+## Native and Lua match queries
+
+Include `engine/game/GameQueries.h` and `engine/sim/Simulation.h`. Use a configured game world.
+The roster and economy components are authoritative. Reacquire borrowed definitions after restore.
+
+```cpp
+bool enemies(const aiverse::World& world, uint8_t a, uint8_t b) {
+    return aiverse::game::hostileSides(world, a, b);
+}
+```
+
+| Read | Declare |
+|---|---|
+| hostileSides | PlayerRoster resource, PlayerInfo components |
+| mapLevel, mapHeight, connectingLanes | GameState resource |
+| maySend, laneLength, matchScreen, withinScreen | GameState, RoutesConfig and RulesConfig resources, Statuses and SendGate components |
+| abilityAvailable | RulesConfig and SideRoster resources, PlayerEconomy, SideDeck and SideAbilities components for a player |
+| scriptCommands, scriptCommandCooldown | ScriptCommandsConfig and ScriptStore resources |
+
+Use `abilityDefinition` only with a valid index in the player's ability list. For cooldowns pass the
+current simulation tick and tick rate. Slot 0 is passive neutral and slot 255 is hostile neutral.

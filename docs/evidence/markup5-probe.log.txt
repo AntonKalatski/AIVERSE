@@ -1,0 +1,12 @@
+Packed Skirmish, rebuilt client entry point and GameClient with cached arm64 Debug libraries
+[markup-e2e] step 0: local field armed
+[markup-e2e] step 1: local trace saved
+Packed client, two pauses, same generation, projectedCandidate Unit.hp script writes 7 tick 29
+Bridge MCP device submit, retry, exact agent task, frame and both PNGs passed
+status 0 log bytes 1158
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 0: local field armed
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 1: local trace saved
+Metal late drawable passed
+Synthetic controls example, packaged map load and 90 frames passed

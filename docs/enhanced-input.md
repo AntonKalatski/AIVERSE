@@ -91,12 +91,10 @@ without dispatching captured input to gameplay. Holding keyboard camera
 movement while clicking an unrelated HUD panel therefore retains the
 keyboard Action; text/modal capture still suppresses gameplay keys.
 
-The RTS `GameClient` keeps a historical `keys_` array solely for custom
-fallbacks such as project-owned top-down/possession controls. That array now
-ignores KeyDown captured by RmlUi, text fields and how-to modals, and clears
-all bits when gameplay keyboard input is disabled for a presentation frame.
-Semantic InputFlow Actions remain the preferred path; never feed
-`keys_` directly into deterministic ECS simulation.
+The Units client keeps key history for the overlay. Text and modal capture
+clear its highlights. The controller reads the InputFlow state for movement,
+look and interactions. Omitting an action in a complete project asset
+leaves it unbound, including after a focus change.
 
 The focused `enhanced_units_input_tests.cpp` scenario is authored but not
 executed. Validate real editor-hosted focus and text input in the later
@@ -353,6 +351,13 @@ Open **Logic → Input Actions** (window ID `input`) for any native project. The
 
 Capture temporarily suppresses global editor shortcuts (e.g. F5) and cancels when the window is no longer the selected dock tab. The editor's own viewport/tool shortcuts and the hosted game's legacy input routing are not yet fully converted; do not claim complete input capture arbitration until the RTS/hosted client stage is validated.
 
+In the HTML5 Studio **Input** panel, each context reports shared controls while you edit.
+This works for inactive contexts such as `XR.UI` too. InputFlow checks a temporary active
+copy of just that context. The first three pairs are shown with their mapping IDs.
+Choose the other hand to distinguish two XR controls with the same code. **Check conflicts**
+compares active contexts together. **Revert** reloads your last saved asset. **Save**
+writes the draft without activating disabled contexts.
+
 ## RTS client integration
 
 The generic RTS client uses `apps/client/ClientInputRouting.h` for `AttackMove`, `Patrol`, `Repair`, `Reclaim`, `Stop`, `Hold` and `FocusCamera`. Each action resolves from `Units.Gameplay` Mapping Context; optional project `input/actions.json` overrides the complete default shortcut set, as in FPS. RmlUi/Modal capture runs first and semantic shortcuts cannot pass through captured UI. Scripted command hotkeys retain first refusal, followed by semantic Actions -> existing `issue(Command)` calls. Numeric control groups and client pointer gestures remain backward-compatible.
@@ -395,7 +400,7 @@ In the editor's direct RTS play-test, the Game window uses the same semantic `Ca
 
 ### RTS pointer Actions and camera zoom
 
-Default `Units.Pointer` context provides `Select` (left click), `Command` (right click) and `CameraZoom` (mouse wheel Y). The generic RTS client now evaluates these through the normalized input adapter after RmlUi pointer ownership has been decided; its zoom uses the semantic Axis1D value. Drag selection, smart orders, touch ownership, garrison gestures and authored scripts remain their existing high-level handlers. The pointer context has non-consuming bindings so shared RTS mechanics can coexist with the new Actions.
+Default `Units.Pointer` context provides `Select` (left click), `Command` (right click) and `CameraZoom` (mouse wheel Y). The generic RTS client now evaluates these through the normalized input adapter after RmlUi pointer ownership has been decided; its zoom uses the semantic Axis1D value. Drag selection, smart orders, touch ownership, garrison gestures and authored scripts remain their existing high-level handlers. CameraDragHold and CameraDrag follow the three original pointer bindings. The pointer context has non-consuming bindings so shared RTS mechanics can coexist with the new Actions.
 
 ### Hidden Game tabs cannot capture input
 
@@ -423,7 +428,13 @@ Action-level modifiers run before the final action value determines lifecycle. F
 
 ## Top-down shared Action scheme
 
-RTS sample includes an optional `RTS.DirectControl` mapping context (disabled for ordinary RTS) with `DirectControlMove` Axis2D, `DirectControlFire`, `DirectControlAim`, `DirectControlEnter`, `DirectControlWeaponNext`, `DirectControlWeaponPrev`, `DirectControlWeapon1` through `DirectControlWeapon9`. The client activates it only while controlling a top-down hero. Movement/fire/aim and weapon/enter Actions are evaluated through Enhanced Input, with old key fallback when a custom project schema intentionally omits the DirectControl context. Configured game-specific ability buttons and HUD touch sticks remain the specialized `DirectControls` layer.
+The optional `Units.DirectControl` context activates when the player controls a hero.
+Published action identifiers such as `TopDownMove` and `TopDownEnter` remain stable
+for existing assets. The game and rules block is `directControl`.
+`DirectControlInteract` opens a prompt and `DirectControlChoice1` through
+`DirectControlChoice9` select options. They are appended after the existing
+camera bindings. An open prompt gets first use of its numbered choices.
+The rendered HUD still owns its on-screen button hit tests.
 
 ### Editor/FPS rebinding collision policies
 
@@ -445,7 +456,7 @@ shows Vibration, Gamepad, Phone and strength.
 
 ### RTS camera gesture Actions
 
-Default `Units.Gestures` context maps touch slot-zero relative drag to `CameraTouchDrag` Axis2D, two-finger centroid motion to `CameraTouchPan` Axis2D and two-finger pinch to `CameraPinch` Axis1D. The RTS client now uses these semantic values for camera pan/zoom while preserving terrain-ground projection and existing touch-selection behavior. Scale the values through authored Action modifiers rather than rebuilding the device gesture algorithm. Projects with older complete custom input assets retain the previous raw-delta fallback.
+Default `Units.Gestures` context maps touch slot-zero relative drag to `CameraTouchDrag` Axis2D, two-finger centroid motion to `CameraTouchPan` Axis2D and two-finger pinch to `CameraPinch` Axis1D. The RTS client now uses these semantic values for camera pan/zoom while preserving terrain-ground projection and existing touch-selection behavior. Scale the values through authored Action modifiers rather than rebuilding the device gesture algorithm. A complete custom asset must supply the gestures it uses.
 
 ### RTS Select/Command mouse rebinding
 
@@ -469,7 +480,7 @@ Touch gesture control code 6 (deviceIndex 0) is a signed relative rotation in ra
 
 ## Planet and possessed-unit Actions
 
-The default RTS preset now includes two additional optional contexts: `Units.Planet` with `PlanetRotate`, `PlanetPitch`, `PlanetNextBody`, and `Units.Possession` with `PossessedMove`, `PossessedFire`, `PossessedWalk`. The engine activates each only in its corresponding client mode. Planet view uses common camera pan/zoom/touch gesture Actions—including pinch, two-finger pan and twist—while keeping orbital projection/planet selection client-owned. Possession uses an Axis2D camera-relative direction and mouse-held fire/walk Actions, still issuing the original deterministic simulation Commands. Old custom full input assets lacking these actions retain their original control fallbacks.
+The default RTS preset now includes two additional optional contexts: `Units.Planet` with `PlanetRotate`, `PlanetPitch`, `PlanetNextBody`, and `Units.Possession` with `PossessedMove`, `PossessedFire`, `PossessedWalk`. The engine activates each only in its corresponding client mode. Planet view uses common camera pan/zoom/touch gesture Actions—including pinch, two-finger pan and twist—while keeping orbital projection/planet selection client-owned. Possession uses an Axis2D camera-relative direction and mouse-held fire/walk Actions, still issuing the original deterministic simulation Commands. The appended PossessedCrouch and PossessedLook bindings follow the same capture and cancellation rules. Custom assets must define the actions they use.
 
 ### Chord condition evaluation
 

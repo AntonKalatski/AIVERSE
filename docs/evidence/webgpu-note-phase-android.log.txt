@@ -1,0 +1,119 @@
+compute_twin_catalog: OK, 218 algorithms (62 bit-exact, 59 tolerance/conservative, 97 exempt), 39 support headers
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+Feature gate: 1 manifest(s), 0 error(s)
+Unchanged CPU code, cached Mac sound_gen_core (no audio device)
+  binaural lag 40 frames (expect ~32)
+  doppler: still 1000 Hz, approaching 1211 Hz, receding 851 Hz
+sound_gen_core: PASS
+Recorded Android results. Verify 25 rows and the exact binary digests from the hardware runs.
+PASS non-finite CPU/GPU rejection, current kernel key ec8bf24f4312a828.comp.glsl
+BEFORE GLES audio note render happy adventure/pad          frames   336000 notes    24  max err 0.326  PSNR 13.0 dB
+vulkan Android ARM64 NDK API 26, exit 0, SHA-256 fd3587903fd0acb0b313dd1fc0d7bf0df7ba744591a6b611f623fe68b58e3bf0
+vulkan audio note render happy adventure/pad          frames   336000 notes    24  max err 1.71e-07  PSNR 143.6 dB
+vulkan audio note render happy adventure/bass         frames   336000 notes    16  max err 3.13e-07  PSNR 141.1 dB
+vulkan audio note render happy adventure/melody       frames   336000 notes    24  max err 1.64e-07  PSNR 142.4 dB
+vulkan audio note render happy adventure/drums        frames   336000 notes    49  max err 3.7e-06  PSNR 131.9 dB
+vulkan audio note render tense battle elect/pad       frames   284800 notes    12  max err 1.04e-07  PSNR 142.6 dB
+vulkan audio note render tense battle elect/bass      frames   284800 notes    32  max err 2.24e-07  PSNR 141.3 dB
+vulkan audio note render tense battle elect/melody    frames   284800 notes    18  max err 1.47e-06  PSNR 130.3 dB
+vulkan audio note render tense battle elect/drums     frames   284800 notes    42  max err 3.58e-06  PSNR 131.8 dB
+vulkan audio note render calm retro waltz/pad         frames   400000 notes    12  max err 6.11e-07  PSNR 136.8 dB
+vulkan audio note render calm retro waltz/bass        frames   400000 notes     4  max err 2.86e-06  PSNR 128.6 dB
+vulkan audio note render calm retro waltz/melody      frames   400000 notes    10  max err 5.55e-06  PSNR 118.6 dB
+vulkan audio note render calm retro waltz/drums       frames   400000 notes    20  max err 2.89e-06  PSNR 135.7 dB
+vulkan audio note render epic orchestral/pad          frames   429091 notes    12  max err 1.07e-06  PSNR 132.9 dB
+vulkan audio note render epic orchestral/bass         frames   429091 notes    16  max err 3.28e-07  PSNR 139.1 dB
+vulkan audio note render epic orchestral/melody       frames   429091 notes    18  max err 2.07e-06  PSNR 129.8 dB
+vulkan audio note render epic orchestral/drums        frames   429091 notes    25  max err 4.25e-06  PSNR 135.2 dB
+vulkan audio note render sad lofi/pad                 frames   518857 notes    32  max err 1.64e-07  PSNR 144.1 dB
+vulkan audio note render sad lofi/bass                frames   518857 notes     4  max err 5.07e-07  PSNR 139.2 dB
+vulkan audio note render sad lofi/melody              frames   518857 notes    16  max err 1.71e-07  PSNR 144.5 dB
+vulkan audio note render sad lofi/drums               frames   518857 notes    24  max err 2.85e-06  PSNR 137.0 dB
+vulkan audio note render mysterious ambient/pad       frames   464000 notes    16  max err 2.85e-06  PSNR 129.3 dB
+vulkan audio note render mysterious ambient/bass      frames   464000 notes    16  max err 2.98e-07  PSNR 138.9 dB
+vulkan audio note render mysterious ambient/melody    frames   464000 notes    18  max err 1.49e-07  PSNR 141.3 dB
+vulkan audio note render long/chunked                 frames   288000 notes     1  max err 4.52e-07  PSNR 137.0 dB
+vulkan audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000372  PSNR 108.3 dB
+PASS vulkan 25 rows, worst absolute error 0.000372 minimum PSNR 108.3 dB
+gles Android ARM64 NDK API 26, exit 0, SHA-256 ababb4cdf17ac64c0170a146e4026bde5859f56c32f2332074ca5631e7551782
+gles audio note render happy adventure/pad          frames   336000 notes    24  max err 1.71e-07  PSNR 143.6 dB
+gles audio note render happy adventure/bass         frames   336000 notes    16  max err 3.13e-07  PSNR 141.1 dB
+gles audio note render happy adventure/melody       frames   336000 notes    24  max err 1.64e-07  PSNR 142.4 dB
+gles audio note render happy adventure/drums        frames   336000 notes    49  max err 3.7e-06  PSNR 131.9 dB
+gles audio note render tense battle elect/pad       frames   284800 notes    12  max err 1.04e-07  PSNR 142.6 dB
+gles audio note render tense battle elect/bass      frames   284800 notes    32  max err 2.24e-07  PSNR 141.3 dB
+gles audio note render tense battle elect/melody    frames   284800 notes    18  max err 1.47e-06  PSNR 130.3 dB
+gles audio note render tense battle elect/drums     frames   284800 notes    42  max err 3.58e-06  PSNR 131.8 dB
+gles audio note render calm retro waltz/pad         frames   400000 notes    12  max err 6.11e-07  PSNR 136.8 dB
+gles audio note render calm retro waltz/bass        frames   400000 notes     4  max err 2.86e-06  PSNR 128.6 dB
+gles audio note render calm retro waltz/melody      frames   400000 notes    10  max err 5.55e-06  PSNR 118.6 dB
+gles audio note render calm retro waltz/drums       frames   400000 notes    20  max err 2.89e-06  PSNR 135.7 dB
+gles audio note render epic orchestral/pad          frames   429091 notes    12  max err 1.07e-06  PSNR 132.9 dB
+gles audio note render epic orchestral/bass         frames   429091 notes    16  max err 3.28e-07  PSNR 139.1 dB
+gles audio note render epic orchestral/melody       frames   429091 notes    18  max err 2.07e-06  PSNR 129.8 dB
+gles audio note render epic orchestral/drums        frames   429091 notes    25  max err 4.25e-06  PSNR 135.2 dB
+gles audio note render sad lofi/pad                 frames   518857 notes    32  max err 1.64e-07  PSNR 144.1 dB
+gles audio note render sad lofi/bass                frames   518857 notes     4  max err 5.07e-07  PSNR 139.2 dB
+gles audio note render sad lofi/melody              frames   518857 notes    16  max err 1.71e-07  PSNR 144.5 dB
+gles audio note render sad lofi/drums               frames   518857 notes    24  max err 2.85e-06  PSNR 137.0 dB
+gles audio note render mysterious ambient/pad       frames   464000 notes    16  max err 2.85e-06  PSNR 129.3 dB
+gles audio note render mysterious ambient/bass      frames   464000 notes    16  max err 2.98e-07  PSNR 138.9 dB
+gles audio note render mysterious ambient/melody    frames   464000 notes    18  max err 1.49e-07  PSNR 141.3 dB
+gles audio note render long/chunked                 frames   288000 notes     1  max err 4.52e-07  PSNR 137.0 dB
+gles audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000372  PSNR 108.3 dB
+PASS gles 25 rows, worst absolute error 0.000372 minimum PSNR 108.3 dB
+Live macOS tests of the new shader
+metal audio note render happy adventure/pad          frames   336000 notes    24  max err 5.96e-08  PSNR 154.1 dB
+metal audio note render happy adventure/bass         frames   336000 notes    16  max err 1.19e-07  PSNR 153.0 dB
+metal audio note render happy adventure/melody       frames   336000 notes    24  max err 5.96e-08  PSNR 153.4 dB
+metal audio note render happy adventure/drums        frames   336000 notes    49  max err 2.34e-06  PSNR 138.2 dB
+metal audio note render tense battle elect/pad       frames   284800 notes    12  max err 4.47e-08  PSNR 152.7 dB
+metal audio note render tense battle elect/bass      frames   284800 notes    32  max err 8.94e-08  PSNR 152.5 dB
+metal audio note render tense battle elect/melody    frames   284800 notes    18  max err 6.03e-07  PSNR 144.5 dB
+metal audio note render tense battle elect/drums     frames   284800 notes    42  max err 2.26e-06  PSNR 138.1 dB
+metal audio note render calm retro waltz/pad         frames   400000 notes    12  max err 4.47e-08  PSNR 151.9 dB
+metal audio note render calm retro waltz/bass        frames   400000 notes     4  max err 8.94e-08  PSNR 148.3 dB
+metal audio note render calm retro waltz/melody      frames   400000 notes    10  max err 6.78e-07  PSNR 138.6 dB
+metal audio note render calm retro waltz/drums       frames   400000 notes    20  max err 1.83e-06  PSNR 142.0 dB
+metal audio note render epic orchestral/pad          frames   429091 notes    12  max err 2.61e-07  PSNR 149.2 dB
+metal audio note render epic orchestral/bass         frames   429091 notes    16  max err 1.19e-07  PSNR 150.7 dB
+metal audio note render epic orchestral/melody       frames   429091 notes    18  max err 4.7e-07  PSNR 144.7 dB
+metal audio note render epic orchestral/drums        frames   429091 notes    25  max err 2.86e-06  PSNR 141.2 dB
+metal audio note render sad lofi/pad                 frames   518857 notes    32  max err 5.96e-08  PSNR 154.5 dB
+metal audio note render sad lofi/bass                frames   518857 notes     4  max err 8.94e-08  PSNR 152.9 dB
+metal audio note render sad lofi/melody              frames   518857 notes    16  max err 5.96e-08  PSNR 155.9 dB
+metal audio note render sad lofi/drums               frames   518857 notes    24  max err 1.82e-06  PSNR 143.3 dB
+metal audio note render mysterious ambient/pad       frames   464000 notes    16  max err 1.58e-06  PSNR 140.6 dB
+metal audio note render mysterious ambient/bass      frames   464000 notes    16  max err 8.94e-08  PSNR 151.0 dB
+metal audio note render mysterious ambient/melody    frames   464000 notes    18  max err 4.47e-08  PSNR 153.0 dB
+metal audio note render long/chunked                 frames   288000 notes     1  max err 1.79e-07  PSNR 148.1 dB
+metal audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000266  PSNR 111.1 dB
+PASS metal 25 rows, worst absolute error 0.000266 minimum PSNR 111.1 dB
+WebGPU single-kernel pack SHA-256 533ff7d3d666a6ee575671d783d51c46e3ab8db711683a2d897bbab6a82e7a9c
+Chrome WebGPU Metal 1/1 passed, no skips or pack misses
+webgpu audio note render happy adventure/pad          frames   336000 notes    24  max err 8.94e-08  PSNR 150.5 dB
+webgpu audio note render happy adventure/bass         frames   336000 notes    16  max err 1.49e-07  PSNR 148.5 dB
+webgpu audio note render happy adventure/melody       frames   336000 notes    24  max err 7.45e-08  PSNR 149.3 dB
+webgpu audio note render happy adventure/drums        frames   336000 notes    49  max err 3.31e-06  PSNR 135.0 dB
+webgpu audio note render tense battle elect/pad       frames   284800 notes    12  max err 6.71e-08  PSNR 149.0 dB
+webgpu audio note render tense battle elect/bass      frames   284800 notes    32  max err 1.04e-07  PSNR 147.0 dB
+webgpu audio note render tense battle elect/melody    frames   284800 notes    18  max err 1.74e-06  PSNR 129.4 dB
+webgpu audio note render tense battle elect/drums     frames   284800 notes    42  max err 3.19e-06  PSNR 134.9 dB
+webgpu audio note render calm retro waltz/pad         frames   400000 notes    12  max err 6.11e-07  PSNR 138.1 dB
+webgpu audio note render calm retro waltz/bass        frames   400000 notes     4  max err 2.89e-06  PSNR 129.4 dB
+webgpu audio note render calm retro waltz/melody      frames   400000 notes    10  max err 6.03e-06  PSNR 117.5 dB
+webgpu audio note render calm retro waltz/drums       frames   400000 notes    20  max err 2.53e-06  PSNR 138.8 dB
+webgpu audio note render epic orchestral/pad          frames   429091 notes    12  max err 1.48e-06  PSNR 132.0 dB
+webgpu audio note render epic orchestral/bass         frames   429091 notes    16  max err 1.49e-07  PSNR 145.9 dB
+webgpu audio note render epic orchestral/melody       frames   429091 notes    18  max err 2.16e-06  PSNR 129.3 dB
+webgpu audio note render epic orchestral/drums        frames   429091 notes    25  max err 4.2e-06  PSNR 138.3 dB
+webgpu audio note render sad lofi/pad                 frames   518857 notes    32  max err 1.04e-07  PSNR 150.9 dB
+webgpu audio note render sad lofi/bass                frames   518857 notes     4  max err 4.32e-07  PSNR 143.1 dB
+webgpu audio note render sad lofi/melody              frames   518857 notes    16  max err 8.2e-08  PSNR 150.9 dB
+webgpu audio note render sad lofi/drums               frames   518857 notes    24  max err 2.59e-06  PSNR 140.1 dB
+webgpu audio note render mysterious ambient/pad       frames   464000 notes    16  max err 2.08e-06  PSNR 130.9 dB
+webgpu audio note render mysterious ambient/bass      frames   464000 notes    16  max err 1.49e-07  PSNR 144.7 dB
+webgpu audio note render mysterious ambient/melody    frames   464000 notes    18  max err 7.45e-08  PSNR 148.3 dB
+webgpu audio note render long/chunked                 frames   288000 notes     1  max err 2.09e-07  PSNR 146.9 dB
+webgpu audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000357  PSNR 108.7 dB
+PASS webgpu 25 rows, worst absolute error 0.000357 minimum PSNR 108.7 dB

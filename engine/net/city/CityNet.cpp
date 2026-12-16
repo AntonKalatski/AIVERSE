@@ -140,7 +140,7 @@ Server::Server(const Json& rules, const Json& map, uint64_t seed, Options option
     cfg.recordCommands = false;
     sim_ = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
     sim_->setup(rules, map);
-    if (!game::directControlRules(sim_->world())) throw std::runtime_error("city server: the rules have no \"topDown\" heroes");
+    if (!game::directControlRules(sim_->world())) throw std::runtime_error("city server: the rules have no \"directControl\" heroes");
     // The city goes on from where it was: everybody's property is theirs again before anyone comes in.
     if (const game::CommerceRules* c = game::commerceRules(sim_->world()); accounts_ && c)
         for (auto& [player, doc] : accounts_->known())

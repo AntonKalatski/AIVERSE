@@ -539,6 +539,23 @@ independent. The CPU reference is `renderScore` in `engine/audio/gen/NoteRender.
 `audio.effect_describe` (word matching, a few hundred bytes of control data), `audio.effect_synth`
 (`engine/audio/Synth.h`: short sequential IIR/delay layers rendered once at load) and `audio.spatial_mix`
 (`engine/audio/AudioMixer.h`: real-time per-voice recursive filters on the audio thread, latency-bound).
+
+The 5.0 browser fixtures also test a six-second, non-integral pitch with 32,767-frame chunks.
+To keep the base phase stable late in a note, the host rounds the frequency divided by
+the sample rate to an unsigned increment in units of 2^-32 turns. Both implementations
+multiply by the local frame number modulo 2^32 before converting the phase to float.
+No previous sample or dispatch state is required. The maximum pitch rounding error is
+sampleRate / 2^33 Hz. Pitch drop and vibrato remain floating-point adjustments.
+The final word of the existing 32-byte GPU note carries the increment. Regenerate
+the WGSL pack for the new kernel. Old scores still load, but generated waveforms
+may differ from earlier versions. Stored recordings are unaffected.
+
+The 112-byte instrument record still contains three parameter vectors followed by
+four vectors of harmonic amplitudes. Select a named vector first, then its lane.
+On a physical GLES device a dynamic array index inside a struct function parameter
+returned silent tones even though the same kernel produced the correct noise.
+The comparison rejects non-finite samples before computing error or PSNR.
+
 ## Volumetric liquids (LIQUA)
 
 `engine/fluid/GpuLiqua.h` (`GpuLiquaSolver`) is the twin of one substep of the Position Based Fluids solver in

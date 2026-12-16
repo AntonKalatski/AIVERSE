@@ -1,0 +1,6 @@
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+Mode 0: shared table address across CPU and GPU fixture translation units, all 2816 words identical to F19
+Mode 0: MinGW GPU fixture compiled (syntax only)
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+Mode 1: shared table address across CPU and GPU fixture translation units, all 2816 words identical to F19
+Mode 1: MinGW GPU fixture compiled (syntax only)

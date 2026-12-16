@@ -148,7 +148,7 @@ const RU: Strings = {
   'bottom':'снизу',
   'Pin assets':'Закрепить ресурсы', 'Unpin assets':'Открепить ресурсы',
   'Hide assets':'Скрыть ресурсы','Show assets':'Показать ресурсы','Maps':'Карты','Graphite':'Графит',
-  'Project Hub…': 'Центр проектов…', 'Open Project…': 'Открыть проект…', 'New / Open Map…': 'Создать / открыть карту…',
+  'Project Hub…': 'Центр проектов…', 'Open Project…': 'Открыть проект…', 'Migrate Project…': 'Обновить формат проекта…', 'New / Open Map…': 'Создать / открыть карту…',
   'Save': 'Сохранить', 'Save As…': 'Сохранить как…', 'Undo': 'Отменить', 'Redo': 'Повторить',
   'Duplicate': 'Дублировать', 'Delete': 'Удалить', 'Frame Selected': 'Показать выделенное', 'Frame All': 'Показать всё',
   'Align': 'Выравнивание', 'Preferences…': 'Настройки…', 'Find Window…': 'Найти окно…', 'Appearance': 'Оформление',

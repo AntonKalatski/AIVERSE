@@ -148,6 +148,10 @@ public:
     }
 
 
+    // Review-capable hosts defer a missing descriptor until the user applies migration.
+    enum class DescriptorPolicy { EnsureOnOpen, DeferUntilMigration };
+    bool openGame(const std::string& idOrDir, std::string* err, DescriptorPolicy policy);
+    bool isTemplateProject() const;
     std::vector<GameInfo> listGames() const;
     bool openGame(const std::string& idOrDir, std::string* err);   // folder, .aiverse, game.json or template id
     std::string gamesDir() const { return aiverse::platform::templatesDir(engineDir); }   // project templates (catalog packages)

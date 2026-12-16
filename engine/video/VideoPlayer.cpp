@@ -168,13 +168,28 @@ bool VideoPlayer::readAllAudio(AudioBlock& out) const {
     if (!opened) return false;
     out = AudioBlock{};
     AudioBlock b;
-    bool any = false;
+    // The mixer consumes PCM from sample zero and ignores timestamps. Apply the
+    // track edit once, even if a decoder clamps negative input timestamps to zero.
+    const Track* track = r.audioTrack();
+    if (!track || !track->timescale) return false;
+    uint64_t skip = 0;
     while (r.nextAudio(b)) {
-        if (!any) { out.ptsUs = b.ptsUs; out.sampleRate = b.sampleRate; out.channels = b.channels; any = true; }
+        if (!b.channels || !b.sampleRate) return false;
+        if (!out.sampleRate) {
+            out.sampleRate = b.sampleRate;
+            out.channels = b.channels;
+            if (track->presentationOffset > 0) {
+                const auto ticks = uint64_t(track->presentationOffset);
+                if (ticks > UINT64_MAX / b.sampleRate) return false;
+                skip = ticks * b.sampleRate / track->timescale;
+            } else out.ptsUs = b.ptsUs;
+        }
         if (b.channels != out.channels || b.sampleRate != out.sampleRate) return false;
-        out.samples.insert(out.samples.end(), b.samples.begin(), b.samples.end());
+        const size_t trim = size_t(std::min<uint64_t>(skip, b.frames()));
+        skip -= trim;
+        out.samples.insert(out.samples.end(), b.samples.begin() + ptrdiff_t(trim * b.channels), b.samples.end());
     }
-    return any && !out.samples.empty();
+    return !out.samples.empty();
 }
 
 } // namespace aiverse::video

@@ -1,0 +1,11 @@
+{
+  "sha": "959042f178e95fa66ff28813e7d86e1dd4d3d7b6",
+  "argv": [
+    "bash",
+    "-ec",
+    "python3 -B tests/fluid/liqua_gpu_runner_test.py -v && python3 -B tools/compute/check_liqua_gpu.py \"$D/bin\" --metal && python3 tools/compute/check_twin_catalog.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/liqua-gpu-f22.log.txt",
+  "sha256": "2b580c697be1347cbe7e05ad3731be1eaa96fccb4d3ee047cec598b4cb7d6cdd"
+}

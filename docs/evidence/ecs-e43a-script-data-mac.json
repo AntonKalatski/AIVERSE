@@ -1,0 +1,11 @@
+{
+  "sha": "9348ba35ad2d85401346989e2d8350efad23b7a5",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$B/script_data\" && python3 tools/ecs/check_ecs.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/ecs-e43a-script-data-mac.log.txt",
+  "sha256": "202ea055220151c7826f46590538a7622173c46af237fd2fd60ee0ff64a4e8ca"
+}

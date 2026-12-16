@@ -1,0 +1,11 @@
+{
+  "sha": "2f3aa5322fa9c69bd2f23a131b9bc19290f96b9a",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\nexport G=\"$BUILD_ROOT/gs5-gltf-1216/g6f\"\nfor p in apps/studio-native/StudioSession.cpp apps/studio-native/tests/StudioSessionTests.cpp; do cmp \"$p\" \"$G/combined/$p\";done\n\"$G/gs-session\" --project-migration >\"$Q/check-project.log\" 2>&1\necho \"PASS G6f session --project-migration\"\n\"$G/gs-session\" --pulse \"$PWD\" >\"$Q/check-pulse.log\" 2>&1\necho \"PASS G6f session --pulse\"\n\"$G/gs-session\" --xr >\"$Q/check-xr.log\" 2>&1\necho \"PASS G6f session --xr\"\n\"$G/gs-session\" --splats \"$PWD\" >\"$Q/check-splat.log\" 2>&1\necho \"PASS G6f session --splats\"\npython3 -B tests/perf/a05s_fps30_test.py\npython3 -B tests/studio_plugins/bundle_tools.py\npython3 tools/site/build.py check\ncmake --build \"$B\" --target aiverse_pulse_recovery_test aiverse_video_clip_test aiverse_xr_tools_tests aiverse_xr_ar_native_mapping_tests aiverse_xr_ar_session_tests --parallel 4 >\"$Q/build-verify-sessions.log\" 2>&1\nctest --test-dir \"$B\" -C Debug --output-on-failure --no-tests=error -R \"^(project_migrate|studio_plugin_.*|studio_bundle_tools|studio_frame_policy|pulse_recovery|xr_tools|xr_ar_native_mapping|xr_ar_session|video_clip|perf_a05s_fps30)$\" >\"$Q/post-sessions.log\" 2>&1 || { grep -E \"Test +#|tests passed|Total Test time\" \"$Q/post-sessions.log\";exit 1; }\ngrep -E \"Test +#|tests passed|Total Test time\" \"$Q/post-sessions.log\"\nif grep -E \"Skipped|Not Run\" \"$Q/post-sessions.log\";then exit 1;fi\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-session-refresh.log.txt",
+  "sha256": "635bb2c2c11f490f6d7dfc451234e2f80bdc1bc4faacd632a4c483cd77aa23eb"
+}

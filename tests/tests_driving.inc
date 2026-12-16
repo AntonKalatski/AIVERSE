@@ -6,7 +6,7 @@ namespace {
 const char* kDrivingRules = R"J({
   "victory": "noUnits",
   "resources": {"gold": {"start": 0}},
-  "topDown": {"heroes": ["guy"], "move": {"accel": 40, "decel": 60}, "autoFire": false},
+  "directControl": {"heroes": ["guy"], "move": {"accel": 40, "decel": 60}, "autoFire": false},
   "driving": {
     "metersPerCell": 4, "enterRange": 1, "exitSpeed": 3, "controls": "tank", "wreckDamage": 30,
     "crash": {"minSpeed": 4, "damage": 5, "restitution": 0.2},
@@ -51,7 +51,7 @@ TEST(driving_rules_parse_and_errors) {
     // the block needs a hero to drive
     bool threw = false;
     try { makeSimJson(R"({"driving": {"vehicles": {"u": {}}}, "types": {"u": {"health": {"max": 10}, "move": {"speed": 0}}}})", directControlMap("")); }
-    catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'topDown' block") != std::string::npos; }
+    catch (const std::exception& e) { threw = std::string(e.what()).find("needs the 'directControl' block") != std::string::npos; }
     CHECK(threw);
 }
 
@@ -388,7 +388,7 @@ std::string raceMap(bool firstIsBot) {
 const char* kRaceRules = R"J({
   "victory": "noUnits",
   "resources": {"gold": {"start": 0}},
-  "topDown": {"heroes": ["guy"], "autoFire": false},
+  "directControl": {"heroes": ["guy"], "autoFire": false},
   "driving": {"metersPerCell": 4, "vehicles": {"sedan": {"length": 1.1, "width": 0.5, "wheeled": {"massMilli": 1200000}}}},
   "race": {"countdownTicks": 40, "finishGraceTicks": 400, "vehicles": {"botMaxSpeedMilli": 22000, "botCornerAccelMilli": 6000}},
   "types": {

@@ -1,0 +1,11 @@
+{
+  "sha": "3ea3931a921f2979d9dbd557cf2309d671fdadc4",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\ntest -f \"$AN/wgsl/ec8bf24f4312a828.comp.wgsl\"\ngrep -q \"Built target aiverse_compute_gpu_web\" \"$Q/ems-build.log\"\npython3 tools/webgpu/wgsl_pack.py --wgsl \"$AN/wgsl\" --base-pack \"$G/fluid.pack\" --out \"$GD/shaders.wgslpack\" >\"$Q/full-pack.log\" 2>&1\n(cd \"$GD\" && shasum -a 256 shaders.wgslpack compute-gpu-web.wasm)\npython3 tests/web/webgpu_pack_extend_test.py\nnode tests/web/webgpu_chrome_flags_test.mjs\nnode tests/web/webgpu_twin_results_test.mjs\npython3 tools/compute/check_twin_catalog.py\npython3 tools/numeric/check_numeric_mode.py\nnode \"$AN/runner/record_misses.mjs\" --dir \"$GD\" --page compute-gpu-web.html --corpus \"$Q/refresh-misses\" --channel chrome --check-twins 21 --require-adapter metal --query \"&log=1\" --seconds 360 --show \"^TWIN\" >\"$Q/refresh-21.log\" 2>&1 || { grep -E \"^TWINS|^TWIN [^ ]+ (FAIL|SKIP)|misses this run|^WebGPU twins:\" \"$Q/refresh-21.log\" |cut -c1-143;exit 1; }\ngrep -E \"^TWINS|^TWIN [^ ]+ PASS|misses this run|LIQUA flood|LIQUA mesh|D3Q19|APIC |FLIP |synthetic/chunked|long/chunked\" \"$Q/refresh-21.log\" |sort -u\nfor marker in \"LIQUA flood\" \"LIQUA mesh\" \"D3Q19\" \"APIC \" \"FLIP \" \"synthetic/chunked\" \"long/chunked\" \"TWINS 21/21 passed, 0 skipped\" \"misses this run: 0\"; do grep -q \"$marker\" \"$Q/refresh-21.log\" || { echo \"missing $marker\"; exit 1; }; done\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/combined-5-audio-webgpu-refresh.log.txt",
+  "sha256": "68829f98e56d63965423acbda3869313615dd3d56713241404b89580559bd7f4"
+}

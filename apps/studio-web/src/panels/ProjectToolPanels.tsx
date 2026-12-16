@@ -1,4 +1,5 @@
 import InputKeyCapture from './InputKeyCapture';
+import ContextBindingWarnings from './ContextBindingWarnings';
 import PreviewInputSettings from './PreviewInputSettings';
 import { changeInputAction } from './inputActionReferences';
 import InputTriggers from './InputTriggers';
@@ -447,7 +448,7 @@ export function InputPanel(ctx: Ctx) {
     : device === 'mouseAxis' || device === 'mouseWheel' ? ['x', 'y'] : [];
   const unique = (base: string, taken: string[]) => { let n = base, i = 2; while (taken.includes(n)) n = base + i++; return n; };
   const nextId = () => 1 + Math.max(0, ...asset.contexts.flatMap(c => c.mappings.map(m => m.id ?? 0)));
-  return <div className="ptp">
+  return <div className="ptp ptp--input">
     <div className="ptp__edhead">
       {info?.presets && (['fps', 'rts', 'xr'] as const).filter(key => info.presets![key]).map(key =>
         <button type="button" key={key} className="au-button au-button--sm" title="Replace the draft bindings. Save to write them to the project."
@@ -502,18 +503,19 @@ export function InputPanel(ctx: Ctx) {
           <label className="ptp__check"><input type="checkbox" checked={c.active ?? false} onChange={e => setContext(ci, { active: e.target.checked })}/>Active</label>
           <button type="button" className="au-button au-button--icon au-button--ghost au-button--sm" title="Delete context" onClick={() => edit({ ...asset, contexts: asset.contexts.filter((_, n) => n !== ci) })}><Trash2 size={12}/></button>
         </div>
+        <ContextBindingWarnings actions={asset.actions} context={c}/>
         <table className="ptp__table ptp__table--rows"><tbody>
           {c.mappings.map((m, mi) => <tr key={mi}>
-            <td><select className="au-input" value={m.action} onChange={e => setMapping(ci, mi, { action: e.target.value })}>
+            <td><select aria-label="Bound action" className="au-input" value={m.action} onChange={e => setMapping(ci, mi, { action: e.target.value })}>
               {asset.actions.map(a => <option key={a.name}>{a.name}</option>)}</select></td>
-            <td><select className="au-input" value={m.control.device} onChange={e => setMapping(ci, mi, { control: { device: e.target.value, code: codes(e.target.value)[0] ?? 0 } })}>
+            <td><select aria-label="Input device" className="au-input" value={m.control.device} onChange={e => setMapping(ci, mi, { control: { device: e.target.value, code: codes(e.target.value)[0] ?? 0 } })}>
               {(info?.devices ?? []).map(d => <option key={d}>{d}</option>)}</select></td>
             <td>{codes(m.control.device).length
-              ? <select className="au-input" value={String(m.control.code)} onChange={e => setMapping(ci, mi, { control: { ...m.control, code: e.target.value } })}>
+              ? <select aria-label="Control" className="au-input" value={String(m.control.code)} onChange={e => setMapping(ci, mi, { control: { ...m.control, code: e.target.value } })}>
                   {codes(m.control.device).map(k => <option key={k}>{k}</option>)}</select>
               : <input className="au-input ptp__narrow" type="number" value={Number(m.control.code) || 0} onChange={e => setMapping(ci, mi, { control: { ...m.control, code: Math.round(Number(e.target.value) || 0) } })}/>}</td>
             <td>{(m.control.device === 'touch' || m.control.device === 'gamepadAxis' || m.control.device === 'gamepadButton' || m.control.device === 'voice' || m.control.device === 'xrButton' || m.control.device === 'xrAxis') &&
-              <label>Device index <select className="au-input ptp__narrow" value={m.control.deviceIndex ?? 0}
+              <label>{m.control.device.startsWith('xr') ? 'Hand' : 'Device index'} <select className="au-input ptp__narrow" value={m.control.deviceIndex ?? 0}
                 onChange={e => setMapping(ci, mi, { control: { ...m.control, deviceIndex: Number(e.target.value) } })}>
                 {Array.from({ length: m.control.device === 'touch' ? 32 : m.control.device.startsWith('xr') ? 2 : 4 }, (_, index) =>
                   <option key={index} value={index}>{m.control.device.startsWith('xr') ? (index ? 'right hand' : 'left hand') : index}</option>)}

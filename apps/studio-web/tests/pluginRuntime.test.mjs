@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPluginRuntime, STALE_START_MS, SAFE_MODE_KEY } from '../src/pluginRuntime.ts';
+import { createPluginRuntime, pluginApiVersions, STALE_START_MS, SAFE_MODE_KEY } from '../src/pluginRuntime.ts';
 import { contributeMenuItem, applyMenuContributions } from '../src/contributions.ts';
 
 class MemoryStorage {
@@ -137,4 +137,25 @@ test('a changed revision with the same version restarts the plugin (Dev mode rel
   await rt.sync();
   assert.equal(starts, 2);
   assert.equal(rt.state('dev').state, 'running');
+});
+
+test('API negotiation preserves unversioned plugins and reports the native version for opt-ins', () => {
+  assert.equal(pluginApiVersions({}).apiVersion,1);
+  assert.deepEqual(pluginApiVersions({engineApiVersion:'5.2'}),{apiVersion:1,engineApiVersion:'5.2'});
+  assert.deepEqual(pluginApiVersions({engineApiVersion:'5.2',minApiVersion:'5.0'}),{apiVersion:'5.2',engineApiVersion:'5.2'});
+  assert.throws(() => pluginApiVersions({minApiVersion:'5.0'}), /host API/);
+});
+
+test('a different API declaration at module load prevents script execution even at the same package version', async () => {
+  const current = info('dev','1.0.0',{revision:'hash::5.0',minApiVersion:'5.0',engineApiVersion:'5.0'});
+  let starts = 0;
+  const {host} = fakeHost({plugins:() => [current], modules:{dev:{activate(){starts++;}}}});
+  host.module = async () => ({version:'1.0.0',revision:'hash::',script:'stale',style:''});
+  const rt=createPluginRuntime(host);
+  await rt.sync();
+  assert.equal(starts,0);
+  assert.match(rt.state('dev').error,/changed during startup/);
+  host.module = async () => ({version:'1.0.0',revision:current.revision,script:'reviewed',style:''});
+  await rt.sync();
+  assert.equal(starts,1);
 });

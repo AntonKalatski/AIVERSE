@@ -1,0 +1,11 @@
+{
+  "sha": "70f296e4dc1feb1b0d22a90c0f3bcfcb237883c6",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\n\"$B/script_data\"\n\"$B/headless\" --project tests/checksums/games/lua_lab --seed 1 --quiet --record \"$B/lab.rpl\" --verify-restore-at 2 --verify-restore-ticks 100 | grep -E \"^(Restore OK|Checksum:)\"\n\"$B/headless\" --replay \"$B/lab.rpl\"\npython3 tools/ecs/check_ecs.py\npython3 tools/genre/check_registry.py\npython3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/native-lua-v2-key-mac.log.txt",
+  "sha256": "ab9ab624e7303a9f0738af6cef82ff08c004376119fb6f00613d2478701f71a0"
+}

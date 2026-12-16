@@ -450,6 +450,13 @@ std::shared_ptr<TerrainRenderer::PreparedMap> TerrainRenderer::prepareMap(
     staged.authoredWaterHash_=authoredWaterHash_;
     staged.mapSurfaceEnabled_=mapSurfaceEnabled_;
     staged.materialLayer_=materialLayer_;
+    // GameView sets the incoming season before prewarming a replacement map.
+    // Its first private draw must use the same fields and rise as the live draw.
+    staged.reservePreparationBytes(coverPx_.size());
+    staged.coverPx_=coverPx_;
+    staged.coverLevel_[0]=coverLevel_[0];
+    staged.coverLevel_[1]=coverLevel_[1];
+    staged.waterLift_=waterLift_;
     staged.hasFileDetail_=hasFileDetail_;
     staged.fileDetail_=fileDetail_;
     staged.fileSplat_=fileSplat_;
@@ -535,6 +542,7 @@ bool TerrainRenderer::commitMap(std::shared_ptr<PreparedMap> candidate) noexcept
     built_=next.built_;
     hasWater_=next.hasWater_;
     waterSheet_=next.waterSheet_;
+    waterTop_=next.waterTop_;
     nereidWater_=next.nereidWater_;
     nereidWaterStatus_=next.nereidWaterStatus_;
     waterHash_=next.waterHash_;
@@ -612,7 +620,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
         if (!needsDetailRebuild) {
             // Dynamic field/creep data can change without a geometry rebuild.
             updateCellTextures(dev,g,flatDig);
-            updateDynamic(dev,g,true);
+            updateDynamic(dev,g,true,coverPx_);
             stats_.rebuilt=0;
             stats_.chunks=int(chunks_.size());
             stats_.lodMax=lodLevels_;
@@ -673,7 +681,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
             staged.buildDetail(dev,g,flatDig,true);
             staged.buildApron(dev,g);
             staged.buildWater(dev,g,flatDig);
-            staged.updateDynamic(dev,g,true);
+            staged.updateDynamic(dev,g,true,coverPx_);
             // Prepare a compact fallback LOD for every camera before publish.
             // Fine LODs remain lazy and follow existing primary-view policy.
             const int coarse=staged.lodLevels_-1;
@@ -713,6 +721,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
         water_=staged.water_;
         hasWater_=staged.hasWater_;
         waterSheet_=staged.waterSheet_;
+        waterTop_=staged.waterTop_;
         nereidWater_=staged.nereidWater_;
         nereidWaterStatus_=staged.nereidWaterStatus_;
         mapW_=staged.mapW_;
@@ -801,7 +810,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
             staged.buildWater(dev,g,flatDig);
             // Fully populate map textures before publishing any geometry.
             staged.updateCellTextures(dev,g,flatDig);
-            staged.updateDynamic(dev,g,true);
+            staged.updateDynamic(dev,g,true,coverPx_);
         } catch (...) {
             // These buffers belong exclusively to a not-yet-submitted map.
             // Unlike old published buffers they can be destroyed immediately.
@@ -834,6 +843,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
         water_=staged.water_;
         hasWater_=staged.hasWater_;
         waterSheet_=staged.waterSheet_;
+        waterTop_=staged.waterTop_;
         nereidWater_=staged.nereidWater_;
         nereidWaterStatus_=staged.nereidWaterStatus_;
         mapW_=g.w;
@@ -921,7 +931,7 @@ bool TerrainRenderer::buildInternal(gfx::Device& dev,
     }
     const bool changed = all || stats_.rebuilt > 0;
     updateCellTextures(dev, g, flatDig);
-    updateDynamic(dev, g, true);
+    updateDynamic(dev, g, true, coverPx_);
     if (changed) { buildWater(dev, g, flatDig); heightDirty_ = true; }
     built_ = true;
     stats_.chunks = int(chunks_.size());
@@ -1264,8 +1274,22 @@ LegacyWaterLayout mapWaterLayout(const MapGrid& g, const TerrainLook& look,
                     for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
                         const int nx = c % W + dx, ny = c / W + dy;
                         if (!g.inside(nx, ny) || in[size_t(ny * W + nx)]) continue;
-                        if (groundAt(float(nx) + 0.5f, float(ny) + 0.5f) >= b.level + look.waterLevelMax) continue;
-                        in[size_t(ny * W + nx)] = 1; cells.push_back(ny * W + nx); open.push_back(ny * W + nx);
+                        const float peak = b.level + look.waterLevelMax;
+                        const bool wetCentre = groundAt(float(nx) + 0.5f, float(ny) + 0.5f) < peak;
+                        if (!wetCentre) {
+                            // Extend the last quad to the slope when a shared edge dips
+                            // below peak water. A dry centre still stops the flood here.
+                            if (!heightfield && !detailSurface) continue;
+                            const int ex = std::max(c % W, nx), ey = std::max(c / W, ny);
+                            const auto edgeHeight = [&](int x, int y) {
+                                return detailSurface ? groundAt(float(x), float(y)) : cornerAt(x, y);
+                            };
+                            if (edgeHeight(ex, ey) >= peak &&
+                                edgeHeight(ex + (dy != 0), ey + (dx != 0)) >= peak) continue;
+                        }
+                        in[size_t(ny * W + nx)] = 1;
+                        cells.push_back(ny * W + nx);
+                        if (wetCentre) open.push_back(ny * W + nx);
                     }
                 }
             }
@@ -1587,7 +1611,8 @@ void TerrainRenderer::setSeasonCover(const MapGrid& g, const std::vector<GridFie
 
 // Resource fields and creep: compared against the last upload, a band of rows per call (the whole
 // map when `all`), only changed rows are uploaded.
-void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all) {
+void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all,
+                                    const std::vector<uint8_t>& cover) {
     const int W = g.w, H = g.h;
     if (!dynTex_.valid() || texW_ != W || texH_ != H) return;
     const int rows = all ? H : std::clamp(65536 / std::max(W, 1), 1, H);
@@ -1597,7 +1622,7 @@ void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all
         bool changed = false;
         for (int x = 0; x < W; ++x) {
             size_t i = size_t(y * W + x);
-            uint8_t px[4] = {0, 0, 0, i < coverPx_.size() ? coverPx_[i] : uint8_t(0)};
+            uint8_t px[4] = {0, 0, 0, i < cover.size() ? cover[i] : uint8_t(0)};
             if (g.fieldRes[i] >= 0 && g.fieldAmt[i] > Real{}) {
                 float k = std::min(1.0f, float(g.fieldAmt[i].toDouble()) / 60.0f) * (0.55f + noiseOf(x, y) * 0.25f);
                 px[0] = uint8_t(std::clamp(k * 255.0f + 0.5f, 1.0f, 255.0f));
@@ -2403,7 +2428,7 @@ void TerrainRenderer::drawInternal(Renderer3D& r,const MapGrid& g,
     // copy-on-write texture generations. Standalone legacy draws retain
     // the old path until their callers use prepareFrame explicitly.
     const bool stagedFields=!preparedOnly && frameFieldsPrepared_;
-    if(!preparedOnly && !stagedFields)updateDynamic(dev, g, false);
+    if(!preparedOnly && !stagedFields)updateDynamic(dev, g, false, coverPx_);
     const bool fog = heightfield_ && vision && !vision->empty();
     if (fog && !preparedOnly && !stagedFields) {
         if (fogField_ && fogField_->size() == visionPx_.size()) { if (fogFieldChanged_) { visionPx_ = *fogField_; dev.updateTexture(visionTex_, 0, 0, texW_, texH_, visionPx_.data(), texW_); visionInit_ = true; } }

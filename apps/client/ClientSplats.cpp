@@ -1,6 +1,8 @@
 // Splat scans in the game client: see ClientSplats.h.
 #include "ClientSplats.h"
 #include "engine/platform/Platform.h"
+#include "engine/platform/ContentStream.h"
+#include "engine/render/splat/SplatAspl.h"
 #include "engine/render/splat/SplatComponents.h"
 #include "engine/view/game/GameView.h"
 
@@ -14,14 +16,26 @@ namespace aiverse::client {
 using namespace render::splat;
 
 namespace {
-std::shared_ptr<const SplatImportResult> loadScan(const std::string& path) {
+std::shared_ptr<const SplatImportResult> loadScan(const std::string& path, const SplatPageReady& preview = {}) {
+    if (preview && path.ends_with(".aspl")) {
+        if (auto source = platform::openLooseContent(path)) {
+            auto result = streamSplatAspl(source->size(), [&](uint64_t offset, void* dst, size_t size) {
+                return source->read(offset, dst, size);
+            }, {}, preview);
+            if (result) return std::make_shared<SplatImportResult>(std::move(*result));
+        }
+    }
     auto r = std::make_shared<SplatImportResult>();
     std::string bytes;
     if (!platform::readContentFile(path, bytes)) {
         r->error = "cannot read the scan file";
         return r;
     }
-    *r = importSplats(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()));
+    SplatImportOptions options;
+    options.readBuffer = [&](const std::string& rel, std::string& data) {
+        return platform::readContentFile(path.substr(0, path.find_last_of("/\\") + 1) + rel, data);
+    };
+    *r = importSplats(path, std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()), options);
     return r;
 }
 } // namespace
@@ -35,7 +49,17 @@ ClientSplats::Asset& ClientSplats::asset(const std::string& path) {
     done.set_value(loadScan(path));
     a.pending = done.get_future().share();
 #else
-    a.pending = std::async(std::launch::async, loadScan, path).share();
+    std::promise<std::shared_ptr<const SplatImportResult>> early;
+    a.preview = early.get_future().share();
+    a.pending = std::async(std::launch::async, [path, ready = std::move(early)]() mutable {
+        bool published = false;
+        auto full = loadScan(path, [&](SplatImportResult&& page) {
+            ready.set_value(std::make_shared<SplatImportResult>(std::move(page)));
+            published = true;
+        });
+        if (!published) ready.set_value({});
+        return full;
+    }).share();
 #endif
     return a;
 }
@@ -116,35 +140,42 @@ void ClientSplats::drawSystem(const World& world, const std::vector<game::SceneO
         const SplatScene* s = world.tryGetConst<SplatScene>(src.scene);
         if (!s || !s->visible) return;
         Asset& a = asset(s->path);
-        if (!a.result) {
-            if (a.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+        if (!a.result && a.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
             a.result = a.pending.get();
+            a.preview = {};
         }
-        if (!a.result->ok) {
-            if (!a.reported) std::fprintf(stderr, "[splats] %s: %s\n", s->path.c_str(), a.result->error.c_str());
+        auto current = a.result;
+        if (!current && a.preview.valid() && a.preview.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            current = a.preview.get();
+        if (!current) return;
+        SplatViewGpu* gpu = view_.tryGet<SplatViewGpu>(v);
+        if (!gpu) return;
+        if (!current->ok) {
+            if (gpu->uploaded) { renderer_.release(gpu->draw); gpu->uploaded = false; }
+            if (!a.reported) std::fprintf(stderr, "[splats] %s: %s\n", s->path.c_str(), current->error.c_str());
             a.reported = true;
             return;
         }
-        SplatViewGpu* gpu = view_.tryGet<SplatViewGpu>(v);
-        if (!gpu) return;
-        if (!gpu->uploaded) {
-            gpu->uploaded = renderer_.upload(gpu->draw, a.result->cloud, false,
-                                             a.result->chunks.empty() ? nullptr : &a.result->chunks);
+        if (!gpu->uploaded || gpu->draw.count != current->cloud.count) {
+            gpu->uploaded = renderer_.upload(gpu->draw, current->cloud, false,
+                                             current->chunks.empty() ? nullptr : &current->chunks);
             if (!gpu->uploaded) {
                 std::fprintf(stderr, "[splats] %s: %s\n", s->path.c_str(), renderer_.lastError().c_str());
                 return;
             }
         }
-        render::mat4 frame;   // entity frame: its position and authored yaw (models face +X: yaw - 90 degrees)
+        render::mat4 model;
         const uint64_t key = src.scene.packed();
         const auto it = std::lower_bound(frames.begin(), frames.end(), key,
                                          [](const auto& f, uint64_t k) { return f.first < k; });
         if (it != frames.end() && it->first == key) {
             const game::SceneObject& o = *it->second;
-            frame = render::mat4::translate(o.pos) * render::mat4::rotateY(std::atan2(-o.facing.z, o.facing.x) - 1.5707963f);
+            model = splatSceneWorld(*s, o.pos, o.facing);
+        } else {
+            model = splatSceneLocal(*s);
         }
         renderer_.setLodBias(float(s->lodBiasPermille) / 1000.0f);
-        drawSplats(r, renderer_, gpu->draw, frame * splatSceneLocal(*s));
+        drawSplats(r, renderer_, gpu->draw, model);
     });
 }
 

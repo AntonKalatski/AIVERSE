@@ -27,6 +27,27 @@ int main() {
     using Clock = std::chrono::steady_clock;
     const auto root = std::string("pulse-recovery-") + std::to_string(Clock::now().time_since_epoch().count());
     AIVERSE_TEST_CHECK(pulse::identity("hello") == "a430d84680aabd0b");
+    // A one-frame capture has no later offer to replace a lost first one.
+    // Immediate shutdown must drain that snapshot, without any retry or sleep.
+    {
+        pulse::Recorder source;
+        AIVERSE_TEST_CHECK(source.start({.preFrames=1, .postFrames=0, .thresholdMs=0}));
+        AIVERSE_TEST_CHECK(source.record(pulse::Frame{}));
+        const auto once = root + "-single";
+        {
+            client::ClientPulseRecovery writer(once.c_str());
+            writer.offer(source);
+        }
+        const auto checkpoint = fs::path(once) / "recent.jsonl";
+        std::ifstream saved(checkpoint);
+        std::string row;
+        int frames = 0;
+        while (std::getline(saved, row)) if (row.starts_with("{\"f\":")) ++frames;
+        AIVERSE_TEST_CHECK(frames == 1);
+        saved.close();
+        fs::remove(checkpoint);
+        fs::remove(once);
+    }
     Device device;
     auto capture = client::ClientPulse::start(device, (root+".jsonl").c_str(), "0", true, true);
     AIVERSE_TEST_CHECK(capture);

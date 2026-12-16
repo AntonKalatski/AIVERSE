@@ -324,7 +324,8 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'motion_director': return <MotionDirectorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''} showPanel={ctx.showPanel}/>;
       case 'video_mocap': return <VideoMocapPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''} showPanel={ctx.showPanel}/>;
       case 'video': return <VideoPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
-      case 'splats': return <SplatPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
+      case 'splats': return <SplatPanel key={JSON.stringify([snapshot?.project.path, snapshot?.graphDocument?.epoch])}
+        projectPath={snapshot?.project.path ?? ''} epoch={snapshot?.graphDocument?.epoch}/>;
       case 'sound_generator': return <SoundGeneratorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'speech': return <SpeechPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'pulse_profiler': return <PulseProfilerPanel snapshot={snapshot}/>;

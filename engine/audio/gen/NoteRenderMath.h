@@ -56,8 +56,18 @@ inline float envelopeAt(const PackedInstrument& p, float t) {
     return s;
 }
 
+// One turn is 2^32. Compute the nearest increment once on the host. A uint
+// product wraps by definition, so late frames and chunk boundaries do not lose
+// the fractional cycle to a large floating-point product or GPU reassociation.
+// Pitch error is at most sampleRate / 2^33 Hz, below 0.000012 Hz at 96 kHz.
+inline uint32_t phaseIncrement(float freq, int sampleRate) {
+    if (!std::isfinite(freq) || sampleRate <= 0) return 0;
+    const double turns = double(freq) / double(sampleRate);
+    return uint32_t(uint64_t((turns - std::floor(turns)) * 4294967296.0 + 0.5));
+}
+
 // One voice at `local` frames after its start; gate in frames.
-inline float voiceSample(const PackedInstrument& p, uint32_t local, uint32_t gate, uint32_t seed, float freq, float velocity, float sr) {
+inline float voiceSample(const PackedInstrument& p, uint32_t local, uint32_t gate, uint32_t seed, float freq, float velocity, float sr, uint32_t increment) {
     const float t = float(local) / sr;
     const float gateT = float(gate) / sr;
     float env;
@@ -68,7 +78,7 @@ inline float voiceSample(const PackedInstrument& p, uint32_t local, uint32_t gat
         const float k = std::max(0.0f, 1.0f - rel);
         env = envelopeAt(p, gateT) * k * k;
     }
-    float cycles = freq * t;
+    float cycles = float(local * increment) * 0x1p-32f;
     if (p.motion[0] > 0.0f) cycles += freq * p.motion[0] * p.motion[1] * (1.0f - std::exp(-t / p.motion[1]));
     if (p.motion[2] > 0.0f) {
         const float w = kTwoPi * p.motion[2];

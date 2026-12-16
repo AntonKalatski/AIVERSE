@@ -1,4 +1,5 @@
 #include "Simulation.h"
+#include "ExecutionTrace.h"
 #include "SimulationStepTiming.h"
 #include "engine/pulse/SourceScopes.h"
 #include <chrono>
@@ -61,7 +62,7 @@ Simulation::Simulation(SimConfig cfg, std::unique_ptr<GameModule> module)
       dt_(Real::fromRatio(1, tickRate_)) {}
 
 void Simulation::setup(const Json& rules, const Json& map) {
-    ++stateRestoreSerial_;diagnosticPauseRequested_=false;
+    ++stateRestoreSerial_;diagnosticPauseRequested_=false;executionTrace_.reset();
     std::vector<PlayerInfo> seats;
     const Json& ps = map["players"];
     for (size_t i = 0; i < ps.size(); ++i) {
@@ -273,8 +274,10 @@ LiveEditResult Simulation::applyLiveEdit(const LiveEdit& edit,Entity* spawned){
     c.tick=tick_;
     c.seq=(seqIt==seqByPlayer_.end()?0u:seqIt->second)+1u;
     const auto eventCount=events_.size();
+    if(executionTrace_)executionTrace_->begin(*this,{},&c);
     const bool ok=runLiveEdit(c,spawned);
     events_.resize(eventCount);
+    if(executionTrace_)executionTrace_->end(*this);
     if(!ok)return LiveEditResult::Refused;   // owners refuse before writing
     seqByPlayer_[0]=c.seq;
     world_.flush();
@@ -362,18 +365,39 @@ bool Simulation::allied(uint8_t a, uint8_t b) {
     return pa && pb && pa->team == pb->team;
 }
 
+bool Simulation::traceField(Entity entity,const std::string& component,const std::string& name) {
+    if(!setupComplete_||hasCommandSink()||!world_.alive(entity))return false;
+    const auto* field=liveEditField(component,name);
+    if(!field||!field->read)return false;
+    std::shared_ptr<ExecutionTrace> trace(new ExecutionTrace(*this,entity,*field));
+    if(!trace->recording())return false;
+    executionTrace_=std::move(trace);
+    return true;
+}
+void Simulation::stopTracing() { if(executionTrace_)executionTrace_->stop(); }
+void Simulation::beginDelivery(std::size_t index) {
+    if(executionTrace_)executionTrace_->delivery(*this,index);
+}
+void Simulation::endDelivery() {
+    if(executionTrace_)executionTrace_->end(*this);
+}
+
 uint32_t Simulation::submit(Command cmd) {
     if (sink_) return sink_(std::move(cmd));
     if (cmd.tick <= tick_) cmd.tick = tick_ + cfg_.inputDelayTicks;
     if (cmd.seq == 0) cmd.seq = ++seqByPlayer_[cmd.player];
     const uint32_t t = cmd.tick;
-    pending_[t].push_back(std::move(cmd));
+    auto& bucket=pending_[t];
+    if(executionTrace_)executionTrace_->submitted(cmd,bucket);
+    bucket.push_back(std::move(cmd));
     return t;
 }
 
 void Simulation::inject(Command cmd) {
     const uint32_t t = cmd.tick;
-    pending_[t].push_back(std::move(cmd));
+    auto& bucket=pending_[t];
+    if(executionTrace_)executionTrace_->submitted(cmd,bucket);
+    bucket.push_back(std::move(cmd));
 }
 
 void Simulation::present(std::vector<SimEvent> events) {
@@ -485,6 +509,7 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
     const bool captureStep=profileWindowActive();
     const int64_t stepStart=captureStep?profClock_():0;
     events_.clear();
+    if(executionTrace_)executionTrace_->beginTick(*this);
 
     auto it = pending_.find(tick_);
     if (it != pending_.end()) {
@@ -507,6 +532,7 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
                     ++boundaryAt;
                     continue;   // ran at the boundary and is recorded already
                 }
+                if(executionTrace_)executionTrace_->begin(*this,{},&c);
                 const auto shared=sharedCommands_.find(c.type);
                 if(isLiveDataCommand(c))runLiveDataChunk(c);   // Stage 33: chunks of one reload, applied at the last
                 else if(c.type==kLiveEditCommand){
@@ -518,6 +544,7 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
                 else if(shared!=sharedCommands_.end())shared->second(*this,c);
                 else module_->applyCommand(*this, c);
                 if(!isLiveDataCommand(c))liveDataAssembly_.reset();   // a reload's chunks are consecutive
+                if(executionTrace_)executionTrace_->end(*this);
                 if (cfg_.recordCommands) executed_.push_back(std::move(c));
             }
         };
@@ -531,14 +558,18 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
         profNs_.resize(systems_.size(), 0);
         for (size_t i = 0; i < systems_.size(); ++i) {
             const int64_t t0 = profClock_();
+            if(executionTrace_)executionTrace_->begin(*this,systems_[i].name);
             runSystem(systems_[i]);
             world_.flush();
+            if(executionTrace_)executionTrace_->end(*this);
             profNs_[i] += profClock_() - t0;
         }
     } else {
         for (auto& s : systems_) {
+            if(executionTrace_)executionTrace_->begin(*this,s.name);
             runSystem(s);
             world_.flush();
+            if(executionTrace_)executionTrace_->end(*this);
         }
     }
     ++tick_;
@@ -579,7 +610,7 @@ void Simulation::saveState(SimSnapshot& out) {
 }
 
 void Simulation::loadState(const SimSnapshot& in) {
-    ++stateRestoreSerial_;diagnosticPauseRequested_=false;
+    ++stateRestoreSerial_;diagnosticPauseRequested_=false;executionTrace_.reset();
     world_ = in.world;
     rng_ = in.rng;
     tick_ = in.tick;
@@ -729,7 +760,7 @@ bool Simulation::deserializeArchive(Archive& a, uint32_t version, std::string* e
         seqByPlayer_=oldSeq;
         events_=oldEvents;
         accumulator_=oldAccumulator;
-        ++stateRestoreSerial_;diagnosticPauseRequested_=false;
+        ++stateRestoreSerial_;diagnosticPauseRequested_=false;executionTrace_.reset();
         for(auto& hook:stateRestoredHooks_)hook(*this);
         return fail(why);
     };
@@ -767,7 +798,7 @@ bool Simulation::deserializeArchive(Archive& a, uint32_t version, std::string* e
         if (a.numericMode == kNumericMode && original.value() != savedChecksum)
             return restore(sourceHash.migrated ? "original checksum mismatch during native ECS migration"
                                                : "state checksum mismatch after loading (different rules or map?)");
-        ++stateRestoreSerial_;diagnosticPauseRequested_=false;
+        ++stateRestoreSerial_;diagnosticPauseRequested_=false;executionTrace_.reset();
         for(auto& hook:stateRestoredHooks_)hook(*this);
     } catch(const std::exception& e) {
         return restore(std::string("failed to deserialize state: ")+e.what());

@@ -1,3 +1,4 @@
+#include "engine/world/nereid/NereidMapWaterLevel.h"
 #include "engine/physis/PhysisIntegration.h"
 #include <memory>
 #include <cstdio>
@@ -11,12 +12,14 @@ int failures=0;
 class GenericHost final : public GameModule {
     FloodMode floodMode_ = FloodMode::LocalShallow;
     bool extended_ = false;
+    bool externalSnowIce_ = false;
 public:
-    explicit GenericHost(FloodMode floodMode = FloodMode::LocalShallow, bool extended = false)
-        : floodMode_(floodMode), extended_(extended) {}
+    explicit GenericHost(FloodMode floodMode = FloodMode::LocalShallow, bool extended = false, bool externalSnowIce = false)
+        : floodMode_(floodMode), extended_(extended), externalSnowIce_(externalSnowIce) {}
     std::string name() const override { return "physis-generic-host"; }
     void setup(Simulation& simulation, const Json&, const Json&) override {
         InstallOptions options;
+        options.externalSnowIce = externalSnowIce_;
         options.climate.width=2;
         options.climate.height=1;
         options.climate.seed=123;
@@ -35,12 +38,39 @@ public:
     bool serializeState(Simulation&,Archive& archive) override { return archive.ok(); }
 };
 std::unique_ptr<Simulation> make(FloodMode floodMode = FloodMode::LocalShallow,
-                                  bool extended = false) {
+                                  bool extended = false, bool externalSnowIce = false) {
     auto sim=std::make_unique<Simulation>(
-        SimConfig{},std::make_unique<GenericHost>(floodMode,extended));
+        SimConfig{},std::make_unique<GenericHost>(floodMode,extended,externalSnowIce));
     sim->setup(Json::object(),Json::object());
     return sim;
 }
+void externalSeasonSave() {
+    auto source = make(FloodMode::LocalShallow, false, true);
+    auto restored = make(FloodMode::LocalShallow, false, true);
+    const auto snow = Real::fromRatio(3, 4), ice = Real::fromRatio(1, 2);
+    writeSnowIce(source->world(), snow, Real{});
+    CHECK(writeSnowIce(source->world(), 1, 0, Real{}, ice));
+    source->step();
+    lib::nereid::setMapWaterRise(source->world(), ice);
+    std::string error;
+    CHECK(restored->deserialize(source->serialize(), &error));
+    CHECK(restored->checksum() == source->checksum());
+    CHECK(lib::nereid::mapWaterRise(restored->world()) == Real{});
+    for (int tick = 0; tick < 2; ++tick) {
+        Sample land{}, lake{};
+        CHECK(sample(restored->world(), 0, 0, land) && sample(restored->world(), 1, 0, lake));
+        CHECK(land.surface.snowpack == snow && land.surface.ice == Real{});
+        CHECK(lake.surface.snowpack == Real{} && lake.surface.ice == ice);
+        // The writer reconstructs the derived water level from its saved cause.
+        lib::nereid::setMapWaterRise(restored->world(), lake.surface.ice);
+        CHECK(lib::nereid::mapWaterRise(restored->world()) == ice);
+        restored->step();
+        source->step();
+        CHECK(restored->checksum() == source->checksum());
+    }
+    CHECK(writeSnowIce(restored->world(), 1, 0, Real{}, Real{}));
+}
+
 void serializationAndHost() {
     auto one=make(),two=make();
     for(int i=0;i<10;++i){one->step();two->step();}
@@ -122,6 +152,7 @@ void snapshot() {
 }
 }
 int main(){
+    externalSeasonSave();
     serializationAndHost();
     snapshot();
     externalAuthorityHostAndPersistence();

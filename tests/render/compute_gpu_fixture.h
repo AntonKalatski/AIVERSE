@@ -29,8 +29,22 @@
 #include "compute_gpu_liqua_fixture.h"
 #include "compute_gpu_gi_fixture.h"
 namespace aiverse::computegpu::test {
-inline int run(gfx::Device& d){
+inline int run(gfx::Device& d, int argc, char** argv){
     try{
+        if (argc != 1) {
+            if (argc != 2 || std::strcmp(argv[1], "--liqua-5") != 0) {
+                std::cerr << "expected no arguments or --liqua-5\n";
+                return 2;
+            }
+            require(spatial::gpuKernelSupported(d,4), "LIQUA needs four storage buffers", d);
+            runLiqua5(d);
+            const auto api = d.info().backend;
+            const char* name = api == gfx::Backend::Vulkan ? "vulkan" :
+                               api == gfx::Backend::GLES3 ? "gles" :
+                               api == gfx::Backend::Metal ? "metal" : "unknown";
+            std::cout << "COMPUTE GPU liqua-5 PASS " << name << '\n';
+            return 0;
+        }
         runNoise(d);
         runGridFields(d);
         runBc(d);

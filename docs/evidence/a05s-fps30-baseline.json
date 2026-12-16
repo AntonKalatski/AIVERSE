@@ -1,0 +1,26 @@
+{
+  "device": "Galaxy A05s",
+  "map": 0,
+  "seed": 3,
+  "window_seconds": 5,
+  "warmup_windows": 2,
+  "columns": [
+    "frames",
+    "fps",
+    "avg_ms",
+    "p99_ms"
+  ],
+  "measurements": [
+    {"api": "gles", "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 52.16, "min_5s_fps": 51.5, "render": [1200, 540], "scene": "castle", "source": "baseline", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[266, 53.2, 18.81, 26.77], [258, 51.5, 19.42, 29.27], [260, 51.9, 19.28, 26.41], [262, 52.2, 19.15, 26.28], [261, 52.0, 19.22, 25.89]], "worst_p99_ms": 29.27},
+    {"api": "gles", "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 51.86, "min_5s_fps": 51.4, "render": [1200, 540], "scene": "castle", "source": "baseline", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[261, 52.2, 19.16, 26.92], [260, 51.9, 19.26, 26.46], [258, 51.4, 19.45, 26.03], [260, 51.8, 19.29, 25.57], [261, 52.0, 19.22, 26.08]], "worst_p99_ms": 26.92},
+    {"api": "gles", "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 52.08, "min_5s_fps": 51.4, "render": [1200, 540], "scene": "castle", "source": "baseline", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[260, 51.9, 19.26, 26.47], [258, 51.4, 19.46, 25.98], [259, 51.7, 19.33, 25.91], [259, 51.8, 19.31, 26.38], [268, 53.6, 18.66, 25.93]], "worst_p99_ms": 26.47},
+    {"api": "vulkan", "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 44.48, "min_5s_fps": 44.3, "render": [1200, 540], "scene": "castle", "source": "baseline", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[222, 44.3, 22.57, 26.62], [223, 44.5, 22.45, 26.61], [223, 44.4, 22.51, 26.76], [224, 44.6, 22.41, 26.83], [223, 44.6, 22.44, 26.46]], "worst_p99_ms": 26.83},
+    {"api": "gles", "first_map_ms": 7598.1, "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 51.94, "min_5s_fps": 51.8, "render": [1200, 540], "scene": "castle", "source": "installed", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[260, 51.8, 19.31, 26.65], [260, 51.9, 19.27, 26.04], [261, 52.1, 19.21, 26.61], [261, 52.1, 19.2, 25.9], [259, 51.8, 19.31, 26.07]], "worst_p99_ms": 26.65},
+    {"api": "vulkan", "first_map_ms": 9053.0, "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 42.56, "min_5s_fps": 39.2, "render": [1200, 540], "scene": "castle", "source": "installed", "strata_log": false, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[208, 41.5, 24.09, 30.47], [197, 39.2, 25.49, 33.55], [222, 44.3, 22.59, 26.45], [221, 44.1, 22.68, 26.79], [219, 43.7, 22.88, 27.03]], "worst_p99_ms": 33.55},
+    {"api": "gles", "first_map_ms": 8238.2, "fps30": "fail", "installed_version": "0.1.0", "map": 0, "mean_fps": 45.44, "min_5s_fps": 11.3, "render": [960, 432], "scene": "castle", "source": "installed", "strata_log": true, "strata_requested": true, "updated": "2026-12-06", "version_code": 1, "windows": [[271, 54.0, 18.51, 27.38], [299, 59.7, 16.76, 26.93], [83, 11.3, 88.35, 1806.16], [296, 59.0, 16.94, 28.67], [296, 59.1, 16.93, 28.42]], "worst_p99_ms": 1806.16},
+    {"api": "gles", "first_map_ms": 5947.9, "fps30": "fail", "installed_version": "0.1.0", "map": 0, "mean_fps": 9.86, "min_5s_fps": 9.8, "render": [1200, 540], "scene": "spheres", "source": "installed", "strata_log": false, "strata_requested": true, "updated": "2026-11-22", "version_code": 1, "windows": [[50, 9.8, 101.55, 105.85], [50, 9.9, 101.12, 103.8], [50, 9.8, 101.53, 105.82], [50, 9.9, 101.37, 104.83], [50, 9.9, 101.01, 104.49]], "worst_p99_ms": 105.85},
+    {"api": "vulkan", "first_map_ms": 8165.9, "fps30": "fail", "installed_version": "0.1.0", "map": 0, "mean_fps": 9.3, "min_5s_fps": 9.3, "render": [1200, 540], "scene": "spheres", "source": "installed", "strata_log": false, "strata_requested": true, "updated": "2026-11-22", "version_code": 1, "windows": [[47, 9.3, 107.79, 111.63], [47, 9.3, 107.73, 111.84], [47, 9.3, 107.6, 112.44], [47, 9.3, 107.75, 111.21], [47, 9.3, 107.69, 111.88]], "worst_p99_ms": 112.44},
+    {"api": "gles", "first_map_ms": 2741.0, "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 59.86, "min_5s_fps": 59.8, "render": [1200, 540], "scene": "skirmish", "source": "installed", "strata_log": false, "strata_requested": false, "updated": "2026-12-06", "version_code": 1, "windows": [[300, 59.8, 16.72, 20.99], [300, 59.9, 16.7, 20.62], [300, 59.8, 16.71, 19.28], [300, 59.9, 16.7, 20.03], [300, 59.9, 16.71, 18.72]], "worst_p99_ms": 20.99},
+    {"api": "vulkan", "first_map_ms": 3122.9, "fps30": "pass", "installed_version": "0.1.0", "map": 0, "mean_fps": 59.88, "min_5s_fps": 59.8, "render": [1200, 540], "scene": "skirmish", "source": "installed", "strata_log": false, "strata_requested": false, "updated": "2026-12-06", "version_code": 1, "windows": [[300, 59.9, 16.71, 20.91], [300, 59.9, 16.71, 21.02], [300, 59.9, 16.7, 20.46], [299, 59.8, 16.72, 21.95], [300, 59.9, 16.7, 22.52]], "worst_p99_ms": 22.52}
+  ]
+}

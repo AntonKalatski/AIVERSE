@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-16-genesis-sdk-reference",
+  "date": "2026-12-16",
+  "system": "agents",
+  "title": "Прямые ссылки на исходники GENESIS SDK",
+  "titleEn": "Direct links to GENESIS SDK sources",
+  "summary": "Инструкция для агента теперь ведёт к шаблону игры, исходникам плагина и заголовку Kit.h в репозитории GENESIS SDK.",
+  "summaryEn": "The agent guide now links to the game template, plugin sources and Kit.h in the GENESIS SDK repository.",
+  "body": [
+    "Для подключения плагина к игре на C++ начните с шаблона planet-game. Совместимая версия движка указана в инструкции SDK."
+  ],
+  "bodyEn": [
+    "Start with the planet-game template to integrate the plugin into a C++ game. The SDK instructions specify the compatible engine revision."
+  ],
+  "status": "done",
+  "verified": "Ссылки сверены со структурой репозитория SDK.",
+  "verifiedEn": "The links were checked against the SDK repository layout.",
+  "limits": "Изменения касаются инструкции для агента.",
+  "limitsEn": "This update covers the agent guide.",
+  "branch": "codex/ready-50-audio-sdk",
+  "commit": null,
+  "media": [],
+  "links": []
+}

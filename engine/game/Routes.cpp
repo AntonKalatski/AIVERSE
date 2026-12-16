@@ -144,27 +144,35 @@ void GameCore::sysRoutes(Simulation& sim) {
     if (sim.tick() % 20 == 0) rebuildRoutes(sim);
 }
 
-int GameCore::routeIndex(Simulation& sim, Entity a, Entity b) const {
-    const RoutesData& RD = routesData(sim.world());
-    const RouteState& rs = sim.world().resource<GameState>()->routes;
+static int routeBetween(const World& w, Entity a, Entity b) {
+    const RoutesData& RD = routesData(w);
+    const RouteState& rs = w.resourceConst<GameState>()->routes;
     for (size_t r = 0; r < RD.defs.size(); ++r)
         if ((rs.ends[2 * r] == a && rs.ends[2 * r + 1] == b) || (rs.ends[2 * r] == b && rs.ends[2 * r + 1] == a)) return int(r);
     return -1;
 }
 
-std::vector<int> GameCore::routeLanes(Simulation& sim, Entity from, Entity to, bool flying) const {
-    const RoutesData& RD = routesData(sim.world());
-    if (RD.defs.empty() && !flying) return lanesBetween(sim, from, to);
-    const GameState& gs = *sim.world().resource<GameState>();
+int GameCore::routeIndex(Simulation& sim, Entity a, Entity b) const {
+    return routeBetween(sim.world(), a, b);
+}
+
+static std::vector<int> matchingLanes(const World& w, Entity from, Entity to, bool flying) {
+    const RoutesData& RD = routesData(w);
+    if (RD.defs.empty() && !flying) return connectingLanes(w, from, to);
+    const GameState& gs = *w.resourceConst<GameState>();
     const RouteState& rs = gs.routes;
     std::vector<int> out;
     if (!flying) {
-        const int r = routeIndex(sim, from, to);
+        const int r = routeBetween(w, from, to);
         if (r < 0 || !rs.routeOpen[size_t(r)]) return out;
     }
-    for (int l : lanesBetween(sim, from, to))
+    for (int l : connectingLanes(w, from, to))
         if (size_t(l) < rs.laneFlying.size() ? bool(rs.laneFlying[size_t(l)]) == flying : !flying) out.push_back(l);
     return out;
+}
+
+std::vector<int> GameCore::routeLanes(Simulation& sim, Entity from, Entity to, bool flying) const {
+    return matchingLanes(sim.world(), from, to, flying);
 }
 
 std::vector<int> GameCore::flyingLanes(Simulation& sim, Entity from, Entity to) {
@@ -193,31 +201,46 @@ std::vector<int> GameCore::flyingLanes(Simulation& sim, Entity from, Entity to) 
     return routeLanes(sim, from, to, true);
 }
 
-bool GameCore::sendsFlying(Simulation& sim, Entity from) const {
-    if (!rules_->advancedEffects || !(statusFlags(sim, from) & kStFlying)) return false;
-    if (!rules_->routes.flySingle) return true;
-    for (const auto& g : sim.world().resource<GameState>()->routes.groups) if (g.from == from && g.flying) return false;
+static bool flyingSend(const World& w, Entity from) {
+    const Rules& rules = *gameRules(w);
+    const auto* status = rules.advancedEffects ? w.tryGetConst<Statuses>(from) : nullptr;
+    if (!status || !(status->flags & kStFlying)) return false;
+    if (!rules.routes.flySingle) return true;
+    for (const auto& g : w.resourceConst<GameState>()->routes.groups) if (g.from == from && g.flying) return false;
     return true;
 }
 
-bool GameCore::canSend(Simulation& sim, Entity from, Entity to) const {
-    const RoutesData& RD = routesData(sim.world());
-    const World& cw = sim.world();   // SendGate written by game code (ECS-only E4.2, was kHookSend)
-    if (const auto* g = cw.tryGetConst<SendGate>(from); g && g->refuseOutgoing) return false;
-    if (const auto* g = cw.tryGetConst<SendGate>(to); g && g->refuseIncoming) return false;
-    if (sendsFlying(sim, from)) return true;   // flying sends ignore ground routes and locks
-    if (RD.defs.empty()) return true;
-    return !routeLanes(sim, from, to, false).empty();
+bool GameCore::sendsFlying(Simulation& sim, Entity from) const {
+    return flyingSend(sim.world(), from);
 }
 
-Real GameCore::routeLength(Simulation& sim, Entity from, Entity to) const {
-    const GameState& gs = *sim.world().resource<GameState>();
-    auto lanes = routeLanes(sim, from, to, false);
+bool maySend(const World& w, Entity from, Entity to) {
+    const RoutesData& RD = routesData(w);
+    if (const auto* g = w.tryGetConst<SendGate>(from); g && g->refuseOutgoing) return false;
+    if (const auto* g = w.tryGetConst<SendGate>(to); g && g->refuseIncoming) return false;
+    if (flyingSend(w, from)) return true;   // flying sends ignore ground routes and locks
+    if (RD.defs.empty()) return true;
+    return !matchingLanes(w, from, to, false).empty();
+}
+
+bool GameCore::canSend(Simulation& sim, Entity from, Entity to) const {
+    return maySend(sim.world(), from, to);
+}
+
+Real laneLength(const World& w, Entity from, Entity to) {
+    const GameState& gs = *w.resourceConst<GameState>();
+    auto lanes = matchingLanes(w, from, to, false);
     if (lanes.empty()) return Real::fromInt(-1);
+    // SIMD: exempt — preserve the exact ordered Real sum over one selected polyline.
+    // GPU-TWIN: exempt — synchronous single-route lookup for an individual command or callback.
     Real l{};
     const auto& pts = gs.lanes[size_t(lanes[0])].points;
     for (size_t i = 1; i < pts.size(); ++i) l += dist2D(pts[i], pts[i - 1]);
     return l;
+}
+
+Real GameCore::routeLength(Simulation& sim, Entity from, Entity to) const {
+    return laneLength(sim.world(), from, to);
 }
 
 Real GameCore::routeAiLength(Simulation& sim, Entity from, Entity to) const {
@@ -405,17 +428,25 @@ std::vector<Entity> GameCore::routeWalkerTargets(Simulation& sim, const WalkerQu
 
 Vec3 GameCore::screenCenter(Simulation& sim) const { return sim.world().resource<GameState>()->routes.screenCenter; }
 
-bool GameCore::onScreen(Simulation& sim, Vec3 p) const {
-    const RoutesData& RD = routesData(sim.world());
+bool withinScreen(const World& w, Vec3 p) {
+    const RoutesData& RD = routesData(w);
     if (!RD.screen.enabled) return true;
-    const Vec3 c = screenCenter(sim);
+    const Vec3 c = w.resourceConst<GameState>()->routes.screenCenter;
     return fxAbs(p.x - c.x) <= RD.screen.size.x / 2 && fxAbs(p.z - c.z) <= RD.screen.size.y / 2;
 }
 
-bool GameCore::screenView(Simulation& sim, Vec3& center, Vec2& size) const {
-    const RoutesData& RD = routesData(sim.world());
-    if (RD.screen.enabled) { center = screenCenter(sim); size = RD.screen.size; return true; }
+bool GameCore::onScreen(Simulation& sim, Vec3 p) const {
+    return withinScreen(sim.world(), p);
+}
+
+bool matchScreen(const World& w, Vec3& center, Vec2& size) {
+    const RoutesData& RD = routesData(w);
+    if (RD.screen.enabled) { center = w.resourceConst<GameState>()->routes.screenCenter; size = RD.screen.size; return true; }
     return false;
+}
+
+bool GameCore::screenView(Simulation& sim, Vec3& center, Vec2& size) const {
+    return matchScreen(sim.world(), center, size);
 }
 
 void GameCore::setScreenCenter(Simulation& sim, Vec3 c) {

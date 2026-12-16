@@ -1,0 +1,4 @@
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+Clang (10000 constexpr steps) and MinGW mode 0: 256 original case rows verified
+LIQUA mesh PASS: 256 cases, 350 vertices and 696 triangles, closed, aspect 1.595
+Clang (10000 constexpr steps) and MinGW mode 1: 256 original case rows verified

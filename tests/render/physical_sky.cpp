@@ -10,6 +10,7 @@ using namespace aiverse::render;
 using namespace aiverse::gfx;
 #define CHECK(c) do{if(!(c)){std::fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c);std::exit(1);}}while(0)
 struct DeviceProbe final:Device {
+    bool expectMobile=false;
     int textureSlots=16;
     int maxFragmentTextureSlots()const override{return textureSlots;}
     DeviceInfo deviceInfo=desktop();std::string error="injected failure",vs,fs,msl;
@@ -51,6 +52,11 @@ struct DeviceProbe final:Device {
         for(size_t i=0;i<bytes/4;++i)CHECK(std::isfinite(f[i]));
         weatherX=f[56];weatherZ=f[57];
         std::copy_n(f+60,4,budget);std::copy_n(f+64,4,options);
+        // Inspect every upload, including the half-resolution cloud pass.
+        if(expectMobile){
+            CHECK(options[0]==0&&f[99]==0); // god rays and shaft transmission field
+            CHECK(budget[0]==8&&budget[1]==24&&budget[2]==3&&budget[3]==8);
+        }
         std::copy_n(f,16,skyInverse.m);
         skyOrigin={f[71],f[75],f[79]};
         std::copy_n(f+100,4,globe);std::copy_n(f+104,4,aero);std::copy_n(f+108,4,albedo);
@@ -226,26 +232,74 @@ int main(int argc,char** argv){
         const auto d=physicalSkyMobileLimit(false,true,3),m=physicalSkyMobileLimit(true,true,3);
         CHECK(d.godRays&&d.quality==3&&!m.godRays&&m.quality==1);
         CHECK(physicalSkyMobileLimit(true,false,0).quality==0&&!physicalSkyMobileLimit(false,false,2).godRays);
-        PhysicalSkySettings rays;rays.enabled=true;rays.godRays=true;rays.coverage=.6f;
-        PostFrame view;view.width=640;view.height=360;view.lighting.sunDir={.2f,-.7f,-.3f};
-        auto checkBudget=[&](Backend backend,const char* name,int slots,bool limited){
+        auto checkBudget=[](Backend backend,const char* name,int slots,bool limited){
             DeviceProbe device;
             device.deviceInfo.backend=backend;
             device.deviceInfo.name=name;
             device.textureSlots=slots;
+            device.expectMobile=limited;
+            device.targets=true;
             PhysicalSky sky;
-            CHECK(sky.draw(device,view,rays,2,0,{1},{2},{3},{4},{1}));
-            CHECK(device.options[0]==(limited?0:1));
-            CHECK(device.budget[0]==(limited?8:12));
-            CHECK(device.budget[1]==(limited?24:48));
-            CHECK(device.budget[3]==(limited?8:16));
-            CHECK(rays.godRays);
+            PhysicalSkySettings rays;rays.enabled=true;rays.coverage=.6f;
+            PostFrame view;view.width=640;view.height=360;
+            view.lighting.sunDir={.2f,.7f,-.3f};
+            view.lighting.sunColor={1,1,1};view.lighting.sunIntensity=1;
+            view.sunShadow={5};
+            auto draw=[&](int quality){
+                return sky.draw(device,view,rays,quality,12,{1},{2},{3},{4},{1});
+            };
+            CHECK(!draw(0)&&device.shaders==0);
+            for(int q:{1,2,3,2,1})for(bool request:{true,false}){
+                rays.godRays=request;
+                CHECK(draw(q));
+                const PhysicalSkyBudget expected=limited||q==1?PhysicalSkyBudget{8,24,3,8}:
+                    q==2?PhysicalSkyBudget{12,48,4,16}:PhysicalSkyBudget{20,96,6,32};
+                CHECK(device.options[0]==float(request&&!limited));
+                CHECK(device.budget[0]==expected.atmosphereSteps&&device.budget[1]==expected.cloudSteps);
+                CHECK(device.budget[2]==expected.lightSteps&&device.budget[3]==expected.raySteps);
+                CHECK(rays.godRays==request);
+            }
+            CHECK(device.shaders==1&&device.draws==10&&device.textures==0);
+            // Above both field thresholds, only the desktop should allocate
+            // and draw a shaft grid. Both paths still draw the cloud layer.
+            view.width=1921;view.height=1081;view.viewProj.at(3,1)=1;
+            rays.godRays=true;
+            CHECK(draw(3)&&device.options[3]==2);
+            CHECK(device.textures==(limited?2u:4u)&&device.draws==(limited?12:13));
+            CHECK(draw(3)&&device.draws==(limited?14:15));
+            view.lighting.sunDir={.15f,-.45f,-1};
+            rays.moonPhase=.5f;
+            CHECK(draw(3)&&device.options[3]==1);
+            CHECK(device.draws==(limited?16:17)&&rays.godRays);
             sky.shutdown(device);
+            CHECK(device.released==device.textures&&!device.open);
+            if(limited){
+                // If cloud targets fail after a restart, the direct pass must
+                // still respect the mobile limit on every subsequent draw.
+                device.failTextures=true;
+                CHECK(draw(3)&&draw(2)&&device.draws==18&&device.options[3]==0);
+                CHECK(rays.godRays&&device.shaders==2&&!device.open);
+                sky.shutdown(device);
+            }
         };
         checkBudget(Backend::GL33,"",16,false);
-        checkBudget(Backend::GLES3,"",16,true);
-        checkBudget(Backend::Vulkan,"Adreno 610",32,true);
+        checkBudget(Backend::GLES3,"",32,true);
+        for(const char* gpu:{"Adreno (TM) 610","Mali-G52","PowerVR Rogue GE","Xclipse 920","Immortalis-G715","Apple A16"})
+            checkBudget(Backend::Vulkan,gpu,32,true);
+#if defined(__ANDROID__)
+        static_assert(aiverse::render::detail::nativeMobileSkyBackend(Backend::Vulkan));
+        checkBudget(Backend::Vulkan,"",32,true);
+#else
         checkBudget(Backend::Vulkan,"GeForce",32,false);
+        checkBudget(Backend::Vulkan,"",32,false);
+#endif
+#if defined(__APPLE__) && TARGET_OS_IOS && !TARGET_OS_MACCATALYST
+        static_assert(aiverse::render::detail::nativeMobileSkyBackend(Backend::Metal));
+        checkBudget(Backend::Metal,"Metal Apple M2",32,true);
+        checkBudget(Backend::Metal,"Metal Apple A16",32,true);
+#else
+        checkBudget(Backend::Metal,"Metal Apple M2",32,false);
+#endif
         checkBudget(Backend::WebGPU,"",16,true);
         checkBudget(Backend::WebGPU,"",17,false);
     }

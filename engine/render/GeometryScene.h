@@ -3,6 +3,7 @@
 #include "Renderer3D.h"
 #include "NativePresentationRetirement.h"
 #include "StrataDebugView.h"
+#include "StrataTriangleBudget.h"
 #include "LumaSceneCasters.h"
 #include <cmath>
 #include <map>
@@ -282,6 +283,11 @@ public:
     // strata.select auto: "<model>: strata|lod (<reason>)" per source of the last load.
     const std::vector<std::string>& strataSelectDecisions() const { return strataSelectDecisions_; }
     bool strataPortableRenderingEnabled() const { return strataPortableRenderingEnabled_; }
+    void setAdaptiveStrataTriangleBudget(uint64_t triangles) {
+        const bool active = strataPortableRenderingEnabled_ && stats_.strataPortableSources != 0;
+        strataBudget_.setAdaptive(active ? triangles : 0, stats_.strataPortableTriangles);
+    }
+    uint64_t strataTriangleBudget() const { return strataBudget_.target; }
     // Stage17.3/17.4: one opt-in hysteresis fraction drives BOTH portable
     // CPU and Metal/Vulkan GPU LOD selectors. GPU history is independent,
     // GPU-resident, per-instance/pass, and requires native parity acceptance
@@ -708,8 +714,7 @@ private:
     std::string strataCookWriteDir_; // host: rewrite stale/missing cooks here
     std::shared_ptr<strata::SceneStaging> strataPrestaged_; // loadPrepared: staged on a worker
     // strata.triangleBudget / AIVERSE_STRATA_TRI_BUDGET: automatic quality.
-    uint64_t strataTriangleBudget_=0, strataBudgetLastTotal_=0;
-    float strataBudgetScale_=1.f;
+    strata::TriangleBudget strataBudget_;
     bool strataDropArchivedCpuIndicesEnabled_=false;
     strata::DebugViewOptions strataDebugView_{};
     bool strataDebugRightHalf_=false, strataDebugSuppressed_=false, strataInsetPass_=false;

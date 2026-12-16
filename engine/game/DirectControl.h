@@ -1,4 +1,4 @@
-// Top-down direct control (twin-stick heroes): rules "topDown" (docs/game-format.md § directly controlled heroes).
+// Top-down direct control (twin-stick heroes): rules "directControl" (docs/game-format.md § directly controlled heroes).
 //
 // One hero per player is steered by a sticky move vector + optional aim direction instead of unit orders. Input reaches
 // the simulation only as kCmdDirectControl commands whose payload is quantized integers (binary-turn angles, per-mille
@@ -32,7 +32,7 @@ class GameHost;
 // carries direct_control::abilityParam(Ability) (index, tap / press / release / cancel, optional stick direction).
 namespace direct_control = ::aiverse::direct_control;
 
-// ---- rules "topDown"
+// ---- rules "directControl"
 enum class RetargetMode : uint8_t { Nearest, Keep };
 
 struct DirectControlRules {
@@ -134,7 +134,7 @@ struct DirectControlStore {
     uint8_t active = 1;   // pilots: DirectControlPilot components on the seat entities (ECS-only E1.7), sideOf / allSides
 };
 
-// Direct-control rules (rules "topDown"), a world resource set only when they are on. State: the
+// Direct-control rules (rules "directControl"), a world resource set only when they are on. State: the
 // DirectControlStore resource and the DirectControlPilot side components.
 struct DirectControlConfig { DirectControlRules rules; };
 const DirectControlRules* directControlRules(const World& w);   // null: the game has no direct control
@@ -143,7 +143,7 @@ struct DirectControlAimCandidate { Entity e; Vec3 pos; Real dist; };
 direct_control::Input directControlRequantize(const DirectControlRules& r, direct_control::Input in);
 Vec3 directControlDirection(int32_t angle);                // unit vector of a binary-turn angle
 int32_t directControlAngleOf(Vec3 dir);                    // binary-turn angle of a ground direction (0 for a zero vector)
-// parses rules "topDown" (throws readable errors), adopts the heroes placed by the map / faction start
+// parses rules "directControl" (throws readable errors), adopts the heroes placed by the map / faction start
 void setupDirectControl(Simulation& sim, GameHost& m, const Json& rulesJson);
 bool directControlCommand(Simulation& sim, GameHost& m, const Command& cmd);   // true: kCmdDirectControl / kCmdDirectControlAbility handled
 void tickDirectControl(Simulation& sim, GameHost& m);   // movement + targeting (inside the movement system)
@@ -177,7 +177,7 @@ Vec3 directControlSquadSlot(Simulation& sim, GameHost& m, Vec3 centre, int32_t f
 // rules (hostile, alive, visible, a layer its weapons hit, line of fire) within `range` (0: aim range, else the
 // weapon range), sorted by handle. Empty without a hero on the map (dead, at the wheel).
 std::vector<DirectControlAimCandidate> directControlAimCandidates(Simulation& sim, GameHost& m, uint8_t player, Real range = {});
-// rules "topDown" with type names resolved against `typeIds` (throws readable errors)
+// rules "directControl" with type names resolved against `typeIds` (throws readable errors)
 DirectControlRules parseDirectControl(const Json& j, const std::vector<std::string>& ids);
 
 } // namespace aiverse::game

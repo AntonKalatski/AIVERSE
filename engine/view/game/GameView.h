@@ -57,6 +57,7 @@
 #include "ProjectileAppearance.h"
 #include "engine/view/ProjectilePresentation.h"
 #include "engine/view/VehicleBodyPresentation.h"
+#include "engine/view/SceneHistory.h"
 #include "EntityFx.h"
 
 namespace aiverse::terraweave { struct PlanetSnowSurfaceSnapshot; }
@@ -185,6 +186,13 @@ struct GameScene {
     // view.entity_fx overrides (scale, opacity, colour) by entity; null = none (EntityFx.h)
     std::shared_ptr<EntityFxStore> entityFx;
     std::vector<SceneObject> objects;
+    // GPU-TWIN: exempt — single follow-target lookup in the host's current presentation frame.
+    const SceneObject* visibleObject(Entity target) const {
+        if (!target.valid()) return nullptr;
+        for (const auto& o : objects)
+            if (o.entity == target && o.visible && !o.remembered && !o.blip) return &o;
+        return nullptr;
+    }
     std::vector<lib::nereid::SwellFrame> planetSwells;
     PlanetForestVisualSnapshot planetForest;
     PlanetForestMotionHistory planetForestMotion;
@@ -193,12 +201,11 @@ struct GameScene {
     std::vector<render::float3> moveMarkers;
     // View-only facing history per unit (sceneFromSim): the facing of the last two simulation ticks, so a
     // turning unit (a steered car) rotates smoothly between ticks like its position does. Not simulation state.
-    struct FacingTrack { uint32_t tick = 0; uint32_t seen = 0; render::float3 prev{}, cur{}; };
-    std::unordered_map<uint64_t, FacingTrack> facingTracks;
-    // View-only body pose history of suspended vehicles (sceneFromSim): the poses of the last two ticks, interpolated
-    // with the same alpha as the position. Not simulation state.
-    struct VehicleBodyTrack { uint32_t tick = 0; uint32_t seen = 0; view::VehicleBodyPose prev{}, cur{}; };
-    std::unordered_map<uint64_t, VehicleBodyTrack> vehicleBodyTracks;
+    using FacingTrack = view::SceneSample<render::float3>;
+    using VehicleBodyTrack = view::SceneSample<view::VehicleBodyPose>;
+    Pool<FacingTrack> facingTracks;
+    Pool<VehicleBodyTrack> vehicleBodyTracks;
+    uint64_t historyRevision = 0;
     uint32_t facingFrame = 0;
     // events of the last simulation tick (attacks, hits, deaths, spawns) for animations; `tick`
     // tells the view whether they are new
@@ -750,6 +757,8 @@ public:
     bool effectNodeOf(Entity e, const std::string& node, render::mat4& frame) const;
     // Problems found while loading view blocks ("type 'knight': models/knight.glb: file not found").
     const std::vector<std::string>& warnings() const { return warnings_; }
+    // A presentation hint only. Authored targets and manual overrides take precedence.
+    void setAdaptiveStrataTriangleBudget(uint64_t triangles);
     // Read-only static geometry scene (HLOD / opt-in STRATA counters).
     const render::GeometryScene& geometryScene() const { return *geometryScene_; }
     // Independent authored source proof. The declared instance count is

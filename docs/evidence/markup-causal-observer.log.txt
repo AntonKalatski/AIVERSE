@@ -1,0 +1,26 @@
+AIVERSE_NUMERIC_FLOAT=0
+601 ticks, two systems, one field, watch off: 13 us
+601 ticks, two systems, one field, watch on: 59 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+AIVERSE_NUMERIC_FLOAT=1
+601 ticks, two systems, one field, watch off: 14 us
+601 ticks, two systems, one field, watch on: 60 us
+node bytes 128, retained 512, report bytes 46661
+markup_causes: all checks passed
+markup_causes passed
+markup_repro: all checks passed
+markup_repro passed
+simulation_profile_test passed
+compute_twin_catalog: OK, 207 algorithms (57 bit-exact, 58 tolerance/conservative, 92 exempt), 39 support headers
+PASS ecs_only_engine: 313 known debt hit(s) in 141 files, none new
+Validated 339 skills, 26 intents and isolated library mappings
+0 error(s), 0 warning(s)
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+299 entries, 0 errors

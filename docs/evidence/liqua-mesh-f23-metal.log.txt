@@ -1,0 +1,20 @@
+frame=75 AIVERSE_LIQUA_MESH=1
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+LIQUA resident mesh: 121 particles, 26x29x26 samples, 588120 index slots
+beab71bcd775c5bbfa2a222e2b1f2cee3076c8ee92b43db744393720072570e4
+frame=75 AIVERSE_LIQUA_MESH=0
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+34a32c1136cdd5399fa64b7fd3dea067ceccdf62f09a6f564d511e3063518cbd
+{'width': 1280, 'height': 760, 'changed': 71409, 'ratio': 0.07340563322368421, 'meanError': 3.9842492461622805, 'box': [445, 180, 791, 586]}
+frame=245 AIVERSE_LIQUA_MESH=1
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+LIQUA resident mesh: 121 particles, 26x29x26 samples, 588120 index slots
+[mac-frame] avg/120 events=0.004 ms prep=0.000 ms begin=0.300 ms editor=7.403 ms end=0.017 ms gpu=1.758 ms
+[mac-frame] avg/120 events=0.004 ms prep=0.000 ms begin=0.178 ms editor=13.216 ms end=0.019 ms gpu=1.803 ms
+849e74159c05f4caafaa05d98ad27a873c3c3e6be671a88d53ccda45af928a88
+frame=245 AIVERSE_LIQUA_MESH=0
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[mac-frame] avg/120 events=0.003 ms prep=0.000 ms begin=0.118 ms editor=7.257 ms end=0.020 ms gpu=1.764 ms
+[mac-frame] avg/120 events=0.004 ms prep=0.000 ms begin=0.132 ms editor=13.345 ms end=0.022 ms gpu=1.781 ms
+1ded40bbccb49ff935e010c9f338c0576000d6422b06bcd542bc6e29536e99cd
+{'width': 1280, 'height': 760, 'changed': 82024, 'ratio': 0.08431743421052632, 'meanError': 4.842774808114035, 'box': [432, 226, 805, 596]}

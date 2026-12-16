@@ -1,0 +1,58 @@
+1/1 Test #612: physical_sky .....................   Passed    0.26 sec
+100% tests passed, 0 tests failed out of 1
+Android build only, device NOT RUN
+035f19d71df53a89ae3acb409a6345f6b1ae29ab61b9707dd7f9a026d9d56275  device.cpp
+fb3116a916f94810e16f56227c155db7fa41c4c386c829883db25f626442e62e  pbuffer.h
+49b1b8349656ada0c6f518943c28e0f193ee0af0dc5e4ecfa853e9ffde0630ec  gles
+6259f15e8bf1baa6352f3718de6138d1b9ba715e79ebcc2df2a0416550b9d55a  vulkan
+  Machine:                           AArch64
+  Machine:                           AArch64
+Historical GLES3 frame from 385ee3d039
+frame.raw: OK
+01.png: OK
+Standalone demo SIMD128 off
+39846d288a68bbd5af380901bb575146bb162c6db4f84e1e959c932363b60dac  engine.wasm
+Chrome 159.0.8154.60
+desktop layout cold {"ms":1120,"bytes":267708,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+desktop layout repeat {"ms":67,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+touch layout cold {"ms":201,"bytes":267708,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+touch layout repeat {"ms":68,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+.
+----------------------------------------------------------------------
+Ran 1 test in 8.661s
+
+OK
+Standalone demo SIMD128 on
+0e7bf036f44de4fe43ffbf875d103b94cfaa0760c4c1884c793d941603d1afe2  index.html
+fb7bcd40417be84a738873a64a15a8827362f2328b80ea645571065303809670  viewer.js
+f94b493613cea36ccb30705edaa942665a949bfb267d63efe346315b1511d0f8  engine.js
+bb6543466db0d6e025696d1a53ff62f89d55a7ae4b9c9cca6155a698604e1268  engine.wasm
+69c23fb72c9363638fc9e768ed05046b07faeddd9a7ce690e06b8b8633607e65  THIRD_PARTY_NOTICES.txt
+Chrome 159.0.8154.60
+desktop layout cold {"ms":143,"bytes":266702,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+desktop layout repeat {"ms":73,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+touch layout cold {"ms":188,"bytes":266702,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+sun 12 cover 46 Low off = Medium on = High on 8632f610a2bc7c6ce2159fe0602f52ff999f8f717c661dbbae29e5ece4ceb9af
+sun 12 cover 0 Low off = Medium on = High on 53e56663d592aefcd11d1461a7a68d42b94cfebf9f82ed02a77db6f0dfc0db10
+sun 2 cover 62 Low off = Medium on = High on 877e1efb9f284f3995bb138c1a71ffd94f8ee4781b2c9978596eaf1f96abcbaa
+sun -22 cover 36 Low off = Medium on = High on e489f1313af193101cd4f844af6ddc56c0a3a1f73dd7d2f6fac0d5fcdeb0d3a6
+touch layout repeat {"ms":155,"bytes":0,"renderer":"ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Ultra, Unspecified Version)","overflow":false}
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 39.773s
+
+OK
+WebGL 2 parity: 8/8 RGBA8 scene hashes identical
+298 entries, 0 errors
