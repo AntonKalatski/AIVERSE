@@ -45,6 +45,12 @@ All commands below were executed cleanly via `tools/agents/evidence.py` using `$
 - **Repo audits evidence:** `docs/evidence/anatomy-damage-stage15-1-repo-audits.json` (`docs/evidence/anatomy-damage-stage15-1-repo-audits.log.txt`, recorded at `7d2ecc6e730d5d2a88df0f509e4a42270f68dd1b`, 11/11 PASS):
   - `libraries/catalog.py check` (166 entries), `skills/catalog.py check` (341 skills, 26 intents), `tests/skills/catalog_test.py`, `skills/audit.py --strict --skills aiverse-anatomy-damage,aiverse-mesh-fracture` (0 errors, 0 warnings), `readme/check.py` (9 READMEs, 0 problems), `layers/check_layers.py` (0 tier inversions), `genre/check_engine_genre_free.py`, `numeric/check_numeric_mode.py`, `compute/check_twin_catalog.py` (212 algorithms OK), `site/build.py check` (298 entries, 0 errors), `ecs/check_ecs.py` (`schism_ecs_hits=0`).
 
+## Post-sync update (`origin/main` `67f600ec70`)
+
+- **Merge + site feed regeneration commit:** `40b4752337c1a59380383acd9c8a9db933516560` (resolved `docs/devlog/live/site.json` via `python tools/site/build.py feed`).
+- **Post-sync MSVC runtime evidence commit:** `770444b8cfc88251f136de3c3267953d91d5bce6` (`docs/evidence/anatomy-damage-stage15-2-msvc-runtime.json`, 10/10 PASS; `anatomy_bench` `0.2807 ms/tick` standalone / `0.2813 ms/tick` root, bit-identical hashes).
+- **Post-sync repo audits evidence commit:** `4541a0dd15d4e4a3a2fbea289c0dd6755a6da2ac` (`docs/evidence/anatomy-damage-stage15-2-repo-audits.json`, 11/11 PASS; 342 skills, 166 libraries, 0 errors, `schism_ecs_hits=0`).
+
 ## Honest status & next step
 
 - **Not run on this Windows workstation:** merged-tree macOS quick gate and AppleClang ASan/UBSan rerun on `f3c8356f328f`, site devlog captures, and web demo publication (`platforms` and `publishing` remain `not_run` in `docs/features/anatomy-damage.json`).

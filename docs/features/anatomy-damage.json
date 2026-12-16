@@ -192,7 +192,11 @@
     "docs/evidence/anatomy-damage-stage15-1-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage15-1-msvc-runtime.log.txt",
     "docs/evidence/anatomy-damage-stage15-1-repo-audits.json",
-    "docs/evidence/anatomy-damage-stage15-1-repo-audits.log.txt"
+    "docs/evidence/anatomy-damage-stage15-1-repo-audits.log.txt",
+    "docs/evidence/anatomy-damage-stage15-2-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage15-2-msvc-runtime.log.txt",
+    "docs/evidence/anatomy-damage-stage15-2-repo-audits.json",
+    "docs/evidence/anatomy-damage-stage15-2-repo-audits.log.txt"
   ],
   "traits": {
     "editable": false,
@@ -348,7 +352,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/anatomy-damage-stage15-1-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-stage15-1-repo-audits.json"
+    "docs/evidence/anatomy-damage-stage15-2-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage15-2-repo-audits.json"
   ]
 }
