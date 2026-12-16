@@ -3,6 +3,8 @@
 // Enforces tree acyclicity, strict bounds, and canonical state initialization.
 
 #include "AnatomyTypes.h"
+#include <algorithm>
+#include <array>
 #include <set>
 #include <string>
 
@@ -120,11 +122,15 @@ private:
         if (zone.layers.empty() || zone.layers.size() > kAnatomyMaxLayersPerZone) {
             return fail(error, "zone must contain 1..8 layers");
         }
-        std::set<int32_t> layerIds;
+        std::array<int32_t, kAnatomyMaxLayersPerZone> layerIds{};
+        std::size_t seen = 0;
         for (const auto& layer : zone.layers) {
-            if (!layerIds.insert(layer.id).second) {
-                return fail(error, "duplicate layer id within zone");
+            for (std::size_t j = 0; j < seen; ++j) {
+                if (layerIds[j] == layer.id) {
+                    return fail(error, "duplicate layer id within zone");
+                }
             }
+            layerIds[seen++] = layer.id;
             if (!validateLayer(layer, error)) return false;
         }
         return true;
@@ -134,11 +140,18 @@ private:
         if (zone.capabilities.size() > kAnatomyMaxCapabilitySlots) {
             return fail(error, "too many capability contributions on zone");
         }
-        std::set<int32_t> slotIds;
+        std::array<int32_t, kAnatomyMaxCapabilitySlots> slotIds{};
+        std::size_t seen = 0;
         for (const auto& cap : zone.capabilities) {
-            if (cap.slotId <= 0 || !slotIds.insert(cap.slotId).second) {
+            if (cap.slotId <= 0) {
                 return fail(error, "capability slotId must be positive and unique per zone");
             }
+            for (std::size_t j = 0; j < seen; ++j) {
+                if (slotIds[j] == cap.slotId) {
+                    return fail(error, "capability slotId must be positive and unique per zone");
+                }
+            }
+            slotIds[seen++] = cap.slotId;
             if (cap.intactMilli < 0 || cap.intactMilli > kAnatomyMilliScale ||
                 cap.fracturedMilli < 0 || cap.fracturedMilli > kAnatomyMilliScale ||
                 cap.severedMilli < 0 || cap.severedMilli > kAnatomyMilliScale) {
@@ -165,31 +178,43 @@ private:
     }
 
     static bool validateHierarchy(const AnatomyProfileDef& profile, std::string* error) {
+        std::array<int64_t, kAnatomyMaxZones> zoneIds{};
+        std::array<int64_t, kAnatomyMaxZones> parentIds{};
+        std::size_t count = 0;
         std::size_t rootCount = 0;
         for (const auto& [key, zone] : profile.zones) {
             if (key != zone.id) return fail(error, "zone map key must match zone.id");
             if (!validateZone(zone, error)) return false;
-            if (zone.parentId == 0) {
-                ++rootCount;
-            } else if (!profile.zones.contains(zone.parentId)) {
-                return fail(error, "zone references missing parentId");
-            }
+            zoneIds[count] = zone.id;
+            parentIds[count] = zone.parentId;
+            ++count;
+            if (zone.parentId == 0) ++rootCount;
         }
         if (rootCount == 0) {
             return fail(error, "profile anatomy tree must have at least one root zone");
         }
-        for (const auto& [zoneId, zone] : profile.zones) {
-            int64_t cursor = zone.parentId;
+        const auto findIdx = [&](int64_t id) noexcept -> std::size_t {
+            const auto it = std::lower_bound(zoneIds.begin(), zoneIds.begin() + static_cast<std::ptrdiff_t>(count), id);
+            if (it == zoneIds.begin() + static_cast<std::ptrdiff_t>(count) || *it != id) return count;
+            return static_cast<std::size_t>(it - zoneIds.begin());
+        };
+        for (std::size_t i = 0; i < count; ++i) {
+            if (parentIds[i] != 0 && findIdx(parentIds[i]) == count) {
+                return fail(error, "zone references missing parentId");
+            }
+        }
+        for (std::size_t i = 0; i < count; ++i) {
+            int64_t cursor = parentIds[i];
             std::size_t hops = 0;
             while (cursor != 0) {
-                if (cursor == zoneId || hops >= profile.zones.size()) {
+                if (cursor == zoneIds[i] || hops >= count) {
                     return fail(error, "cycle detected in anatomy zone hierarchy");
                 }
-                const auto it = profile.zones.find(cursor);
-                if (it == profile.zones.end()) {
+                const std::size_t pIdx = findIdx(cursor);
+                if (pIdx == count) {
                     return fail(error, "broken parent link in anatomy hierarchy");
                 }
-                cursor = it->second.parentId;
+                cursor = parentIds[pIdx];
                 ++hops;
             }
         }
@@ -222,10 +247,16 @@ private:
     static bool validateStateZones(const AnatomyProfileDef& profile,
                                    const AnatomyBodyState& state,
                                    std::string* error) {
-        for (const auto& [zoneId, zoneDef] : profile.zones) {
-            const auto it = state.zones.find(zoneId);
-            if (it == state.zones.end()) return fail(error, "state missing zone from profile");
-            const auto& zs = it->second;
+        std::array<int64_t, kAnatomyMaxZones> detachedIds{};
+        std::size_t detachedCount = 0;
+        auto pIt = profile.zones.begin();
+        auto sIt = state.zones.begin();
+        for (; pIt != profile.zones.end(); ++pIt, ++sIt) {
+            if (sIt == state.zones.end() || sIt->first != pIt->first) {
+                return fail(error, "state missing zone from profile");
+            }
+            const auto& zoneDef = pIt->second;
+            const auto& zs = sIt->second;
             if (zs.layerIntegrity.size() != zoneDef.layers.size()) {
                 return fail(error, "state zone layer count mismatch");
             }
@@ -243,9 +274,17 @@ private:
                     return fail(error, "state layer integrity out of range");
                 }
             }
-            if (zoneDef.parentId != 0) {
-                const auto parentIt = state.zones.find(zoneDef.parentId);
-                if (parentIt != state.zones.end() && !parentIt->second.isAlive() && zs.isAlive()) {
+            if (!zs.isAlive()) {
+                detachedIds[detachedCount++] = pIt->first;
+            }
+        }
+        if (detachedCount > 0) {
+            const auto detEnd = detachedIds.begin() + static_cast<std::ptrdiff_t>(detachedCount);
+            pIt = profile.zones.begin();
+            sIt = state.zones.begin();
+            for (; pIt != profile.zones.end(); ++pIt, ++sIt) {
+                if (pIt->second.parentId != 0 && sIt->second.isAlive() &&
+                    std::binary_search(detachedIds.begin(), detEnd, pIt->second.parentId)) {
                     return fail(error, "alive child zone under detached parent");
                 }
             }

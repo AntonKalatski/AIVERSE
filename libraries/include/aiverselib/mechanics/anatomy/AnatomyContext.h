@@ -190,12 +190,19 @@ public:
     static std::map<int32_t, int32_t> computeCapabilitySlots(const AnatomyProfileDef& profile,
                                                              const AnatomyBodyState& state) {
         std::map<int32_t, int32_t> slots;
+        const bool lockstep = (profile.zones.size() == state.zones.size());
+        auto sIt = state.zones.begin();
         for (const auto& [zoneId, zoneDef] : profile.zones) {
-            const auto it = state.zones.find(zoneId);
-            if (it == state.zones.end()) {
-                continue;
+            const AnatomyZoneState* zsPtr = nullptr;
+            if (lockstep && sIt != state.zones.end() && sIt->first == zoneId) {
+                zsPtr = &sIt->second;
+                ++sIt;
+            } else {
+                const auto it = state.zones.find(zoneId);
+                if (it != state.zones.end()) zsPtr = &it->second;
             }
-            const auto& zs = it->second;
+            if (!zsPtr) continue;
+            const auto& zs = *zsPtr;
             for (const auto& cap : zoneDef.capabilities) {
                 int32_t contrib = cap.intactMilli;
                 if (!zs.isAlive()) {

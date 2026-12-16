@@ -397,7 +397,7 @@ private:
 class VitalAndCapabilityPass final {
 public:
     static void finalize(AnatomyStepContext& ctx,
-                         const std::map<int32_t, int32_t>& previousSlots,
+                         const std::map<int32_t, int32_t>* previousSlots,
                          int32_t tickTraumaMilli,
                          const AnatomyTickImpactSummary& impactSummary = {}) {
         const bool anyVitalLethal = collectHiddenZonesAndVitalFailure(ctx);
@@ -409,7 +409,11 @@ public:
         AnatomyCapabilityReport report;
         report.slotsMilli = AnatomyStepContext::computeCapabilitySlots(ctx.profile(), ctx.state());
         report.fatal = fatal;
-        evaluateCapabilityRules(ctx.profile().rules, previousSlots, tickTraumaMilli, report);
+        evaluateCapabilityRules(
+            ctx.profile().rules,
+            previousSlots ? *previousSlots : report.slotsMilli,
+            tickTraumaMilli,
+            report);
         report.support = AnatomySupportEvaluator::evaluate(
             ctx.profile(), ctx.state(), report, impactSummary);
         ctx.result().capabilities = std::move(report);
@@ -419,14 +423,31 @@ private:
     static bool collectHiddenZonesAndVitalFailure(AnatomyStepContext& ctx) {
         bool anyVitalLethal = false;
         ctx.result().hiddenZoneIds.clear();
-        for (const auto& [zoneId, zoneDef] : ctx.profile().zones) {
-            const auto* zs = ctx.findZoneState(zoneId);
+        const auto& pZones = ctx.profile().zones;
+        const auto& sZones = ctx.state().zones;
+        const bool lockstep = (pZones.size() == sZones.size());
+        auto sIt = sZones.begin();
+        for (const auto& [zoneId, zoneDef] : pZones) {
+            const AnatomyZoneState* zs = nullptr;
+            if (lockstep && sIt != sZones.end() && sIt->first == zoneId) {
+                zs = &sIt->second;
+                ++sIt;
+            } else {
+                zs = ctx.findZoneState(zoneId);
+            }
             if (!zs) continue;
             if (!zs->isAlive()) {
                 ctx.result().hiddenZoneIds.push_back(zoneId);
                 if (zoneDef.vital) anyVitalLethal = true;
-            } else if (zoneDef.vital && ctx.remainingNonArmorIntegrity(zoneId) == 0) {
-                anyVitalLethal = true;
+            } else if (zoneDef.vital) {
+                const bool armorOnly = AnatomyStepContext::isArmorOnlyZone(zoneDef);
+                int64_t sum = 0;
+                for (std::size_t i = 0; i < zoneDef.layers.size() && i < zs->layerIntegrity.size(); ++i) {
+                    if (armorOnly || zoneDef.layers[i].kind != AnatomyLayerKind::Armor) {
+                        sum += zs->layerIntegrity[i];
+                    }
+                }
+                if (sum == 0) anyVitalLethal = true;
             }
         }
         return anyVitalLethal;

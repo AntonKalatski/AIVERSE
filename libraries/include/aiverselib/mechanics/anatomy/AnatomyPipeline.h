@@ -51,23 +51,26 @@ public:
             }
         }
 
-        AnatomyBodyState working = state;
-        working.initialized = true;
-        working.lastTick = tick;
+        // All inputs and state invariants passed validation above; apply in place
+        // (avoids per-tick deep copies of zone maps/vectors while preserving invalid-input rollback).
+        state.initialized = true;
+        state.lastTick = tick;
 
-        const auto previousSlots = AnatomyStepContext::computeCapabilitySlots(profile, working);
         AnatomyStepResult result;
-        AnatomyStepContext ctx(profile, working, tick, result);
+        AnatomyStepContext ctx(profile, state, tick, result);
 
         int32_t tickTraumaMilli = 0;
         AnatomyTickImpactSummary impactSummary{};
-        applyHits(ctx, hits, tickTraumaMilli, impactSummary);
-        applyRepairs(ctx, repairs, result);
-
-        VitalAndCapabilityPass::finalize(ctx, previousSlots, tickTraumaMilli, impactSummary);
+        if (hits.empty() && repairs.empty()) {
+            VitalAndCapabilityPass::finalize(ctx, nullptr, 0, impactSummary);
+        } else {
+            const auto previousSlots = AnatomyStepContext::computeCapabilitySlots(profile, state);
+            applyHits(ctx, hits, tickTraumaMilli, impactSummary);
+            applyRepairs(ctx, repairs, result);
+            VitalAndCapabilityPass::finalize(ctx, &previousSlots, tickTraumaMilli, impactSummary);
+        }
         ctx.flushRng();
 
-        state = std::move(working);
         return result;
     }
 

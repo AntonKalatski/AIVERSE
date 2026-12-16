@@ -164,10 +164,11 @@ public:
         rep.lastImpactDirection = impact.strongestDirection;
         rep.lastImpactImpulseMilli = impact.strongestImpulseMilli;
 
-        const auto supportZones = collectSupportZones(profile);
-        rep.totalSupportZones = static_cast<uint32_t>(supportZones.size());
-        if (!supportZones.empty()) {
-            evaluateSupportBalanceAndLimp(profile, state, supportZones, rep);
+        std::array<SupportZoneRef, kAnatomyMaxZones> supportZones{};
+        const std::size_t supportCount = collectSupportZones(profile, state, supportZones);
+        rep.totalSupportZones = static_cast<uint32_t>(supportCount);
+        if (supportCount > 0) {
+            evaluateSupportBalanceAndLimp(supportZones, supportCount, rep);
         }
 
         rep.collapseReason = resolveCollapseReason(caps, rep);
@@ -175,10 +176,18 @@ public:
     }
 
 private:
+    struct SupportZoneRef {
+        int64_t zoneId = 0;
+        const AnatomyZoneDef* def = nullptr;
+        const AnatomyZoneState* state = nullptr;
+    };
+
     static constexpr int64_t kFracturedSupportLimpWeightMilli = 550;
     static constexpr int64_t kMinLimpFactorMilli = 250;
 
-    static std::vector<int64_t> collectSupportZones(const AnatomyProfileDef& profile) {
+    static std::size_t collectSupportZones(const AnatomyProfileDef& profile,
+                                           const AnatomyBodyState& state,
+                                           std::array<SupportZoneRef, kAnatomyMaxZones>& out) noexcept {
         bool anyExplicitSupport = false;
         for (const auto& [zoneId, zoneDef] : profile.zones) {
             (void)zoneId;
@@ -188,8 +197,19 @@ private:
             }
         }
 
-        std::vector<int64_t> supportZones;
+        std::size_t count = 0;
+        const bool lockstep = (profile.zones.size() == state.zones.size());
+        auto sIt = state.zones.begin();
         for (const auto& [zoneId, zoneDef] : profile.zones) {
+            const AnatomyZoneState* zsPtr = nullptr;
+            if (lockstep && sIt != state.zones.end() && sIt->first == zoneId) {
+                zsPtr = &sIt->second;
+                ++sIt;
+            } else {
+                const auto it = state.zones.find(zoneId);
+                if (it != state.zones.end()) zsPtr = &it->second;
+            }
+
             bool isSupport = isLocomotionSupportRole(zoneDef.supportRole);
             if (!anyExplicitSupport) {
                 for (const auto& c : zoneDef.capabilities) {
@@ -200,32 +220,34 @@ private:
                     }
                 }
             }
-            if (isSupport) supportZones.push_back(zoneId);
+            if (isSupport && count < kAnatomyMaxZones) {
+                out[count++] = SupportZoneRef{zoneId, &zoneDef, zsPtr};
+            }
         }
-        return supportZones;
+        return count;
     }
 
-    static void evaluateSupportBalanceAndLimp(const AnatomyProfileDef& profile,
-                                              const AnatomyBodyState& state,
-                                              const std::vector<int64_t>& supportZones,
+    static void evaluateSupportBalanceAndLimp(const std::array<SupportZoneRef, kAnatomyMaxZones>& supportZones,
+                                              std::size_t supportCount,
                                               AnatomySupportReport& rep) {
+        std::array<Vec3, kAnatomyMaxZones> centers{};
         Vec3 meanCenter{};
-        for (int64_t zid : supportZones) {
-            meanCenter = meanCenter + AnatomyWoundHelper::localShapeCenter(profile.zones.at(zid));
+        for (std::size_t i = 0; i < supportCount; ++i) {
+            centers[i] = AnatomyWoundHelper::localShapeCenter(*supportZones[i].def);
+            meanCenter = meanCenter + centers[i];
         }
-        meanCenter = meanCenter * Fixed::fromRatio(1, static_cast<int64_t>(supportZones.size()));
+        meanCenter = meanCenter * Fixed::fromRatio(1, static_cast<int64_t>(supportCount));
 
         Vec3 shiftSum{};
-        for (int64_t zid : supportZones) {
-            const auto stIt = state.zones.find(zid);
-            if (stIt == state.zones.end()) continue;
-            const auto& zs = stIt->second;
-            const Vec3 rel = AnatomyWoundHelper::localShapeCenter(profile.zones.at(zid)) - meanCenter;
-            if (!zs.isAlive()) {
+        for (std::size_t i = 0; i < supportCount; ++i) {
+            const AnatomyZoneState* zs = supportZones[i].state;
+            if (!zs) continue;
+            const Vec3 rel = centers[i] - meanCenter;
+            if (!zs->isAlive()) {
                 ++rep.severedSupportZones;
-                rep.disabledSupportZoneIds.push_back(zid);
+                rep.disabledSupportZoneIds.push_back(supportZones[i].zoneId);
                 shiftSum = shiftSum + rel;
-            } else if (zs.fractured) {
+            } else if (zs->fractured) {
                 ++rep.fracturedSupportZones;
                 shiftSum = shiftSum + (rel * Fixed::fromRatio(1, 2));
             } else {
