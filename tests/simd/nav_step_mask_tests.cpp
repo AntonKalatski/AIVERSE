@@ -1,6 +1,8 @@
 // SIMD parity: gridStepMasks on every compiled backend equals gridStepMaskRef (the canStep/stepOk test of grid A*)
 // for every cell, on random planes (full int8 level range and small cliff levels, ramps, blocked cells), whole grids
-// and random dirty rectangles, with and without the cliff-level rule.
+// and random dirty rectangles, with and without the cliff-level rule. Sphere grids: sphereStepMasks equals
+// sphereStepMaskRef on random neighbour tables (missing neighbours, ranges that are not block multiples), and on a
+// flat grid's own neighbour table the sphere masks equal the flat ones.
 #include "engine/nav/GridStepMasks.h"
 #include <cstdio>
 #include <vector>
@@ -38,6 +40,46 @@ int main(){
                 const bool inside=x>=x0&&x<=x1&&y>=y0&&y<=y1;
                 const uint8_t expect=inside?want[size_t(y*w+x)]:0x5A;
                 if(part[size_t(y*w+x)]!=expect){++failures;std::printf("FAIL rect %s %dx%d at %d,%d\n",aiverse::simd::simdBackendName(be),w,h,x,y);y=h;break;}
+            }
+        }
+    }
+    for(int round=0;round<200;++round){
+        const bool flatTable=round%4==1;
+        const int w=1+int(next()%70u),h=1+int(next()%50u);
+        const int n=flatTable?w*h:1+int(next()%3000u);
+        const size_t sn=size_t(n);
+        std::vector<uint8_t> pass(sn),ramp(sn);std::vector<int8_t> level(sn);std::vector<int32_t> nb(sn*8);
+        const bool wide=round%3==0;
+        for(int i=0;i<n;++i){
+            pass[size_t(i)]=next()%6u?0xFF:0;ramp[size_t(i)]=next()%5u==0u?0xFF:0;
+            level[size_t(i)]=wide?int8_t(next()&0xFFu):int8_t(next()%4u);
+            for(int k=0;k<8;++k){
+                if(flatTable){
+                    const int x=i%w+kCellDx[k],y=i/w+kCellDy[k];
+                    nb[size_t(i)*8+size_t(k)]=x>=0&&y>=0&&x<w&&y<h?y*w+x:-1;
+                }else nb[size_t(i)*8+size_t(k)]=next()%9u==0u?-1:int32_t(next()%uint32_t(n));
+            }
+        }
+        const bool rule=round%5!=0;
+        SphereStepPlanes p{n,nb.data(),pass.data(),level.data(),ramp.data(),rule};
+        std::vector<uint8_t> want(sn);
+        for(int c=0;c<n;++c)want[size_t(c)]=sphereStepMaskRef(p,c);
+        if(flatTable){
+            GridStepPlanes g{w,h,pass.data(),level.data(),ramp.data(),rule};
+            for(int c=0;c<n;++c)if(gridStepMaskRef(g,c%w,c/w)!=want[size_t(c)]){++failures;std::printf("FAIL sphere-vs-flat %dx%d at %d\n",w,h,c);break;}
+        }
+        for(auto be:backends){
+            if(!aiverse::simd::simdBackendAvailable(be))continue;
+            ++runs;
+            std::vector<uint8_t> got(sn,0x5A);
+            sphereStepMasks(p,got.data(),0,n,be);
+            if(got!=want){++failures;std::printf("FAIL sphere %s n=%d\n",aiverse::simd::simdBackendName(be),n);}
+            const int a=int(next()%uint32_t(n)),b=a+int(next()%400u);
+            std::vector<uint8_t> part(sn,0x5A);
+            sphereStepMasks(p,part.data(),a,b,be);
+            for(int c=0;c<n;++c){
+                const uint8_t expect=c>=a&&c<b?want[size_t(c)]:0x5A;
+                if(part[size_t(c)]!=expect){++failures;std::printf("FAIL sphere range %s n=%d at %d\n",aiverse::simd::simdBackendName(be),n,c);break;}
             }
         }
     }

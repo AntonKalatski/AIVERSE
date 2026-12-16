@@ -161,4 +161,108 @@ inline void gridStepMasks(const GridStepPlanes& g, uint8_t* out, int x0, int y0,
     }
 }
 
+// ----------------------------------------------------------------------------------------------- sphere grids
+// Cube-sphere surfaces (planet maps): neighbours come from a table (8 per cell, kCellDx/kCellDy order, -1 none)
+// instead of +-1 / +-w, so the SIMD path gathers the neighbour planes per direction into blocks and runs the same
+// byte-lane test as the flat kernel. Bit k equals MapGrid::canMoveDir: the step to the neighbour, and for a
+// diagonal both side cells exist, both side steps from c are legal and both side cells step into the target.
+struct SphereStepPlanes {
+    int n = 0;                       // cells
+    const int32_t* nb = nullptr;     // n * 8 neighbours
+    const uint8_t* pass = nullptr;   // 0 / 0xFF
+    const int8_t* level = nullptr;
+    const uint8_t* ramp = nullptr;
+    bool levelRule = false;
+};
+inline bool sphereStepRef(const SphereStepPlanes& p, int a, int b) {
+    if (b < 0) return false;
+    const GridStepPlanes g{0, 0, p.pass, p.level, p.ramp, p.levelRule};
+    return gridStepRef(g, a, b);
+}
+inline uint8_t sphereStepMaskRef(const SphereStepPlanes& p, int c) {
+    const int32_t* nb = p.nb + size_t(c) * 8;
+    uint8_t m = 0;
+    for (int k = 0; k < 8; ++k) {
+        const int c1 = nb[k];
+        if (!sphereStepRef(p, c, c1)) continue;
+        if (k >= 4) {
+            const int o1 = nb[kCellDx[k] > 0 ? 0 : 1], o2 = nb[kCellDy[k] > 0 ? 2 : 3];
+            if (o1 < 0 || o2 < 0) continue;
+            if (!sphereStepRef(p, c, o1) || !sphereStepRef(p, c, o2) || !sphereStepRef(p, o1, c1) || !sphereStepRef(p, o2, c1)) continue;
+        }
+        m = uint8_t(m | (1u << k));
+    }
+    return m;
+}
+
+namespace step_simd_detail {
+// canStep a -> b on 16 lanes of gathered planes (levels / ramps of both ends, pass of b).
+template <class O>
+inline typename O::V stepLanes(bool levelRule, typename O::V la, typename O::V ra, typename O::V pb, typename O::V lb, typename O::V rb) {
+    if (!levelRule) return pb;
+    const auto one = O::splat(1);
+    const auto near = O::bor(O::band(O::eq(O::sub(la, lb), one), O::gt(la, lb)), O::band(O::eq(O::sub(lb, la), one), O::gt(lb, la)));
+    return O::band(pb, O::bor(O::eq(la, lb), O::band(near, O::bor(ra, rb))));
+}
+constexpr int kSphereBlock = 64;
+// Cells [c0, c0 + kSphereBlock): gather, then 16 lanes at a time.
+template <class O>
+inline void sphereBlock(const SphereStepPlanes& p, uint8_t* out, int c0) {
+    using V = typename O::V;
+    alignas(16) uint8_t P[8][kSphereBlock], L[8][kSphereBlock], R[8][kSphereBlock];
+    for (int i = 0; i < kSphereBlock; ++i) {
+        const int32_t* nb = p.nb + size_t(c0 + i) * 8;
+        for (int k = 0; k < 8; ++k) {
+            const int b = nb[k];
+            P[k][i] = b < 0 ? 0 : p.pass[b];
+            L[k][i] = b < 0 ? 0 : uint8_t(p.level[b]);
+            R[k][i] = b < 0 ? 0 : p.ramp[b];
+        }
+    }
+    for (int i = 0; i < kSphereBlock; i += 16) {
+        const V ls = O::ld(p.level + c0 + i), rs = O::ld(p.ramp + c0 + i);
+        V S[8];
+        for (int k = 0; k < 8; ++k) S[k] = stepLanes<O>(p.levelRule, ls, rs, O::ld(&P[k][i]), O::ld(&L[k][i]), O::ld(&R[k][i]));
+        V m = O::splat(0);
+        for (int k = 0; k < 4; ++k) m = O::bor(m, O::band(S[k], O::splat(uint8_t(1u << k))));
+        for (int k = 4; k < 8; ++k) {
+            const int a = kCellDx[k] > 0 ? 0 : 1, b = kCellDy[k] > 0 ? 2 : 3;
+            const V pk = O::ld(&P[k][i]), lk = O::ld(&L[k][i]), rk = O::ld(&R[k][i]);
+            V ok = O::band(S[k], O::band(S[a], S[b]));   // a missing side cell has pass 0: S is 0
+            ok = O::band(ok, stepLanes<O>(p.levelRule, O::ld(&L[a][i]), O::ld(&R[a][i]), pk, lk, rk));
+            ok = O::band(ok, stepLanes<O>(p.levelRule, O::ld(&L[b][i]), O::ld(&R[b][i]), pk, lk, rk));
+            m = O::bor(m, O::band(ok, O::splat(uint8_t(1u << k))));
+        }
+        O::st(out + c0 + i, m);
+    }
+}
+} // namespace step_simd_detail
+
+// Masks for cells [first, last).
+inline void sphereStepMasks(const SphereStepPlanes& p, uint8_t* out, int first, int last,
+                            aiverse::simd::SimdBackend backend = aiverse::simd::SimdBackend::Auto) {
+    using aiverse::simd::SimdBackend;
+    first = std::max(0, first); last = std::min(p.n, last);
+    const SimdBackend be = aiverse::simd::simdResolve(backend);
+    int c = first;
+    constexpr int B = step_simd_detail::kSphereBlock;
+    auto block = [&](int at) -> bool {   // false: no vector path for this backend in this build
+        switch (be) {
+#if defined(AIVERSE_SIMD_SSE2)
+            case SimdBackend::Avx2:   // 16 byte lanes; the SSE2 blocks serve AVX2 machines
+            case SimdBackend::Sse2: step_simd_detail::sphereBlock<step_simd_detail::VSse2>(p, out, at); return true;
+#endif
+#if defined(AIVERSE_SIMD_NEON)
+            case SimdBackend::Neon: step_simd_detail::sphereBlock<step_simd_detail::VNeon>(p, out, at); return true;
+#endif
+#if defined(AIVERSE_SIMD_WASM128)
+            case SimdBackend::Wasm128: step_simd_detail::sphereBlock<step_simd_detail::VWasm>(p, out, at); return true;
+#endif
+            default: return false;
+        }
+    };
+    while (be != SimdBackend::Scalar && c + B <= last && block(c)) c += B;
+    for (; c < last; ++c) out[c] = sphereStepMaskRef(p, c);
+}
+
 } // namespace aiverse::nav

@@ -44,6 +44,7 @@ on every vector path, so no compiler fuses `a*b+c` in one path and not in the ot
 | Grid max-field propagation (4/8 neighbours) | `libraries/include/aiverselib/algorithms/GridSimd.h` `propagateRow`, used by `gridPropagate` | per-neighbour loop in `gridPropagate` | `simd_grid` | `GpuGridFields.h` |
 | Grid morphology dilate/erode (4/8 neighbours) | `GridSimd.h` `morphRow`, used by `gridMorphology` | per-neighbour loop in `gridMorphology` | `simd_grid` | - (not a twin algorithm) |
 | Grid A* step masks (8 moves, cliff levels and ramps, no corner cutting) | `engine/nav/GridStepMasks.h` `gridStepMasks`, cached per movement layer by `MapGrid::stepMasksFor` and read by `MapGrid::flatSteps` | `gridStepMaskRef` (the `canStep` / `stepOk` tests) | `simd_nav_step_mask` | exempt: rebuilt on small dirty rectangles |
+| Sphere A* step masks (planet maps, neighbour table) | `engine/nav/GridStepMasks.h` `sphereStepMasks` (neighbour planes gathered per direction, 64-cell blocks), cached by `MapGrid::stepMasksFor` and read by `MapGrid::astarSphere` | `sphereStepMaskRef` (`MapGrid::canMoveDir`) | `simd_nav_step_mask` | exempt: rebuilt around reported cells |
 | Noise interpolation (Q16 value noise) | `libraries/include/aiverselib/algorithms/NoiseSimd.h` (before this rule: SSE2/AVX2/NEON, no WASM yet) | `Noise.h` | `library_noise` | `GpuNoise.h` |
 
 Callers: the full refresh of `TemporalVisibilityCpu` (engine/spatial/TemporalVisibilityTypes.h) uses the batch query; every
@@ -91,6 +92,13 @@ one byte. Same 16 headless matches before and after (8 templates x seeds 7 and 1
 simulation time 62.1 s -> 49.5 s (1.26x; skirmish 1.2-1.4x, wildfire 1.3-1.45x, fourages 1.1-1.25x on repeated
 interleaved runs). `canStep` / `passable` left the profile; the A* frontier (`SearchFrontier::pop`) is now the top
 item.
+
+Stage 3 did the same for planet maps (`sphereStepMasks`, bit k = `canMoveDir`): the neighbour table is gathered into
+per-direction byte planes and tested 16 lanes at a time; edits rebuild the cells within two neighbour rings of each
+reported cell with the scalar reference. 18 headless matches (the 16 above plus planets x 2): every checksum equal,
+also with `AIVERSE_SIMD=scalar`. Planets, three interleaved repeats: seed 7 2255 -> 1597 ms (1.41x), seed 11 2733 ->
+2572 ms (1.06x; that match is dominated by sphere vision, `CubeSphere::offset` / `fxAtan2Turns`). `canMoveDir` /
+`passable` left the planets profile.
 
 ## Running the parity tests
 

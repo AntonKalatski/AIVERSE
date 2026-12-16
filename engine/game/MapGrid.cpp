@@ -335,12 +335,14 @@ bool MapGrid::findPath(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3>& out
 
 const uint8_t* MapGrid::stepMasksFor(uint8_t layer) const {
     const size_t n = size_t(w) * size_t(h);
-    if (surf || !n || flags.size() != n || level.size() != n || blocked.size() != n || (hf && slope.size() != n)) return nullptr;
-    const StepMaskKey key{pathEpoch_, w, h, hf, airSolid, true};
+    if (!n || flags.size() != n || level.size() != n || blocked.size() != n || (hf && slope.size() != n)) return nullptr;
+    if (surf && (!surf->tab || surf->tab->nb.size() != n * 8)) return nullptr;
+    const StepMaskKey key{pathEpoch_, w, h, hf, airSolid, true, surf ? static_cast<const void*>(surf->tab.get()) : nullptr};
     if (!(key == stepMaskKey_)) { stepMasks_.clear(); stepMaskKey_ = key; }
     const uint16_t limit = slopeLimitFor(layer);
     StepMaskCache* c = nullptr;
     for (auto& e : stepMasks_) if (e.layer == layer && e.slopeLimit == limit) { c = &e; break; }
+    if (surf) return sphereStepMasksFor(c, layer, limit);
     int x0 = 0, y0 = 0, x1 = w - 1, y1 = h - 1;
     if (!c) {
         c = &stepMasks_.emplace_back();
@@ -359,6 +361,42 @@ const uint8_t* MapGrid::stepMasksFor(uint8_t layer) const {
         }
     const nav::GridStepPlanes planes{w, h, c->pass.data(), level.data(), c->ramp.data(), !(layer & 2) && !hf};
     nav::gridStepMasks(planes, c->mask.data(), x0, y0, x1, y1);
+    return c->mask.data();
+}
+
+// Sphere grids: the masks of astarSphere (bit k = canMoveDir(c, k)), see stepMasksFor.
+const uint8_t* MapGrid::sphereStepMasksFor(StepMaskCache* c, uint8_t layer, uint16_t limit) const {
+    const size_t n = size_t(w) * size_t(h);
+    auto planesAt = [&](size_t i) {
+        c->pass[i] = passable(int(i % size_t(w)), int(i / size_t(w)), layer) ? 0xFF : 0;
+        c->ramp[i] = (flags[i] & kCellRamp) ? 0xFF : 0;
+    };
+    if (!c) {
+        c = &stepMasks_.emplace_back();
+        c->layer = layer; c->slopeLimit = limit; c->full = true;
+        c->pass.assign(n, 0); c->ramp.assign(n, 0); c->mask.assign(n, 0);
+    }
+    const nav::SphereStepPlanes planes{int(n), surf->tab->nb.data(), c->pass.data(), level.data(), c->ramp.data(), !(layer & 2) && !hf};
+    if (c->full) {
+        for (size_t i = 0; i < n; ++i) planesAt(i);
+        nav::sphereStepMasks(planes, c->mask.data(), 0, int(n));
+    } else if (!c->dirtyCells.empty()) {
+        for (int32_t d : c->dirtyCells) planesAt(size_t(d));
+        // a mask reads its cell and its 8 neighbours: two rings cover neighbour tables that are not symmetric at
+        // cube corners
+        auto redo = [&](int cell) { if (cell >= 0) c->mask[size_t(cell)] = nav::sphereStepMaskRef(planes, cell); };
+        for (int32_t d : c->dirtyCells) {
+            redo(d);
+            for (int k = 0; k < 8; ++k) {
+                const int a = surf->neighbor(d, k);
+                if (a < 0) continue;
+                redo(a);
+                for (int j = 0; j < 8; ++j) redo(surf->neighbor(a, j));
+            }
+        }
+    }
+    c->full = false;
+    c->dirtyCells.clear();
     return c->mask.data();
 }
 

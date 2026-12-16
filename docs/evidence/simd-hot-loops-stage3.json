@@ -1,0 +1,10 @@
+{
+  "sha": "f4de54018d21ba9ac91569cce0c25cf037765abe",
+  "argv": [
+    "sh",
+    "tools/simd/run_parity.sh"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/simd-hot-loops-stage3.log.txt",
+  "sha256": "b184329e718fcfdcfcc70fdcda77939b51c2906e3cda0b65aa8c8ee65815555c"
+}

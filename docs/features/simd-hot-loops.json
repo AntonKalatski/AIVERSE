@@ -18,6 +18,10 @@
     "docs/evidence/simd-hot-loops-stage2.log.txt",
     "docs/evidence/simd-hot-loops-stage2-ctest.json",
     "docs/evidence/simd-hot-loops-stage2-ctest.log.txt",
+    "docs/evidence/simd-hot-loops-stage3.json",
+    "docs/evidence/simd-hot-loops-stage3.log.txt",
+    "docs/evidence/simd-hot-loops-stage3-ctest.json",
+    "docs/evidence/simd-hot-loops-stage3-ctest.log.txt",
     "docs/features/simd-hot-loops.json",
     "docs/features/spatium-adaptive-queries.json",
     "docs/simd.md",
@@ -52,7 +56,7 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Shared SIMD layer (SSE2, AVX2 at run time, NEON, WASM SIMD128, scalar) and stage-1 kernels: SPATIUM flat query batch, grid propagate and morphology rows. Stage 2: grid A* step masks (GridStepMasks.h) cached by MapGrid and read by flatSteps.",
+      "note": "Shared SIMD layer (SSE2, AVX2 at run time, NEON, WASM SIMD128, scalar) and stage-1 kernels: SPATIUM flat query batch, grid propagate and morphology rows. Stage 2: grid A* step masks (GridStepMasks.h) cached by MapGrid and read by flatSteps. Stage 3: sphere A* step masks (sphereStepMasks, neighbour-table gather) read by astarSphere.",
       "evidence": [
         "engine/core/simd/Simd.h",
         "engine/spatial/SpatialSimd.h",
@@ -113,7 +117,7 @@
     },
     "performance": {
       "status": "pass",
-      "note": "aiverse_simd_bench scalar vs each backend, results checked equal before timing: SPATIUM frustum scan 5.9x AVX2 / 5.7x WASM, grid propagate 9-37x, dilate ~21x (docs/simd.md table). Stage 2: 16 headless matches 62.1 s -> 49.5 s simulation time (1.26x) with equal checksums.",
+      "note": "aiverse_simd_bench scalar vs each backend, results checked equal before timing: SPATIUM frustum scan 5.9x AVX2 / 5.7x WASM, grid propagate 9-37x, dilate ~21x (docs/simd.md table). Stage 2: 16 headless matches 62.1 s -> 49.5 s simulation time (1.26x) with equal checksums. Stage 3: planets seed 7 1.41x, seed 11 1.06x (sphere vision dominates).",
       "evidence": [
         "docs/simd.md",
         "tests/simd/simd_bench.cpp",
@@ -137,7 +141,7 @@
     },
     "headless": {
       "status": "pass",
-      "note": "Headless matches (skirmish, wildfire, planets, fourages, seed 7) give equal checksums with AIVERSE_SIMD=scalar and auto. Stage 2: 16 matches (8 templates x 2 seeds) equal checksums before/after; aiverse_tests path golden 0 mismatches.",
+      "note": "Headless matches (skirmish, wildfire, planets, fourages, seed 7) give equal checksums with AIVERSE_SIMD=scalar and auto. Stage 2: 16 matches (8 templates x 2 seeds) equal checksums before/after; aiverse_tests path golden 0 mismatches. Stage 3: 18 matches (adds planets x 2) equal to main, planets equal with AIVERSE_SIMD=scalar.",
       "evidence": [
         "docs/agent-handoffs/simd-hot-loops.md"
       ]
@@ -188,7 +192,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/simd-hot-loops-stage2.json",
-    "docs/evidence/simd-hot-loops-stage2-ctest.json"
+    "docs/evidence/simd-hot-loops-stage3.json",
+    "docs/evidence/simd-hot-loops-stage3-ctest.json"
   ]
 }
