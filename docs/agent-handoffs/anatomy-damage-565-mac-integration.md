@@ -57,3 +57,17 @@ The four other Windows failures also occur on main and are tracked in
 Linux recovery failure is tracked in
 [#620](https://github.com/chromealex/AIVERSE/pull/620). Neither fix is
 included here. Next, check the isolated timing in CI.
+
+### Main sync, 2026-12-16
+
+Commit 38f5db41af56239fdbf3e56bfe2a04cd69e8e2e3 brings main cec3f65ba5 into
+9980c7a80c41c98ecf81cd06b98c9377c3a26512. Verified that docs/agents/feature-policy.json
+and docs/devlog/systems.json preserve the PR records and add the PhysicalSky
+entry unchanged. Regenerated docs/devlog/live with python3 tools/site/build.py
+feed. The site check passed 294 entries with no errors. The partial compliance
+audit against origin/main passed. No runtime edits were made to resolve conflicts.
+
+On 9980c7a80c, the hosted Windows run still measured 2.6508 ms above the 2 ms limit with serial execution. The checksum remained 2310924867478234056. No benchmark or threshold change. PULSE and Windows fixtures remain separate in #620 and #622.
+
+Before integration, verify strict readiness, CI and the Mac quick gate against
+the current merged tree.
