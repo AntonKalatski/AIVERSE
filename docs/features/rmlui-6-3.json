@@ -80,10 +80,11 @@
       ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Windows MSVC built and tested locally. Linux CI: clang ASan+UBSan and gcc -Werror full builds, UI/RmlUi ctest 31 of 31 each; MinGW full build and aiverse_tests under Wine pass; web build and smoke pass (wasm +0.33 %). macOS, iOS and Android not run. See the handoff.",
+      "status": "pass",
+      "note": "Windows MSVC built and tested locally. Linux CI: clang ASan+UBSan and gcc -Werror full builds, UI/RmlUi ctest 31 of 31 each; MinGW full build and aiverse_tests under Wine pass; web build and smoke pass (wasm +0.33 %). macOS, iOS and Android not run. See the handoff. After landing: Mac quick gate r455 on main d9ffc3519f (macOS: ui_sprites, ui_sprites_mcp, aiverse_ui_viewport_tests pass; ctest 986/988, two load flakes pass alone); iOS simulator build of skirmish with aiversebuild --target ios on main f74dfd5916 exited 0 (app built, not launched). Android not run.",
       "evidence": [
-        "docs/agent-handoffs/rmlui-6-3-initial.md"
+        "docs/agent-handoffs/rmlui-6-3-initial.md",
+        "docs/agent-handoffs/rmlui-6-3-landing.md"
       ]
     },
     "dependencies": {

@@ -14,3 +14,9 @@
   frame-time measurements.
 - Next: Mac quick gate on the landing SHA (ui_* and aiverse_ui_viewport_tests on Metal builds, iOS build);
   then platforms in docs/features/rmlui-6-3.json -> pass.
+
+## Platforms after landing (reported by the Mac thread)
+- Mac quick gate r455 on main d9ffc3519f: ui_sprites, ui_sprites_mcp, aiverse_ui_viewport_tests PASS; ctest 986/988,
+  the two failures are load flakes that pass alone.
+- iOS: simulator build of skirmish, `aiversebuild --target ios`, main f74dfd5916: exit 0, app produced; not launched.
+- Android: not run.
