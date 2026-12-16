@@ -479,3 +479,15 @@ constructor, not a virtual: `virtual_sim` debt must not grow) plus the host's `N
 weapons, projectiles and death declarations). No declaration = `NativeOps::All`. Lua twins copy the C++ module's
 declaration. `lua_port_parity` runs every ported genre/demo project with the access audit on. Handoff
 `docs/agent-handoffs/ecs-only-migration-e4-1.md`.
+
+## ECS-only migration E4.2: native gameplay hooks become data and events (2026-12-16)
+The eight gameplay hooks of `NativeModule` (speed, send, damage, death, assault, defeat, garrison growth, upgrade
+order) are gone. Game code writes components the built-in systems read: `SpeedModifier` (stat), `SendGate`
+(`canSend`), `DamageTaken` (`dealDamage`), `DefeatGuard` on a seat entity (`defeatAllowed`), `GarrisonGrowthMod`
+(garrison growth), `UpgradeModifier` (upgrade orders); deaths and assaults are events (`kEvDied`, new `kEvRemoved` for
+silent removals, `kEvAssault`). The six components are at the end of `Save.cpp` kPools (save version 18, written only
+while used: `usesGameplayData`) and in the state hash section `game.gameplayData` (only when used: other games keep
+their checksums). Lua: `game.set_speed_modifier/set_send_gate/set_damage_taken/set_defeat_guard/set_garrison_growth/
+set_upgrade_modifier`. A Lua twin defining a retired hook function is refused. Left: `kHookScene` (presentation, E7)
+and `kNativeHookCommand` (E4.2b, command phase as systems). Handoff `docs/agent-handoffs/ecs-only-migration-e4-2.md`.
+

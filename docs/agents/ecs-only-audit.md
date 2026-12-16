@@ -185,6 +185,7 @@
 | E3.10 | Триггеры (`TriggersConfig`, `triggerSet(w)`), режимы матча (`ModesConfig`, `modesRules(w)`), правила ИИ по местам (`AIPlayersConfig`, `aiPlayerRules(sim, slot)`) и кэш видимости (`VisionScratch`) — ресурсы мира; у GameCore не осталось своих данных матча. |
 | E4.0 | Все исходники нативных модулей (примеры, демо, Bunker Wars) компилируются в сборке Linux (`aiverse_native_sources_check`). |
 | E4.1 | tick каждого нативного модуля — своя система `native.<id>` с объявленным доступом (`NativeModule::tickAccess()`, `nativeOpsAccess(NativeOps)`); модуль без объявления получает самый широкий доступ; аудит доступа в `lua_port_parity`. Долг ECS 322 → 321. |
-| E4.1b–E9 | не начаты (E4.1b — типизированное состояние модулей, ждёт выбора пользователя) |
+| E4.2 | Игровые хуки нативных модулей стали данными и событиями: `SpeedModifier`, `SendGate`, `DamageTaken`, `DefeatGuard`, `GarrisonGrowthMod`, `UpgradeModifier` (сохраняются с версии 18, в хэше), гибель и штурм — события `kEvDied`/`kEvRemoved`/`kEvAssault`; Lua `game.set_*` для тех же данных; Lua-двойник со старым хуком отклоняется. Остались хук сцены (E7) и фильтр команд (E4.2b). Долг ECS 321 → 313. |
+| E4.1b, E4.2b–E9 | не начаты (E4.1b — типизированное состояние модулей, ждёт выбора пользователя) |
 
 Счёт долга: `python3 tools/ecs/check_ecs.py --report`. Манифест: `docs/features/ecs-only-migration.json`.

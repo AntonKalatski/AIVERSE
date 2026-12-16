@@ -1207,6 +1207,104 @@ int gSetStatBase(lua_State* L, Vm& vm) {
     lua_pushboolean(L, 1);
     return 1;
 }
+// ---- gameplay data for the built-in systems (ECS-only E4.2: what native hooks used to answer). Each setter puts the
+// component on the unit / structure (on the side's seat entity for set_defeat_guard); nil (or false) clears it.
+// game.set_speed_modifier(h, add, mul): Speed stat after the built-in modifiers, (... + add) * mul
+int gSetSpeedModifier(lua_State* L, Vm& vm) {
+    CTX;
+    Entity e;
+    if (!unitArg(L, vm, 1, e)) { lua_pushboolean(L, 0); return 1; }
+    if (lua_isnoneornil(L, 2) && lua_isnoneornil(L, 3)) { if (w.has<SpeedModifier>(e)) w.remove<SpeedModifier>(e); lua_pushboolean(L, 1); return 1; }
+    SpeedModifier mod;
+    if (!lua_isnoneornil(L, 2) && !argFx(L, vm, 2, mod.add, "add")) return -1;
+    if (!lua_isnoneornil(L, 3) && !argFx(L, vm, 3, mod.mul, "mul")) return -1;
+    if (auto* cur = w.tryGet<SpeedModifier>(e)) *cur = mod; else w.add<SpeedModifier>(e, mod);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// game.set_send_gate(h, refuse_incoming, refuse_outgoing): garrison sends to / from this structure are refused
+int gSetSendGate(lua_State* L, Vm& vm) {
+    CTX;
+    Entity e;
+    if (!unitArg(L, vm, 1, e)) { lua_pushboolean(L, 0); return 1; }
+    const SendGate gate{uint8_t(lua_toboolean(L, 2) ? 1 : 0), uint8_t(lua_toboolean(L, 3) ? 1 : 0)};
+    if (!gate.refuseIncoming && !gate.refuseOutgoing) { if (w.has<SendGate>(e)) w.remove<SendGate>(e); }
+    else if (auto* cur = w.tryGet<SendGate>(e)) *cur = gate; else w.add<SendGate>(e, gate);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// game.set_damage_taken(h, mul): damage this unit takes is multiplied (0: not hit at all)
+int gSetDamageTaken(lua_State* L, Vm& vm) {
+    CTX;
+    Entity e;
+    if (!unitArg(L, vm, 1, e)) { lua_pushboolean(L, 0); return 1; }
+    if (lua_isnoneornil(L, 2)) { if (w.has<DamageTaken>(e)) w.remove<DamageTaken>(e); lua_pushboolean(L, 1); return 1; }
+    DamageTaken taken;
+    if (!argFx(L, vm, 2, taken.mul, "mul")) return -1;
+    if (taken.mul < Real{}) return fail(vm, "mul must be >= 0");
+    if (auto* cur = w.tryGet<DamageTaken>(e)) *cur = taken; else w.add<DamageTaken>(e, taken);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// game.set_defeat_guard(player, on): match modes and game.defeat keep this side in the match
+int gSetDefeatGuard(lua_State* L, Vm& vm) {
+    CTX;
+    uint8_t p; if (!playerArg(L, vm, 1, p)) return -1;
+    const auto* roster = w.resourceConst<SideRoster>();
+    if (!roster || p == 0 || p >= roster->bySlot.size()) return fail(vm, "set_defeat_guard: no seat " + std::to_string(p));
+    const Entity seat = roster->bySlot[p];
+    if (lua_toboolean(L, 2)) { if (!w.has<DefeatGuard>(seat)) w.add<DefeatGuard>(seat); }
+    else if (w.has<DefeatGuard>(seat)) w.remove<DefeatGuard>(seat);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// game.set_garrison_growth(h, rate, cap): growth factor of this garrison (replaces 1 owned / 0 neutral) and, when cap
+// is given, its maximum; nil rate clears
+int gSetGarrisonGrowth(lua_State* L, Vm& vm) {
+    CTX;
+    Entity e;
+    if (!unitArg(L, vm, 1, e)) { lua_pushboolean(L, 0); return 1; }
+    if (lua_isnoneornil(L, 2)) { if (w.has<GarrisonGrowthMod>(e)) w.remove<GarrisonGrowthMod>(e); lua_pushboolean(L, 1); return 1; }
+    GarrisonGrowthMod mod;
+    if (!argFx(L, vm, 2, mod.rate, "rate")) return -1;
+    if (mod.rate < Real{}) return fail(vm, "rate must be >= 0");
+    if (!lua_isnoneornil(L, 3)) {
+        if (!lua_isinteger(L, 3) || lua_tointeger(L, 3) < 0) return fail(vm, "cap must be an integer >= 0");
+        mod.cap = int32_t(std::min<lua_Integer>(lua_tointeger(L, 3), INT32_MAX));
+    }
+    if (auto* cur = w.tryGet<GarrisonGrowthMod>(e)) *cur = mod; else w.add<GarrisonGrowthMod>(e, mod);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// game.set_upgrade_modifier(h, {cost =, time =, type =, refuse =}): this structure's upgrade orders; nil clears
+int gSetUpgradeModifier(lua_State* L, Vm& vm) {
+    CTX;
+    Entity e;
+    if (!unitArg(L, vm, 1, e)) { lua_pushboolean(L, 0); return 1; }
+    if (lua_isnoneornil(L, 2)) { if (w.has<UpgradeModifier>(e)) w.remove<UpgradeModifier>(e); lua_pushboolean(L, 1); return 1; }
+    if (!lua_istable(L, 2)) return fail(vm, "set_upgrade_modifier: second argument is a table or nil");
+    UpgradeModifier mod;
+    lua_getfield(L, 2, "cost");
+    if (!lua_isnil(L, -1) && !argFx(L, vm, lua_gettop(L), mod.cost, "cost")) return -1;
+    lua_pop(L, 1);
+    lua_getfield(L, 2, "time");
+    if (!lua_isnil(L, -1) && !argFx(L, vm, lua_gettop(L), mod.time, "time")) return -1;
+    lua_pop(L, 1);
+    if (mod.cost < Real{} || mod.time < Real{}) return fail(vm, "cost and time must be >= 0");
+    lua_getfield(L, 2, "type");
+    if (!lua_isnil(L, -1)) {
+        const int t = typeArg(L, vm, lua_gettop(L));
+        if (t < 0) return -1;
+        mod.replaceType = t;
+    }
+    lua_pop(L, 1);
+    lua_getfield(L, 2, "refuse");
+    mod.refuse = lua_toboolean(L, -1) ? 1 : 0;
+    lua_pop(L, 1);
+    if (auto* cur = w.tryGet<UpgradeModifier>(e)) *cur = mod; else w.add<UpgradeModifier>(e, mod);
+    lua_pushboolean(L, 1);
+    return 1;
+}
 // game.transform(h, type): changes the unit's type in place (same handle, data, orders; hp keeps its
 // fraction); units stay units and structures stay structures
 int gTransform(lua_State* L, Vm& vm) {
@@ -1470,7 +1568,10 @@ void openGameApi(Vm& vm) {
         {"add_score", bind<gAddScore>}, {"enable_trigger", bind<gEnableTrigger>}, {"clear_data", bind<gClearData>},
         {"set_pos", bind<gSetPos>}, {"teleport", bind<gSetPos>}, {"set_facing", bind<gSetFacing>}, {"impulse", bind<gImpulse>},
         {"knockback", bind<gKnockback>}, {"set_hp", bind<gSetHp>}, {"set_energy", bind<gSetEnergy>}, {"set_garrison", bind<gSetGarrison>}, {"set_ability_cooldown", bind<gSetAbilityCooldown>}, {"modes", bindQ<gModes>}, {"player_abilities", bindQ<gPlayerAbilities>},
-        {"set_stat_base", bind<gSetStatBase>}, {"transform", bind<gTransform>}, {"traffic_report", bind<gTrafficReport>}, {nullptr, nullptr}};
+        {"set_stat_base", bind<gSetStatBase>}, {"transform", bind<gTransform>}, {"traffic_report", bind<gTrafficReport>},
+        {"set_speed_modifier", bind<gSetSpeedModifier>}, {"set_send_gate", bind<gSetSendGate>},
+        {"set_damage_taken", bind<gSetDamageTaken>}, {"set_defeat_guard", bind<gSetDefeatGuard>},
+        {"set_garrison_growth", bind<gSetGarrisonGrowth>}, {"set_upgrade_modifier", bind<gSetUpgradeModifier>}, {nullptr, nullptr}};
     luaL_newlib(L, queries);
     if (vm.mode == Mode::Sim) {
         luaL_setfuncs(L, actions, 0);

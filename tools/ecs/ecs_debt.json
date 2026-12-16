@@ -102,7 +102,7 @@
   "virtual_sim": 25
  },
  "engine/game/Native.h": {
-  "virtual_sim": 26
+  "virtual_sim": 18
  },
  "engine/game/Planets.cpp": {
   "undeclared_system": 1

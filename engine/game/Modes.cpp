@@ -262,7 +262,7 @@ void GameCore::sysModes(Simulation& sim) {
     auto defeatTeam = [&](int team) {
         for (auto& p : sim.players())
             if (int(p.team) == team && !isWavePlayer(gs, p.slot)) {
-                if (!defeatAllowed(sim, p.slot)) continue;   // native modules may keep a player in the match (kHookDefeat)
+                if (!defeatAllowed(sim, p.slot)) continue;   // game code may keep a side in the match (DefeatGuard)
                 if (p.slot < sideCount<SideMatch>(w) && sideOf<SideMatch>(w, p.slot).outcome == 0) sideOf<SideMatch>(w, p.slot).outcome = 2;
                 if (!p.alive) continue;
                 p.alive = false;

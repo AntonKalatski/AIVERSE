@@ -32,6 +32,7 @@ const Surface* GameCore::surface(Simulation& sim) const {
 
 uint32_t GameCore::minimumSaveVersion(const Simulation& sim) const {
     if(systems_)return systems_->minimumSaveVersion(sim);
+    if(usesGameplayData(sim.world()))return 18;   // gameplay data written by game code (SpeedModifier ... UpgradeModifier)
     if(rules_->movement.pipelinedAvoidance)return 17;   // Mobile::plan (pipelined ORCA velocity)
     if(rules_->fog.memory)return 16;   // fog memory records / orders on remembered targets
     if(rules_->movement.asyncPaths)return 14;   // waiting unit path requests (Mobile::pathWait, GameState::pathSeq)

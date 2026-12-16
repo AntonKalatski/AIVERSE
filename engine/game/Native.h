@@ -98,32 +98,15 @@ public:
     // COPY of the state (validation) and then on the real state (migrate): return false to refuse; adjust only state
     // values this version renamed or added. Deterministic, no events, commands or RNG.
     virtual bool adoptState(GameCore&, Simulation&, NativeState&) const { return true; }
-    // ---- optional hooks into built-in mechanics: declare the implemented ones in hooks() (NativeHook bits); a
-    // module without hooks costs nothing. All of them run inside the simulation: deterministic, state in NativeState.
+    // ---- optional hooks: declare the implemented ones in hooks() (NativeHook bits); a module without hooks costs
+    // nothing. Gameplay rules that used to be hooks are data now (ECS-only E4.2, docs/native-modules.md): write
+    // SpeedModifier, SendGate, DamageTaken, GarrisonGrowthMod, UpgradeModifier on entities and DefeatGuard on a side
+    // in setup / tick, and read deaths (kEvDied, kEvRemoved) and assaults (kEvAssault) from sim.events() in tick.
     virtual uint32_t hooks() const { return 0; }
     // kNativeHookCommand: every built-in command (type < 32768) of a living player before it executes. Return false
     // to drop it; the command may be changed (another target, param ...). Runs in nativeModules order.
+    // (Moves to a declared command system with E4.2b.)
     virtual bool filterCommand(GameCore&, Simulation&, NativeState&, Command&) const { return true; }
-    // kNativeHookGarrison: growth of a garrison this tick. rate multiplies the growth (neutral structures come in
-    // with 0: they do not grow unless a module raises it), cap is the garrison maximum (change it to override).
-    virtual void garrisonGrowth(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*owner*/, Real& /*rate*/, int& /*cap*/) const {}
-    // kNativeHookUpgrade: an upgrade order that passed the built-in checks, before it is paid. type may be replaced
-    // by another structure type; cost multiplies resource and garrison costs, time the build time. False refuses it.
-    virtual bool upgradeOrder(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*player*/, uint16_t& /*type*/, Real& /*cost*/, Real& /*time*/) const { return true; }
-
-    // kHookSpeed: extra add / multiplier of a unit's Speed stat (called from GameCore::stat: read-only, cheap).
-    virtual void unitSpeed(GameCore&, Simulation&, const NativeState&, Entity, Real& /*add*/, Real& /*mul*/) const {}
-    // kHookSend: false refuses sending units from one garrison to another (commands, effects and bots ask canSend).
-    virtual bool allowSend(GameCore&, Simulation&, const NativeState&, Entity /*from*/, Entity /*to*/) const { return true; }
-    // kHookDamage: before damage is applied; may change it (0 = nothing happens). True: later modules are not asked.
-    virtual bool damage(GameCore&, Simulation&, NativeState&, Entity /*target*/, Entity /*source*/, Real& /*dmg*/) const { return false; }
-    // kHookDeath: a unit is being removed (silent: without death effects, e.g. it entered a garrison).
-    virtual void unitDied(GameCore&, Simulation&, NativeState&, Entity, uint8_t /*owner*/, Vec3 /*pos*/, bool /*silent*/) const {}
-    // kHookAssault: a unit of `attacker` hit garrison `structure` of `defender`: units lost on both sides.
-    virtual void assault(GameCore&, Simulation&, NativeState&, Entity /*structure*/, uint8_t /*attacker*/, uint8_t /*defender*/,
-                         int /*attackerLost*/, int /*defenderLost*/) const {}
-    // kHookDefeat: false keeps a player in the match when match modes / victory scripts would defeat it.
-    virtual bool allowDefeat(GameCore&, Simulation&, const NativeState&, uint8_t /*player*/) const { return true; }
     // kHookScene: extra objects for the view, drawn as unit types (presentation: must not change anything).
     // posed: like a map entity's AuthoredPose: absolute height y (pos.y is ignored otherwise: bodies stand on the
     // ground), tilt about the body's own X / Z axes in degrees after its facing, per-axis scale.
@@ -159,9 +142,7 @@ constexpr bool has(NativeOps set, NativeOps op) { return (uint32_t(set) & uint32
 // The declared access of these operations, with the module's NativeStore write and ordered effects.
 SystemAccess nativeOpsAccess(NativeOps ops);
 // hook bits: one mask for every hook (values are part of no file format: modules use the names)
-enum NativeHook : uint32_t { kNativeHookCommand = 1, kNativeHookGarrison = 2, kNativeHookUpgrade = 4,
-                             kHookSpeed = 8, kHookSend = 16, kHookDamage = 32, kHookDeath = 64, kHookAssault = 128,
-                             kHookDefeat = 256, kHookScene = 512 };
+enum NativeHook : uint32_t { kNativeHookCommand = 1, kHookScene = 512 };   // other bits retired with E4.2 (now data)
 using NativeFactory = std::unique_ptr<NativeModule> (*)();
 struct NativeDefinition {
     std::string id;
@@ -192,8 +173,6 @@ public:
         return {};
     }
     bool filterCommand(GameCore&, Simulation&, Command&) const;
-    void garrisonGrowth(GameCore&, Simulation&, Entity, uint8_t owner, Real& rate, int& cap) const;
-    bool upgradeOrder(GameCore&, Simulation&, Entity, uint8_t player, uint16_t& type, Real& cost, Real& time) const;
     void hash(Simulation&, Hasher&) const;
     bool serialize(Simulation&, Archive&) const;
     // hooks (no-ops unless a loaded module declares the bit)
@@ -220,12 +199,6 @@ public:
         return false;
     }
     uint64_t luaTwinErrors(const std::string& id, std::string* last = nullptr) const;
-    void unitSpeed(GameCore&, Simulation&, Entity, Real& add, Real& mul) const;
-    bool allowSend(GameCore&, Simulation&, Entity from, Entity to) const;
-    void damage(GameCore&, Simulation&, Entity target, Entity source, Real& dmg) const;
-    void unitDied(GameCore&, Simulation&, Entity, uint8_t owner, Vec3 pos, bool silent) const;
-    void assault(GameCore&, Simulation&, Entity structure, uint8_t attacker, uint8_t defender, int attackerLost, int defenderLost) const;
-    bool allowDefeat(GameCore&, Simulation&, uint8_t player) const;
     void sceneBodies(GameCore&, Simulation&, std::vector<NativeModule::Body>&) const;
     Json viewSnapshot(GameCore&, Simulation&, uint8_t viewer, const std::string& moduleId) const;
     void inspectComponents(Simulation&, Entity, Json& components, Json& schemas) const;

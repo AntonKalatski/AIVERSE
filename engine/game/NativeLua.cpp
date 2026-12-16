@@ -4,6 +4,7 @@
 #include "Script.h"
 #include "ScriptInternal.h"
 #include <array>
+#include <utility>
 #include <iostream>
 #include <set>
 
@@ -115,14 +116,16 @@ int frozenGlobal(lua_State* L, Vm& vm) {
 }
 
 // Hook functions in the order of Fn.
-enum Fn : int { kTick, kCommand, kScriptCommand, kFilterCommand, kUnitSpeed, kAllowSend, kDamage, kUnitDied, kAssault,
-                kAllowDefeat, kGarrison, kUpgrade, kFnCount };
+enum Fn : int { kTick, kCommand, kScriptCommand, kFilterCommand, kFnCount };
 struct FnInfo { const char* name; uint32_t hook; };   // hook 0: always called by the engine
 constexpr std::array<FnInfo, kFnCount> kFns{{
-    {"tick", 0}, {"command", 0}, {"script_command", 0}, {"filter_command", kNativeHookCommand},
-    {"unit_speed", kHookSpeed}, {"allow_send", kHookSend}, {"damage", kHookDamage}, {"unit_died", kHookDeath},
-    {"assault", kHookAssault}, {"allow_defeat", kHookDefeat}, {"garrison_growth", kNativeHookGarrison},
-    {"upgrade_order", kNativeHookUpgrade}}};
+    {"tick", 0}, {"command", 0}, {"script_command", 0}, {"filter_command", kNativeHookCommand}}};
+// Hooks retired in 5.0 (ECS-only E4.2): the rules are data that tick writes, events that tick reads.
+constexpr std::array<std::pair<const char*, const char*>, 8> kRetiredFns{{
+    {"unit_speed", "write SpeedModifier"}, {"allow_send", "write SendGate"}, {"damage", "write DamageTaken"},
+    {"unit_died", "read died / removed events in tick"}, {"assault", "read assault events in tick"},
+    {"allow_defeat", "write DefeatGuard"}, {"garrison_growth", "write GarrisonGrowthMod"},
+    {"upgrade_order", "write UpgradeModifier"}}};
 
 void pushCommand(lua_State* L, const Command& c) {
     lua_createtable(L, 0, 12);
@@ -149,12 +152,6 @@ void pushCommand(lua_State* L, const Command& c) {
         lua_rawseti(L, -2, lua_Integer(i + 1));
     }
     lua_setfield(L, -2, "args");
-}
-// Fixed result: fx or integer; false when the value is neither.
-bool readFx(lua_State* L, int idx, Real& out) {
-    if (Real* f = testFx(L, idx)) { out = *f; return true; }
-    if (lua_isinteger(L, idx)) { out = Real::fromInt(int64_t(lua_tointeger(L, idx))); return true; }
-    return false;
 }
 bool truthy(lua_State* L, int idx, bool nilDefault) { return lua_isnil(L, idx) ? nilDefault : lua_toboolean(L, idx) != 0; }
 
@@ -220,6 +217,12 @@ public:
         lua_setfield(L, -2, "random");
         lua_pop(L, 1);
         if (!ran) return fail("top level: " + error);
+        for (const auto& [name, instead] : kRetiredFns) {
+            lua_getglobal(L, name);
+            const bool definedRetired = lua_type(L, -1) == LUA_TFUNCTION;
+            lua_pop(L, 1);
+            if (definedRetired) return fail(std::string(name) + ": this hook is gone since 5.0: " + instead);
+        }
         const uint32_t declared = base_->hooks();
         for (int i = 0; i < kFnCount; ++i) {
             lua_getglobal(L, kFns[std::size_t(i)].name);
@@ -298,102 +301,6 @@ public:
         Scope c(*this, g, s, &st, false, kFilterCommand);
         pushCommand(vm_.L, cmd);
         return !c.run(2, 1) || truthy(vm_.L, -1, true);
-    }
-    void unitSpeed(GameCore& g, Simulation& s, const NativeState& st, Entity e, Real& add, Real& mul) const override {
-        if (!defined(kUnitSpeed)) return base_->unitSpeed(g, s, st, e, add, mul);
-        Scope c(*this, g, s, const_cast<NativeState*>(&st), true, kUnitSpeed);
-        pushEntity(vm_.L, e);
-        pushFx(vm_.L, add);
-        pushFx(vm_.L, mul);
-        if (!c.run(4, 2)) return;
-        Real a = add, m = mul;
-        if (!readFx(vm_.L, -2, a) || !readFx(vm_.L, -1, m)) return c.error("must return add, mul (fx or integers)");
-        add = a;
-        mul = m;
-    }
-    bool allowSend(GameCore& g, Simulation& s, const NativeState& st, Entity from, Entity to) const override {
-        if (!defined(kAllowSend)) return base_->allowSend(g, s, st, from, to);
-        Scope c(*this, g, s, const_cast<NativeState*>(&st), true, kAllowSend);
-        pushEntity(vm_.L, from);
-        pushEntity(vm_.L, to);
-        return !c.run(3, 1) || truthy(vm_.L, -1, true);
-    }
-    bool damage(GameCore& g, Simulation& s, NativeState& st, Entity target, Entity source, Real& dmg) const override {
-        if (!defined(kDamage)) return base_->damage(g, s, st, target, source, dmg);
-        Scope c(*this, g, s, &st, false, kDamage);
-        pushEntity(vm_.L, target);
-        pushEntity(vm_.L, source);
-        pushFx(vm_.L, dmg);
-        if (!c.run(4, 2)) return false;
-        if (!lua_isnil(vm_.L, -1)) {
-            Real d;
-            if (!readFx(vm_.L, -1, d)) { c.error("second result must be the damage (fx or integer)"); return false; }
-            dmg = d;
-        }
-        return truthy(vm_.L, -2, false);
-    }
-    void unitDied(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t owner, Vec3 pos, bool silent) const override {
-        if (!defined(kUnitDied)) return base_->unitDied(g, s, st, e, owner, pos, silent);
-        Scope c(*this, g, s, &st, false, kUnitDied);
-        pushEntity(vm_.L, e);
-        lua_pushinteger(vm_.L, owner);
-        pushFx(vm_.L, pos.x);
-        pushFx(vm_.L, pos.y);
-        pushFx(vm_.L, pos.z);
-        lua_pushboolean(vm_.L, silent);
-        c.run(7, 0);
-    }
-    void assault(GameCore& g, Simulation& s, NativeState& st, Entity structure, uint8_t attacker, uint8_t defender,
-                 int attackerLost, int defenderLost) const override {
-        if (!defined(kAssault)) return base_->assault(g, s, st, structure, attacker, defender, attackerLost, defenderLost);
-        Scope c(*this, g, s, &st, false, kAssault);
-        pushEntity(vm_.L, structure);
-        lua_pushinteger(vm_.L, attacker);
-        lua_pushinteger(vm_.L, defender);
-        lua_pushinteger(vm_.L, attackerLost);
-        lua_pushinteger(vm_.L, defenderLost);
-        c.run(6, 0);
-    }
-    bool allowDefeat(GameCore& g, Simulation& s, const NativeState& st, uint8_t player) const override {
-        if (!defined(kAllowDefeat)) return base_->allowDefeat(g, s, st, player);
-        Scope c(*this, g, s, const_cast<NativeState*>(&st), true, kAllowDefeat);
-        lua_pushinteger(vm_.L, player);
-        return !c.run(2, 1) || truthy(vm_.L, -1, true);
-    }
-    void garrisonGrowth(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t owner, Real& rate, int& cap) const override {
-        if (!defined(kGarrison)) return base_->garrisonGrowth(g, s, st, e, owner, rate, cap);
-        Scope c(*this, g, s, &st, false, kGarrison);
-        pushEntity(vm_.L, e);
-        lua_pushinteger(vm_.L, owner);
-        pushFx(vm_.L, rate);
-        lua_pushinteger(vm_.L, cap);
-        if (!c.run(5, 2)) return;
-        Real r;
-        if (!readFx(vm_.L, -2, r) || !lua_isinteger(vm_.L, -1)) return c.error("must return rate (fx), cap (integer)");
-        rate = r;
-        cap = int(lua_tointeger(vm_.L, -1));
-    }
-    bool upgradeOrder(GameCore& g, Simulation& s, NativeState& st, Entity e, uint8_t player, uint16_t& type, Real& cost,
-                      Real& time) const override {
-        if (!defined(kUpgrade)) return base_->upgradeOrder(g, s, st, e, player, type, cost, time);
-        Scope c(*this, g, s, &st, false, kUpgrade);
-        pushEntity(vm_.L, e);
-        lua_pushinteger(vm_.L, player);
-        lua_pushinteger(vm_.L, type);
-        pushFx(vm_.L, cost);
-        pushFx(vm_.L, time);
-        if (!c.run(6, 4)) return true;
-        if (!lua_isnil(vm_.L, -3)) {
-            if (!lua_isinteger(vm_.L, -3) || lua_tointeger(vm_.L, -3) < 0 || lua_tointeger(vm_.L, -3) > 65535) {
-                c.error("type must be an integer type index");
-                return true;
-            }
-            type = uint16_t(lua_tointeger(vm_.L, -3));
-        }
-        Real v;
-        if (!lua_isnil(vm_.L, -2)) { if (!readFx(vm_.L, -2, v)) { c.error("cost must be fx"); return true; } cost = v; }
-        if (!lua_isnil(vm_.L, -1)) { if (!readFx(vm_.L, -1, v)) { c.error("time must be fx"); return true; } time = v; }
-        return truthy(vm_.L, -4, true);
     }
 
 private:

@@ -360,17 +360,19 @@ void GameCore::sysGarrison(Simulation& sim) {
         for (auto& c : all)
             if (collector[c.second->owner].second != c.second) { collector[c.second->owner].second->acc += c.second->acc; c.second->acc = Real{}; c.second->until = sim.tick(); }
     }
-    const bool nativeGrowth = (native_.hooks() & kNativeHookGarrison) != 0;   // NativeModule::garrisonGrowth: rate / cap per garrison
+    // GarrisonGrowthMod written by game code (ECS-only E4.2, was kNativeHookGarrison): rate / cap per garrison
     w.each<Garrison, Unit, Owner>([&](Entity e, Garrison& g, Unit& u, Owner& o) {
         const UnitType& t = rules_->types[u.type];
+        const GarrisonGrowthMod* growthMod = w.tryGetConst<GarrisonGrowthMod>(e);
+        const bool nativeGrowth = growthMod != nullptr;
         if (u.flags & kUnitUnderConstruction) return;
         // multiscreen: points off the screen do not grow
         const bool grows = !routesData(w).screen.enabled || onScreen(sim, w.get<Transform>(e).pos);
         if (!grows) {}
         else if (o.player == 0 && nativeGrowth && t.spawnInterval > Real{}) {
-            // neutral garrisons do not grow by themselves: a native module may give them a rate and a maximum
-            Real rate{}; int mx = t.garrisonMax;
-            native_.garrisonGrowth(*this, sim, e, 0, rate, mx);
+            // neutral garrisons do not grow by themselves: game code may give them a rate and a maximum
+            const Real rate = growthMod->rate;
+            const int mx = growthMod->cap >= 0 ? int(growthMod->cap) : t.garrisonMax;
             if (rate > Real{}) {
                 if (g.count < mx) {
                     g.growth += dt * rate / t.spawnInterval;
@@ -383,8 +385,8 @@ void GameCore::sysGarrison(Simulation& sim) {
             // effects: lock stops production, production speed / cap stats, redirect sends the growth elsewhere
             if (statusFlags(sim, e) & kStLock) return;
             int cap = int(stat(sim, e, Stat::GarrisonCap).floorInt());
-            Real nativeRate = kOne;
-            if (nativeGrowth) native_.garrisonGrowth(*this, sim, e, o.player, nativeRate, cap);
+            const Real nativeRate = nativeGrowth ? growthMod->rate : kOne;
+            if (nativeGrowth && growthMod->cap >= 0) cap = int(growthMod->cap);
             if (o.player < collector.size() && collector[o.player].second && collector[o.player].first != e) {
                 // the normal delta goes to the pool; a growing house adds addUnitsPerSecond instead
                 StatusInst& pool = *collector[o.player].second;
@@ -422,9 +424,8 @@ void GameCore::sysGarrison(Simulation& sim) {
             } else g.growth = Real{};
             }
         } else if (o.player != 0 && t.spawnInterval > Real{}) {
-            int cap = t.garrisonMax;
-            Real nativeRate = kOne;
-            if (nativeGrowth) native_.garrisonGrowth(*this, sim, e, o.player, nativeRate, cap);
+            const int cap = nativeGrowth && growthMod->cap >= 0 ? int(growthMod->cap) : t.garrisonMax;
+            const Real nativeRate = nativeGrowth ? growthMod->rate : kOne;
             if (g.count < cap) {
                 g.growth += nativeGrowth ? dt / t.spawnInterval * nativeRate : dt / t.spawnInterval;
                 int made = 0;

@@ -14,6 +14,17 @@ inline void io(Archive& a, Owner& x) { a(x.player); }
 
 namespace aiverse::game {
 
+// gameplay data written by game code (ECS-only E4.2, save version 18)
+void io(Archive& a, SpeedModifier& x) { a(x.add, x.mul); }
+void io(Archive& a, SendGate& x) { a(x.refuseIncoming, x.refuseOutgoing); }
+void io(Archive& a, DamageTaken& x) { a(x.mul); }
+void io(Archive& a, DefeatGuard& x) { a(x.on); }
+void io(Archive& a, GarrisonGrowthMod& x) { a(x.rate, x.cap); }
+void io(Archive& a, UpgradeModifier& x) { a(x.cost, x.time, x.replaceType, x.refuse); }
+bool usesGameplayData(const World& w) {
+    return w.countExisting<SpeedModifier>() || w.countExisting<SendGate>() || w.countExisting<DamageTaken>() ||
+           w.countExisting<DefeatGuard>() || w.countExisting<GarrisonGrowthMod>() || w.countExisting<UpgradeModifier>();
+}
 void io(Archive& a, Unit& x) { a(x.type, x.hp, x.flags, x.lastAttacker, x.facing, x.energy, x.lastHitBy); }
 void io(Archive& a, Order& x) {
     a(x.type, x.target, x.point, x.point2, x.param, x.state, x.timer, x.flow);
@@ -272,9 +283,12 @@ using kPools = PoolList<Transform, Owner, Unit, Orders, Mobile, Combat, Cargo, P
                         Stance, Retreating, Transport, Boarded, Veteran, RallyPath, Shield, Eater, Formation, BridgeLaid, Ammo, Merging, Trader, ItemBag,
                         Suppression, Turret, GrowState, Morale,
                         Weathering, TrapState, TeleportBack, Belt, Crafter, TurnBudget, Altitude, ScriptData, ScriptStats,
-                        Pulled, Transfer, vehicles::VehicleDrive, vehicles::VehicleOccupant>;
+                        Pulled, Transfer, vehicles::VehicleDrive, vehicles::VehicleOccupant,
+                        SpeedModifier, SendGate, DamageTaken, DefeatGuard, GarrisonGrowthMod, UpgradeModifier>;
 // save version 7 appended Pulled, 8 Transfer; the vehicle system (engine/vehicles) appended VehicleDrive and
-// VehicleOccupant (keep new pools at the end; saves written before them do not load)
+// VehicleOccupant (keep new pools at the end; saves written before them do not load); version 18 the gameplay data
+// game code writes (ECS-only E4.2, kGameplayDataPools), written only while one of them is used (DefeatGuard sits on a
+// seat entity: the allocator is restored before the pools, so any live entity can carry a pool row)
 // Per-side components on the seat entities, saved by ioState (ECS-only E1.2/E1.3) and by the Career, Prompts and Raid
 // module streams (E1.4).
 using kSidePoolList = PoolList<PlayerEconomy, SideVision, SideVisibleCells, SideFogMemory, SideAutoBuilt, SideTerritory,
@@ -287,7 +301,9 @@ static_assert(kSidePools == kSideComponentCount);
 using kModulePoolList = PoolList<FieldSelfDestruct, FieldStockpile, FieldAttackRun, EncBossState, EncAdd, EncMobState, ProgUnit, RaidUse, EnvBlizzard, ArsenalCrate, TrafficCar, TrafficPerson, TrafficUsedCar, ModePointStats>;
 constexpr size_t kModulePools = kModulePoolList::count;
 static_assert(kModulePools == kModuleComponentCount);
-constexpr size_t kPoolsBefore7 = kPools::count - 4, kPoolsBefore8 = kPools::count - 3;
+constexpr size_t kGameplayDataPools = 6;
+constexpr size_t kPoolsBefore7 = kPools::count - kGameplayDataPools - 4, kPoolsBefore8 = kPools::count - kGameplayDataPools - 3;
+constexpr size_t kPoolsBefore18 = kPools::count - kGameplayDataPools;
 } // namespace
 
 bool GameCore::serializeState(Simulation& sim, Archive& a) {
@@ -307,7 +323,8 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
         kSidePoolList::touch(w);
         kModulePoolList::touch(w);
     }
-    uint32_t pools = uint32_t(kPools::count);
+    const bool gameplayData = a.writing() ? usesGameplayData(w) : a.formatVersion >= 18;
+    uint32_t pools = uint32_t(gameplayData ? kPools::count : kPoolsBefore18);
     // The high bit versions the module hash independently of the outer save and
     // native ECS formats. Original files omit the weapon cooldown hash stream.
     constexpr uint32_t cadenceHash = 1u << 31;
@@ -322,7 +339,8 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
     // Native C++ extra pools are allowed only when registered for deterministic persistence.
     // Simulation-owned pools (player seats) are saved by the Simulation itself.
     if (a.writing() && w.poolCount() != kPools::count + kSidePools + kModulePools + sim.persistentEcs().componentCount() + Simulation::kCorePools) return false;
-    const size_t expect = a.writing() ? kPools::count : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8 : kPools::count;
+    const size_t expect = a.writing() ? size_t(pools) : a.formatVersion < 7 ? kPoolsBefore7 : a.formatVersion < 8 ? kPoolsBefore8
+                        : a.formatVersion < 18 ? kPoolsBefore18 : kPools::count;
     if (!a.writing() && pools != expect) { a.fail(); return false; }
     kPools::run(a, w, expect);
     // Opt-in versioned module extension, following the built-in pool stream.

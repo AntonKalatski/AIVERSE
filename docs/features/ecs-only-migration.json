@@ -20,7 +20,15 @@
     "docs/agents/ecs-only-audit.md",
     "docs/agents/contracts/architecture-common.md",
     "docs/agents/ecs.md",
-    "skills/workflow/aiverse-new-mechanic/SKILL.md"
+    "skills/workflow/aiverse-new-mechanic/SKILL.md",
+    "engine/game/Native.h",
+    "engine/game/Native.cpp",
+    "engine/game/NativeLua.cpp",
+    "engine/game/Components.h",
+    "engine/game/Save.cpp",
+    "engine/game/ScriptApi.cpp",
+    "docs/native-modules.md",
+    "docs/scripting.md"
   ],
   "traits": {
     "editable": false,

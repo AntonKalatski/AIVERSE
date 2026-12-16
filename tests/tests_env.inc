@@ -190,40 +190,47 @@ TEST(env_fog_ellipse_start_reveal_and_no_memory) {
     CHECK(game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(g.index(20, 14))] == 0);      // ... but not 4 along z (4 x 2 > 6)
 }
 
-// ---- gameplay hooks of native modules (Native.h): only the declared ones are called
+// ---- gameplay data written by a native module (ECS-only E4.2: what the gameplay hooks did) and the scene hook
 namespace {
 class HookProbe final : public game::NativeModule {
 public:
-    void setup(game::GameCore& m, Simulation&, game::NativeState& s, const Json& cfg) const override {
-        s.values["mask"] = cfg.getInt("hooks", 0);
+    HookProbe() { tickAccess_ = game::nativeOpsAccess(game::NativeOps::None); }   // tick reads events only
+    void setup(game::GameCore& m, Simulation& sim, game::NativeState& s, const Json& cfg) const override {
+        s.values["on"] = cfg.getInt("on", 0);
         s.values["entities"] = int64_t(m.mapData()["entities"].size());   // the setup map is readable
-        const_cast<HookProbe*>(this)->mask_ = uint32_t(cfg.getInt("hooks", 0));
+        const_cast<HookProbe*>(this)->scene_ = cfg.getInt("on", 0) != 0;
+        if (!cfg.getInt("on", 0)) return;
+        World& w = sim.world();
+        std::vector<std::pair<Entity, uint8_t>> units, structures;
+        w.each<game::Unit, Owner>([&](Entity e, game::Unit& u, Owner& o) {
+            (m.rules().types[u.type].structure ? structures : units).push_back({e, o.player});
+        });
+        for (const auto& [e, owner] : units) {
+            if (owner == 1) w.add<game::SpeedModifier>(e, game::SpeedModifier{Real{}, Real::fromRatio(1, 2)});
+            if (owner == 2) w.add<game::DamageTaken>(e, game::DamageTaken{Real{}});   // not hit at all
+        }
+        for (const auto& [e, owner] : structures)
+            if (owner == 0) w.add<game::SendGate>(e, game::SendGate{1, 0});          // neutral buildings take nobody
+        w.add<game::DefeatGuard>(w.resourceConst<SideRoster>()->bySlot[1]);
     }
-    uint32_t hooks() const override { return mask_; }
-    void unitSpeed(game::GameCore&, Simulation& sim, const game::NativeState&, Entity e, Real&, Real& mul) const override {
-        if (sim.world().get<Owner>(e).player == 1) mul = mul / 2;
+    uint32_t hooks() const override { return scene_ ? game::kHookScene : 0u; }
+    void tick(game::GameCore&, Simulation& sim, game::NativeState& s) const override {
+        for (const auto& ev : sim.events()) {
+            if (ev.type == game::kEvDied) ++s.values["died"];
+            else if (ev.type == game::kEvRemoved) ++s.values["entered"];
+            else if (ev.type == game::kEvAssault) { s.values["lostA"] += 1; s.values["lostD"] += ev.value; }
+        }
     }
-    bool allowSend(game::GameCore&, Simulation& sim, const game::NativeState&, Entity, Entity to) const override {
-        return sim.world().get<Owner>(to).player != 0;   // neutral buildings take nobody
-    }
-    bool damage(game::GameCore&, Simulation& sim, game::NativeState& s, Entity target, Entity, Real& dmg) const override {
-        if (sim.world().get<Owner>(target).player != 2) return false;
-        ++s.values["hits"]; dmg = Real{};
-        return true;
-    }
-    void unitDied(game::GameCore&, Simulation&, game::NativeState& s, Entity, uint8_t, Vec3, bool silent) const override { ++s.values[silent ? "entered" : "died"]; }
-    void assault(game::GameCore&, Simulation&, game::NativeState& s, Entity, uint8_t, uint8_t, int a, int d) const override { s.values["lostA"] += a; s.values["lostD"] += d; }
-    bool allowDefeat(game::GameCore&, Simulation&, const game::NativeState&, uint8_t player) const override { return player != 1; }
     void sceneBodies(game::GameCore& m, Simulation&, const game::NativeState&, std::vector<Body>& out) const override {
         out.push_back({uint16_t(m.rules().findType("marker")), Vec3{Real::fromInt(3), Real{}, Real::fromInt(3)}, Vec3{Real::fromInt(1), Real{}, Real{}}, true});
     }
 private:
-    uint32_t mask_ = 0;
+    bool scene_ = false;
 };
 std::unique_ptr<game::NativeModule> hookProbe() { return std::make_unique<HookProbe>(); }
-std::unique_ptr<Simulation> hookSim(int mask) {
+std::unique_ptr<Simulation> hookSim(bool on) {
     Json rules = Json::parse(kEnvRules);
-    rules.set("nativeModules", Json::parse(R"([{"id":"hooks","config":{"hooks":)" + std::to_string(mask) + "}}]"));
+    rules.set("nativeModules", Json::parse(R"([{"id":"hooks","config":{"on":)" + std::string(on ? "1" : "0") + "}}]"));
     std::vector<game::NativeDefinition> defs{{"hooks", 1, hookProbe}};
     auto sim = std::make_unique<Simulation>(SimConfig{}, std::make_unique<game::GameCore>(std::move(defs)));
     sim->setup(rules, Json::parse(envMap("null", 40, 20, R"(,{"type":"shroom","owner":1,"pos":[8,5]},{"type":"shroom","owner":2,"pos":[30,5]})")));
@@ -241,35 +248,34 @@ Entity hookUnit(Simulation& sim, uint8_t owner) {
 }
 } // namespace
 
-TEST(native_hooks_are_called_only_when_declared) {
+TEST(native_gameplay_data_replaces_hooks) {
     using namespace game;
-    auto off = hookSim(0), on = hookSim(kHookSpeed | kHookSend | kHookDamage | kHookDeath | kHookAssault | kHookDefeat | kHookScene);
+    auto off = hookSim(false), on = hookSim(true);
     CHECK(hookValue(*on, "entities") == 6);
     for (Simulation* s : {off.get(), on.get()}) {
         const bool h = s == on.get();
         GameCore& m = mod(*s);
         Entity mine = hookUnit(*s, 1), theirs = hookUnit(*s, 2), home = envPoint(*s, 0), enemy = envPoint(*s, 1), north = envPoint(*s, 2);
-        CHECK(m.stat(*s, mine, Stat::Speed) == Real::fromInt(h ? 1 : 2));          // kHookSpeed
+        CHECK(m.stat(*s, mine, Stat::Speed) == Real::fromInt(h ? 1 : 2));          // SpeedModifier
         CHECK(m.stat(*s, theirs, Stat::Speed) == Real::fromInt(2));
-        CHECK(m.canSend(*s, home, north) == !h && m.canSend(*s, home, enemy));      // kHookSend
-        CHECK(m.defeatAllowed(*s, 1) == !h && m.defeatAllowed(*s, 2));              // kHookDefeat
-        m.dealDamage(*s, theirs, Real::fromInt(4), 0, mine, 1, nullptr);           // kHookDamage
+        CHECK(m.canSend(*s, home, north) == !h && m.canSend(*s, home, enemy));      // SendGate
+        CHECK(m.defeatAllowed(*s, 1) == !h && m.defeatAllowed(*s, 2));              // DefeatGuard
+        m.dealDamage(*s, theirs, Real::fromInt(4), 0, mine, 1, nullptr);           // DamageTaken 0
         CHECK(s->world().get<Unit>(theirs).hp == Real::fromInt(h ? 10 : 6));
         std::vector<NativeModule::Body> bodies;                                      // kHookScene
         m.native().sceneBodies(m, *s, bodies);
         CHECK(bodies.size() == (h ? 1u : 0u));
-        envSendCmd(*s, 1, home, north, 100);                                        // refused by the send filter
+        envSendCmd(*s, 1, home, north, 100);                                        // refused by the send gate
         run(*s, 0.5);
         CHECK((s->world().get<Garrison>(home).count >= 40) == h);                   // nobody left the building
         envSendCmd(*s, 1, home, enemy, 50);
         s->world().get<Unit>(mine).hp = Real{};
         run(*s, 45);
-        CHECK(hookValue(*s, "hits") == (h ? 1 : 0));
-        CHECK((hookValue(*s, "died") >= 1) == h);                                    // kHookDeath
-        CHECK((hookValue(*s, "lostA") >= 10 && hookValue(*s, "lostD") >= 1) == h);   // kHookAssault: 20 walkers hit the enemy village
+        CHECK(hookValue(*s, "died") >= 1);                                           // kEvDied, read in tick
+        CHECK(hookValue(*s, "lostA") >= 10 && hookValue(*s, "lostD") >= 1);          // kEvAssault: 20 walkers hit the enemy village
     }
-    // the hooks are part of the deterministic step: same seed, same checksum
-    auto again = hookSim(kHookSpeed | kHookSend | kHookDamage | kHookDeath | kHookAssault | kHookDefeat | kHookScene);
+    // the data is part of the deterministic step and of the state hash: same seed, same checksum; another without it
+    auto again = hookSim(true);
     CHECK(again->checksum() != on->checksum());
     {
         GameCore& m = mod(*again);
@@ -281,4 +287,8 @@ TEST(native_hooks_are_called_only_when_declared) {
         run(*again, 45);
     }
     CHECK(again->checksum() == on->checksum());
+    // a twin that still defines a retired hook is refused with what to write instead
+    std::string why;
+    CHECK(!makeLuaTwin(std::make_shared<HookProbe>(), "hooks", "function unit_speed(s, e, add, mul) return add, mul end", &why) &&
+          why.find("SpeedModifier") != std::string::npos);
 }

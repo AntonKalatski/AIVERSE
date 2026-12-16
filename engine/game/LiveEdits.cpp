@@ -122,7 +122,7 @@ void GameCore::registerLiveEdits(Simulation& sim) {
         return spawn(s, uint16_t(index), owner, point);
     });
     // Remove: a silent death (no death effects, rewards or kill credit) handled by the existing death owner at
-    // the next tick, so cargo, garrisons, native kHookDeath and scripts see the normal removal path.
+    // the next tick, so cargo, garrisons, the kEvRemoved event and scripts see the normal removal path.
     sim.registerLiveEditRemove([](Simulation& s, Entity e) {
         auto* u = s.world().tryGet<Unit>(e);
         if (!u || u->hp <= Real{}) return false;

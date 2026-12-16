@@ -233,26 +233,36 @@ addresses or global mutable state). Errors go through `luaL_error`; at the momen
 objects with destructors on the stack. Work inside the function is not counted in the Lua instruction budget: the caller
 limits how often it is called. A module that is compiled but not listed in rules.json does not register its functions.
 
-### Gameplay hooks
+### Gameplay data (5.0: replaces the gameplay hooks)
 
-A module that needs to take part in the engine's own rules (instead of only running after them in `tick`) overrides
-`hooks()` and returns the `NativeHook` bits it implements. The mask is read once after every `setup`; the engine calls
-only the declared hooks, for the listed modules in rules.json order, so a game without them pays nothing.
+A module takes part in the engine's own rules by writing data that the built-in systems read (ECS-only rule: no
+callbacks into module objects from inside the engine's systems). Write the components in `setup` (they apply at once)
+or in `tick` (they apply from the next tick), on the entities they concern; read outcomes as events in `tick`.
 
-| Bit | Method | Called |
-|---|---|---|
-| `kHookSpeed` | `unitSpeed(game, sim, state, unit, add, mul)` | from `GameCore::stat` for `Stat::Speed`: change `add` (distance per second) / `mul`. Read-only and cheap: it runs for every moving unit every tick |
-| `kHookSend` | `allowSend(game, sim, state, from, to)` | `GameCore::canSend`, the send command, bots: `false` refuses sending garrison units from one building to another |
-| `kHookDamage` | `damage(game, sim, state, target, source, dmg)` | before damage is applied (`dealDamage`): the module may change `dmg` (0 = nothing happens). `true` stops asking later modules |
-| `kHookDeath` | `unitDied(game, sim, state, unit, owner, pos, silent)` | in the death system while the unit still exists (`silent`: removed without death effects) |
-| `kHookAssault` | `assault(game, sim, state, structure, attacker, defender, attackerLost, defenderLost)` | a unit hit an enemy garrison: units lost on both sides |
-| `kHookDefeat` | `allowDefeat(game, sim, state, player)` | match modes and the Lua `defeat` call: `false` keeps the player in the match |
-| `kHookScene` | `sceneBodies(game, sim, state, out)` | when the view builds the scene: extra bodies drawn as unit types (`type`, `pos`, `facing`, `moving`; with `posed`: absolute height `pos.y` when `hasY`, tilt `rotX` / `rotZ` in degrees, `scale`, like a map entity's Transform). Presentation only: it must not change anything |
+| Component (`engine/game/Components.h`) | On | Read by | Replaces |
+|---|---|---|---|
+| `SpeedModifier{add, mul}` | a unit | `GameCore::stat` for `Stat::Speed`: `add` and `mul` after the built-in modifiers | `kHookSpeed` / `unitSpeed` |
+| `SendGate{refuseIncoming, refuseOutgoing}` | a structure | `GameCore::canSend`, the send command, effects, bots | `kHookSend` / `allowSend` |
+| `DamageTaken{mul}` | a unit | `dealDamage`, before mitigation; 0 = the unit is not hit at all | `kHookDamage` / `damage` |
+| `DefeatGuard` | a side's seat entity (`SideRoster::bySlot[slot]`) | match modes, the Lua `defeat` call | `kHookDefeat` / `allowDefeat` |
+| `GarrisonGrowthMod{rate, cap}` | a structure | garrison growth: `rate` replaces the default factor (1 owned, 0 neutral: neutral garrisons grow only with it), `cap >= 0` replaces the maximum | `kNativeHookGarrison` |
+| `UpgradeModifier{cost, time, replaceType, refuse}` | a structure | its upgrade orders: cost / time factors, another structure type, or refused | `kNativeHookUpgrade` |
 
-The hooks run inside the deterministic step (except `kHookScene`), so the rules of `tick` apply: fixed point, `sim.rng()`,
-no hidden state. `unitSpeed`, `allowSend` and `allowDefeat` get the state read-only: they are queries and may be called
-any number of times. For presentation a module emits `kEvNative` (`sim.emit`): `value`, `a`, `b`, `pos` are the
-module's own; view scripts and the client read them like any other event.
+| Event (in `sim.events()`) | Replaces |
+|---|---|
+| `kEvDied` (player = owner, a = unit, b = killer, value = type) and `kEvRemoved` (the unit left without dying: entered a garrison, live-edit removal) | `kHookDeath` / `unitDied` |
+| `kEvAssault` (player = attacker, a = structure, b = the unit, value = defenders lost; the attacker loses that unit) | `kHookAssault` / `assault` |
+
+The data is saved (save version 18, written only while a match uses it) and hashed; Lua scripts and twins write the
+same data with `game.set_speed_modifier`, `set_send_gate`, `set_damage_taken`, `set_defeat_guard`,
+`set_garrison_growth`, `set_upgrade_modifier` ([scripting](scripting.md)). A Lua twin that still defines a retired
+hook function (`unit_speed`, `allow_send`, `damage`, `unit_died`, `assault`, `allow_defeat`, `garrison_growth`,
+`upgrade_order`) is refused with the component to write instead.
+
+Two hooks remain: `kHookScene` (`sceneBodies(game, sim, state, out)`, presentation: extra bodies drawn as unit types —
+`type`, `pos`, `facing`, `moving`; with `posed`: absolute height `pos.y` when `hasY`, tilt `rotX` / `rotZ` in degrees,
+`scale`; it must not change anything) and `kNativeHookCommand` (below). For presentation a module emits `kEvNative`
+(`sim.emit`): `value`, `a`, `b`, `pos` are the module's own; view scripts and the client read them like any other event.
 
 `GameCore::mapData()` is the map the match was set up from (kept only for games that list native modules): `setup`
 reads the module's own map blocks from it, `config` stays the place for rules-level defaults. Other engine systems a
@@ -333,18 +343,13 @@ eliminated players. The module must additionally check rights to the unit, the t
 invalid commands are ignored without asserts/exceptions. Unknown commands in this range are ignored. One command type
 belongs to one module; a repeated ID or command is a load error.
 
-### Hooks into built-in mechanics
+### Command filter hook
 
-A module can change built-in mechanics through optional hooks. It declares the ones it implements in
-`uint32_t hooks() const` (`NativeHook` bits); a module without hooks costs nothing, and games without such modules
-keep their checksums. Hooks run inside the simulation in `nativeModules` order and follow the same rules as `tick`
-(deterministic, mutable state only in `NativeState`).
-
-| bit | method | when | what it may do |
-|---|---|---|---|
-| `kNativeHookCommand` | `bool filterCommand(game, sim, state, Command& cmd)` | every built-in command (type < 32768) of a living player, before it executes | return false to drop the command; change it (target, param, units). Rules such as "sends only between certain structure types" |
-| `kNativeHookGarrison` | `void garrisonGrowth(game, sim, state, structure, owner, Fixed& rate, int& cap)` | every garrison with a growth interval, every tick | `rate` multiplies the growth of this tick, `cap` is the garrison maximum. Neutral structures (owner 0) come in with rate 0: they grow only when a module raises it |
-| `kNativeHookUpgrade` | `bool upgradeOrder(game, sim, state, structure, player, uint16_t& type, Fixed& cost, Fixed& time)` | an upgrade order (`kCmdUpgrade`) that passed the built-in checks, before it is paid | replace `type` by another structure type; `cost` multiplies the resource and garrison cost (upfront cost model), `time` the build time; false refuses the order |
+`kNativeHookCommand` (declared in `uint32_t hooks() const`): `bool filterCommand(game, sim, state, Command& cmd)` runs
+for every built-in command (type < 32768) of a living player before it executes, in `nativeModules` order: return false
+to drop the command, or change it (target, param, units). Rules such as "sends only between certain structure types".
+It follows the rules of `tick` (deterministic, mutable state only in `NativeState`). Garrison growth and upgrade orders
+are data now (`GarrisonGrowthMod`, `UpgradeModifier`, see Gameplay data).
 
 Public `GameCore` API for such rules:
 

@@ -202,7 +202,9 @@ bool GameCore::sendsFlying(Simulation& sim, Entity from) const {
 
 bool GameCore::canSend(Simulation& sim, Entity from, Entity to) const {
     const RoutesData& RD = routesData(sim.world());
-    if (native_.has(kHookSend) && !native_.allowSend(const_cast<GameCore&>(*this), sim, from, to)) return false;   // native modules (kHookSend)
+    const World& cw = sim.world();   // SendGate written by game code (ECS-only E4.2, was kHookSend)
+    if (const auto* g = cw.tryGetConst<SendGate>(from); g && g->refuseOutgoing) return false;
+    if (const auto* g = cw.tryGetConst<SendGate>(to); g && g->refuseIncoming) return false;
     if (sendsFlying(sim, from)) return true;   // flying sends ignore ground routes and locks
     if (RD.defs.empty()) return true;
     return !routeLanes(sim, from, to, false).empty();

@@ -21,6 +21,7 @@
 #include "engine/render/PostFxData.h"
 #include "engine/game/Script.h"
 #include "engine/game/ScriptInternal.h"
+#include "engine/game/NativeLua.h"   // makeLuaTwin (tests_env.inc: retired hooks are refused)
 #include "engine/view/game/GameViewScript.h"
 #include "engine/view/game/GameWater.h"
 #include "engine/view/game/GameGroundFx.h"
@@ -134,7 +135,7 @@ TEST(world_tree_describes_every_component_pool) {
     CHECK(described.poolCount() == n);
     // Three general-purpose hierarchy pools (Parent, LocalTransform,
     // WorldTransform) are exposed by the editor but remain opt-in: ordinary
-    // RTS v9 saves intentionally touch only the 67 kPools (65 legacy + the two vehicle-system pools).
+    // RTS v9 saves intentionally touch only the kPools (65 legacy, the two vehicle-system pools, the six gameplay data pools).
     constexpr size_t kOptInHierarchyComponents = 3;
     // The Simulation's own player seat pool (PlayerInfo, ECS-only E1) is not an editor world component.
     CHECK(pv.sim()->world().poolCount() + kOptInHierarchyComponents == n + Simulation::kCorePools + game::kSideComponentCount + game::kModuleComponentCount);   // per-side and per-unit module components (ECS-only E1/E2)

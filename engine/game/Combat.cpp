@@ -134,8 +134,11 @@ void GameCore::dealDamage(Simulation& sim, Entity target, Real dmg, uint16_t dmg
     struct Hooks {
         GameCore& m; Simulation& sim;
         bool critical = false;
-        bool before(Entity t, Entity s, Real& d) {   // native modules (docs/native-modules.md § Hooks)
-            if (m.native_.has(kHookDamage)) { m.native_.damage(m, sim, t, s, d); if (d <= Real{}) return false; }
+        bool before(Entity t, Entity /*source*/, Real& d) {   // DamageTaken written by game code (docs/native-modules.md)
+            if (const auto* taken = sim.world().tryGetConst<DamageTaken>(t)) {   // ECS-only E4.2 (was kHookDamage)
+                d = d * taken->mul;
+                if (d <= Real{}) return false;
+            }
             return true;
         }
         Real mitigate(Entity t, Real raw, const WeaponDef* wd, uint16_t type) { return m.mitigate(sim, t, raw, wd, type); }   // bonuses, shields, armor model (Originals.cpp)
@@ -831,7 +834,6 @@ void GameCore::sysDeath(Simulation& sim) {
         const bool silent = u.flags & kUnitSilent;
         if (auto* f = w.tryGet<Footprint>(e)) gs.grid.block(f->x, f->y, f->w, f->h, -1);
         if (mechOn(sim)) mechOnDeath(sim, e);   // agent-mech: passengers, veterancy
-        if (native_.has(kHookDeath)) native_.unitDied(*this, sim, e, owner, pos, silent);
         if (trafficData(sim.world())) trafficUnitDied(sim, e);   // a traffic car's call is dropped on its next tick
         const uint16_t type = w.get<Unit>(e).type;
         if (owner < sideEconomySlots(w) && !sideEconomy(w, owner).typeCountAll.empty() && sideEconomy(w, owner).typeCountAll[type] > 0)
@@ -857,6 +859,8 @@ void GameCore::sysDeath(Simulation& sim) {
             SimEvent death{kEvDied, owner, e, now.lastHitBy, now.type, pos};
             death.subjectType = now.type; death.subjectOwner = owner; death.subjectKey = e.packed();
             sim.emit(death);
+        } else {
+            sim.emit({kEvRemoved, owner, e, kNullEntity, int64_t(w.get<Unit>(e).type), pos});   // ECS-only E4.2 (was kHookDeath)
         }
         if (rules_->originals) onDeathOriginals(sim, e, owner, pos, silent);   // explosions, infection, dead heroes
         if (rules_->fidelity && !silent) deathFidelity(sim, e);                // the foundation goes with the structure

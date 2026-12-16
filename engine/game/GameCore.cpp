@@ -969,7 +969,7 @@ Real GameCore::stat(Simulation& sim, Entity e, Stat s) const {
             if (s == Stat::Speed && ec && ec->rules.speedMods) mul *= encSpeedMul(sim, e);   // boss phase / enrage speed
             if (s == Stat::Damage && ec && ec->rules.damageMods) mul *= encDamageMul(sim, e);   // boss phase / enrage weapon damage
             if (s == Stat::Speed && environmentDef(sim.world())) envSpeed(sim, *this, e, add, mul);   // environment: wind, zones, weather, trample fields
-            if (s == Stat::Speed && native_.has(kHookSpeed)) native_.unitSpeed(const_cast<GameCore&>(*this), sim, e, add, mul);
+            if (s == Stat::Speed) if (const auto* sm = w.tryGetConst<SpeedModifier>(e)) { add += sm->add; mul *= sm->mul; }   // game code (E4.2)
         },
         [&](Real& v) { if (progressionConfig(sim.world())) progressionModStat(sim, *this, e, s, v); });   // perk pipeline
 }
@@ -1576,10 +1576,14 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             bool busy = false;
             for (auto& it : prod.queue) if (it.upgrade) busy = true;
             if (busy || int(prod.queue.size()) >= rules_->maxQueue) break;
-            Real nativeCost = kOne, nativeTime = kOne;   // NativeModule::upgradeOrder: another type, cost / time factors
-            if ((native_.hooks() & kNativeHookUpgrade) &&
-                (!native_.upgradeOrder(*this, sim, e, cmd.player, ut, nativeCost, nativeTime) || ut >= rules_->types.size() ||
-                 rules_->types[ut].structure != t.structure || nativeCost < Real{} || nativeTime < Real{})) break;
+            Real nativeCost = kOne, nativeTime = kOne;   // UpgradeModifier written by game code (ECS-only E4.2): another type, cost / time factors
+            if (const auto* um = w.tryGetConst<UpgradeModifier>(e)) {
+                if (um->refuse) break;
+                if (um->replaceType >= 0) ut = uint16_t(um->replaceType);
+                nativeCost = um->cost; nativeTime = um->time;
+                if (um->replaceType >= int32_t(rules_->types.size()) || rules_->types[ut].structure != t.structure ||
+                    nativeCost < Real{} || nativeTime < Real{}) break;
+            }
             std::vector<Amount> ucost = rules_->types[ut].cost;
             if (rules_->advancedEffects) { Real mult = stat(sim, e, Stat::UpgradeCost); for (auto& c : ucost) c.value = c.value * mult; }
             for (auto& c : ucost) c.value = c.value * nativeCost;
@@ -1694,7 +1698,6 @@ void GameCore::applyCommand(Simulation& sim, const Command& cmd) {
             auto* g = w.tryGet<Garrison>(e);
             if (!g || !w.alive(cmd.target) || cmd.target == e || !w.has<Garrison>(cmd.target) || t.spawnUnit == kNoType) break;
             if (rules_->advancedEffects && (statusFlags(sim, e) & kStLock)) break;   // locked: can't send
-            if (native_.has(kHookSend) && !native_.allowSend(*this, sim, e, cmd.target)) break;   // native modules (kHookSend)
             if (!canSend(sim, e, cmd.target)) break;   // authored routes: no route, no send
             if (rules_->advancedEffects && skillSend(sim, e, cmd.target, cmd.player)) break;   // teleport (SkillObjects.cpp)
             const int sendable = std::max(0, g->count - t.garrisonKeep);   // garrisonKeep soldiers stay home
@@ -1924,6 +1927,17 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
     h.section("game.native");
     if (script_) script_->flush(sim);                         // lazily persisted Lua state (ScriptEngine.cpp)
     native_.hash(sim, h);
+    if (usesGameplayData(w)) {   // gameplay data written by game code (ECS-only E4.2): absent from other games' hash
+        h.section("game.gameplayData");
+        w.each<SpeedModifier>([&](Entity e, SpeedModifier& m) { h.u64(e.packed()); h.fx(m.add); h.fx(m.mul); });
+        w.each<SendGate>([&](Entity e, SendGate& g) { h.u64(e.packed()); h.u32(g.refuseIncoming); h.u32(g.refuseOutgoing); });
+        w.each<DamageTaken>([&](Entity e, DamageTaken& d) { h.u64(e.packed()); h.fx(d.mul); });
+        w.each<DefeatGuard>([&](Entity e, DefeatGuard& d) { h.u64(e.packed()); h.u32(d.on); });
+        w.each<GarrisonGrowthMod>([&](Entity e, GarrisonGrowthMod& g) { h.u64(e.packed()); h.fx(g.rate); h.i32(g.cap); });
+        w.each<UpgradeModifier>([&](Entity e, UpgradeModifier& u) {
+            h.u64(e.packed()); h.fx(u.cost); h.fx(u.time); h.i32(u.replaceType); h.u32(u.refuse);
+        });
+    }
     h.section("game.scripts");
     if (auto* ss = w.resource<ScriptStore>()) ss->hash(h);   // only games with scripts
     if (w.count<ScriptData>()) w.each<ScriptData>([&](Entity e, ScriptData& d) { h.u64(e.packed()); h.u64(d.hash); });

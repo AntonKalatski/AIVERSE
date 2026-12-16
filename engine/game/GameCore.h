@@ -337,8 +337,9 @@ public:
     Entity releaseUnit(Simulation& sim, Entity from, Entity target, uint16_t unit, uint8_t owner, uint32_t group);
     // the first effect filter of a payload (through area / projectile / chain delivery) accepts `e` for `owner`
     bool payloadAccepts(Simulation& sim, int payload, Entity e, uint8_t owner) const;
-    // false: a native module keeps the player in the match (kHookDefeat); match modes and rDefeat ask it
-    bool defeatAllowed(Simulation& sim, uint8_t slot) { return !native_.has(kHookDefeat) || native_.allowDefeat(*this, sim, slot); }
+    // false: game code keeps the side in the match (DefeatGuard on its seat entity, ECS-only E4.2); match modes and
+    // rDefeat ask it
+    bool defeatAllowed(Simulation& sim, uint8_t slot) const { return !sideIf<DefeatGuard>(sim.world(), slot); }
     // the map the match was set up from; kept only for games with native modules (their setup reads its blocks)
     const Json& mapData() const { return matchMap_; }   // same as matchMap()
     // ---- fidelity mechanics (Originals.cpp)

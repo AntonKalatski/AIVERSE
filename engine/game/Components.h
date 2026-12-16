@@ -205,6 +205,8 @@ enum GameEvent : uint16_t {
     kEvCampaignFightEnd,  // a = fighter, b = guard for capture, value = 1 capture / 0 retreat
     kEvCampaignWound,     // a = fighter, b = attacker, value = affected part
     kEvAttackReleased,  // timed weapon reached its damage point
+    kEvRemoved,         // a unit left the world without dying (entered a garrison, live-edit removal): player = owner,
+                        // a = unit (still valid this tick), value = its type, pos
 };
 constexpr uint16_t kAttackStartsWindup = 1u; // kEvAttack.flags
 // Physical shot cues fire at release for both instantaneous and timed attacks.
@@ -503,5 +505,31 @@ struct ScriptStats {
 };
 
 struct LaneWalker { int lane = -1; uint16_t pos = 0; bool reverse = false; };
+
+// Gameplay data that game code (native modules, their Lua twins, scripts) writes and the built-in systems read
+// (ECS-only E4.2: replaces the NativeModule gameplay hooks). Written in a module's setup it applies at once, in its
+// tick from the next tick. Saved (Save.cpp kPools, save version 18) and in the state hash when present.
+struct SpeedModifier {      // a unit's Speed stat: after the built-in modifiers, add is added and mul multiplies
+    Real add{};
+    Real mul = Real::fromInt(1);
+};
+struct SendGate {           // a structure refuses garrison sends to it / from it (commands, effects, bots)
+    uint8_t refuseIncoming = 0, refuseOutgoing = 0;
+};
+struct DamageTaken {        // damage this unit takes, before mitigation, is multiplied; 0: it is not hit at all
+    Real mul = Real::fromInt(1);
+};
+struct DefeatGuard {        // on a side (seat) entity: match modes and the Lua defeat call keep this side in the match
+    uint8_t on = 1;
+};
+struct GarrisonGrowthMod {  // a structure's garrison growth: rate replaces the default factor (1 owned, 0 neutral: neutral
+    Real rate = Real::fromInt(1);   // garrisons grow only with this component), cap >= 0 replaces the maximum
+    int32_t cap = -1;
+};
+struct UpgradeModifier {    // upgrade orders of this structure: cost / time factors, another target type, or refused
+    Real cost = Real::fromInt(1), time = Real::fromInt(1);
+    int32_t replaceType = -1;
+    uint8_t refuse = 0;
+};
 
 } // namespace aiverse::game

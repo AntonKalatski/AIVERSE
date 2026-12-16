@@ -302,6 +302,12 @@ Actions (simulation scripts only):
 | `game.player_abilities(p)` | the player's skill cards (rules `playerAbilities`, read-only): `{id, index (0-based), owned, automatic (passive / timer), level, charges, cooldown, ready_in (seconds), usable, cost = {resource = n}}` per ability |
 | `game.modes()` | read-only snapshot of the match modes (docs/game-format.md § Match modes), nil without a `modes` block: `real_time`, `speed`, `time_left` (time limit), `sudden_death` (0 before, 1 preview, 2 on, 3 decided) + `sudden_death_at` + `sd_counter`, `koh[team]` scores, `points` (`{unit, kind = "domination" \| "koh", hold}`), `levels[resource][slot]` (resource `levels`: morale stars), `outcome[slot]` (0 playing, 1 won, 2 lost, 3 draw) |
 | `game.set_stat_base(h, stat, value \| nil)` | replaces the type's base value of a stat (`maxHp speed armor sight range ...`) for this unit; techs, levels, buffs apply on top; `maxHp` keeps the hp fraction; nil restores |
+| `game.set_speed_modifier(h, add, mul \| nil)` | Speed of this unit after the built-in modifiers: `(speed + add) * mul`; nil clears (component `SpeedModifier`) |
+| `game.set_send_gate(h, refuse_in, refuse_out)` | this structure refuses garrison sends to it / from it (commands, effects, bots); both false clears (`SendGate`) |
+| `game.set_damage_taken(h, mul \| nil)` | damage this unit takes is multiplied before mitigation; 0: it is not hit at all; nil clears (`DamageTaken`) |
+| `game.set_defeat_guard(player, on)` | match modes and `game.defeat` keep this side in the match (`DefeatGuard` on the seat) |
+| `game.set_garrison_growth(h, rate \| nil[, cap])` | growth factor of this garrison (replaces 1 for owned, 0 for neutral: neutral garrisons grow only with it) and its maximum (`GarrisonGrowthMod`) |
+| `game.set_upgrade_modifier(h, {cost=, time=, type=, refuse=} \| nil)` | upgrade orders of this structure: cost / time factors, another target type of the same kind, or refused (`UpgradeModifier`) |
 | `game.transform(h, type)` | the unit becomes another type in place (same handle, `game.data`, hp fraction); unit ↔ structure is refused |
 | `game.add_status(h, "status" [, seconds [, caster]])`, `game.buff(h, stat, add, mul [, seconds])` | statuses of rules `"statuses"`; stat modifiers |
 | `game.order(units, "move"\|"attack"\|"patrol"\|"stop"\|"hold", x, z \| target)` | through the normal command path |
