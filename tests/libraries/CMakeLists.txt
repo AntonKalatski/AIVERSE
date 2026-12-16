@@ -42,6 +42,8 @@ else()
     target_compile_options(aiverse_anatomy_damage_tests PRIVATE -Wall -Wextra -Werror -pedantic)
 endif()
 add_test(NAME library_anatomy_damage COMMAND aiverse_anatomy_damage_tests "${CMAKE_CURRENT_LIST_DIR}/../../examples/libraries/mechanics/anatomy")
+# Isolate the Release wall-clock benchmark from other CTest workers.
+set_tests_properties(library_anatomy_damage PROPERTIES RUN_SERIAL TRUE)
 add_executable(aiverse_anatomy_example ../../examples/libraries/mechanics/anatomy/AnatomyExample.cpp ../../engine/data/Json.cpp ../../engine/core/Fixed.cpp ../../engine/core/FixedMath.cpp)
 target_compile_features(aiverse_anatomy_example PRIVATE cxx_std_20)
 target_include_directories(aiverse_anatomy_example PRIVATE ../../libraries/include ../..)
