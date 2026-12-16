@@ -71,3 +71,7 @@ On 9980c7a80c, the hosted Windows run still measured 2.6508 ms above the 2 ms li
 
 Before integration, verify strict readiness, CI and the Mac quick gate against
 the current merged tree.
+
+### Integration with main e281cf2f4e, 2026-12-17
+
+ae036eba0987903992d46d5dabd4e0d867770b7a incorporates e281cf2f4e3e3b281e896bc5e2e91577bd3e31bd. Kept both appended sections of docs/ecs-mechanic-composition.md verbatim, preserving the LIQUA and Lua notes. Regenerated the feed. Site validation passed for 310 entries, the catalog validated 342 skills and 26 intents, layer checks passed with no inversions, partial audit passed. Strict audit reports ten diagnostics including platform and publication work. This sync has no new runtime, sanitizer, device or publication result. Complete the outstanding verification and combined Mac quick before squash.
