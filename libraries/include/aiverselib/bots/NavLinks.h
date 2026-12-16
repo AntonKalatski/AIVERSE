@@ -7,7 +7,7 @@
 // doors). generateCover samples cover spots around box obstacles for RangedBot (map GeneratedCover to
 // bots::CoverCandidate). Fixed math; persistence of LinkTraversal: mechanics::save/load record kind 201.
 #include <engine/mechanics/PolicyCommon.h>
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/nav/OffMeshLinks.h"
 namespace aiverse::lib::bots {
 using namespace aiverse::lib::mechanics;

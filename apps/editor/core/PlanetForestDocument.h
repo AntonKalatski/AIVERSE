@@ -3,7 +3,7 @@
 #pragma once
 #include "apps/editor/core/MapDoc.h"
 #include "aiverselib/world/WorldProcessesPlanetForestPipeline.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/TerraWeaveForestSpeciesProfile.h"
 #include <algorithm>
 #include <set>

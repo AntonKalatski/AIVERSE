@@ -69,6 +69,7 @@ struct ArsenalRules {
     Real deathFine{};
     Real pickupReach = Real::fromRatio(1, 4);    // cells added to the body radii
     bool aimWindup = false;                        // a firearm is raised for a quarter second before its first shot
+    bool preciseCadence = false;                   // derived at setup: a hero weapon uses the fractional cooldown
 };
 
 struct ArsenalHand {
@@ -83,48 +84,31 @@ struct ArsenalHand {
     Real preciseRemaining{}; // shared hand cooldown, in unscaled weapon seconds
 };
 
+// A pickup on the map, a component on the pickup unit (ECS-only E2.4).
 struct ArsenalCrate {
-    Entity e = kNullEntity;
     uint16_t kind = 0;                             // index into ArsenalRules::pickups
     uint32_t respawnAt = 0;                        // taken: back at this tick (0: on the map; UINT32_MAX: gone for good)
 };
 
 struct ArsenalStore {
     std::vector<ArsenalHand> hands;                // by player slot (0 unused)
-    std::vector<ArsenalCrate> crates;              // ascending entity index
 };
 
-class Arsenal {
-public:
-    bool active() const { return rules_.enabled; }
-    const ArsenalRules& rules() const { return rules_; }
-    // rules "arsenal" with names resolved against the unit types / resources (throws readable errors)
-    static ArsenalRules parse(const Json& j, const std::vector<std::string>& typeIds, const std::vector<std::string>& resourceIds);
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdDirectControlWeapon handled
-    void tick(Simulation& sim);                          // after the vehicles: crates, loadouts, firing
-    void hash(Simulation& sim, Hasher& h, bool includeCadence = true) const;
-    void io(Simulation& sim, Archive& a);
-    ArsenalStore* store(Simulation& sim) const;
-    const ArsenalHand* hand(Simulation& sim, uint8_t player) const;
-    bool isCrate(Simulation& sim, Entity e) const;
-    // kill rewards for passive neutral victims ("payNeutral"): the bounty of the type, paid to `killer`
-    void neutralKill(Simulation& sim, Entity victim, uint8_t killer);
-
-private:
-    void adoptCrates(Simulation& sim, ArsenalStore& st);
-    void loadout(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player, bool died);
-    void crates(Simulation& sim, ArsenalStore& st);
-    bool take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player, const ArsenalPickupType& p);
-    void fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player);
-    void hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapon, Vec3 from, Vec3 dir, Real damage);
-    Vec3 snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Real range) const;
-    bool selectable(const ArsenalHand& h, size_t slot) const;
-    void fallBack(ArsenalHand& h);
-
-    GameHost* m_ = nullptr;
-    ArsenalRules rules_;
-    bool preciseCadence_ = false;
-};
+// Arsenal as ECS (E3.4): the rules are the ArsenalRules resource (present only with rules "arsenal"), the state the
+// ArsenalStore resource and ArsenalCrate components; everything else is a free function. Functions that damage,
+// pay or ask the hero / vehicle take the GameHost (until those subsystems leave GameCore too).
+ArsenalRules parseArsenal(const Json& j, const std::vector<std::string>& typeIds, const std::vector<std::string>& resourceIds);   // throws
+void setupArsenal(Simulation& sim, GameHost& m, const Json& rulesJson);
+const ArsenalRules* arsenalRules(const World& w);              // null: the game has no arsenal
+ArsenalStore* arsenalStore(Simulation& sim);
+const ArsenalStore* arsenalStore(const World& w);
+bool arsenalCommand(Simulation& sim, const Command& cmd);      // true: kCmdDirectControlWeapon handled
+void tickArsenal(Simulation& sim, GameHost& m);               // after the vehicles: crates, loadouts, firing
+void hashArsenal(Simulation& sim, Hasher& h, bool includeCadence = true);
+void ioArsenal(Simulation& sim, Archive& a);
+const ArsenalHand* arsenalHand(Simulation& sim, uint8_t player);
+bool arsenalIsCrate(Simulation& sim, Entity e);
+// kill rewards for passive neutral victims ("payNeutral"): the bounty of the type, paid to `killer`
+void arsenalNeutralKill(Simulation& sim, GameHost& m, Entity victim, uint8_t killer);
 
 } // namespace aiverse::game

@@ -22,16 +22,17 @@ bool entityLess(const Entity& a, const Entity& b) { return a.index != b.index ? 
 
 void GameCore::updateFogMemory(Simulation& sim) {
     GameState& gs = state(sim);
-    const uint8_t want = rules_.fog.memory;
-    if (!want || gs.fogMode == uint8_t(FogMode::None)) { gs.fogMemory.clear(); return; }
+    const uint8_t want = rules_->fog.memory;
     World& w = sim.world();
-    const size_t np = gs.vision.size();
-    gs.fogMemory.resize(np);
+    if (!want || gs.fogMode == uint8_t(FogMode::None)) { clearSides<SideFogMemory>(w); return; }
+    const size_t np = game::sideCount<game::SideVision>(w);
+    if (!np) clearSides<SideFogMemory>(w);
+    else if (sideCount<SideFogMemory>(w) != np) assignSides<SideFogMemory>(w, SideFogMemory{});
     std::vector<FogMemoryRecord> objects;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
         if (u.flags & kUnitOffMap) return;
-        if (u.type >= rules_.types.size()) return;
-        const UnitType& ut = rules_.types[u.type];
+        if (u.type >= rules_->types.size()) return;
+        const UnitType& ut = rules_->types[u.type];
         if (!(want & (ut.structure ? FogRules::kMemoryStructures : FogRules::kMemoryUnits))) return;
         FogMemoryRecord r;
         r.entity = e; r.type = u.type; r.owner = o.player;
@@ -46,9 +47,9 @@ void GameCore::updateFogMemory(Simulation& sim) {
     std::sort(objects.begin(), objects.end(), [](const FogMemoryRecord& a, const FogMemoryRecord& b) { return entityLess(a.entity, b.entity); });
     std::vector<FogMemoryRecord> next;
     for (size_t p = 1; p < np; ++p) {
-        const std::vector<uint8_t>& vis = gs.vision[p];
+        const std::vector<uint8_t>& vis = game::sideOf<game::SideVision>(w, p).cells;
         auto inSight = [&](int32_t cell) { return cell >= 0 && size_t(cell) < vis.size() && vis[size_t(cell)] == 2; };
-        std::vector<FogMemoryRecord>& mem = gs.fogMemory[p];
+        std::vector<FogMemoryRecord>& mem = game::sideOf<game::SideFogMemory>(w, p).records;
         next.clear();
         size_t i = 0;   // merge: old records (sorted) with the objects seen now (sorted)
         for (const FogMemoryRecord& ob : objects) {
@@ -66,8 +67,8 @@ void GameCore::updateFogMemory(Simulation& sim) {
 
 const FogMemoryRecord* GameCore::rememberedObject(const Simulation& sim, uint8_t player, Entity e) const {
     const auto* gs = sim.world().resourceConst<GameState>();
-    if (!gs || !e.valid() || player >= gs->fogMemory.size()) return nullptr;
-    const auto& mem = gs->fogMemory[player];
+    if (!gs || !e.valid() || player >= game::sideCount<game::SideFogMemory>(sim.world())) return nullptr;
+    const auto& mem = game::sideOf<game::SideFogMemory>(sim.world(), player).records;
     auto it = std::lower_bound(mem.begin(), mem.end(), e, [](const FogMemoryRecord& r, Entity x) { return entityLess(r.entity, x); });
     return it != mem.end() && it->entity == e ? &*it : nullptr;
 }
@@ -76,9 +77,9 @@ bool GameCore::targetInSight(Simulation& sim, uint8_t player, Entity e) const {
     World& w = sim.world();
     if (!w.alive(e) || !w.has<Transform>(e)) return false;
     const GameState& gs = *w.resource<GameState>();
-    if (player == 0 || player >= gs.vision.size()) return true;
+    if (player == 0 || player >= game::sideCount<game::SideVision>(w)) return true;
     const int32_t c = gs.grid.cellOf(w.get<Transform>(e).pos);
-    return c >= 0 && size_t(c) < gs.vision[player].size() && gs.vision[player][size_t(c)] == 2 && canSee(sim, e, player);
+    return c >= 0 && size_t(c) < game::sideOf<game::SideVision>(w, player).cells.size() && game::sideOf<game::SideVision>(w, player).cells[size_t(c)] == 2 && canSee(sim, e, player);
 }
 
 } // namespace aiverse::game

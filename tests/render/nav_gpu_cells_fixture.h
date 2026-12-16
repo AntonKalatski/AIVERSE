@@ -2,7 +2,7 @@
 #include "nav_gpu_paths_fixture.h"
 #include "engine/nav/GpuCellSearch.h"
 #if AIVERSE_NAV_GPU_MAP_GRID   // runners that link the map grid (Linux Vulkan / GLES, Metal)
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #endif
 
 // GPU twins of the caller-rule cell searches: cellAStar (octile and table heuristics, budgets and closest-cell

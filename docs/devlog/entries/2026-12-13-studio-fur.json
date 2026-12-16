@@ -1,0 +1,90 @@
+{
+  "id": "2026-12-13-studio-fur",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "FUR на модели бурого медведя",
+  "summary": "Уточнили посадку носа у медведя для ПК. Переносица, крылья носа и верхняя губа плавнее переходят друг в друга.",
+  "body": [
+    "Подняли верхнюю губу и углубили основание носа. Вокруг ноздрей сохранили зазор между кожей и поверхностью морды. На крупном плане видны короткая шерсть и более тёмная граница у носа. Уши, лапы и шерсть на корпусе сохранили прежнюю форму.",
+    "В студийном тесте лучи от пола проверяют, какую часть источника света закрывают тело и шерсть. У опорных лап учитываем и расстояние до ближайшего волоска или поверхности. Для сравнения отключаем тени от волосков на теле, сохраняя их на полу. В Metal используется штатная карта теней.",
+    "У 16 727 пучков общие вершины в основании. На каждый уходит семь треугольников вместо трёх. У модели для ПК 330 160 треугольников, из них 211 568 приходится на шерсть. У контрольного варианта с отдельными волосками всего 263 252 треугольника. Мобильная модель сохранила 42 078."
+  ],
+  "status": "in-progress",
+  "verified": "Сверили профиль, вид спереди и ракурс в три четверти в Metal. Проверили крупный план на программном рендерере. Мобильный GLB совпадает с версией из теста GLES на Adreno 610.",
+  "limits": "В боковом свете тонкие кончики сильнее зернят без сглаживания. На мобильной модели новая геометрия отключена. Производительность этого режима на ПК ещё не измеряли.",
+  "branch": "feature/aiv20261213_fur",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear.png",
+      "caption": "LOD0 для ПК. Программный рендер со сглаживанием 3×3.",
+      "captionEn": "PC LOD0 in the CPU renderer with 3×3 supersampling."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-shoulder.png",
+      "caption": "Переход от щеки к плечу при боковом свете в Metal.",
+      "captionEn": "Cheek to shoulder transition in Metal under side lighting."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-straight.png",
+      "caption": "То же освещение и окрас, только отдельные волоски поверх подшёрстка.",
+      "captionEn": "Same light and colours with only independent hairs over the undercoat."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-control.png",
+      "caption": "Контрольный кадр с тем же освещением. На теле отключены тени от остевых волосков.",
+      "captionEn": "Control under the same lighting with guard hair shadows disabled on the body."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-portrait.png",
+      "caption": "Крупный план морды с коротким ворсом.",
+      "captionEn": "Close view of the short muzzle fur."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-mobile.png",
+      "caption": "Мобильная версия в прежнем студийном освещении.",
+      "captionEn": "Mobile version under the earlier studio lighting."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-base.png",
+      "caption": "Мобильная сетка с одним подшёрстком.",
+      "captionEn": "Mobile mesh with just the undercoat."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-android.png",
+      "caption": "Средняя детализация на Adreno 610. Тест GLES без сглаживания.",
+      "captionEn": "Medium detail on Adreno 610 in a standalone GLES test without antialiasing."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-native.png",
+      "caption": "Metal без дополнительного сглаживания.",
+      "captionEn": "Metal at native resolution."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-metal.png",
+      "caption": "Та же камера в Metal с PRISMA HDR и сглаживанием 4×4.",
+      "captionEn": "The same Metal view with PRISMA HDR and 4×4 supersampling."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-fur/bear-profile.png",
+      "caption": "Вид сбоку в Metal. Видны профиль переносицы и объём холки.",
+      "captionEn": "Side view of the muzzle and raised withers in Metal."
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование",
+      "href": "docs/modeling.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Testing FUR on a brown bear",
+  "summaryEn": "Refined the PC bear muzzle where the nose meets the bridge and upper lip.",
+  "bodyEn": [
+    "We raised the upper lip and set the nose deeper into the muzzle, leaving clearance behind the nostrils. The portrait shows short fur and a darker transition to the nose. The ears, paws and body coat retain their earlier shape.",
+    "The studio test traces rays from the floor to measure how much of the light the body and fur block. Close to the paws it also measures the distance to the nearest hair or surface. The control disables hair shadows on the body while keeping them on the floor. Metal uses its usual shadow map.",
+    "The 16,727 split locks share vertices along each stem and use seven triangles each instead of three. PC LOD0 has 330,160 triangles, including 211,568 for the coat. The independent-hair control totals 263,252 triangles. The mobile model retains 42,078."
+  ],
+  "verifiedEn": "We checked the side, front and three-quarter views in Metal and a close-up in the software renderer. The mobile GLB matches the earlier Adreno 610 GLES test asset.",
+  "limitsEn": "Fine tips show more aliasing in side light without antialiasing. The mobile asset keeps its original coat. PC runtime cost has not been benchmarked."
+}

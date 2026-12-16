@@ -1145,40 +1145,40 @@ TEST(mech_strategic) {
       "provinces": [{"id": "a", "owner": 1, "income": {"gold": 40}, "adj": ["b"]}, {"id": "b", "adj": ["c"], "income": {"gold": 10}},
                     {"id": "c", "adj": ["d"], "income": {"gold": 10}}, {"id": "d", "owner": 2, "income": {"gold": 40}}],
       "armies": [{"owner": 1, "at": "a", "units": {"spear": 12, "archer": 6}}, {"owner": 2, "at": "d", "units": {"spear": 6}}]})");
-    auto g = strategic::StrategicGame::create(def, rules, 5);
-    CHECK(g.current() == 1 && g.turn() == 1);
+    auto g = strategic::campaignCreate(def, rules, 5);
+    CHECK(strategic::campaignCurrent(g) == 1 && strategic::campaignTurn(g) == 1);
     std::string err;
-    CHECK(!g.move(2, 2, g.findProvince("c"), &err) && err == "not your turn");
-    CHECK(!g.move(1, 1, g.findProvince("c"), &err) && err == "not adjacent");
-    CHECK(g.move(1, 1, g.findProvince("b"), &err));
-    CHECK(g.provinces()[size_t(g.findProvince("b"))].owner == 1);
-    CHECK(!g.move(1, 1, g.findProvince("c"), &err));   // one move per turn
-    CHECK(g.recruit(1, g.findProvince("a"), "spear", 5, &err) && g.treasury(1, 0) == Real::fromInt(0));
-    CHECK(!g.recruit(1, g.findProvince("a"), "spear", 1, &err));   // no gold left
-    CHECK(g.endTurn(1, &err) && g.current() == 2 && g.treasury(2, 0) == Real::fromInt(140));
-    CHECK(g.endTurn(2, &err) && g.current() == 1 && g.turn() == 2 && g.treasury(1, 0) == Real::fromInt(50));
+    CHECK(!strategic::campaignMove(g, 2, 2, strategic::campaignFindProvince(g, "c"), &err) && err == "not your turn");
+    CHECK(!strategic::campaignMove(g, 1, 1, strategic::campaignFindProvince(g, "c"), &err) && err == "not adjacent");
+    CHECK(strategic::campaignMove(g, 1, 1, strategic::campaignFindProvince(g, "b"), &err));
+    CHECK(strategic::campaignProvinces(g)[size_t(strategic::campaignFindProvince(g, "b"))].owner == 1);
+    CHECK(!strategic::campaignMove(g, 1, 1, strategic::campaignFindProvince(g, "c"), &err));   // one move per turn
+    CHECK(strategic::campaignRecruit(g, 1, strategic::campaignFindProvince(g, "a"), "spear", 5, &err) && strategic::campaignTreasury(g, 1, 0) == Real::fromInt(0));
+    CHECK(!strategic::campaignRecruit(g, 1, strategic::campaignFindProvince(g, "a"), "spear", 1, &err));   // no gold left
+    CHECK(strategic::campaignEndTurn(g, 1, &err) && strategic::campaignCurrent(g) == 2 && strategic::campaignTreasury(g, 2, 0) == Real::fromInt(140));
+    CHECK(strategic::campaignEndTurn(g, 2, &err) && strategic::campaignCurrent(g) == 1 && strategic::campaignTurn(g) == 2 && strategic::campaignTreasury(g, 1, 0) == Real::fromInt(50));
     // a save round trip keeps everything
-    auto g2 = strategic::StrategicGame::fromJson(g.toJson(), rules);
-    CHECK(g2.checksum() == g.checksum());
+    auto g2 = strategic::campaignFromJson(strategic::campaignToJson(g), rules);
+    CHECK(strategic::campaignChecksum(g2) == strategic::campaignChecksum(g));
     // bots play: the stronger red side wins the campaign, auto-resolved battles on the way
-    for (int k = 0; k < 40 && !g.winner(); ++k) g.botTurn(g.current());
-    CHECK(g.winner() == 1);
-    CHECK(!g.battles().empty());
+    for (int k = 0; k < 40 && !strategic::campaignWinner(g); ++k) strategic::campaignBotTurn(g, strategic::campaignCurrent(g));
+    CHECK(strategic::campaignWinner(g) == 1);
+    CHECK(!strategic::campaignBattles(g).empty());
     // simulated battle on the RTS rules: 10 spears beat 4
     Json def2 = Json::parse(R"({"players": [{"name": "Red"}, {"name": "Blue"}], "battle": {"mode": "simulate", "seconds": 120, "size": [40, 24]},
       "provinces": [{"id": "x", "owner": 1, "adj": ["y"]}, {"id": "y", "owner": 2}],
       "armies": [{"owner": 1, "at": "x", "units": {"spear": 10}}, {"owner": 2, "at": "y", "units": {"spear": 4}}]})");
-    auto s = strategic::StrategicGame::create(def2, rules, 9);
-    CHECK(s.move(1, 1, s.findProvince("y"), &err));
-    CHECK(s.battles().size() == 1 && s.battles()[0].simulated && s.battles()[0].winner == 1);
-    CHECK(s.provinces()[1].owner == 1 && s.winner() == 1);
+    auto s = strategic::campaignCreate(def2, rules, 9);
+    CHECK(strategic::campaignMove(s, 1, 1, strategic::campaignFindProvince(s, "y"), &err));
+    CHECK(strategic::campaignBattles(s).size() == 1 && strategic::campaignBattles(s)[0].simulated && strategic::campaignBattles(s)[0].winner == 1);
+    CHECK(strategic::campaignProvinces(s)[1].owner == 1 && strategic::campaignWinner(s) == 1);
     int left = 0;
-    for (auto& a : s.armies()) if (a.owner == 1) left = a.total();
+    for (auto& a : strategic::campaignArmies(s)) if (a.owner == 1) left = a.total();
     std::printf("  strategic: simulated battle 10 vs 4 spears, %d survive\n", left);
     CHECK(left >= 5 && left <= 10);
     // the same battle again gives the same result (deterministic)
-    auto s2 = strategic::StrategicGame::create(def2, rules, 9);
-    CHECK(s2.move(1, 1, s2.findProvince("y"), &err) && s2.checksum() == s.checksum());
+    auto s2 = strategic::campaignCreate(def2, rules, 9);
+    CHECK(strategic::campaignMove(s2, 1, 1, strategic::campaignFindProvince(s2, "y"), &err) && strategic::campaignChecksum(s2) == strategic::campaignChecksum(s));
 }
 
 // ---------------------------------------------------------------- SP: free 3D flight (Homeworld)
@@ -1206,4 +1206,41 @@ TEST(mech_space_flight) {
     run(*sim, 3);
     CHECK(hpOf(*sim, fr) < Real::fromInt(500));
     CHECK(mechRoundTrip(*sim, rules, map, 40));
+}
+
+// ECS-only E3.9: every GameCore system declares its access (engine/game/GameCoreAccess.cpp). Bot matches on every
+// shipped template with the access audit on must stay inside those declarations.
+TEST(gamecore_systems_stay_inside_declared_access) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> games;
+    for (const auto& dir : fs::directory_iterator(AIVERSE_TEMPLATES_DIR))
+        if (fs::exists(dir.path() / "rules.json") && fs::is_directory(dir.path() / "maps")) games.push_back(dir.path());
+    std::sort(games.begin(), games.end());
+    CHECK(games.size() >= 10);
+    size_t played = 0, violations = 0;
+    for (const auto& game : games) {
+        std::vector<fs::path> maps;
+        for (const auto& m : fs::directory_iterator(game / "maps"))
+            if (m.path().extension() == ".json") maps.push_back(m.path());
+        if (maps.empty()) continue;
+        std::sort(maps.begin(), maps.end());
+        SimConfig cfg; cfg.seed = 7;
+        auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+        sim->setAccessAudit(true);
+        try {
+            sim->setup(readComposedJson((game / "rules.json").string(), fileReader()), Json::parseFile(maps.front().string()));
+        } catch (const std::exception&) { continue; }   // templates that need host data are covered by their own tests
+        if (sim->declaredSystemCount() == 0) continue;   // a host game without GameCore's tick (voxel_sandbox)
+        std::vector<game::ComputerPlayer> bots;
+        for (auto& p : sim->players()) bots.emplace_back(p.slot, 7);
+        for (int t = 0; t < 400 && sim->result() == 0; ++t) { for (auto& b : bots) b.update(*sim); sim->step(); }
+        ++played;
+        for (const auto& v : sim->accessViolations()) {
+            if (++violations <= 12)
+                std::fprintf(stderr, "  %s: %s undeclared %s%s\n", game.filename().string().c_str(), v.system.c_str(),
+                             v.resource ? "resource " : "", v.typeName().c_str());
+        }
+    }
+    CHECK(played >= 10);
+    CHECK(violations == 0);
 }

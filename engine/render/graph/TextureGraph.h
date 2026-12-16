@@ -20,7 +20,9 @@ using Pixel=std::array<float,4>; // fourth lane is meaningful only for linear ra
 inline const char* kindName(Kind k){switch(k){case Kind::Scalar:return "scalar";case Kind::Color:return "color";case Kind::Normal:return "normal";case Kind::Radiance:return "radiance";default:return "packed";}}
 struct Op {const char* id;Kind output;std::vector<Kind> inputs;};
 inline const std::vector<Op>& catalog(){
-    static const std::vector<Op> ops={
+    // Never destroyed: a cancelled bake worker (livepatch CpuTextureJob, detached) may still read it during static
+    // destruction at exit.
+    static const std::vector<Op>& ops=*new std::vector<Op>{
         {"image",Kind::Color,{}},{"imageAsset",Kind::Color,{}},{"imageAssetChannel",Kind::Scalar,{}},{"hdrAsset",Kind::Radiance,{}},{"hdrConstant",Kind::Radiance,{}},{"hdrFromColor",Kind::Radiance,{Kind::Color}},{"hdrAdd",Kind::Radiance,{Kind::Radiance,Kind::Radiance}},{"hdrMultiply",Kind::Radiance,{Kind::Radiance,Kind::Radiance}},{"hdrExposure",Kind::Radiance,{Kind::Radiance}},{"hdrBlend",Kind::Radiance,{Kind::Radiance,Kind::Radiance,Kind::Scalar}},{"hdrToneMap",Kind::Color,{Kind::Radiance}},{"hdrAlpha",Kind::Scalar,{Kind::Radiance}},{"hdrSetAlpha",Kind::Radiance,{Kind::Radiance,Kind::Scalar}},{"bufferScalar",Kind::Scalar,{}},{"bufferColor",Kind::Color,{}},{"formula",Kind::Scalar,{Kind::Scalar,Kind::Scalar}},{"customScalar",Kind::Scalar,{Kind::Scalar,Kind::Scalar,Kind::Scalar}},{"customColor",Kind::Color,{Kind::Color,Kind::Color,Kind::Scalar}},{"constant",Kind::Scalar,{}},{"color",Kind::Color,{}},{"noise",Kind::Scalar,{}},{"fbm",Kind::Scalar,{}},{"voronoi",Kind::Scalar,{}},{"gradient",Kind::Scalar,{}},{"pattern",Kind::Color,{}},{"patternMask",Kind::Scalar,{}},
         {"macroGrains",Kind::Scalar,{}},{"macroFibres",Kind::Scalar,{}},{"macroCells",Kind::Scalar,{}},
         {"macroVeins",Kind::Scalar,{}},{"macroCracks",Kind::Scalar,{}},{"macroPores",Kind::Scalar,{}},

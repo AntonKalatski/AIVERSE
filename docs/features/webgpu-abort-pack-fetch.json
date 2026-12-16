@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "id": "webgpu-abort-pack-fetch",
+  "owner": "render",
+  "changed_paths": [
+    "engine/gfx/webgpu/GfxWebGPU.cpp",
+    "tests/web/webgpu_pack_abort.mjs",
+    "platform/web/smoke.mjs",
+    "tools/web/smoke.mjs",
+    "docs/webgpu.md",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "GfxWebGPU.cpp fetches shaders.wgslpack with emscripten_async_wget2_data and keeps the request handle and its callback holder in Pending; abortPackFetch() aborts the request and frees the holder in each branch that gives up on WebGPU (no adapter, declined adapter, failed device). The preloaded /shaders.wgslpack path and the WebGPU success path are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix stays inside the existing WebGPU device request of GfxWebGPU.cpp and uses the Emscripten wget2 API; no new owner or dependency.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The fix is inside gfx::requestWebGPUDevice; its signature and contract (ready callback with a device or an error) are unchanged.",
+      "evidence": [
+        "engine/gfx/webgpu/WebGPU.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Pages that fall back to WebGL2 after asking for WebGPU no longer finish the pack download (757 KB raw on the skirmish build) or copy it into the wasm heap. No time gain: interleaved runs on a Galaxy J5 and a Lenovo Tab M10 (null adapter) show the same content mount time and first map frame within noise.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web build (Emscripten 6.0.13) built on Windows and tested in headless Chromium only. Not run on Safari, Firefox or real phones with the fix; Linux and macOS hosts not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency (emscripten_async_wget2_data is part of Emscripten).",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs in the web platform layer, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tests/web/webgpu_pack_abort.mjs on a skirmish web build with its WGSL pack, headless Chromium, requestAdapter stubbed to resolve null, pack response held by the test server: fails on main (the pack download completes), passes on this branch (the browser aborts it, the page runs on WebGL2). Its --webgpu mode checks that the success path still completes the pack download. Not wired into CI: no CI job builds with AIVERSE_WEBGPU.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/webgpu.md (W3, the pack file) names the cancellable fetch and the abort on fallback.",
+      "evidence": [
+        "docs/webgpu.md",
+        "docs/agent-handoffs/webgpu-abort-pack-fetch-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/webgpu-abort-pack-fetch-tests.json"
+  ]
+}

@@ -67,11 +67,20 @@ struct ArLightEstimate {
     XrVec3 mainDirection{0, -1, 0}; // towards where the light goes
 };
 
+// The device camera's view frustum for the current display orientation and aspect: ray slopes in camera space
+// (x right, y up, looking down -Z), left/down negative. Give them to render::Camera::setFrustumTangents with the
+// camera pose so the 3D scene lines up with the camera picture (and with depth occlusion, X8f).
+struct ArFov {
+    float left = -1, right = 1, down = -1, up = 1;
+    bool valid = false;
+};
+
 // One frame from a backend: the full current state of everything it tracks.
 struct ArFrame {
     double time = 0;
     ArTracking tracking = ArTracking::NotTracking;
     XrPose camera{};
+    ArFov fov{};                    // view frustum of the camera (ARCore/ARKit projection; recordings may carry it)
     std::vector<ArPlaneState> planes;
     std::vector<ArAnchorState> anchors;   // backend-owned anchor poses (refined by tracking)
     ArLightEstimate light{};
@@ -99,6 +108,21 @@ struct ArCameraImage {
     }
 };
 
+// Distance of the real world for depth occlusion (X8f): metres along the camera's view axis (view-space depth,
+// not ray length), row 0 = top; 0 = unknown. ARKit sceneDepth (LiDAR) and ARCore Depth API (16-bit millimetres).
+// `confidence` (optional, same size): 0 low, 1 medium, 2 high (ARKit ARConfidenceLevel; ARCore has none here).
+struct ArDepthImage {
+    int width = 0, height = 0;
+    std::vector<float> metres;
+    std::vector<std::uint8_t> confidence;
+    ArUvTransform viewToDepth{};        // game view (normalized) -> depth image (normalized)
+    double time = 0;
+    bool valid() const {
+        return width > 0 && height > 0 && metres.size() == std::size_t(width) * height &&
+               (confidence.empty() || confidence.size() == metres.size());
+    }
+};
+
 struct ArSessionConfig {
     bool planesHorizontal = true, planesVertical = true;
     bool lightEstimate = true;
@@ -118,9 +142,11 @@ public:
     virtual void destroyAnchor(std::uint64_t id) = 0;
     // Why the last start() failed ("" when unknown), for logs and the game's "AR unavailable" message.
     virtual std::string lastError() const { return {}; }
-    // The camera picture of the frame last polled (ARCore, ARKit); false when the backend has none (recorded, WebXR:
-    // the browser composites the camera itself).
-    virtual bool cameraImage(ArCameraImage& out) { (void)out; return false; }
+    // Images of the frame last polled, each only when its pointer is given: the camera picture (ARCore, ARKit; none
+    // for recorded and WebXR sessions, where the browser composites the camera itself) and the real-world depth
+    // (needs ArSessionConfig::depth and a device that has it: LiDAR iPhone/iPad, ARCore Depth API phones). True when
+    // every requested image was filled. One entry point for both (ECS-only rule: no per-image virtuals).
+    virtual bool images(ArCameraImage* camera, ArDepthImage* depth) { (void)camera; (void)depth; return false; }
 };
 
 // ---- Plane geometry ---------------------------------------------------------------------------------------
@@ -267,7 +293,11 @@ public:
     const ArAnchorState* anchor(std::uint64_t id) const { auto it = anchors_.find(id); return it == anchors_.end() ? nullptr : &it->second; }
     ArBackend* backend() const { return backend_.get(); }
     // The camera picture of the last frame (see ArCameraImage); false without one.
-    bool cameraImage(ArCameraImage& out) { return running_ && backend_ && backend_->cameraImage(out); }
+    bool cameraImage(ArCameraImage& out) { return running_ && backend_ && backend_->images(&out, nullptr); }
+    // The real-world depth of the last frame (see ArDepthImage); false without one.
+    bool depthImage(ArDepthImage& out) { return running_ && backend_ && backend_->images(nullptr, &out); }
+    // The camera's view frustum of the last frame (invalid until a backend reports it).
+    const ArFov& fov() const { return frame_.fov; }
 
 private:
     bool wanted(ArPlaneKind k) const { return k == ArPlaneKind::Vertical ? config_.planesVertical : config_.planesHorizontal; }
@@ -293,6 +323,7 @@ private:
 
 // ---- Recording format (JSON) ------------------------------------------------------------------------------
 // {"format":"aiverse-ar-recording","version":1,"frames":[{"t":0.0,"tracking":2,"camera":[px,py,pz,qx,qy,qz,qw],
+//   "fov":[left,right,down,up] (optional),
 //   "planes":[{"id":1,"kind":0,"pose":[...7],"extent":[x,z],"polygon":[x,z,x,z,...],"tracking":2,"subsumedBy":0}],
 //   "light":[intensity,r,g,b,dx,dy,dz]}]}
 namespace ar_detail {
@@ -316,6 +347,11 @@ inline Json arFrameToJson(const ArFrame& f) {
     j.set("t", Json::number(f.time, 4));
     j.set("tracking", Json::number(int64_t(f.tracking)));
     j.set("camera", poseJson(f.camera));
+    if (f.fov.valid) {
+        Json v = Json::array();
+        for (float t : {f.fov.left, f.fov.right, f.fov.down, f.fov.up}) v.push(Json::number(double(t), 5));
+        j.set("fov", std::move(v));
+    }
     Json planes = Json::array();
     for (const auto& p : f.planes) {
         Json pj = Json::object();
@@ -348,6 +384,10 @@ inline ArFrame arFrameFromJson(const Json& j) {
     f.time = j["t"].toDouble();
     f.tracking = tracking(j.getInt("tracking"));
     f.camera = jsonPose(j["camera"]);
+    if (const auto& v = j["fov"]; v.size() == 4) {
+        f.fov = {float(v[0].toDouble()), float(v[1].toDouble()), float(v[2].toDouble()), float(v[3].toDouble()), true};
+        if (!(f.fov.left < 0 && f.fov.right > 0 && f.fov.down < 0 && f.fov.up > 0)) f.fov = {};
+    }
     for (const auto& pj : j["planes"].items()) {
         ArPlaneState p;
         p.id = std::uint64_t(pj.getInt("id"));

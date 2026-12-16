@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Embedded into aiverse_video_camera_test on macOS (__TEXT,__info_plist): camera prompt and Continuity Camera. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>org.aiverse.tests.video-camera</string>
+    <key>CFBundleName</key><string>aiverse_video_camera_test</string>
+    <key>NSCameraUsageDescription</key><string>The AIVERSE camera test grabs pictures from a camera.</string>
+    <key>NSCameraUseContinuityCameraDeviceType</key><true/>
+</dict>
+</plist>

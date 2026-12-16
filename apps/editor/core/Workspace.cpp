@@ -10,6 +10,7 @@
 #include "GraphOps.h"
 #include "AiGraphOps.h"
 #include "FeatureGateOps.h"
+#include "PulseOps.h"
 #include "AnimationOps.h"
 #if AIVERSE_MOTION_DIRECTOR
 #include "MotionDirectorOps.h"
@@ -48,6 +49,7 @@ namespace aiverse::editor { void registerUiOps(Workspace& ws); }
 #include "NeuralModelOps.h"
 #include "XrOps.h"
 #include "SoundGenOps.h"
+#include "SpeechOps.h"
 #include "VoiceOps.h"
 #include "LightOps.h"
 namespace aiverse::editor { void registerPhysisOps(Workspace&); }
@@ -76,6 +78,7 @@ namespace aiverse::editor { void registerPhysisOps(Workspace&); }
 #include "NativeBuildOps.h"
 #include "Projects.h"
 #include "ProjectFile.h"
+#include "tools/migrate/ProjectMigrate.h"
 #include "ProjectFileEdits.h"
 #include "ProjectHistoryPersistence.h"
 #include <algorithm>
@@ -462,7 +465,7 @@ Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); reg
 #if AIVERSE_VIDEO_MOCAP
     registerMocapOps(*this);            // 4.2.0 preview, off by default
 #endif
-    registerShaderGraphOps(*this); registerActorOps(*this); registerWorldPersistenceOps(*this); registerCoreOps(); registerPortOps(*this); registerPackageOps(*this); registerTileOps(*this); registerTerrainOps(*this); registerGenOps(*this); registerDataOps(*this); registerBalanceOps(*this); registerNumberOps(*this); registerHapticsOps(*this); registerNeuralModelOps(*this); registerXrOps(*this); registerSoundGenOps(*this); registerVoiceOps(*this); registerLightOps(*this); registerPhysisOps(*this); registerFxOps(*this); registerOverlayOps(*this); registerBrandingOps(*this); registerDeviceLinkOps(*this); registerPlanetOps(*this); registerScenarioOps(*this); registerCampaignOps(*this); registerSchemaOps(*this); registerMaterialOps(*this); registerPostFxOps(*this); registerScriptOps(*this); registerToolchainOps(*this); registerCloudBuildOps(*this); registerNativeBuildOps(*this); registerStrategicOps(*this); registerUiOps(*this); registerLocalizationOps(*this); registerVideoOps(*this); registerSplatOps(*this); registerFieldOps(*this); registerRaidOps(*this); registerRouteOps(*this); registerRoadOps(*this); registerFogOps(*this); registerWaterOps(*this); registerWizardOps(*this); registerLightBakeOps(*this); registerHumanCreatorOps(*this); registerBuildingBridgeOps(*this); registerGraphOps(*this); registerAiGraphOps(*this);
+    registerShaderGraphOps(*this); registerActorOps(*this); registerWorldPersistenceOps(*this); registerCoreOps(); registerPortOps(*this); registerPackageOps(*this); registerTileOps(*this); registerTerrainOps(*this); registerGenOps(*this); registerDataOps(*this); registerBalanceOps(*this); registerNumberOps(*this); registerHapticsOps(*this); registerNeuralModelOps(*this); registerXrOps(*this); registerSoundGenOps(*this); registerSpeechOps(*this); registerVoiceOps(*this); registerLightOps(*this); registerPhysisOps(*this); registerFxOps(*this); registerOverlayOps(*this); registerBrandingOps(*this); registerDeviceLinkOps(*this); registerPlanetOps(*this); registerScenarioOps(*this); registerCampaignOps(*this); registerSchemaOps(*this); registerMaterialOps(*this); registerPostFxOps(*this); registerScriptOps(*this); registerToolchainOps(*this); registerCloudBuildOps(*this); registerNativeBuildOps(*this); registerStrategicOps(*this); registerUiOps(*this); registerLocalizationOps(*this); registerVideoOps(*this); registerSplatOps(*this); registerFieldOps(*this); registerRaidOps(*this); registerRouteOps(*this); registerRoadOps(*this); registerFogOps(*this); registerWaterOps(*this); registerWizardOps(*this); registerLightBakeOps(*this); registerHumanCreatorOps(*this); registerBuildingBridgeOps(*this); registerGraphOps(*this); registerAiGraphOps(*this);
 #ifdef AIVERSE_BATTLE_OPS
     registerBattleNetOps(*this);
 #endif
@@ -845,6 +848,7 @@ bool Workspace::openGame(const std::string& idOrDir, std::string* err) {
 
 void Workspace::registerCoreOps() {
     registerStudioPlayTools(*this);
+    registerPulseOps(*this, shellQuote);
     auto add = [this](const char* name, const char* desc, const char* sch, OpFn fn) {
         registerOp({name, desc, schema(sch), std::move(fn)});
     };
@@ -2137,7 +2141,6 @@ void Workspace::registerCoreOps() {
                     Json snap = Json::object();
                     snap.set("t", Json::number(int64_t(sim.tick() / sim.tickRate())));
                     Json ps_ = Json::array();
-                    auto& gs = mod.state(sim);
                     for (auto& pl : sim.players()) {
                         Json pj = Json::object();
                         int units = 0, structs = 0;
@@ -2145,7 +2148,7 @@ void Workspace::registerCoreOps() {
                         pj.set("player", Json::number(int64_t(pl.slot)));
                         pj.set("units", Json::number(int64_t(units))); pj.set("structures", Json::number(int64_t(structs)));
                         Json res = Json::object();
-                        for (size_t r = 0; r < mod.rules().resources.size(); ++r) res.set(mod.rules().resources[r].id, Json::number(gs.players[pl.slot].stock[r].toInt()));
+                        for (size_t r = 0; r < mod.rules().resources.size(); ++r) res.set(mod.rules().resources[r].id, Json::number(game::sideEconomy(sim.world(), pl.slot).stock[r].toInt()));
                         pj.set("resources", res);
                         pj.set("alive", Json::fromBool(pl.alive));
                         ps_.push(pj);
@@ -2204,6 +2207,23 @@ void Workspace::registerCoreOps() {
             }
             Json r = Json::object();
             r.set("files", arr);
+            return r;
+        });
+
+    // ---------------------------------------------------------------- project migration (build/project-migrate-5)
+    static_assert(kApiVersionMajor == 5, "project_migrate description names format 5: update it with the API major");
+    add("project_migrate", "Bring the open project to project format 5 (API 5.0, engine/core/ApiVersion.h): renames legacy names that 5.0 "
+        "removes (map \"royale\" -> \"lastStanding\", CMake target aiverse_fps -> aiverse_actor) and writes format 5 into "
+        "the project file. dryRun (default true) only reports the changes, file by file; notices list what cannot be converted "
+        "(4.x saves and replays). Same steps as `aiversebuild --migrate`. Reopen the project after applying.",
+        R"({"properties": {"dryRun": {"type": "boolean", "description": "report only, write nothing; default true"}}})",
+        [this, needProject](const Json& p) {
+            needProject();
+            const bool dry = p.has("dryRun") ? p.getBool("dryRun") : true;
+            const migrate::MigrationReport rep = migrate::migrateProject(project.dir, dry, engineVersion());
+            Json r = rep.toJson();
+            r.set("ok", Json::fromBool(rep.errors.empty()));
+            r.set("summary", str(rep.text()));
             return r;
         });
 

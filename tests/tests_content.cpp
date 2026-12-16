@@ -840,14 +840,14 @@ TEST(terrain_line_of_sight_behind_ridge) {
     auto sim = makeSimJson(rules, hfMap(32, 8, f, R"(,"entities":[{"type":"scout","owner":1,"pos":[5.5,4.5]},{"type":"scout","owner":2,"pos":[30.5,4.5]}])"));
     run(*sim, 1);
     auto& gs = mod(*sim).state(*sim);
-    auto vis = [&](int x) { return gs.vision[1][size_t(gs.grid.index(x, 4))] == 2; };
+    auto vis = [&](int x) { return game::sideOf<game::SideVision>(sim->world(), 1).cells[size_t(gs.grid.index(x, 4))] == 2; };
     CHECK(vis(6) && vis(10) && vis(12));                  // up to the crest
     CHECK(!vis(16) && !vis(17));                          // behind the ridge: hidden
     // the same map as plain cliff levels sees everything in range
     std::string flatRules = R"({"types": {"scout": {"move": {"speed": 2}, "sight": 14}}})";
     auto sim2 = makeSimJson(flatRules, hfMap(32, 8, f, R"(,"entities":[{"type":"scout","owner":1,"pos":[5.5,4.5]},{"type":"scout","owner":2,"pos":[30.5,4.5]}])"));
     run(*sim2, 1);
-    CHECK(mod(*sim2).state(*sim2).vision[1][size_t(gs.grid.index(17, 4))] == 2);
+    CHECK(game::sideOf<game::SideVision>(sim2->world(), 1).cells[size_t(gs.grid.index(17, 4))] == 2);
     CHECK(!mod(*sim2).state(*sim2).grid.hf);
 }
 

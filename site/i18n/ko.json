@@ -1,4 +1,8 @@
 {
+  "themeLabel": "테마",
+  "themeSystem": "시스템 설정",
+  "themeLight": "라이트",
+  "themeDark": "다크",
   "group_featured": "주요 시스템",
   "group_world": "월드 및 물리",
   "group_simulation": "게임 로직 및 AI",

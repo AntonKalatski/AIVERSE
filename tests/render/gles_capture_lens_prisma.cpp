@@ -2,7 +2,7 @@
 // A/B uses the same scene, view identities and frozen presentation time.
 // Requires an actual GLES3 context; opt-in CTest must not silently skip.
 #include "engine/gfx/Gfx.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/render/RenderTargetPool.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/PrismaData.h"

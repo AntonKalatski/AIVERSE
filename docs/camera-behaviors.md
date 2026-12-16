@@ -26,9 +26,41 @@ for the left shoulder), offset Y controls height. Distance, yaw and pitch use th
 existing rig fields. Native hosts can supply a view-relative obstacle query through
 `CameraRigEvaluator::shoulderSweep`. With no query the rig follows its target freely.
 
+## ECS screen camera
+
+The game client's main view can come from a camera entity instead of the mode camera (RTS / top-down follow). Set
+`"lens": {"screen": true}` in game.json and give `cameras.json` one enabled camera whose output is the screen
+(`"output"` absent or kind screen; the highest `priority` wins). The entity lives in the client's presentation ECS
+world (cameras are presentation, never simulation state); its rig runs every frame (`CameraRigEvaluator`). A rig
+without a target follows the local player's hero (direct control) or possessed unit in the simulation world: the
+interpolated scene position and facing, height from the hero's Transform.
+
+Third-person view = rig mode Shoulder (`"rig": {"mode": 7, "offset": [shoulder, height, 0], "distance": d}`) plus a
+`"shoulder"` block (`CameraShoulderComponent`):
+
+| key | meaning |
+|---|---|
+| `headingResponse` | 1/s; > 0 the camera trails the hero's heading (0: the free-look boom of the actor host) |
+| `orbitSensitivity` | degrees per pixel of the InputFlow action `CameraOrbit` (mouse x while `CameraOrbitHold`) |
+| `pitchSensitivity` | degrees per pixel of `CameraTilt` (mouse y while `CameraOrbitHold`; 0 = fixed pitch) |
+| `recenterAfter`, `recenterResponse` | seconds without orbit input, then the orbit eases back at this rate |
+| `returnWhileMoving` | the return delay runs and the orbit returns only while the player steers |
+| `pitch`, `minPitch`, `maxPitch` | degrees, positive looks down |
+| `minDistance`, `radius`, `pullIn`, `pushOut` | the obstacle boom (pull in fast, ease back out) |
+| `fov` | degrees (0: the camera's) |
+
+```json
+{"version": 1, "cameras": [{"id": 1, "name": "Main", "camera": {"fov": 0.8},
+  "rig": {"mode": 7, "offset": [0, 0.86, 0], "distance": 5},
+  "shoulder": {"headingResponse": 9, "orbitSensitivity": 0.344, "recenterAfter": 1.35, "recenterResponse": 4.2,
+               "returnWhileMoving": true, "pitch": 14}}]}
+```
+
+Test: `camera_behavior` (shoulder heading follow, orbit and return).
+
 ## Presets
 
-`engine/render/CameraPresets.h` holds the named presets as JSON. A block names one and overrides any key:
+`engine/data/CameraPresets.h` holds the named presets as JSON. A block names one and overrides any key:
 
 ```json
 "camera": {"preset": "overhead-pixel"}

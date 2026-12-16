@@ -1,0 +1,11 @@
+{
+  "sha": "d0ac680a42499f495ab097b32b4353737c9fa40c",
+  "argv": [
+    "bash",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"^video_(core|codec_config|codec_interop|clip|camera|player|ops|clip_ops|ffmpeg_interop|demo_frames)$\" --output-on-failure 2>&1 | grep -E \"Test +#|tests passed|tests failed\" && tests/video/web/encode_probe.sh \"${TMPDIR:-/tmp}/reel-v5-web\" 2>&1 | grep -vE \"^(em\\+\\+|cache:)\" && REEL_PROBE_FLAGS=-DREEL_PROBE_REPLAY=1 tests/video/web/encode_probe.sh \"${TMPDIR:-/tmp}/reel-v5-web-replay\" 2>&1 | grep -vE \"^(em\\+\\+|cache:)\" && for f in apps/client/ClientClip.cpp apps/client/ClientCutscene.cpp engine/video/web/VideoEncoderWeb.cpp engine/video/ClipRecorder.cpp; do em++ -std=c++20 -Wall -Wextra -Werror -I. -DAIVERSE_VIDEO_WEB=1 -fsyntax-only $f || exit 1; done && echo \"emcc -Werror (client clip/cutscene, web encoder): PASS\" && for f in engine/video/ClipRecorder.cpp tests/video/video_clip_test.cpp tests/video/video_player_test.cpp; do x86_64-w64-mingw32-g++-posix -std=c++20 -Wall -Wextra -Werror -I. -DAIVERSE_VIDEO_WINDOWS=1 -fsyntax-only $f || exit 1; done && echo \"mingw -Werror: PASS\" && (python3 tools/compute/check_twin_catalog.py | grep -iE \"video|clip\" || echo \"twin catalog: no video/clip findings\") && python3 tools/numeric/check_numeric_mode.py . | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/reel-video-v5-merged-linux.log.txt",
+  "sha256": "9de4f9cdb0e0ea2d29155a8d8a296adf2ea9ee40256f5b21d6df8e2881f67a2a"
+}

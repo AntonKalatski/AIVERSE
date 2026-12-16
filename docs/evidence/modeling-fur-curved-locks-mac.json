@@ -1,0 +1,11 @@
+{
+  "sha": "519490259b48ff41fe79068ed578085df5594447",
+  "argv": [
+    "sh",
+    "-ec",
+    "\nmkdir -p \"$D/v17/proof\"\nAIVERSE_MODELING_DUMP_DIR=\"$D/v17/proof\" \"$B/aiverse_modeling_texture_bake_tests\" --fur\ncmp \"$D/v17/proof/BrownBearMobile.glb\" \"$D/v16/BrownBearMobile.glb\"\ncmp \"$D/v17/proof/BrownBearPC.glb\" \"$D/v17/BrownBearPC.glb\"\necho \"Mobile GLB unchanged and desktop export repeatable\"\ncmp apps/studio-web/src/panels/ModelingFur.tsx \"$BUILD_ROOT/apps/studio-web/src/panels/ModelingFur.tsx\"\n(cd \"$BUILD_ROOT/apps/studio-web\"; npm_config_cache=\"$BUILD_ROOT/npm\" npm run build >\"$D/v17/ui-proof.log\" 2>&1)\ntail -1 \"$D/v17/ui-proof.log\"\n\"$B/aiverse_modeling_fur_frame\" --check-shadow\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(render_cpu_textured_model|gltf_shadow_diffusion|modeling_fur|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog|macro_screen)$\" >\"$D/cpu-proof.log\" 2>&1\ngrep -E \"Test +#.*Passed|tests passed|PASS: all\" \"$D/cpu-proof.log\"\nctest --test-dir \"$R\" -R \"^compute_gpu_metal$\" -V >\"$D/metal-proof.log\" 2>&1\ngrep \"FUR GPU 90112\" \"$D/metal-proof.log\"\ngrep \"tests passed\" \"$D/metal-proof.log\"\npython3 -B tools/skills/catalog.py check\npython3 -B tools/skills/audit.py --strict\npython3 -B tools/compute/check_twin_catalog.py .\nAIVERSE_BACKGROUND=1 AIVERSE_MACRO_SSAA_GPU=1 \"$B/aiverse_prisma_compositor_metal\" >\"$D/v17/resolve-proof.log\" 2>&1\ngrep \"macro-raster.*PASS\" \"$D/v17/resolve-proof.log\"\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-curved-locks-mac.log.txt",
+  "sha256": "c96760a0ec0a45993ade837b9ae0dc229393db009d97d75c382ce00115e27702"
+}

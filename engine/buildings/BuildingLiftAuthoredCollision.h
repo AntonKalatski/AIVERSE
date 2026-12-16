@@ -2,7 +2,7 @@
 // Imported geometry publication into the existing SpatialWorld. No controller,
 // independent tick, ECS or alternate solver. Sparse owner-phase box batches.
 #include "engine/buildings/BuildingLiftAuthoredPose.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <map>
 #include <optional>
 #include <set>

@@ -1,5 +1,6 @@
 #pragma once
 #include "compute_gpu_common.h"
+#include "libraries/include/aiverselib/modeling/GpuFur.h"
 #include "libraries/include/aiverselib/modeling/GpuTextureBake.h"
 
 // Modeling texture bake kernels (TextureBake.h) vs their GPU twins (GpuTextureBake.h): a bumpy, noise-displaced
@@ -37,6 +38,31 @@ struct MeshView {   // meshTopology input
 
 inline void runModelingBake(gfx::Device& d) {
     using namespace modeling_bake;
+    if (GpuFur::supported(d)) {
+        GpuFur gpu;
+        require(gpu.initialize(d), "compile FUR", d);
+        Buffers buffers(d);
+        const auto output = buffers.make(128 * 128 * sizeof(FurSample));
+        float worst = 0;
+        for (const FurTile tile : {FurTile{64, 21, 7, 42}, FurTile{128, 64, 18, 123, 1, -1, 1},
+                                   FurTile{128, 48, 7, 9, .8f, .2f, .9f, 1}, FurTile{128,64,5,12,1,1,1,2},
+                                   FurTile{128, 51, 8, 24, .8f, -.3f, 1, 3},
+                                   FurTile{128, 51, 8, 24, .95f, .12f, .59f, 1, .87f},
+                                   FurTile{64, 21, 7, 42, 1, -1, 1, 3, 1}}) {
+            const uint32_t count = tile.size * tile.size;
+            submit(d, [&] { return gpu.bake(d, output, tile); });
+            const auto samples = buffers.read<FurSample>(output, count);
+            for (uint32_t i = 0; i < count; ++i) {
+                const auto a = furTexel(tile, i), b = samples[i];
+                for (float e : {a.tone-b.tone, a.coverage-b.coverage, a.slopeX-b.slopeX, a.slopeY-b.slopeY}) {
+                    require(std::abs(e) <= .002f, "FUR texel parity", d);
+                    worst = std::max(worst, std::abs(e));
+                }
+            }
+        }
+        gpu.shutdown(d);
+        std::cout << "FUR GPU 90112 texels, max absolute error " << worst << "\n";
+    } else std::cout << "FUR GPU SKIP\n";
     if (!GpuTextureBake::supported(d)) {
         std::cout << "COMPUTE GPU modeling texture bake SKIP\n";
         return;

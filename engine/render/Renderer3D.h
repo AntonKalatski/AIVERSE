@@ -1643,6 +1643,12 @@ public:
     // Cleared by beginScene.
     using CustomDraw = std::function<void(gfx::Device&)>;
     void drawCustom(CustomDraw fn) { custom_.push_back(std::move(fn)); }
+    // Opt-in opaque scene colour for custom draws that refract what is behind them (LIQUA liquids): between
+    // beginScene and render, asks this frame's main view to capture its opaque pass (the same capture NEREID water
+    // uses). Inside drawCustom callbacks of that frame, opaqueCaptureColor() is that colour target (same size as
+    // the main pass); an invalid handle when the capture could not be taken (draw without refraction then).
+    void requestOpaqueCapture() { customCaptureDemand_ = true; }
+    gfx::TextureHandle opaqueCaptureColor() const { return customCaptureTaken_ ? sceneColor_ : gfx::TextureHandle{}; }
     // Inside a custom draw: bind what the lit shaders share (U1 frame, U2 + tex1 point lights, tex0
     // shadow map), so custom lit shaders built on AIVERSE_*_SHADOW / AIVERSE_*_LIGHTS get the same lighting.
     void bindLitFrame();
@@ -3344,6 +3350,7 @@ private:
     NereidCaptureTransferStats captureTransferStats_{};
     bool captureTransferDisabled_=false,captureDemandDisabled_=false;
     gfx::TextureHandle sceneColor_, sceneDepth_;   // this frame's capture
+    bool customCaptureDemand_ = false, customCaptureTaken_ = false;   // requestOpaqueCapture / opaqueCaptureColor
     gfx::TextureHandle dummyDepth_, dummyHeight_;
     double graphEpoch_ = -1;
     float graphTime_ = 0;

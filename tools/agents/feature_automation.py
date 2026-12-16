@@ -195,7 +195,7 @@ def architecture_report(root, changed, exceptions):
                 if rel.startswith("engine/view/") and any(re.search(r"(^|/)engine/game(/|$)", value) for value in (include, candidate)):
                     known_legacy = {
                         "engine/view/game/GameView.cpp": {"engine/game/GameCore.h", "engine/game/Arsenal.h", "engine/game/DirectControl.h"},
-                        "engine/view/game/GameView.h": {"engine/game/GameData.h", "engine/game/MapGrid.h"},
+                        "engine/view/game/GameView.h": {"engine/game/GameData.h", "engine/nav/MapGrid.h"},
                     }
                     if candidate in known_legacy.get(rel, set()):
                         # The architecture contract explicitly identifies GameView as legacy

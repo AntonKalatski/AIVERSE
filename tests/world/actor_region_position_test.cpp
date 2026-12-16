@@ -1,10 +1,10 @@
 // W1.7: actual world-space GameCore positions and opt-in ECS region state.
 // No synthetic Transform is added to characters or vehicles.
 #include "engine/actor/ActorModule.h"
-#include "engine/actor/ActorDurableComponents.h"
+#include "engine/world/ActorDurableComponents.h"
 #include "engine/world/UnifiedComponentSection.h"
 #include "engine/world/UnifiedResourceSection.h"
-#include "engine/world/RegionColdStore.h"
+#include "engine/mechanics/world/RegionColdStore.h"
 #include "engine/game/GameCore.h"
 #include "tests/AlwaysCheck.h"
 #include <array>

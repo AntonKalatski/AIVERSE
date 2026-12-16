@@ -1,0 +1,68 @@
+{
+  "sounds": {},
+  "speech": {
+    "cache": 32,
+    "voices": {
+      "neural_ru": {
+        "baked": "speech/neural_ru",
+        "preset": "female",
+        "lang": "ru"
+      },
+      "neural_en": {
+        "baked": "speech/neural_en",
+        "preset": "female",
+        "lang": "en"
+      },
+      "neural_ru_m": {
+        "baked": "speech/neural_ru_m",
+        "preset": "male",
+        "lang": "ru"
+      },
+      "neural_en_m": {
+        "baked": "speech/neural_en_m",
+        "preset": "male",
+        "lang": "en"
+      },
+      "narrator": {
+        "preset": "male",
+        "lang": "auto"
+      },
+      "guard": {
+        "preset": "male",
+        "pitch": 88,
+        "roughness": 0.35,
+        "tilt": 1.4,
+        "lang": "auto"
+      },
+      "heroine": {
+        "preset": "female",
+        "lang": "auto"
+      },
+      "child": {
+        "preset": "child",
+        "lang": "auto"
+      },
+      "elder": {
+        "preset": "elder",
+        "lang": "auto"
+      },
+      "giant": {
+        "preset": "giant",
+        "lang": "auto"
+      },
+      "robot": {
+        "preset": "robot",
+        "lang": "auto"
+      },
+      "ghost": {
+        "preset": "whisper",
+        "lang": "auto"
+      },
+      "crowd": {
+        "preset": "male",
+        "vary": true,
+        "lang": "auto"
+      }
+    }
+  }
+}

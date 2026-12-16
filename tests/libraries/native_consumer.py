@@ -34,6 +34,10 @@ with tempfile.TemporaryDirectory(prefix='rts-native-libraries-') as temp:
     for directory in re.findall(r'"([^"]+)"',match.group(1)):
         shutil.copytree(ROOT/directory,exported/directory)
     shutil.copytree(ROOT/'apps/client',exported/'apps/client')
+    # The single tool sources exportSources copies (the root CMakeLists adds their targets unconditionally).
+    shutil.copytree(ROOT/'tools/migrate',exported/'tools/migrate')
+    (exported/'tools/speech').mkdir(parents=True)
+    shutil.copy2(ROOT/'tools/speech/say.cpp',exported/'tools/speech/say.cpp')
     shutil.copy2(ROOT/'CMakeLists.txt',exported/'CMakeLists.txt')
     shutil.copy2(ROOT/'LICENSE',exported/'LICENSE')   # exportSources copies it: the notices step reads it
     shutil.copytree(project/'native',exported/'native')

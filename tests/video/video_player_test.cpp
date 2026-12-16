@@ -9,6 +9,7 @@
 #include "engine/video/VideoScreen.h"
 #include "engine/video/VideoSourceDocument.h"
 #include "engine/video/VideoSystem.h"
+#include "engine/video/VideoOverlay.h"
 
 #include <chrono>
 #include <cmath>
@@ -352,8 +353,59 @@ void testScreen() {
 
 } // namespace
 
+// Full-screen videos (stage V5): the component persists and reads from map documents, the newest unfinished entity
+// is picked (black before its first picture), skipping needs skippable, and the picture fits the screen.
+void testFullscreen() {
+    VideoFullscreen f{false, VideoFit::Cover, true};
+    std::string bytes;
+    { Archive w(&bytes); io(w, f); CHECK(w.ok()); }
+    VideoFullscreen f2;
+    { Archive r(bytes); io(r, f2); CHECK(r.ok()); }
+    CHECK(f2 == f);
+    PersistentEcsRegistry reg;
+    World pw;
+    registerVideoComponents(reg, pw);
+    bool found = false;
+    for (const auto& schema : reg.schemas()) found |= schema.id == kVideoFullscreenSchema;
+    CHECK(found);
+    const VideoFullscreen d = readVideoFullscreenDocument(Json::parse(R"({"skippable": false, "fit": "cover"})"));
+    CHECK(!d.skippable && d.fit == VideoFit::Cover);
+    CHECK(readVideoFullscreenDocument(writeVideoFullscreenDocument(d)) == d);
+    int rejected = 0;
+    for (const char* bad : {R"({"fit": "stretch"})", R"({"skippable": 1})", R"([])"})
+        try { (void)readVideoFullscreenDocument(Json::parse(bad)); } catch (const std::exception&) { ++rejected; }
+    CHECK(rejected == 3);
+
+    World world;
+    VideoSystem sys;
+    FullscreenVideo shown;
+    CHECK(!pickFullscreenVideo(world, sys, shown));
+    const Entity a = world.create();
+    world.add<VideoPlayback>(a);
+    world.add<VideoFullscreen>(a) = {false, VideoFit::Contain, false};
+    const Entity b = world.create();
+    world.add<VideoPlayback>(b);
+    world.add<VideoFullscreen>(b);
+    CHECK(pickFullscreenVideo(world, sys, shown) && shown.entity == b && !shown.instance);   // newest, not opened yet
+    CHECK(skipFullscreenVideo(world, b));
+    CHECK(world.get<VideoFullscreen>(b).skipped && world.get<VideoPlayback>(b).ended && !world.get<VideoPlayback>(b).playing);
+    CHECK(pickFullscreenVideo(world, sys, shown) && shown.entity == a);
+    CHECK(!skipFullscreenVideo(world, a));   // not skippable
+    world.get<VideoPlayback>(a).ended = true;
+    CHECK(!pickFullscreenVideo(world, sys, shown));
+
+    float w = 0, h = 0;
+    fullscreenRect(800, 600, 1280, 720, 0, VideoFit::Contain, w, h);   // 16:9 on 4:3: bars top and bottom
+    CHECK(std::fabs(w - 800) < 0.01f && std::fabs(h - 450) < 0.01f);
+    fullscreenRect(800, 600, 1280, 720, 0, VideoFit::Cover, w, h);     // fills the height, crops the sides
+    CHECK(std::fabs(h - 600) < 0.01f && std::fabs(w - 1066.67f) < 0.1f);
+    fullscreenRect(1280, 720, 1920, 1080, 90, VideoFit::Contain, w, h);   // phone clip shown upright: 720 tall
+    CHECK(std::fabs(w - 720) < 0.01f && std::fabs(h - 405) < 0.01f);
+}
+
 int main() {
     testScreen();
+    testFullscreen();
     testDeterministic();
     testLoop();
     testThreaded();

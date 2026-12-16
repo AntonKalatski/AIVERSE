@@ -1,0 +1,9 @@
+{
+  "sha": "d5f092baec0163aa34b35daf150813555ff7af93",
+  "argv": [
+    "$BUILD_ROOT/aiverse_camera_behavior_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lens-screen-camera-2026-12-14.log.txt",
+  "sha256": "c929d7bd3d0520d3f40de64280742046e7f62a04e62fd9d6aea77f1b2157846e"
+}

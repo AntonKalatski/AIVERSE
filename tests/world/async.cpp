@@ -1,4 +1,4 @@
-#include "engine/world/CollisionStream.h"
+#include "engine/mechanics/world/CollisionStream.h"
 #include "engine/game/GameCore.h"
 #include "engine/pack/Sha256.h"
 #include "engine/actor/ActorModule.h"

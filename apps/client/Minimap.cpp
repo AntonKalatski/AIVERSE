@@ -8,7 +8,7 @@
 #include "engine/view/game/GameView.h"
 #include "engine/view/game/PlanarMinimap.h"
 #include "engine/render/TextureCache.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 
 namespace aiverse::client {
 

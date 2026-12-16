@@ -285,6 +285,13 @@ Runtime open/close/toggle with speed for doors, gates, operable windows and the 
 mirror entity; read `moduleStates`/events and issue `makeModuleCommand`. Docs: docs/building-functional-recipes.md
 (Runtime functional modules), skill skills/world/aiverse-building-modules, manifest docs/features/building-runtime-modules.json.
 
+## Entity collider shapes (2026-12-14)
+
+`engine/game/ColliderShape.h`: `game::ColliderShape`, a per-entity circle / capsule collision shape for units that
+modules create at run time (feature `entity-collider-shape`). Query it through GameState's unit hash
+(`forEachColliderNear`, `nearestColliderGap`); do not add another spatial index for it. GPU-TWIN: exempt — per-query gap
+of the few shapes the hash returns, no bulk work.
+
 ## ECS-only migration E0: declared system access and debt guard (2026-12-14)
 Production systems declare access with `engine/sim/SystemAccess.h` (the experimental wave runner in
 `engine/experiments` now uses the same type). `Simulation::addSystem(SystemAccess, fn)`, `systemAccess(i)`,
@@ -294,4 +301,201 @@ seen). The Studio simulation profiler shows declared/undeclared per system. CTes
 in `tools/ecs/ecs_debt.json`. First adopters: `engine/mechanics/EcsTimedMechanics.h` (5 systems, audited in
 `ecs_cross_host_timed_mechanics_test`). Plan E1-E9 and the audit: `docs/agents/ecs-only-audit.md`; manifest
 `docs/features/ecs-only-migration.json`.
+
+
+## ECS-only migration E1.1: player seats are entities (2026-12-14)
+`Simulation` keeps no player vector: every seat is an entity with `PlayerInfo`, and the `PlayerRoster` resource maps
+slot to entity (`Simulation::playerEntity(slot)`). `players()` returns a non-copyable view in slot order (index,
+iterate, `toVector()`; converts to `std::vector<PlayerInfo>`), so existing callers are unchanged. Seat entities are
+created before `GameModule::setup`, so module entities start after them. The save stream still writes the seat list;
+a load writes it back into the same seat entities. `SimSnapshot::players` is now only an override for staged worlds
+(`NativeRestartState`); `saveState` leaves it empty. Module savers count `Simulation::kCorePools` as known pools; the
+actor region checkpoint accepts the seat pool and entities beside the ledger. Live edit refuses to remove a seat.
+
+## ECS-only migration E1.2: side economies are components (2026-12-14)
+`GameState` has no `players` vector. `PlayerEconomy` is a component on the side entities: the Simulation's seat
+entities (slots 1..N); the neutral side (slot 0) owns no seat and keeps its economy in the `NeutralSide` World
+resource, so no extra entity shifts module entity indices. `SideRoster` (World resource) maps slot to entity (null for 0). Read and write through `game::sideEconomy(world, slot)`, `game::sideEconomySlots(world)` and
+`for (auto& eco : game::sideEconomies(world))` (slot order). The save stream still writes the slot-ordered list
+(`ioState(a, w, gs)`); `kSidePools` counts the pool. Editor world tree skips side entities.
+
+## ECS-only migration E1.3: per-side match data are components (2026-12-14)
+The per-slot vectors `vision`, `visibleCells`, `fogMemory`, `autoBuilt`, `territoryCells`, `roomCells`, `hand`,
+`possessed`, `playerAbilities` left `GameState`. Each is a `Side*` component on the seat entities (`GameState.h`), the
+neutral slot's value is the `NeutralSideOf<T>` resource. A feature is active after `assignSides<T>(w, value)`
+(`sideCount<T>(w)` = side slots) and off after `clearSides<T>(w)` (count 0), matching the old sized/empty vectors.
+Access with `sideOf<T>(w, slot)`. Save streams and hashes keep the old slot-ordered layout through
+`gatherSides(w, &T::member)` / `scatterSides`. `Save.cpp` touches the side pools (`kSideComponentCount`).
+New per-side match data: add a `Side*` component, never a per-slot vector in a resource.
+
+## ECS-only migration E1.4: per-slot module stores are components (2026-12-15)
+`CareerStore::players` → `SideCareer`, `PromptStore::players` → `SidePrompt` (dense, `assignSides`/`sideOf`).
+`RaidStore::players`/`receipts` → `RaidPlayer` component (with `receipt`) only on the seats of raid players;
+`ServiceLedger::players` → `CustodyPlayer` on the held player's seat, created on first use by `custodyOf(w, seat)`
+(persistent component `traffic.custody_player`, ledger v2). Sparse access: `sideIf<T>(w, slot)` (null for slot 0 or a
+seat without T) and `sidesWith<T>(w)` (seats with T in slot order). The Career, Prompts and Raid save streams and
+hashes keep their former layout. `Save.cpp kSidePoolList` lists SideCareer, SidePrompt and RaidPlayer
+(`kSideComponentCount` = 13).
+
+## ECS-only migration E1.5: more per-slot lists are components (2026-12-15)
+`EnvState::fogSeen` → `SideFogSeen` (Environment.h), `MechState::decks` → `SideDeck`, `MechState::allyRequest`
+→ `SideAllyRequests{to}` (row of the old [a][b] matrix on side a), `ProgressionStore::magnet`/`kills` →
+`SideProgression` (Progression.h). The Mech, Environment and Progression save streams and hashes keep their former
+slot-ordered layout (`Save.cpp ioMech` takes the World for that). `kSideComponentCount` = 17.
+
+## ECS-only migration E1.6: match-mode state per side is a component (2026-12-15)
+`ModesState` per-slot lists (zone, ruleOn, level, decayTimer, lastStock, lastGain, stats, abilityUses, outcome)
+are one `SideMatch` component on the seat entities (ModesData.h), neutral side in `NeutralSideOf<SideMatch>`.
+Active when the rules have modes (`sideCount<SideMatch>` > 0; was `stats.empty()`). `ioModesState` and
+`hashModes` keep the former layouts ([slot], [rule * slots + slot], [levels entry][slot], [slot][stat]).
+`kSideComponentCount` = 18.
+
+## ECS-only migration E1.7: hero pilots are components on the seats (2026-12-15)
+`DirectControlStore::pilots` → `DirectControlPilot` component on every seat entity (neutral slot 0 in
+`NeutralSideOf<DirectControlPilot>`); `DirectControlStore` stays as the active marker. Access with
+`sideOf<DirectControlPilot>(w, slot)` / `sideCount`; dense loops over all slots with `allSides<T>(w)` (GameState.h).
+Hash and save keep the slot order. `kSideComponentCount` = 19. E1 is complete; the strategic layer
+(`Strategic::treasury_`, an object outside the World) moves to E3, trigger fired/edge to E5, Commerce to E2.
+
+## ECS-only migration E2.1: field-operation unit state is components (2026-12-15)
+`FieldOpsStore` sorted lists `selfDestruct`, `stocks`, `runs` → `FieldSelfDestruct`, `FieldStockpile`,
+`FieldAttackRun` components on the units; the store keeps only the wind. Order-sensitive passes, hashes and saves use
+`entitiesByIndex<T>(w)` (entity index order = the old sorted order) and `ioByIndex<T>(a, w, fields)` (GameState.h).
+`Save.cpp kModulePoolList` counts module per-unit pools (`kModuleComponentCount`). New per-unit module state: a
+component, never a "sorted by entity" vector in a store.
+
+## ECS-only migration E2.2: encounter bosses, adds and mobs are components (2026-12-15)
+`EncounterStore::bosses/adds/mobs` (sorted by packed handle) → `EncBossState`, `EncAdd{boss, phase, wave}`,
+`EncMobState` components on the units, without the mirrored `entity` field; the store keeps casts and the schedule.
+Ticks, hash and save walk them with `entitiesByPacked<T>(w)` (the former order). `kModuleComponentCount` = 6.
+
+## ECS-only migration E2.3: raid interactions, progression units and blizzard health are components (2026-12-15)
+`RaidStore::uses` → `RaidUse` on the interactable, `ProgressionStore::units` + `find()` → `ProgUnit{player, slot,
+bearer}` on the unit, `EnvState::units` (by entity index with a generation check) → `EnvBlizzard{blizzard, resist}`
+on the unit (it dies with the unit, so the generation check is gone). Raid and progression hash / save walk
+`entitiesByPacked<T>`, the blizzard `ioByIndex<EnvBlizzard>`. Look up with `world.tryGet<ProgUnit>(e)`.
+`kModuleComponentCount` = 9.
+
+## ECS-only migration E2.4: arsenal crates and nature-fall plant bindings are components (2026-12-15)
+`ArsenalStore::crates` → `ArsenalCrate{kind, respawnAt}` on the pickup unit (save `ioByIndex`, hash per entity
+index). `NatureFallHostState::bindings` → persistent component `NatureFallPlant` ("world.physis_nature_fall_plant"
+v1; resource "world.physis_nature_fall" is v2 without the bindings); a load validator rejects one plant bound to two
+entities. Look up with `natureFallPlantOf(world, e)`. `kModuleComponentCount` = 10.
+
+## ECS-only migration E2.5: traffic cars, people and used cars are components (2026-12-15)
+`TrafficStore::cars/people/used` → `TrafficCar`, `TrafficPerson`, `TrafficUsedCar{since}` components on the vehicles
+and pedestrians. `TrafficCar` / `TrafficPerson` keep `e` (their own entity) because the records are passed alone to
+many helpers; `gatherByIndex<T>` / `scatterByIndex<T>` (GameState.h) stream them in the former list layout, and
+`byIndex<T>(w)` walks them in ascending entity index, re-fetching each step. A car record used to outlive its
+destroyed entity so that the next traffic tick dropped its call: now the death pass calls `Traffic::unitDied`, which
+keeps a copy in `TrafficStore::gone` until that tick. `kModuleComponentCount` = 13.
+
+## ECS-only migration E2.6: mode point counters are components; E2 closed (2026-12-15)
+`ModesState::pointProduced/pointKills` (by entity index, no generation: a reused index inherited the old counts) →
+`ModePointStats{produced, kills}` on the garrison point, added on first count (pointStats controllers only), reset
+on capture, gone with the point. Save `ioByIndex`, hash per entity index. `kModuleComponentCount` = 14.
+Left for E3 (derived caches inside the GameCore host, rebuilt from the world): `GameCore::gatherCount_` and the
+incremental Vision cache entries. Commerce accounts are records by account id, not per entity: no move needed.
+
+## ECS-only migration E3.1: sensors and prompts leave GameCore (2026-12-15)
+First GameCore split step. The `Sensors` and `Prompts` subsystem objects (owned by GameCore, reached through
+`GameHost::sensors()/prompts()` virtuals) are gone. Sensor rules are the resource `SensorRules` (set only when the
+rules enable sensors, erased otherwise); radar, sonar and jammer sources are gathered per query as `SensorContacts`.
+Use free functions from `engine/game/Sensors.h`: `setupSensors`, `sensorRules(world)`, `onRadar`, `radarBlips`,
+`radarTargeting`, `radarTracked`, `weaponHitsTarget`, `anyWeaponHitsTarget`. Prompts are free functions in
+`engine/game/Prompts.h` over the existing prompt store resource: `setupPrompts`, `promptStore`, `promptCommand`,
+`hashPrompts`, `ioPrompts`, `promptOf`, `promptPicks`, `showPrompt`, `closePrompt`. Save layout and hash are unchanged.
+GameHost virtual count 39 → 37.
+
+## ECS-only migration E3.2: careers leave GameCore (2026-12-15)
+The `Career` subsystem object (GameCore `career_`, `GameHost::career()` virtual) is gone. The rules are the resource
+`CareerRules` (set with `CareerStore` only when the rules have "careers"); progress stays `SideCareer` on the seats.
+Free functions in `engine/game/Career.h`: `parseCareers`, `setupCareers`, `careerRules(world)` (null: no careers),
+`careerCommand`, `hashCareers`, `ioCareers`, `careerIndex`, `careerProgress`, `careerRank`, `careerHasPerk`,
+`careerJoin`, `careerLeave`, `careerAdd`, `careerSave`, `careerLoad`, `careerClear`. Save layout and hash unchanged.
+GameHost virtual count 37 → 36.
+
+## ECS-only migration E3.3: commerce leaves GameCore (2026-12-15)
+The `Commerce` subsystem object (GameCore `commerce_`, `GameHost::commerce()` virtual) is gone. The rules are the
+resource `CommerceRules` (set with `CommerceStore` only when the rules have "commerce"). Free functions in
+`engine/game/Commerce.h`: `parseCommerce`, `setupCommerce`, `commerceRules(world)` (null: no commerce),
+`commerceStore`, `commerceCommand`, `tickCommerce` (the "commerce" system), `hashCommerce`, `ioCommerce`, and the
+`commerce*` queries / actions. Functions that pay money, spawn a car or ask the hero / arsenal take the `GameHost`
+(`commerceRefusal`, `commerceAct`, `commerceFine`, `commerceSellOut`, `commerceVisit`) until those subsystems leave
+GameCore too. Save layout and hash unchanged. GameHost virtual count 36 → 35.
+
+## ECS-only migration E3.4: arsenal, field operations and raids leave GameCore (2026-12-15)
+The `Arsenal`, `FieldOps` and `Raid` subsystem objects and their `GameHost` virtuals are gone (35 → 32).
+- Arsenal: resource `ArsenalRules` (now also holds the derived `preciseCadence`), functions `setupArsenal`,
+  `arsenalRules`, `arsenalStore`, `arsenalHand`, `arsenalIsCrate`, `arsenalCommand`, `tickArsenal`, `hashArsenal`,
+  `ioArsenal`, `arsenalNeutralKill`.
+- Field operations: the former members are the resource `FieldOpsRules` (present only when a repair / reclaim /
+  selfDestruct / ambient / type block is used); functions `setupFieldOps`, `fieldOpsRules`, `fieldOpsDef`,
+  `fieldOpsCommand`, `tickFieldOps`, `fieldOpsEconomy`, `fieldOpsAssistMult`, `fieldOpsCastReady`, `fieldOpsOnCast`,
+  `fieldOpsRunReclaim`, `fieldOpsStockpile`, `fieldOpsSelfDestructAt`, `fieldOpsWind`.
+- Raid: resource `RaidRules` is set at setup even without the "raid" block (raider queries use it); `raidActive(w)`
+  says whether raids run. Functions `setupRaid`, `tickRaid`, `raidCommand`, `isRaider`, `raidersOf`, `raid*`.
+Functions that pay, damage, spawn or ask other GameCore subsystems take the `GameHost`. Save layout and hash unchanged.
+
+## ECS-only migration E3.5: progression, encounters, environment, grid fields, traffic, driving, direct control leave GameCore (2026-12-15)
+The seven subsystem objects and their `GameHost` virtuals are gone (32 → 25). Each keeps its parsed rules in a world
+resource present only when the game uses the block: `ProgressionConfig`, `EncounterConfig`, `EnvironmentConfig`,
+`GridFieldsConfig`, `TrafficConfig`, `DrivingConfig`, `DirectControlConfig` (read through `progressionConfig`,
+`encounterConfig`, `environmentDef`, `gridFieldsData`, `trafficData`, `drivingData`, `directControlRules`; null when
+off). Heavy read-only data is behind `shared_ptr` so snapshots share it. Logic is free functions named after the
+subsystem (`setupX`, `tickX`, `hashX`, `ioX`, `xQuery`). Save layout and hash unchanged.
+
+## ECS-only migration E3.6: GameCore keeps no world data (2026-12-15)
+Routes and the multiscreen view are `RoutesConfig` (`routesData(w)`), the map's placed entities are `MapPlacement`
+(`mapPlaced(w)`, replaces `GameCore::mapPlaced()`), the GameCore systems' working buffers are `CoreScratch`
+(`coreScratch(w)`, never hashed or saved), and the match rules are also the world resource `RulesConfig`
+(`gameRules(w)`; GameCore shares the same object, live tuning swaps in a copy). Save layout and hash unchanged.
+The strategic campaign (`Strategic.h`) is its own World: provinces, armies and factions are entities
+(`CampaignProvince` / `CampaignArmy` / `CampaignFaction`), campaign data is the `CampaignState` resource, and the
+former `StrategicGame` methods are free `campaign*` functions; campaign JSON and checksum unchanged.
+
+
+## ECS-only migration E3.9: access discovery, GameCore systems declared (2026-12-15)
+`Simulation::setAccessDiscovery(true)` (or `AIVERSE_ECS_ACCESS_DISCOVERY=<file>` for every Simulation in a process)
+records per system name what it really touched, declared or not: `discoveredAccess()` gives reads, writes, resource
+reads/writes and `structural` (create/destroy/add/remove). `WorldAccessAudit` now also sees const reads
+(`has`/`tryGetConst`/`eachExistingConst`/`countExisting`/`resourceConst`), structural calls, `setResource` /
+`eraseResource`, and keeps typeid names while attached. `tools/ecs/declare_access.py <file> --undeclared` merges the
+file and prints the `SystemAccess` builder per system; review it against the code (rare branches the runs missed) and
+keep the access audit on in a test. A mutable call that only reads (`resource<T>()`, `get<T>()`, `each<T>()`) counts
+as a write: switch it to the const API to declare it as a read. CTest `ecs_system_access` covers discovery.
+
+## ECS-only migration E3.10: triggers, modes, AI seat rules, vision cache leave GameCore (2026-12-15)
+World resources: `TriggersConfig` (`triggerSet(w)`), `ModesConfig` (`modesRules(w)`), `AIPlayersConfig`
+(`aiPlayerRules(sim, slot)`), `VisionScratch` (derived, never hashed or saved). Read-only config is shared with
+GameCore's Lua bridge through one `shared_ptr`. New per-seat data that is not saved goes in a resource: every
+component pool must be listed in the save's pool lists (`Save.cpp`). Handoff `docs/agent-handoffs/ecs-only-migration-e3-10.md`.
+
+## ECS-only migration E4.1: each native module tick is a declared system (2026-12-16)
+`NativeModules::load` registers one system `native.<id>` per module (rules.json order) instead of the undeclared
+`nativeModules`. Its access is `NativeModule::tickAccess()` (a `std::optional<SystemAccess>` member set in the module's
+constructor, not a virtual: `virtual_sim` debt must not grow) plus the host's `NativeStore` write and ordered effects;
+`nativeOpsAccess(NativeOps)` builds the sets of GameCore operations (`World` = union of the orders, scripts, triggers,
+weapons, projectiles and death declarations). No declaration = `NativeOps::All`. Lua twins copy the C++ module's
+declaration. `lua_port_parity` runs every ported genre/demo project with the access audit on. Handoff
+`docs/agent-handoffs/ecs-only-migration-e4-1.md`.
+
+## ECS-only migration E4.2: native gameplay hooks become data and events (2026-12-16)
+The eight gameplay hooks of `NativeModule` (speed, send, damage, death, assault, defeat, garrison growth, upgrade
+order) are gone. Game code writes components the built-in systems read: `SpeedModifier` (stat), `SendGate`
+(`canSend`), `DamageTaken` (`dealDamage`), `DefeatGuard` on a seat entity (`defeatAllowed`), `GarrisonGrowthMod`
+(garrison growth), `UpgradeModifier` (upgrade orders); deaths and assaults are events (`kEvDied`, new `kEvRemoved` for
+silent removals, `kEvAssault`). The six components are at the end of `Save.cpp` kPools (save version 18, written only
+while used: `usesGameplayData`) and in the state hash section `game.gameplayData` (only when used: other games keep
+their checksums). Lua: `game.set_speed_modifier/set_send_gate/set_damage_taken/set_defeat_guard/set_garrison_growth/
+set_upgrade_modifier`. A Lua twin defining a retired hook function is refused. Left: `kHookScene` (presentation, E7)
+and `kNativeHookCommand` (E4.2b, command phase as systems). Handoff `docs/agent-handoffs/ecs-only-migration-e4-2.md`.
+
+## ECS-only migration E4.2b: the command phase is a declared system (2026-12-16)
+`Simulation::stepWithInput` runs the tick's command loop (player commands, rules commands, native `filterCommand`,
+LivePatch replays, shared commands) through `runSystem` as the system `commands`, before the tick systems. The game
+module declares its access with `Simulation::setCommandAccess` (GameCore: `coreSystemAccess("commands")` = every
+GameCore operation, `NativeOps::All` plus orders); `commandAccess()` returns it. The access audit and discovery now
+cover the command phase, the last world mutation path outside systems in a GameCore match. Hosts that declare nothing
+(HostSystems games) run it undeclared. Handoff `docs/agent-handoffs/ecs-only-migration-e4-2b.md`.
 

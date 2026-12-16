@@ -12,40 +12,40 @@ Real d2(Vec3 a, Real x, Real z) { return (a.x - x) * (a.x - x) + (a.z - z) * (a.
 } // namespace
 
 void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
-    Raid* raid = m.raid();
-    if (!raid || !raid->active()) return;
-    RaidStore* st = raid->store(sim);
-    RaidPlayer* p = st ? st->find(player) : nullptr;
+    const RaidRules* raid = raidRules(sim.world());
+    if (!raid || !raid->enabled) return;
+    RaidStore* st = raidStore(sim);
+    RaidPlayer* p = st ? sideIf<RaidPlayer>(sim.world(), player) : nullptr;
     World& w = sim.world();
     // a directly controlled hero ignores move / attack orders: steer its stick instead (kCmdDirectControl, DirectControl.cpp)
-    DirectControl* td = m.directControl();
-    const Entity myHero = td && td->active() ? td->heroOf(sim, player) : kNullEntity;
+    const DirectControlRules* td = directControlRules(sim.world());
+    const Entity myHero = td ? directControlHeroOf(sim, player) : kNullEntity;
     auto steer = [&](Vec3 goal, Real stand) {
         Command c;
-        if (td->steerCommand(sim, player, goal, stand, c)) sim.submit(c);
+        if (directControlSteerCommand(sim, m, player, goal, stand, c)) sim.submit(c);
     };
     if (!p || p->status != uint8_t(RaidStatus::InRaid) || st->phase != uint8_t(RaidPhase::Running)) {
         if (myHero.valid()) steer(w.get<Transform>(myHero).pos, Real::fromInt(1000));   // before the start / between phases: keep alive (kite)
         return;
     }
-    const RaidRules& R = raid->rules();
-    std::vector<Entity> raiders = raid->raidersOf(sim, player);
+    const RaidRules& R = *raid;
+    std::vector<Entity> raiders = raidersOf(sim, m, player);
     if (raiders.empty()) return;
     const Vec3 at = w.get<Transform>(raiders[0]).pos;
-    const bool hero = myHero.valid() && td->isHero(sim, raiders[0]);
+    const bool hero = myHero.valid() && directControlIsHero(sim, raiders[0]);
     // hurt: heal / magnet pickups first (rules directControl.bot.pickups)
-    if (hero) { Vec3 g; Real s; if (td->botPickupGoal(sim, player, g, s)) { steer(g, s); return; } }
+    if (hero) { Vec3 g; Real s; if (directControlBotPickupGoal(sim, m, player, g, s)) { steer(g, s); return; } }
     // progression first (rules "progression"): a banked level -> a summon circle, else xp orbs close by
-    if (Progression* pg = m.progression(); hero && pg && pg->active()) {
+    if (const ProgressionConfig* pg = progressionConfig(sim.world()); hero && pg) {
         Vec3 g; Real s;
-        if (pg->botGoal(sim, player, g, s, td->botOrbRange(sim, player))) { steer(g, s); return; }
+        if (progressionBotGoal(sim, m, player, g, s, directControlBotOrbRange(sim, m, player))) { steer(g, s); return; }
     }
     bool have = false;
     Vec3 goal{};
     Real stand = Real::fromRatio(1, 2);   // close enough
     // A hero with directControl.bot.pathCheck skips goals it cannot walk to (the nearest reachable one of a group wins);
     // everyone else takes the nearest goal as before.
-    const bool checkPaths = hero && td->rules().bot.pathCheck;
+    const bool checkPaths = hero && td->bot.pathCheck;
     struct Cand { Vec3 pos; Real radius; };
     std::vector<Cand> cands;
     auto consider = [&](Vec3 pos, Real radius) {
@@ -56,7 +56,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
         if (have || cands.empty()) return have;
         std::stable_sort(cands.begin(), cands.end(), [&](const Cand& a, const Cand& b) { return d2(at, a.pos.x, a.pos.z) < d2(at, b.pos.x, b.pos.z); });
         for (size_t i = 0; i < cands.size() && i < 4 && !have; ++i)
-            if (td->reachable(sim, raiders[0], cands[i].pos)) { goal = cands[i].pos; stand = cands[i].radius; have = true; }
+            if (directControlReachable(sim, m, raiders[0], cands[i].pos)) { goal = cands[i].pos; stand = cands[i].radius; have = true; }
         cands.clear();
         return have;
     };
@@ -65,8 +65,8 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
         w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) {
             if (u.hp <= Real{} || u.type >= R.interact.size() || !R.interact[u.type].on || !want(u.type)) return;
             const RaidInteractDef& d = R.interact[u.type];
-            auto it = std::find_if(st->uses.begin(), st->uses.end(), [&](const RaidUse& x) { return x.entity == e.packed(); });
-            if (it != st->uses.end() && ((d.uses > 0 && it->done >= d.uses) || sim.tick() < it->readyAt)) return;
+            const RaidUse* it = w.tryGetConst<RaidUse>(e);
+            if (it && ((d.uses > 0 && it->done >= d.uses) || sim.tick() < it->readyAt)) return;
             consider(t.pos, d.range + m.rules().types[u.type].radius - Real::fromRatio(1, 4));
         });
     };
@@ -94,7 +94,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
                 if (!best.valid() || d < bd) { best = e; bd = d; }
             });
             if (best.valid() && hero) {   // walk into weapon range; auto-fire does the rest
-                steer(w.get<Transform>(best).pos, td->rules().autoRange > Real{} ? td->rules().autoRange : Real::fromInt(4));
+                steer(w.get<Transform>(best).pos, td->autoRange > Real{} ? td->autoRange : Real::fromInt(4));
                 return;
             }
             if (best.valid()) {
@@ -117,7 +117,7 @@ void raidBotThink(Simulation& sim, GameCore& m, uint8_t player) {
     if (!settle()) {
         int callable = -1;
         for (size_t i = 0; i < R.points.size(); ++i) {
-            if (!raid->canUsePoint(sim, player, int(i))) continue;
+            if (!raidCanUsePoint(sim, m, player, int(i))) continue;
             const RaidPointState& ps = st->points[i];
             const auto ph = RaidPointPhase(ps.phase);
             if (ph == RaidPointPhase::Open || ph == RaidPointPhase::Inbound || (ph == RaidPointPhase::Sleep && !R.points[i].call && ps.until) ||

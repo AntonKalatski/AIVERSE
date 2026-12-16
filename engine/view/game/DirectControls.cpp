@@ -81,6 +81,14 @@ DirectControlControlConfig parseDirectControls(const Json& g, const std::vector<
     c.enabled = j.getBool("enabled", true);
     const std::string touch = j.getStr("touchControls", "auto");
     c.touch = touch == "always" ? DirectControlControlConfig::Touch::Always : touch == "never" ? DirectControlControlConfig::Touch::Never : DirectControlControlConfig::Touch::Auto;
+    c.screenStick = j.getStr("stick", "world") == "screen";
+    if (const Json& ma = j["moduleActions"]; ma.isArray())
+        for (size_t i = 0; i < ma.size(); ++i) {
+            const Json& a = ma[i];
+            const int64_t command = a.getInt("command", 0);
+            if (!a.isObject() || a.getStr("action").empty() || command < 32768 || command > 65535) continue;   // module command range
+            c.moduleActions.push_back({a.getStr("action"), uint16_t(command), a.getInt("param", 0)});
+        }
     const std::string ma = j.getStr("mouseAim", "hold");
     c.mouseAim = ma == "always" ? DirectControlControlConfig::MouseAim::Always : ma == "off" ? DirectControlControlConfig::MouseAim::Off : DirectControlControlConfig::MouseAim::Hold;
     c.move = readStick(j["joystick"], c.move);
@@ -365,7 +373,7 @@ direct_control::Input DirectControls::compose(const DirectControlFrameInput& in,
     direct_control::Input q;
     const float mag = std::min(1.0f, std::hypot(sx, sy));
     float wx = 0, wz = 0;
-    screenToWorld(sx, sy, yaw, wx, wz);
+    screenToWorld(sx, sy, cfg_.screenStick ? 0.0f : yaw, wx, wz);   // "stick": "screen": screen axes for the sim
     q.moveAngle = binaryAngle(wx, wz);
     q.moveMag = int32_t(std::lround(mag * 1000.0f));
     const float wl = std::hypot(wx, wz);
@@ -425,7 +433,7 @@ direct_control::Input DirectControls::compose(const DirectControlFrameInput& in,
     aiming_ = aim;
     aimDirX_ = al > 0 ? awx / al : 0; aimDirZ_ = al > 0 ? awz / al : 0;
     q.fire = in.fireKey || in.padFire || tapFire;
-    return DirectControl::requantize(rules_, q);
+    return directControlRequantize(rules_, q);
 }
 
 // ================================================================= camera

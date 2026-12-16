@@ -15,7 +15,8 @@ and the ocean surface (NEREID, `aiverse-nereid-water`), gas and smoke (AETHER) o
 - GPU twin: `engine/fluid/GpuLiqua.h` (`GpuLiquaSolver`), bit-exact with the CPU solver in the deterministic mode.
 - ECS: `engine/fluid/LiquaEcs.h` components `LiquaVolume`, `LiquaEmitterLink`, `LiquaDrainLink`, `LiquaBodyLink`;
   `engine/fluid/LiquaInstall.h` `install(sim)` once in `Simulation::setup`. NEREID hand-over:
-  `engine/fluid/LiquaNereid.h` `installNereidHandover(sim)` + `LiquaNereidLink`.
+  `engine/fluid/LiquaNereid.h` `installNereidHandover(sim)` + `LiquaNereidLink`. Particle zones:
+  `engine/fluid/LiquaZone.h` `installZones(sim)` + `LiquaZone`; camera zones: `GameLiquidCameraZones` (game view).
 - Scene data: `engine/fluid/LiquaData.h` — the map's `"liqua"` section (`liquaParseSection`, `liquaSpawn`,
   `liquaRun` headless preview). Format in `docs/liqua.md`.
 - Rendering: `engine/fluid/LiquaRender.h` (`LiquaRenderer`: `upload` -> `prepare` outside passes -> `composite`
@@ -32,6 +33,17 @@ and the ocean surface (NEREID, `aiverse-nereid-water`), gas and smoke (AETHER) o
    it; the headless preview has no map and ignores it). `"render": {"walls": true}` draws the container as glass,
    `"resolution": "half"` renders the surface at half resolution (default `auto`: half on the web and phones).
    Drains act once per tick, after the tick's substeps (a GPU game runs those substeps in one GPU frame).
+6. No container: `"bounds": "open"` removes the six walls; liquid flows wherever the ground and bodies let it.
+   `box` then only places the fills and the origin. Particles past `"limit": {"lo": [...], "hi": [...]}` are
+   removed (counted as `lost` in `liqua_preview`); without `limit` the game uses the map size (y: box -16 .. +64 m).
+   Use it with `"terrain": true` (or bodies), otherwise the liquid falls until the limit. Not with `render.walls`.
+7. Particles only near the camera, NEREID mesh beyond: an open volume with `"zone": {"radius": 3, "depth": 1,
+   "follow": "camera"}` and no fills/emitters. The game view runs it view-only (never in the simulation) around the
+   camera's ground point, filled from the map's NEREID water (`"terrainWaterSource": "nereidWater"` surfaces) or
+   from `zone.level`; particles leaving the zone go back. `"follow": "fixed"` + `"center": [x, z]` puts a zone in the
+   simulation (deterministic, `LiquaZone` component; C++ may set `LiquaZone::follow` to an entity). `liquaPreview`
+   of a zone uses its `level` (reports `zoneSpawned` / `zoneReturned`). Keep zones small on the web (h 0.5,
+   radius 3: about 2500 particles).
 
 ```json
 {"volume": {"id": "fountain", "box": {"lo": [0,0,0], "hi": [2,1.5,2]},

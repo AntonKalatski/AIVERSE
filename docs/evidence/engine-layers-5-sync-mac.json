@@ -1,0 +1,11 @@
+{
+  "sha": "29af6861bf820e696b0da05a056e90b74601d7c8",
+  "argv": [
+    "bash",
+    "-ec",
+    "\nset -o pipefail\npython3 tools/layers/check_layers.py\npython3 tools/genre/check_registry.py\npython3 tools/ecs/check_ecs.py\npython3 tools/site/build.py check\nfor t in aiverse_i18n_tool aiverse_i18n_text_tests; do\n  link=\"$B/CMakeFiles/$t.dir/link.txt\"\n  grep -q libaiverse_i18n_tables.a \"$link\"\n  if grep -q libaiverse_game.a \"$link\"; then exit 1; fi\n  echo \"$t link inputs:\"\n  grep -oE \"libaiverse_[a-z0-9_]+[.]a\" \"$link\"\ndone\n\"$B/aiverse_i18n\" check --engine engine/assets | tail -1\n\"$B/aiverse_i18n_text_tests\" engine/assets/fonts/ui.ttf\n\"$B/aiverse_speech_lua_tests\"\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(engine_layers|i18n_text|speech_lua)$\" > \"$D/runner.log\" 2>&1\ngrep -E \"^ *[1-3]/3 Test|^100% tests passed|^PASS ctest\" \"$D/runner.log\"\ngrep -q \"100% tests passed, 0 tests failed out of 3\" \"$D/runner.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-sync-mac.log.txt",
+  "sha256": "1e8b19f9a0a09215104a3b403c5e0689dbcc53f4cfe30e146eb90813ca927976"
+}

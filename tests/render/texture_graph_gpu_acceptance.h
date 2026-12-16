@@ -1,6 +1,6 @@
 // Exercise the production native preview owner with a real RHI, not a simulated backend.
 #pragma once
-#include "engine/render/graph/TextureGraphGpuOwner.h"
+#include "engine/view/TextureGraphGpuOwner.h"
 #include "engine/render/EnvironmentIblGpu.h"
 #include "engine/render/MacroSurfaceRayGpu.h"
 #include "MacroSurfaceRayPairFixture.h"

@@ -11,6 +11,7 @@
 // shot hooks, which evaluate the library pipeline (Set -> Add -> Multiply, slot before player scope) on the fly.
 // Choices arrive as kCmdProgression commands (player UI, bot, Lua), validated against the offer revision.
 #pragma once
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -34,92 +35,75 @@ enum class ProgOfferEv : uint8_t { Opened = 0, Rerolled = 1, Closed = 2, Empty =
 // kEvProgOrb value >> 40
 enum class ProgOrbEv : uint8_t { Spawned = 0, Collected = 1, Expired = 2, Merged = 3 };
 
+// A unit in the progression (ECS-only E2.3): a component on the hero / ally unit.
 struct ProgUnit {
-    uint64_t entity = 0;          // packed handle (sorted)
     uint8_t player = 0;
     int8_t slot = 0;              // deck slot (0 = hero)
     uint8_t bearer = 0;           // kProgBearerHero / kProgBearerAlly
     uint32_t shots = 0;           // shots fired (perks with "everyNth" only: hashed / saved then)
 };
+// Per side (ECS-only E1.5), on the seat entities while progression is active.
+struct SideProgression {
+    uint8_t magnet = 0;   // one-shot magnet pending
+    int64_t kills = 0;
+};
 struct ProgressionStore {
     lib::mechanics::PerkState perks;
     lib::mechanics::PickupState pickups;
     lib::mechanics::SummonState summons;
-    std::vector<ProgUnit> units;              // sorted by entity
-    std::vector<uint8_t> magnet;              // per player slot: one-shot magnet pending
-    std::vector<int64_t> kills;               // per player slot
+    // per side: SideProgression components on the seat entities (ECS-only E1.5)
     std::vector<lib::mechanics::OrbSpawn> orbQueue;   // orbs to drop on the next step (Lua spawn_orb)
-    const ProgUnit* find(Entity e) const;
-    ProgUnit* find(Entity e) { return const_cast<ProgUnit*>(static_cast<const ProgressionStore*>(this)->find(e)); }
 };
 
-class Progression {
-public:
-    bool active() const { return R_ != nullptr; }
-    const ProgressionRules& rules() const { return *R_; }
-    void setup(Simulation& sim, GameHost& m, const Json& map);   // after the map's units exist (decks, heroes)
-    void tick(Simulation& sim);                                   // the "progression" system (before "death")
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    bool command(Simulation& sim, const Command& cmd);           // kCmdProgression
-    ProgressionStore* store(Simulation& sim) const;
-    // Computer player: the offer choice a bot of `player` sends now (false: nothing to choose)
-    bool botCommand(Simulation& sim, uint8_t player, Command& out) const;
-    // Computer player (steering a directly controlled hero, agent-df-hero-net): where progression wants the hero now. A banked
-    // level with offers at circles: the nearest own-team summon circle (or stay while the offer is open there);
-    // else the nearest collectable xp orb within `orbRange`. false: nothing (objectives / extraction decide).
-    bool botGoal(Simulation& sim, uint8_t player, Vec3& goal, Real& stand, Real orbRange = Real::fromInt(14)) const;
-
-    // ---- hooks of the unit pipelines (GameHost): no effect on units outside the table
-    void modStat(Simulation& sim, Entity e, Stat s, Real& value) const;              // GameHost::stat
-    Real damage(Simulation& sim, Entity target, Entity source, Real amount, bool* critical = nullptr) const;  // incoming multiplier, crits
-    int16_t hitPayload(Simulation& sim, Entity source) const;                         // perk on-hit payload (rolls the chance)
-    void beforeShot(Simulation& sim, Projectile& p) const;                            // bullet variant, splash, on-hit
-    void afterShot(Simulation& sim, Projectile& p) const;                             // ricochet / fly-through counts
-    void onShot(Simulation& sim, Entity firer);                                     // one shot fired (everyNth counters)
-    int fireCount(Simulation& sim, Entity firer) const;                             // bullets per shot (fireCount stat, 1..8)
-    bool pausesGameplay(Simulation& sim) const;                                       // pauseOnOffer and an offer is open
-    const projectile::ProjectileFlight* variantFlight(int weapon) const;               // Projectile::weapon <= -2
-    static int variantIndex(int weapon) { return weapon <= -2 ? -2 - weapon : -1; }
-
-    // ---- queries / actions (Lua, tools, tests)
-    const lib::mechanics::PlayerProgress* progress(Simulation& sim, uint8_t player) const;
-    Entity heroOf(Simulation& sim, uint8_t player) const;
-    int64_t statOf(Simulation& sim, Entity e, int64_t stat, int64_t base) const;      // library pipeline for a unit
-    bool grantXp(Simulation& sim, uint8_t player, int64_t amount, bool pickup);
-    bool grantPerk(Simulation& sim, uint8_t player, int64_t perk, int slot);
-    bool choose(Simulation& sim, uint8_t player, uint32_t revision, int index);   // also the command path
-    bool reroll(Simulation& sim, uint8_t player, uint32_t revision);
-    bool open(Simulation& sim, uint8_t player);
-    bool close(Simulation& sim, uint8_t player);
-    const std::vector<lib::mechanics::SummonPointDef>& summonPoints() const { return points_; }   // rules + map circles
-    const lib::mechanics::SummonConfig& summonConfig() const { return summon_; }                 // in ticks
-    Entity spawnSlot(Simulation& sim, uint8_t player, int slot, Vec3 at, bool nearHero);   // a deck slot's unit as an ally
-
-private:
-    void registerUnit(Simulation& sim, ProgressionStore& st, Entity e, uint8_t player, int slot, uint8_t bearer);
-    void adoptHeroes(Simulation& sim, ProgressionStore& st);
-    void collectDeaths(Simulation& sim, ProgressionStore& st, std::vector<int64_t>& alliesDied);
-    void stepPickups(Simulation& sim, ProgressionStore& st);
-    void stepSummons(Simulation& sim, ProgressionStore& st, const std::vector<int64_t>& alliesDied);
-    void stepUnits(Simulation& sim, ProgressionStore& st);
-    void openReady(Simulation& sim, ProgressionStore& st);
-public:
-    bool atCircle(Simulation& sim, uint8_t player) const;   // the hero stands in a summon circle of its team
-private:
-    void dispatch(Simulation& sim, uint8_t player, const std::vector<lib::mechanics::PerkEvent>& ev);
-    lib::mechanics::PerkHooks hooks(Simulation& sim) const;
-    int64_t slotOfUnit(const lib::mechanics::PlayerProgress& p, int64_t unit) const;
-    lib::mechanics::BattleDeck deckFor(const Json& map, uint8_t player) const;
-    void maxHpBefore(Simulation& sim, uint8_t player, std::vector<std::pair<Entity, Real>>& out) const;
-    void maxHpAfter(Simulation& sim, const std::vector<std::pair<Entity, Real>>& before) const;
-    const ProgressionRules* R_ = nullptr;
-    GameHost* m_ = nullptr;
-    // runtime configs in ticks (from the rules' seconds at the simulation's tick rate)
-    lib::mechanics::PickupConfig pickup_;
-    lib::mechanics::SummonConfig summon_;
-    std::vector<lib::mechanics::SummonPointDef> points_;
-    uint32_t allyLifetime_ = 0;
+// Progression as ECS (E3.5): the runtime configuration (rules + their configs converted to ticks + map circles) is
+// the ProgressionConfig resource, present only with rules "progression"; the state is ProgressionStore, ProgUnit and
+// SideProgression. Functions that touch other GameCore subsystems (spawn, damage, scripts, stats) take the GameHost.
+struct ProgressionConfig {
+    std::shared_ptr<const ProgressionRules> rules;                // the rules block (owned by the game's Rules too)
+    lib::mechanics::PickupConfig pickup;                          // in ticks
+    lib::mechanics::SummonConfig summon;                          // in ticks
+    std::vector<lib::mechanics::SummonPointDef> points;           // rules + map circles, sorted by id
+    uint32_t allyLifetime = 0;                                    // ticks (0: forever)
 };
+
+void setupProgression(Simulation& sim, GameHost& m, const Json& map);   // after the map's units exist (decks, heroes)
+const ProgressionConfig* progressionConfig(const World& w);               // null: the game has no progression
+const ProgressionRules* progressionRules(const World& w);
+ProgressionStore* progressionStore(Simulation& sim);
+void tickProgression(Simulation& sim, GameHost& m);                       // the "progression" system (before "death")
+void hashProgression(Simulation& sim, Hasher& h);
+void ioProgression(Simulation& sim, Archive& a);
+bool progressionCommand(Simulation& sim, GameHost& m, const Command& cmd);   // kCmdProgression
+// Computer player: the offer choice a bot of `player` sends now (false: nothing to choose)
+bool progressionBotCommand(Simulation& sim, GameHost& m, uint8_t player, Command& out);
+// Computer player (steering a directly controlled hero): where progression wants the hero now. A banked level with
+// offers at circles: the nearest own-team summon circle (or stay while the offer is open there); else the nearest
+// collectable xp orb within `orbRange`. false: nothing (objectives / extraction decide).
+bool progressionBotGoal(Simulation& sim, GameHost& m, uint8_t player, Vec3& goal, Real& stand, Real orbRange = Real::fromInt(14));
+
+// ---- hooks of the unit pipelines (GameHost): no effect on units outside the table
+void progressionModStat(Simulation& sim, const GameHost& m, Entity e, Stat s, Real& value);        // GameHost::stat
+Real progressionDamage(Simulation& sim, Entity target, Entity source, Real amount, bool* critical = nullptr);   // incoming multiplier, crits
+int16_t progressionHitPayload(Simulation& sim, Entity source);                               // perk on-hit payload (rolls the chance)
+void progressionBeforeShot(Simulation& sim, Projectile& p);                                  // bullet variant, splash, on-hit
+void progressionAfterShot(Simulation& sim, Projectile& p);                                   // ricochet / fly-through counts
+void progressionOnShot(Simulation& sim, Entity firer);                                       // one shot fired (everyNth counters)
+int progressionFireCount(Simulation& sim, Entity firer);                                     // bullets per shot (fireCount stat, 1..8)
+bool progressionPausesGameplay(Simulation& sim);                                             // pauseOnOffer and an offer is open
+const projectile::ProjectileFlight* progressionVariantFlight(const World& w, int weapon);    // Projectile::weapon <= -2
+inline int progressionVariantIndex(int weapon) { return weapon <= -2 ? -2 - weapon : -1; }
+
+// ---- queries / actions (Lua, tools, tests)
+const lib::mechanics::PlayerProgress* progressionProgress(Simulation& sim, uint8_t player);
+Entity progressionHeroOf(Simulation& sim, uint8_t player);
+int64_t progressionStatOf(Simulation& sim, Entity e, int64_t stat, int64_t base);            // library pipeline for a unit
+bool progressionGrantXp(Simulation& sim, GameHost& m, uint8_t player, int64_t amount, bool pickup);
+bool progressionGrantPerk(Simulation& sim, GameHost& m, uint8_t player, int64_t perk, int slot);
+bool progressionChoose(Simulation& sim, GameHost& m, uint8_t player, uint32_t revision, int index);   // also the command path
+bool progressionReroll(Simulation& sim, GameHost& m, uint8_t player, uint32_t revision);
+bool progressionOpen(Simulation& sim, GameHost& m, uint8_t player);
+bool progressionClose(Simulation& sim, uint8_t player);
+bool progressionAtCircle(Simulation& sim, GameHost& m, uint8_t player);   // the hero stands in a summon circle of its team
+Entity progressionSpawnSlot(Simulation& sim, GameHost& m, uint8_t player, int slot, Vec3 at, bool nearHero);   // a deck slot's unit as an ally
 
 } // namespace aiverse::game

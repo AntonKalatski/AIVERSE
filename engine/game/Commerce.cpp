@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <stdexcept>
 #include "Systems.h"
-#include "Systems.h"
 #include "DirectControl.h"
 #include "Arsenal.h"
 
@@ -25,7 +24,25 @@ bool fits(const BusinessType& b, const std::string& kind) {
 
 // ================================================================= data
 
-CommerceRules Commerce::parse(const Json& j, const std::vector<std::string>& res, uint32_t tickRate, const std::vector<std::string>& types) {
+namespace {
+const CommerceRules kNoCommerce{};
+const CommerceRules& rulesOf(const World& w) { const CommerceRules* r = commerceRules(w); return r ? *r : kNoCommerce; }
+uint16_t recOf(const CommerceStore& st, uint8_t slot) { return slot < st.slotRec.size() ? st.slotRec[slot] : uint16_t(0); }
+} // namespace
+static int businessIndex(const CommerceRules& R, const std::string& id);
+static int offerIndex(const CommerceRules& R, const std::string& id);
+static Real cashOf(Simulation& sim, uint16_t rec);
+static Real limitOf(const CommerceRules& R, const CommerceStore& st, uint16_t rec);
+static void liquidate(Simulation& sim, GameHost& m, CommerceStore& st, uint16_t rec);
+static void pay(Simulation& sim, GameHost& m, uint16_t rec, Real amount);
+static void closeBusiness(Premise& p);
+static void vacate(Simulation& sim, GameHost& m, Premise& p, uint16_t who);
+static Real expected(const CommerceRules& R, const Premise& p);
+static void endDay(Simulation& sim, GameHost& m, CommerceStore& st);
+static void endWeek(Simulation& sim, GameHost& m, CommerceStore& st);
+
+
+CommerceRules parseCommerce(const Json& j, const std::vector<std::string>& res, uint32_t tickRate, const std::vector<std::string>& types) {
     CommerceRules r;
     if (!j.isObject()) return r;
     r.enabled = true;
@@ -107,20 +124,23 @@ CommerceRules Commerce::parse(const Json& j, const std::vector<std::string>& res
     return r;
 }
 
-CommerceStore* Commerce::store(Simulation& sim) const { return active() ? sim.world().resource<CommerceStore>() : nullptr; }
+const CommerceRules* commerceRules(const World& w) { return w.resourceConst<CommerceRules>(); }
+CommerceStore* commerceStore(Simulation& sim) { return commerceRules(sim.world()) ? sim.world().resource<CommerceStore>() : nullptr; }
+const CommerceStore* commerceStore(const World& w) { return commerceRules(w) ? w.resourceConst<CommerceStore>() : nullptr; }
 
-void Commerce::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map) {
-    m_ = &m;
+void setupCommerce(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map) {
     std::vector<std::string> res;
     for (auto& r : m.rules().resources) res.push_back(r.id);
     std::vector<std::string> types;
     for (auto& t : m.rules().types) types.push_back(t.id);
-    rules_ = parse(rulesJson["commerce"], res, sim.tickRate(), types);
-    if (!active()) return;
+    CommerceRules parsed = parseCommerce(rulesJson["commerce"], res, sim.tickRate(), types);
+    World& w = sim.world();
+    if (!parsed.enabled) { w.eraseResource<CommerceRules>(); w.eraseResource<CommerceStore>(); return; }
+    const CommerceRules& R = w.setResource<CommerceRules>(std::move(parsed));
     auto& st = sim.world().setResource<CommerceStore>();
-    const size_t slots = m.state(sim).players.size();
+    const size_t slots = sideEconomySlots(sim.world());
     st.slotRec.assign(slots, 0);
-    st.accounts.assign(rules_.externalAccounts ? 1 : slots, {});
+    st.accounts.assign(R.externalAccounts ? 1 : slots, {});
     for (size_t i = 1; i < st.accounts.size(); ++i) { st.accounts[i].id = i; st.accounts[i].slot = uint8_t(i); st.slotRec[i] = uint16_t(i); }
     const Json& list = map["premises"];
     if (list.isNull()) return;
@@ -144,108 +164,116 @@ void Commerce::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
         p.owner = uint16_t(owner);
         p.isPublic = pj.getBool("public", false);
         if (pj.has("business")) {
-            p.business = int16_t(findBusiness(pj.getStr("business")));
+            p.business = int16_t(businessIndex(R, pj.getStr("business")));
             if (p.business < 0) throw std::runtime_error(where + ".business: unknown '" + pj.getStr("business") + "'");
-            if (!fits(rules_.businesses[size_t(p.business)], p.kind)) throw std::runtime_error(where + ".business: does not fit a '" + p.kind + "'");
+            if (!fits(R.businesses[size_t(p.business)], p.kind)) throw std::runtime_error(where + ".business: does not fit a '" + p.kind + "'");
         }
         st.premises.push_back(std::move(p));
     }
 }
 
-int Commerce::findBusiness(const std::string& id) const {
-    for (size_t i = 0; i < rules_.businesses.size(); ++i) if (rules_.businesses[i].id == id) return int(i);
+static int businessIndex(const CommerceRules& R, const std::string& id) {
+    for (size_t i = 0; i < R.businesses.size(); ++i) if (R.businesses[i].id == id) return int(i);
     return -1;
 }
 
-int Commerce::findOffer(const std::string& id) const {
-    for (size_t i = 0; i < rules_.offers.size(); ++i) if (rules_.offers[i].id == id) return int(i);
+static int offerIndex(const CommerceRules& R, const std::string& id) {
+    for (size_t i = 0; i < R.offers.size(); ++i) if (R.offers[i].id == id) return int(i);
     return -1;
 }
 
-int Commerce::findPremise(Simulation& sim, const std::string& id) const {
-    if (auto* st = store(sim))
+int commercePremise(Simulation& sim, const std::string& id) {
+    if (auto* st = commerceStore(sim))
         for (size_t i = 0; i < st->premises.size(); ++i) if (st->premises[i].id == id) return int(i);
     return -1;
 }
 
-uint32_t Commerce::day(const Simulation& sim) const { return rules_.dayTicks ? sim.tick() / rules_.dayTicks : 0; }
+int commerceBusiness(const World& w, const std::string& id) { return businessIndex(rulesOf(w), id); }
+int commerceOffer(const World& w, const std::string& id) { return offerIndex(rulesOf(w), id); }
+Real commerceExpectedToday(const World& w, const Premise& p) { return expected(rulesOf(w), p); }
 
-Real Commerce::cash(Simulation& sim, uint8_t player) const {
-    auto& gs = m_->state(sim);
-    return active() && player < gs.players.size() ? gs.players[player].stock[size_t(rules_.currency)] : Real{};
+uint32_t commerceDay(const Simulation& sim) { const CommerceRules* r = commerceRules(sim.world()); return r && r->dayTicks ? sim.tick() / r->dayTicks : 0; }
+
+Real commerceCash(Simulation& sim, uint8_t player) {
+    const CommerceRules* rp = commerceRules(sim.world());
+    return rp && player < sideEconomySlots(sim.world()) ? sideEconomy(sim.world(), player).stock[size_t(rp->currency)] : Real{};
 }
 
-Real Commerce::cashOf(Simulation& sim, uint16_t rec) const {
-    auto* st = store(sim);
+static Real cashOf(Simulation& sim, uint16_t rec) {
+    auto* st = commerceStore(sim);
     if (!st || rec == 0 || rec >= st->accounts.size()) return {};
     const CommerceAccount& a = st->accounts[rec];
-    return a.slot ? cash(sim, a.slot) : a.wallet;
+    return a.slot ? commerceCash(sim, a.slot) : a.wallet;
 }
 
-Real Commerce::limitOf(const CommerceStore& st, uint16_t rec) const {
+static Real limitOf(const CommerceRules& R, const CommerceStore& st, uint16_t rec) {
     if (rec == 0 || rec >= st.accounts.size()) return {};
     Real owned{};
     for (auto& p : st.premises) if (p.owner == rec) owned += p.price;
-    return rules_.unsecured + owned * rules_.collateralShare;
+    return R.unsecured + owned * R.collateralShare;
 }
 
-Real Commerce::creditLimit(Simulation& sim, uint8_t player) const {
-    auto* st = store(sim);
-    return st ? limitOf(*st, recOf(*st, player)) : Real{};
+Real commerceCreditLimit(Simulation& sim, uint8_t player) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
+    return st ? limitOf(R, *st, recOf(*st, player)) : Real{};
 }
 
-const CommerceAccount* Commerce::account(Simulation& sim, uint8_t player) const {
-    auto* st = store(sim);
+const CommerceAccount* commerceAccount(Simulation& sim, uint8_t player) {
+    auto* st = commerceStore(sim);
     const uint16_t rec = st ? recOf(*st, player) : uint16_t(0);
     return rec ? &st->accounts[rec] : nullptr;
 }
 
-const CommerceAccount* Commerce::accountById(Simulation& sim, uint64_t id) const {
-    auto* st = store(sim);
+const CommerceAccount* commerceAccountById(Simulation& sim, uint64_t id) {
+    auto* st = commerceStore(sim);
     if (st && id)
         for (size_t i = 1; i < st->accounts.size(); ++i) if (st->accounts[i].id == id) return &st->accounts[i];
     return nullptr;
 }
 
-uint8_t Commerce::slotOf(Simulation& sim, uint16_t record) const {
-    auto* st = store(sim);
+uint8_t commerceSlotOf(Simulation& sim, uint16_t record) {
+    auto* st = commerceStore(sim);
     return st && record < st->accounts.size() ? st->accounts[record].slot : uint8_t(0);
 }
 
-bool Commerce::bind(Simulation& sim, uint8_t slot, uint64_t id) {
-    auto* st = store(sim);
+bool commerceBind(Simulation& sim, uint8_t slot, uint64_t id) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st || slot == 0 || slot >= st->slotRec.size() || id == 0) return false;
     uint16_t rec = 0;
     for (size_t i = 1; i < st->accounts.size(); ++i) if (st->accounts[i].id == id) rec = uint16_t(i);
     if (rec && st->accounts[rec].slot == slot) return true;
     if (rec && st->accounts[rec].slot != 0) return false;   // he sits in another slot
     if (!rec && st->accounts.size() >= 65000) return false;
-    unbind(sim, slot);
+    commerceUnbind(sim, slot);
     if (!rec) { st->accounts.emplace_back(); rec = uint16_t(st->accounts.size() - 1); st->accounts[rec].id = id; }
     CommerceAccount& a = st->accounts[rec];
     a.slot = slot;
-    a.lastSeenDay = day(sim);
+    a.lastSeenDay = commerceDay(sim);
     st->slotRec[slot] = rec;
-    m_->state(sim).players[slot].stock[size_t(rules_.currency)] = a.wallet;
+    sideEconomy(sim.world(), slot).stock[size_t(R.currency)] = a.wallet;
     a.wallet = {};
     return true;
 }
 
-void Commerce::unbind(Simulation& sim, uint8_t slot) {
-    auto* st = store(sim);
+void commerceUnbind(Simulation& sim, uint8_t slot) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     const uint16_t rec = st ? recOf(*st, slot) : uint16_t(0);
     if (!rec) return;
     CommerceAccount& a = st->accounts[rec];
-    Real& stock = m_->state(sim).players[slot].stock[size_t(rules_.currency)];
+    Real& stock = sideEconomy(sim.world(), slot).stock[size_t(R.currency)];
     a.wallet = stock;
     stock = {};
     a.slot = 0;
-    a.lastSeenDay = day(sim);
+    a.lastSeenDay = commerceDay(sim);
     st->slotRec[slot] = 0;
 }
 
-Json Commerce::exportAccount(Simulation& sim, uint64_t id) const {
-    auto* st = store(sim);
+Json commerceExportAccount(Simulation& sim, uint64_t id) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     Json out = Json::object();
     if (!st || id == 0) return out;
     uint16_t rec = 0;
@@ -253,10 +281,10 @@ Json Commerce::exportAccount(Simulation& sim, uint64_t id) const {
     if (!rec) return out;
     const CommerceAccount& a = st->accounts[rec];
     auto raw = [](Real f) { return Json::number(int64_t(q16(f))); };
-    out.set("wallet", raw(a.slot ? cash(sim, a.slot) : a.wallet));
+    out.set("wallet", raw(a.slot ? commerceCash(sim, a.slot) : a.wallet));
     out.set("debt", raw(a.debt));
     out.set("missed", Json::number(int64_t(a.missed)));
-    out.set("day", Json::number(int64_t(int64_t(day(sim)))));
+    out.set("day", Json::number(int64_t(int64_t(commerceDay(sim)))));
     Json list = Json::array();
     for (const auto& p : st->premises) {
         if (p.owner != rec && p.tenant != rec) continue;
@@ -265,7 +293,7 @@ Json Commerce::exportAccount(Simulation& sim, uint64_t id) const {
         e.set("owns", Json::fromBool(p.owner == rec));
         e.set("rents", Json::fromBool(p.tenant == rec));
         if (p.runBy() == rec) {
-            if (p.business >= 0) e.set("business", Json::string(rules_.businesses[size_t(p.business)].id));
+            if (p.business >= 0) e.set("business", Json::string(R.businesses[size_t(p.business)].id));
             e.set("staff", Json::number(int64_t(p.staff)));
             e.set("manager", Json::fromBool(p.manager));
             e.set("total", raw(p.total));
@@ -280,8 +308,9 @@ Json Commerce::exportAccount(Simulation& sim, uint64_t id) const {
     return out;
 }
 
-bool Commerce::importAccount(Simulation& sim, uint64_t id, const Json& data) {
-    auto* st = store(sim);
+bool commerceImportAccount(Simulation& sim, uint64_t id, const Json& data) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st || id == 0 || !data.isObject() || st->accounts.size() >= 65000) return false;
     for (size_t i = 1; i < st->accounts.size(); ++i) if (st->accounts[i].id == id) return false;
     st->accounts.emplace_back();
@@ -291,7 +320,7 @@ bool Commerce::importAccount(Simulation& sim, uint64_t id, const Json& data) {
     a.wallet = fromQ16(std::max<int64_t>(0, data.getInt("wallet")));
     a.debt = fromQ16(std::max<int64_t>(0, data.getInt("debt")));
     a.missed = uint8_t(std::clamp<int64_t>(data.getInt("missed"), 0, 255));
-    a.lastSeenDay = day(sim);
+    a.lastSeenDay = commerceDay(sim);
     if (const Json& list = data["premises"]; list.isArray())
         for (size_t i = 0; i < list.size(); ++i) {
             const Json& e = list[i];
@@ -302,9 +331,9 @@ bool Commerce::importAccount(Simulation& sim, uint64_t id, const Json& data) {
                 if (owns) p.owner = rec;
                 if (rents) p.tenant = rec;
                 if ((owns || rents) && p.runBy() == rec) {   // what he ran there comes back with him
-                    const int b = e.has("business") ? findBusiness(e.getStr("business")) : -1;
-                    p.business = int16_t(b >= 0 && fits(rules_.businesses[size_t(b)], p.kind) ? b : -1);
-                    p.staff = p.business >= 0 ? uint8_t(std::clamp<int64_t>(e.getInt("staff"), 0, rules_.businesses[size_t(p.business)].staff)) : uint8_t(0);
+                    const int b = e.has("business") ? businessIndex(R, e.getStr("business")) : -1;
+                    p.business = int16_t(b >= 0 && fits(R.businesses[size_t(b)], p.kind) ? b : -1);
+                    p.staff = p.business >= 0 ? uint8_t(std::clamp<int64_t>(e.getInt("staff"), 0, R.businesses[size_t(p.business)].staff)) : uint8_t(0);
                     p.manager = p.business >= 0 && e.getBool("manager");
                     p.total = fromQ16(e.getInt("total"));
                     p.stashCash = fromQ16(std::max<int64_t>(0, e.getInt("stashCash")));
@@ -317,31 +346,32 @@ bool Commerce::importAccount(Simulation& sim, uint64_t id, const Json& data) {
     return true;
 }
 
-void Commerce::liquidate(Simulation& sim, CommerceStore& st, uint16_t rec) {
+static void liquidate(Simulation& sim, GameHost& m, CommerceStore& st, uint16_t rec) {
+    const CommerceRules& R = rulesOf(sim.world());
     CommerceAccount& a = st.accounts[rec];
     for (auto& p : st.premises) {
-        if (p.tenant == rec) { p.tenant = 0; closeBusiness(p); vacate(sim, p, rec); }
+        if (p.tenant == rec) { p.tenant = 0; closeBusiness(p); vacate(sim, m, p, rec); }
         if (p.owner != rec) continue;
         p.owner = 0;
-        if (p.tenant == 0) { closeBusiness(p); vacate(sim, p, rec); }
-        pay(sim, rec, p.price * rules_.sellShare);
+        if (p.tenant == 0) { closeBusiness(p); vacate(sim, m, p, rec); }
+        pay(sim, m, rec, p.price * R.sellShare);
     }
     const Real back = fxMin(a.debt, fxMax(cashOf(sim, rec), Real{}));   // the bank first
-    if (back > Real{}) { a.debt -= back; pay(sim, rec, Real{} - back); }
+    if (back > Real{}) { a.debt -= back; pay(sim, m, rec, Real{} - back); }
     if (a.debt <= Real{}) { a.debt = {}; a.missed = 0; }
     a.cars.clear();
 }
 
-bool Commerce::sellOut(Simulation& sim, uint64_t id) {
-    auto* st = store(sim);
+bool commerceSellOut(Simulation& sim, GameHost& m, uint64_t id) {
+    auto* st = commerceStore(sim);
     if (!st || id == 0) return false;
     for (size_t i = 1; i < st->accounts.size(); ++i)
-        if (st->accounts[i].id == id) { liquidate(sim, *st, uint16_t(i)); return true; }
+        if (st->accounts[i].id == id) { liquidate(sim, m, *st, uint16_t(i)); return true; }
     return false;
 }
 
-void Commerce::hash(Simulation& sim, Hasher& h) const {
-    auto* st = store(sim);
+void hashCommerce(Simulation& sim, Hasher& h) {
+    auto* st = commerceStore(sim);
     if (!st) return;
     h.u32(uint32_t(st->premises.size()));
     for (auto& p : st->premises) { h.u32(uint32_t(p.owner) | uint32_t(p.tenant) << 16); h.i32(p.business); h.fx(p.lastNet); h.fx(p.total);
@@ -357,8 +387,9 @@ void Commerce::hash(Simulation& sim, Hasher& h) const {
     }
 }
 
-void Commerce::io(Simulation& sim, Archive& a) {
-    auto* st = store(sim);
+void ioCommerce(Simulation& sim, Archive& a) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st) return;
     uint32_t n = uint32_t(st->premises.size()), na = uint32_t(st->accounts.size()), ns = uint32_t(st->slotRec.size());
     a(n, na, ns);
@@ -366,7 +397,7 @@ void Commerce::io(Simulation& sim, Archive& a) {
     if (!a.writing()) st->accounts.assign(na, {});
     for (auto& p : st->premises) {
         a(p.owner, p.tenant, p.business, p.lastNet, p.total, p.staff, p.manager, p.visited, p.served, p.stashCash, p.stashAmmo, p.attendance);
-        if (!a.writing() && (p.owner >= na || p.tenant >= na || p.business < -1 || p.business >= int(rules_.businesses.size()))) { a.fail(); return; }
+        if (!a.writing() && (p.owner >= na || p.tenant >= na || p.business < -1 || p.business >= int(R.businesses.size()))) { a.fail(); return; }
     }
     for (auto& c : st->accounts) {
         a(c.id, c.slot, c.wallet, c.lastSeenDay);
@@ -380,57 +411,60 @@ void Commerce::io(Simulation& sim, Archive& a) {
 
 // ================================================================= deals
 
-void Commerce::pay(Simulation& sim, uint16_t rec, Real amount) {
-    auto* st = store(sim);
+static void pay(Simulation& sim, GameHost& m, uint16_t rec, Real amount) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st || rec == 0 || rec >= st->accounts.size() || amount == Real{}) return;
     CommerceAccount& a = st->accounts[rec];
     if (amount > Real{}) {
-        if (a.slot) m_->addResource(sim, a.slot, uint16_t(rules_.currency), amount); else a.wallet += amount;
+        if (a.slot) m.addResource(sim, a.slot, uint16_t(R.currency), amount); else a.wallet += amount;
         return;
     }
-    Real& have = a.slot ? m_->state(sim).players[a.slot].stock[size_t(rules_.currency)] : a.wallet;
+    Real& have = a.slot ? sideEconomy(sim.world(), a.slot).stock[size_t(R.currency)] : a.wallet;
     const Real need = Real{} - amount, taken = fxMin(need, fxMax(have, Real{}));
     have -= taken;
     a.debt += need - taken;   // what he could not cover is owed to the bank
 }
 
-void Commerce::fine(Simulation& sim, uint8_t player, Real amount) {
-    auto* st = store(sim);
-    if (st && amount > Real{}) pay(sim, recOf(*st, player), Real{} - amount);
+void commerceFine(Simulation& sim, GameHost& m, uint8_t player, Real amount) {
+    auto* st = commerceStore(sim);
+    if (st && amount > Real{}) pay(sim, m, recOf(*st, player), Real{} - amount);
 }
 
-void Commerce::closeBusiness(Premise& p) { p.business = -1; p.lastNet = {}; p.total = {}; p.staff = 0; p.manager = false; p.served = {}; p.attendance = Real::fromInt(1); }
+static void closeBusiness(Premise& p) { p.business = -1; p.lastNet = {}; p.total = {}; p.staff = 0; p.manager = false; p.served = {}; p.attendance = Real::fromInt(1); }
 
-void Commerce::vacate(Simulation& sim, Premise& p, uint16_t who) {
-    pay(sim, who, p.stashCash);
+static void vacate(Simulation& sim, GameHost& m, Premise& p, uint16_t who) {
+    pay(sim, m, who, p.stashCash);
     p.stashCash = {};
     p.stashAmmo.clear();
 }
 
-Real Commerce::expectedToday(const Premise& p) const {
+static Real expected(const CommerceRules& R, const Premise& p) {
     if (p.business < 0) return {};
-    const BusinessType& b = rules_.businesses[size_t(p.business)];
+    const BusinessType& b = R.businesses[size_t(p.business)];
     Real income = b.incomeDay * p.traffic;
     if (b.staff > 0) income = income * int64_t(std::min<int>(p.staff, b.staff)) / int64_t(b.staff) * fxClamp(p.attendance, Real{}, Real::fromInt(1));
-    if (!p.manager && !p.visited) income = income * rules_.unmanagedShare;
+    if (!p.manager && !p.visited) income = income * R.unmanagedShare;
     return income;
 }
 
-bool Commerce::visit(Simulation& sim, int premise) {
-    auto* st = store(sim);
+bool commerceVisit(Simulation& sim, GameHost& m, int premise) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st || premise < 0 || premise >= int(st->premises.size())) return false;
     Premise& p = st->premises[size_t(premise)];
     const uint16_t who = p.runBy();
     if (p.business < 0 || who == 0) return false;
-    const Real ticket = rules_.businesses[size_t(p.business)].ticket;
-    if (ticket <= Real{} || p.served + ticket > expectedToday(p) * 3 / 2) return false;
+    const Real ticket = R.businesses[size_t(p.business)].ticket;
+    if (ticket <= Real{} || p.served + ticket > expected(R, p) * 3 / 2) return false;
     p.served += ticket;
-    pay(sim, who, ticket);
+    pay(sim, m, who, ticket);
     return true;
 }
 
-const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int premise, int64_t value) const {
-    auto* st = store(sim);
+const char* commerceRefusal(Simulation& sim, GameHost&, uint8_t slot, CommerceOp op, int premise, int64_t value) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st) return "no commerce in this game";
     const uint16_t player = recOf(*st, slot);   // from here on "player" is his account record
     if (player == 0) return "no such player";
@@ -439,25 +473,25 @@ const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int 
     if (op == CommerceOp::Borrow || op == CommerceOp::Repay) {
         if (value <= 0 || value > 1000000000) return "bad amount";
         const Real amount = Real::fromInt(value);
-        if (op == CommerceOp::Borrow) return acc.debt + amount > limitOf(*st, player) ? "over the credit limit" : nullptr;
+        if (op == CommerceOp::Borrow) return acc.debt + amount > limitOf(R, *st, player) ? "over the credit limit" : nullptr;
         if (acc.debt <= Real{}) return "nothing to repay";
         return money <= Real{} ? "not enough money" : nullptr;
     }
     if (premise < 0 || premise >= int(st->premises.size())) return "no such premises";
     const Premise& p = st->premises[size_t(premise)];
-    if (rules_.range > Real{} && m_->directControl() && m_->directControl()->active()) {
-        const Entity hero = m_->directControl()->heroOf(sim, slot);
-        if (hero.valid() && sim.world().alive(hero) && flat(sim.world().get<Transform>(hero).pos - p.at).length() > rules_.range) return "too far";
+    if (R.range > Real{} && directControlRules(sim.world())) {
+        const Entity hero = directControlHeroOf(sim, slot);
+        if (hero.valid() && sim.world().alive(hero) && flat(sim.world().get<Transform>(hero).pos - p.at).length() > R.range) return "too far";
     }
     if (p.isPublic && op != CommerceOp::Purchase) return "not for sale";
     switch (op) {
     case CommerceOp::Stash: case CommerceOp::Unstash: case CommerceOp::StashWeapons: case CommerceOp::TakeWeapons: {
         if (p.runBy() != player) return "not your home";
-        if (std::find(rules_.storage.begin(), rules_.storage.end(), p.kind) == rules_.storage.end()) return "no stash here";
+        if (std::find(R.storage.begin(), R.storage.end(), p.kind) == R.storage.end()) return "no stash here";
         if (op == CommerceOp::Stash) return value <= 0 ? "bad amount" : money <= Real{} ? "not enough money" : nullptr;
         if (op == CommerceOp::Unstash) return value <= 0 ? "bad amount" : p.stashCash <= Real{} ? "the stash is empty" : nullptr;
-        Arsenal* ar = m_->arsenal();
-        const ArsenalHand* hand = ar && ar->active() ? ar->hand(sim, slot) : nullptr;
+        const ArsenalRules* ar = arsenalRules(sim.world());
+        const ArsenalHand* hand = ar ? arsenalHand(sim, slot) : nullptr;
         if (!hand || hand->ammo.empty()) return "no weapons in this game";
         bool any = false;
         for (size_t s = 0; s < hand->ammo.size(); ++s)
@@ -467,22 +501,22 @@ const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int 
     case CommerceOp::Hire: case CommerceOp::Fire: case CommerceOp::Manager: {
         if (p.runBy() != player) return "not yours";
         if (p.business < 0) return "no business here";
-        const BusinessType& b = rules_.businesses[size_t(p.business)];
+        const BusinessType& b = R.businesses[size_t(p.business)];
         if (op == CommerceOp::Hire) return p.staff >= b.staff ? "fully staffed" : nullptr;
         if (op == CommerceOp::Fire) return p.staff == 0 ? "nobody to fire" : nullptr;
         return nullptr;
     }
     case CommerceOp::Purchase: {
-        if (value < 0 || value >= int64_t(rules_.offers.size())) return "no such offer";
-        const CommerceOffer& o = rules_.offers[size_t(value)];
+        if (value < 0 || value >= int64_t(R.offers.size())) return "no such offer";
+        const CommerceOffer& o = R.offers[size_t(value)];
         if (!o.kinds.empty() && std::find(o.kinds.begin(), o.kinds.end(), p.kind) == o.kinds.end()) return "not sold here";
         if (!p.isPublic && p.business < 0) return "closed";
         if (money < o.price) return "not enough money";
         if (!o.weapon.empty()) {
-            Arsenal* ar = m_->arsenal();
-            const ArsenalHand* hand = ar && ar->active() ? ar->hand(sim, slot) : nullptr;
+            const ArsenalRules* ar = arsenalRules(sim.world());
+            const ArsenalHand* hand = ar ? arsenalHand(sim, slot) : nullptr;
             if (!hand || hand->ammo.empty()) return "no weapons in this game";
-            const auto& ws = ar->rules().weapons;
+            const auto& ws = ar->weapons;
             size_t slot = 0;
             while (slot < ws.size() && ws[slot].weapon != o.weapon) ++slot;
             if (slot >= ws.size() || slot >= hand->ammo.size()) return "unknown weapon";
@@ -506,12 +540,12 @@ const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int 
     case CommerceOp::Sell:
         if (p.owner != player) return "not yours";
         if (!p.stashEmpty()) return "empty the stash first";
-        return acc.debt > limitOf(*st, player) - p.price * rules_.collateralShare ? "pledged to the bank" : nullptr;
+        return acc.debt > limitOf(R, *st, player) - p.price * R.collateralShare ? "pledged to the bank" : nullptr;
     case CommerceOp::Open: {
         if (p.runBy() != player) return "not yours";
         if (p.business >= 0) return "already in business";
-        if (value < 0 || value >= int64_t(rules_.businesses.size())) return "no such business";
-        const BusinessType& b = rules_.businesses[size_t(value)];
+        if (value < 0 || value >= int64_t(R.businesses.size())) return "no such business";
+        const BusinessType& b = R.businesses[size_t(value)];
         if (!fits(b, p.kind)) return "does not fit here";
         return money < b.setup ? "not enough money" : nullptr;
     }
@@ -522,43 +556,44 @@ const char* Commerce::refusal(Simulation& sim, uint8_t slot, CommerceOp op, int 
     }
 }
 
-bool Commerce::act(Simulation& sim, uint8_t slot, CommerceOp op, int premise, int64_t value) {
-    if (refusal(sim, slot, op, premise, value)) return false;
-    auto& st = *store(sim);
+bool commerceAct(Simulation& sim, GameHost& m, uint8_t slot, CommerceOp op, int premise, int64_t value) {
+    const CommerceRules& R = rulesOf(sim.world());
+    if (commerceRefusal(sim, m, slot, op, premise, value)) return false;
+    auto& st = *commerceStore(sim);
     const uint16_t player = recOf(st, slot);
     CommerceAccount& acc = st.accounts[player];
-    if (op == CommerceOp::Borrow) { acc.debt += Real::fromInt(value); pay(sim, player, Real::fromInt(value)); return true; }
+    if (op == CommerceOp::Borrow) { acc.debt += Real::fromInt(value); pay(sim, m, player, Real::fromInt(value)); return true; }
     if (op == CommerceOp::Repay) {
         const Real amount = fxMin(fxMin(Real::fromInt(value), acc.debt), cashOf(sim, player));
         acc.debt -= amount;                         // first, so that pay() has nothing to add back
-        pay(sim, player, Real{} - amount);
+        pay(sim, m, player, Real{} - amount);
         if (acc.debt <= Real{}) { acc.debt = {}; acc.missed = 0; }
         return true;
     }
     Premise& p = st.premises[size_t(premise)];
     switch (op) {
-    case CommerceOp::Rent: pay(sim, player, Real{} - p.rentWeek); p.tenant = player; break;   // the first week up front
+    case CommerceOp::Rent: pay(sim, m, player, Real{} - p.rentWeek); p.tenant = player; break;   // the first week up front
     case CommerceOp::Leave: p.tenant = 0; closeBusiness(p); break;
-    case CommerceOp::Buy: pay(sim, player, Real{} - p.price); p.owner = player; p.tenant = 0; break;   // a tenant who buys keeps his business
-    case CommerceOp::Sell: p.owner = 0; closeBusiness(p); pay(sim, player, p.price * rules_.sellShare); break;
-    case CommerceOp::Open: pay(sim, player, Real{} - rules_.businesses[size_t(value)].setup); p.business = int16_t(value); p.lastNet = {}; p.total = {}; break;
+    case CommerceOp::Buy: pay(sim, m, player, Real{} - p.price); p.owner = player; p.tenant = 0; break;   // a tenant who buys keeps his business
+    case CommerceOp::Sell: p.owner = 0; closeBusiness(p); pay(sim, m, player, p.price * R.sellShare); break;
+    case CommerceOp::Open: pay(sim, m, player, Real{} - R.businesses[size_t(value)].setup); p.business = int16_t(value); p.lastNet = {}; p.total = {}; break;
     case CommerceOp::Close: closeBusiness(p); break;
     case CommerceOp::Stash: {
         const Real amount = fxMin(Real::fromInt(value), cashOf(sim, player));
-        pay(sim, player, Real{} - amount);
+        pay(sim, m, player, Real{} - amount);
         p.stashCash += amount;
         break;
     }
     case CommerceOp::Unstash: {
         const Real amount = fxMin(Real::fromInt(value), p.stashCash);
         p.stashCash -= amount;
-        pay(sim, player, amount);
+        pay(sim, m, player, amount);
         break;
     }
     case CommerceOp::StashWeapons: case CommerceOp::TakeWeapons: {
-        Arsenal* ar = m_->arsenal();
-        auto& ammo = ar->store(sim)->hands[slot].ammo;
-        const auto& ws = ar->rules().weapons;
+        const ArsenalRules* ar = arsenalRules(sim.world());
+        auto& ammo = arsenalStore(sim)->hands[slot].ammo;
+        const auto& ws = ar->weapons;
         p.stashAmmo.resize(ammo.size(), 0);
         for (size_t s = 0; s < ammo.size() && s < ws.size(); ++s) {
             if (ammo[s] < 0) continue;   // unlimited: nothing to store
@@ -571,27 +606,27 @@ bool Commerce::act(Simulation& sim, uint8_t slot, CommerceOp op, int premise, in
     case CommerceOp::Fire: --p.staff; break;
     case CommerceOp::Manager: p.manager = !p.manager; break;
     case CommerceOp::Purchase: {
-        const CommerceOffer& o = rules_.offers[size_t(value)];
-        pay(sim, player, Real{} - o.price);
-        if (const uint16_t seller = p.runBy(); seller != 0 && seller != player) pay(sim, seller, o.price);
+        const CommerceOffer& o = R.offers[size_t(value)];
+        pay(sim, m, player, Real{} - o.price);
+        if (const uint16_t seller = p.runBy(); seller != 0 && seller != player) pay(sim, m, seller, o.price);
         if (!o.weapon.empty()) {
-            Arsenal* ar = m_->arsenal();
-            const auto& ws = ar->rules().weapons;
+            const ArsenalRules* ar = arsenalRules(sim.world());
+            const auto& ws = ar->weapons;
             size_t slot = 0;
             while (ws[slot].weapon != o.weapon) ++slot;
-            int32_t& ammo = ar->store(sim)->hands[slot].ammo[slot];
+            int32_t& ammo = arsenalStore(sim)->hands[slot].ammo[slot];
             ammo = std::min<int32_t>(ws[slot].max, ammo + o.ammo);
         } else {
             // the car waits at the kerb next to the door: the first free spot of a small ring
-            const MapGrid& g = m_->state(sim).grid;
-            const UnitType& vt = m_->rules().types[size_t(o.vehicle)];
+            const MapGrid& g = m.state(sim).grid;
+            const UnitType& vt = m.rules().types[size_t(o.vehicle)];
             Vec3 at = p.at;
             static const int ring[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}};
             for (auto& d : ring) {
                 const Vec3 c = p.at + Vec3{Real::fromInt(d[0]), Real{}, Real::fromInt(d[1])};
                 if (g.passableAt(c, vt.pathLayer)) { at = c; break; }
             }
-            const Entity car = m_->spawn(sim, uint16_t(o.vehicle), 0, at);
+            const Entity car = m.spawn(sim, uint16_t(o.vehicle), 0, at);
             if (car.valid()) acc.cars.push_back(car);
         }
         break;
@@ -601,47 +636,49 @@ bool Commerce::act(Simulation& sim, uint8_t slot, CommerceOp op, int premise, in
     return true;
 }
 
-bool Commerce::command(Simulation& sim, const Command& cmd) {
+bool commerceCommand(Simulation& sim, GameHost& m, const Command& cmd) {
     if (cmd.type != kCmdCommerce) return false;
-    if (!active() || cmd.param < 0) return true;
-    act(sim, cmd.player, CommerceOp(cmd.param & 0xFF), int((cmd.param >> 8) & 0xFFFF), cmd.param >> 24);
+    if (!commerceRules(sim.world()) || cmd.param < 0) return true;
+    commerceAct(sim, m, cmd.player, CommerceOp(cmd.param & 0xFF), int((cmd.param >> 8) & 0xFFFF), cmd.param >> 24);
     return true;
 }
 
 // ================================================================= the clock
 
-void Commerce::tick(Simulation& sim) {
-    auto* st = store(sim);
+void tickCommerce(Simulation& sim, GameHost& m) {
+    const CommerceRules& R = rulesOf(sim.world());
+    auto* st = commerceStore(sim);
     if (!st) return;
-    if (sim.tick() % 10 == 0 && m_->directControl() && m_->directControl()->active()) {   // who came by his business today
+    if (sim.tick() % 10 == 0 && directControlRules(sim.world())) {   // who came by his business today
         for (size_t pl = 1; pl < st->slotRec.size(); ++pl) {
             const uint16_t rec = st->slotRec[pl];
             if (!rec) continue;
-            const Entity hero = m_->directControl()->heroOf(sim, uint8_t(pl));
+            const Entity hero = directControlHeroOf(sim, uint8_t(pl));
             if (!hero.valid() || !sim.world().alive(hero)) continue;
             const Vec3 hp = sim.world().get<Transform>(hero).pos;
-            const Real reach = fxMax(rules_.range, Real::fromInt(2));
+            const Real reach = fxMax(R.range, Real::fromInt(2));
             for (auto& p : st->premises)
                 if (p.business >= 0 && !p.visited && p.runBy() == rec && flat(hp - p.at).length() <= reach) p.visited = true;
         }
         for (auto& a : st->accounts)   // wrecked cars leave the books
             a.cars.erase(std::remove_if(a.cars.begin(), a.cars.end(), [&](Entity e) { return !sim.world().alive(e); }), a.cars.end());
     }
-    if (sim.tick() == 0 || sim.tick() % rules_.dayTicks) return;
-    endDay(sim, *st);
-    if (day(sim) % uint32_t(rules_.weekDays) == 0) endWeek(sim, *st);
+    if (sim.tick() == 0 || sim.tick() % R.dayTicks) return;
+    endDay(sim, m, *st);
+    if (commerceDay(sim) % uint32_t(R.weekDays) == 0) endWeek(sim, m, *st);
 }
 
-void Commerce::endDay(Simulation& sim, CommerceStore& st) {
+static void endDay(Simulation& sim, GameHost& m, CommerceStore& st) {
+    const CommerceRules& R = rulesOf(sim.world());
     for (auto& a : st.accounts) a.dayNet = {};
     for (auto& p : st.premises) {
         const uint16_t who = p.runBy();
         if (p.business < 0 || who == 0) continue;
-        const BusinessType& b = rules_.businesses[size_t(p.business)];
+        const BusinessType& b = R.businesses[size_t(p.business)];
         // walk-in customers already paid `served`; the rest of the day's trade is booked now
-        const Real rest = fxMax(expectedToday(p) - p.served, Real{});
+        const Real rest = fxMax(expected(R, p) - p.served, Real{});
         const Real net = p.served + rest - b.costDay;
-        pay(sim, who, rest - b.costDay);
+        pay(sim, m, who, rest - b.costDay);
         p.served = {};
         p.visited = false;
         p.lastNet = net;
@@ -649,17 +686,18 @@ void Commerce::endDay(Simulation& sim, CommerceStore& st) {
         st.accounts[who].dayNet += net;
         st.accounts[who].weekNet += net;
     }
-    if (rules_.absentDays > 0)   // whoever has been away too long is sold out: the money waits in his wallet
+    if (R.absentDays > 0)   // whoever has been away too long is sold out: the money waits in his wallet
         for (size_t i = 1; i < st.accounts.size(); ++i) {
             const CommerceAccount& a = st.accounts[i];
-            if (a.slot != 0 || day(sim) < a.lastSeenDay + uint32_t(rules_.absentDays)) continue;
+            if (a.slot != 0 || commerceDay(sim) < a.lastSeenDay + uint32_t(R.absentDays)) continue;
             bool holds = false;
             for (auto& p : st.premises) holds = holds || p.owner == i || p.tenant == i;
-            if (holds) liquidate(sim, st, uint16_t(i));
+            if (holds) liquidate(sim, m, st, uint16_t(i));
         }
 }
 
-void Commerce::endWeek(Simulation& sim, CommerceStore& st) {
+static void endWeek(Simulation& sim, GameHost& m, CommerceStore& st) {
+    const CommerceRules& R = rulesOf(sim.world());
     for (size_t pl = 1; pl < st.accounts.size(); ++pl) {
         CommerceAccount& a = st.accounts[pl];
         const uint16_t who = uint16_t(pl);
@@ -668,33 +706,33 @@ void Commerce::endWeek(Simulation& sim, CommerceStore& st) {
         a.lastWages = {};
         for (auto& p : st.premises) {   // wages first: people before the landlord and the bank
             if (p.business < 0 || p.runBy() != who) continue;
-            const Real wages = rules_.businesses[size_t(p.business)].wageWeek * int64_t(p.staff) + (p.manager ? rules_.managerWageWeek : Real{});
-            pay(sim, who, Real{} - wages);
+            const Real wages = R.businesses[size_t(p.business)].wageWeek * int64_t(p.staff) + (p.manager ? R.managerWageWeek : Real{});
+            pay(sim, m, who, Real{} - wages);
             a.lastWages += wages;
         }
         for (auto& p : st.premises) {
             if (p.tenant != who) continue;
-            if (cashOf(sim, who) >= p.rentWeek) { pay(sim, who, Real{} - p.rentWeek); a.lastRent += p.rentWeek; }
-            else { p.tenant = 0; closeBusiness(p); vacate(sim, p, who); }   // evicted
+            if (cashOf(sim, who) >= p.rentWeek) { pay(sim, m, who, Real{} - p.rentWeek); a.lastRent += p.rentWeek; }
+            else { p.tenant = 0; closeBusiness(p); vacate(sim, m, p, who); }   // evicted
         }
         if (a.debt > Real{}) {
-            const Real interest = a.debt * rules_.rateWeek;
-            const Real due = fxMin(a.debt, fxMax(a.debt / rules_.termWeeks, Real::fromInt(1))) + interest;
+            const Real interest = a.debt * R.rateWeek;
+            const Real due = fxMin(a.debt, fxMax(a.debt / R.termWeeks, Real::fromInt(1))) + interest;
             a.debt += interest;
             const Real paid = fxMin(due, fxMax(cashOf(sim, who), Real{}));
             a.debt -= paid;
-            pay(sim, who, Real{} - paid);
+            pay(sim, m, who, Real{} - paid);
             a.lastLoanPayment = paid;
             a.missed = paid < due ? uint8_t(std::min(255, a.missed + 1)) : uint8_t(0);
-            if (a.missed > rules_.graceWeeks) {   // the bank takes property, in map order
+            if (a.missed > R.graceWeeks) {   // the bank takes property, in map order
                 for (auto& p : st.premises) {
                     if (a.debt <= Real{}) break;
                     if (p.owner != who) continue;
                     p.owner = 0;
-                    if (p.tenant == 0) { closeBusiness(p); vacate(sim, p, who); }
-                    a.debt -= p.price * rules_.collateralShare;
+                    if (p.tenant == 0) { closeBusiness(p); vacate(sim, m, p, who); }
+                    a.debt -= p.price * R.collateralShare;
                 }
-                if (a.debt <= Real{}) { pay(sim, who, Real{} - a.debt); a.debt = {}; a.missed = 0; }
+                if (a.debt <= Real{}) { pay(sim, m, who, Real{} - a.debt); a.debt = {}; a.missed = 0; }
             }
         }
         a.lastWeekNet = a.weekNet;

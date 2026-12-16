@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "android-bench-python",
+  "owner": "build",
+  "changed_paths": [
+    "tools/perf/android-bench.sh",
+    "tests/perf/android_bench_python_test.py",
+    "CMakeLists.txt"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "tools/perf/android-bench.sh resolves the interpreter once, only when AIVERSE_TEMPLATES_DIR is unset, and uses it for fetch_templates.py.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The fix changes the existing platform owner in place.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Local tooling only; one interpreter probe per full-build bench run.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Run on Windows with Git Bash only. On Linux and macOS python3 is still tried first; those platforms not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "CTest perf_android_bench_python (tests/perf/android_bench_python_test.py, stubs only, no device or build) run directly on Windows with Git Bash: fails on main (template fetch goes through the python3 stub), passes on this branch.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The code comment at the change states the rule.",
+      "evidence": [
+        "docs/agent-handoffs/android-bench-python-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/android-bench-python-tests-main2.json"
+  ]
+}

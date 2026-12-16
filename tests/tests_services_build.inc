@@ -88,6 +88,26 @@ TEST(aiversebuild_voice_microphone_permission) {
     fs::remove_all(out);
 }
 
+// game.json "camera" adds the camera prompt; on macOS also NSCameraUseContinuityCameraDeviceType (an iPhone as
+// Continuity Camera is listed only with it).
+TEST(aiversebuild_camera_permission_continuity) {
+    namespace fs = std::filesystem;
+    const fs::path engine = AIVERSE_SOURCE_DIR;
+    const fs::path out = fs::temp_directory_path() / "aiverse_camera_permission";
+    fs::remove_all(out);
+    fs::create_directories(out / "project");
+    const std::string game = R"({"camera": {"cameraReason": "Mocap"}})";
+    const std::string mac = readText(build::writePluginsCMake(build::loadPlugins(engine, out / "project", game, "macos", ""), out / "macos"));
+    CHECK(countOf(mac, "<key>NSCameraUsageDescription</key><string>Mocap</string>") == 1);
+    CHECK(countOf(mac, "<key>NSCameraUseContinuityCameraDeviceType</key><true/>") == 1);
+    const std::string ios = readText(build::writePluginsCMake(build::loadPlugins(engine, out / "project", game, "ios", ""), out / "ios"));
+    CHECK(countOf(ios, "<key>NSCameraUsageDescription</key><string>Mocap</string>") == 1);
+    CHECK(ios.find("NSCameraUseContinuityCameraDeviceType") == std::string::npos);
+    const std::string none = readText(build::writePluginsCMake(build::loadPlugins(engine, out / "project", "{}", "macos", ""), out / "n"));
+    CHECK(none.find("NSCamera") == std::string::npos);
+    fs::remove_all(out);
+}
+
 // Every folder exportSources copies (iOS / Android exports) must exist: copyTree fails on a missing one.
 // The Visual Studio path of buildWindows ships what the game runs with (exe, plugin runtime, notices, content), as the
 // MinGW path does, not the whole build/<Config> folder with every engine .lib and exes of earlier game names.

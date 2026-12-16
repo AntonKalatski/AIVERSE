@@ -14,41 +14,49 @@ namespace {
 bool enabled(const Json& j) { return j.isObject() && j.getBool("enabled", true); }
 } // namespace
 
-TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>&, uint32_t) {
+const TrafficData* trafficData(const World&) { return nullptr; }
+void hashTraffic(Simulation&, Hasher&) {}
+void ioTraffic(Simulation&, Archive&) {}
+TrafficRules parseTraffic(const Json& j, const std::vector<std::string>&, uint32_t) {
     if (enabled(j)) missingModule();
     return {};
 }
-void Traffic::parseGangs(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
-void Traffic::parsePopulation(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
-void Traffic::parseCity(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
-
-void Traffic::setup(Simulation&, GameHost& m, const Json& rulesJson, const Json& map) {
-    m_ = &m;
+void parseTrafficCity(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
+void parseTrafficGangs(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
+void parseTrafficPopulation(const Json& j, TrafficRules&, const std::vector<std::string>&, uint32_t) { if (enabled(j)) missingModule(); }
+void setupTraffic(Simulation&, GameHost&, const Json& rulesJson, const Json& map) {
     const Json& mapBlock = map["traffic"];
     if (mapBlock.type() == Json::Type::Bool && !mapBlock.boolean(true)) return;   // this map has no traffic
     if (enabled(rulesJson["traffic"])) missingModule();
 }
-void Traffic::tick(Simulation&) {}
-void Traffic::collect(Simulation&) {}
-void Traffic::hash(Simulation&, Hasher&) const {}
-void Traffic::io(Simulation&, Archive&) {}
-TrafficStore* Traffic::store(Simulation&) const { return nullptr; }
-bool Traffic::aiInput(Simulation&, Entity, lib::mechanics::VehicleInput&) const { return false; }
-lib::mechanics::TrafficLight Traffic::light(Simulation&, int, lib::mechanics::TrafficAxis) const { return lib::mechanics::TrafficLight::Green; }
-int Traffic::junctionAt(Real, Real) const { return -1; }
-bool Traffic::walkAllowed(Simulation&, int) const { return true; }
-uint32_t Traffic::report(Simulation&, uint8_t, Vec2, Entity, Entity, bool) { return 0; }
-void Traffic::scaleLimits(int) {}
-int Traffic::minuteOfDay(Simulation&) const { return 0; }
-const TrafficCitizen* Traffic::citizenOf(Simulation&, Entity) const { return nullptr; }
-int Traffic::present(Simulation&, int) const { return 0; }
-int Traffic::kindOf(Simulation&, Entity) const { return -1; }
-bool Traffic::onRoad(Vec2) const { return false; }
-bool Traffic::projectReturnCar(Simulation&, TrafficStore&, int, Entity) { return false; }
-// Referenced by the inline project* helpers of Traffic.h.
-bool Traffic::roadSpot(Vec2, int, int32_t&, Real&) const { return false; }
-bool Traffic::reroute(Simulation&, TrafficCar&, Vec2, Vec2) { return false; }
-void Traffic::depart(Simulation&, TrafficStore&, int32_t, uint8_t) {}
-bool Traffic::onShift(const TrafficCitizen&, int, int) const { return false; }
+void tickTraffic(Simulation&, GameHost&) {}
+void tickTrafficCollect(Simulation&) {}
+bool trafficActive(const TrafficData&) { return false; }
+bool trafficAiInput(Simulation&, Entity, lib::mechanics::VehicleInput&) { return false; }
+const TrafficCitizen* trafficCitizenOf(Simulation&, Entity) { return nullptr; }
+int trafficJunctionAt(const TrafficData&, Real, Real) { return -1; }
+int trafficKindOf(Simulation&, Entity) { return -1; }
+lib::mechanics::TrafficLight trafficLight(Simulation&, int, lib::mechanics::TrafficAxis) { return lib::mechanics::TrafficLight::Green; }
+size_t trafficLineCount(const TrafficData&) { return 0; }
+const std::string& trafficLineId(const TrafficData&, int) { static const std::string none; return none; }
+const std::vector<int32_t>& trafficLineStops(const TrafficData&, int) { static const std::vector<int32_t> none; return none; }
+int trafficMinuteOfDay(Simulation&) { return 0; }
+const lib::mechanics::TrafficNet& trafficNet(const TrafficData& T) { return T.net; }
+uint32_t trafficOffset(const TrafficData&, int) { return 0; }
+bool trafficOnRoad(const TrafficData&, Vec2) { return false; }
+const std::vector<TrafficPlace>& trafficPlaces(const TrafficData& T) { return T.places; }
+int trafficPresent(Simulation&, int) { return 0; }
+void trafficProjectHome(Simulation&, GameHost&, TrafficStore&, int) {}
+bool trafficProjectOnShift(const TrafficData&, const TrafficCitizen&, int) { return false; }
+bool trafficProjectReturnCar(Simulation&, GameHost&, TrafficStore&, int, Entity) { return false; }
+bool trafficProjectRoute(Simulation&, TrafficCar&, Vec2, Vec2, Vec2) { return false; }
+bool trafficProjectSidewalk(const TrafficData&, Vec2) { return false; }
+uint32_t trafficReport(Simulation&, uint8_t, Vec2, Entity, Entity, bool) { return 0; }
+const TrafficRules& trafficRules(const TrafficData& T) { return T.rules; }
+void trafficScaleLimits(World&, int) {}
+TrafficStore* trafficStore(Simulation&) { return nullptr; }
+int trafficStripAt(const TrafficData&, int) { return -1; }
+void trafficUnitDied(Simulation&, Entity) {}
+bool trafficWalkAllowed(Simulation&, int) { return true; }
 
 } // namespace aiverse::game

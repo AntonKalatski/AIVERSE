@@ -1,5 +1,6 @@
 // macOS: Cocoa window + CAMetalLayer + Metal backend. Objective-C++ with ARC.
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../WindowPresence.h"
 #include "../../gfx/Gfx.h"
 
@@ -282,8 +283,8 @@ static void updateSizes(NSView* view) {
         if (dt > aiverse::platform::detail::FrameClock::kMaxDt) dt = aiverse::platform::detail::FrameClock::kMaxDt; // after sleep/background
         const bool traceFrame = std::getenv("AIVERSE_FRAME_TRACE") != nullptr;
         const auto frameStart = std::chrono::steady_clock::now();
-        aiverse::platform::pollContent(); // pack chunk downloads
-        aiverse::platform::detail::pluginFrame(); // plugin replies and events
+        aiverse::pulse::timed(aiverse::pulse::Phase::Content, [&] { aiverse::platform::pollContent(); }); // pack chunk downloads
+        aiverse::pulse::timed(aiverse::pulse::Phase::Plugins, [&] { aiverse::platform::detail::pluginFrame(); }); // plugin replies and events
         const auto afterEvents = std::chrono::steady_clock::now();
         if (capture.active()) dt = 1.0 / 60.0;
         g_last = now;
@@ -301,11 +302,11 @@ static void updateSizes(NSView* view) {
             });
         }
         const auto beforeBegin = std::chrono::steady_clock::now();
-        g_device->beginFrame(S.fbW, S.fbH);
+        aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { g_device->beginFrame(S.fbW, S.fbH); });
         const auto afterBegin = std::chrono::steady_clock::now();
         if (S.cb.frame) S.cb.frame(*g_device, dt);
         const auto afterCallback = std::chrono::steady_clock::now();
-        g_device->endFrame();
+        aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { g_device->endFrame(); });
         if (S.cb.afterFrame) S.cb.afterFrame(*g_device);
         const auto afterEnd = std::chrono::steady_clock::now();
         if (traceFrame) {

@@ -15,7 +15,7 @@ Presentation only. API: `engine/systems/voxelmesh/VoxelMesh.h`; numbers in `docs
 3. Vertex data: chunk-local position, block UV (texture array with repeat, or fract() for an atlas), texture
    layer, normal, AO 0..3, sky and block light 0..15 - the shader mixes sky light with the time of day.
 4. Positions: add the chunk origin relative to the camera origin in Fixed before converting to float
-   (`engine/world/SpatialWorld.h` relativeTo).
+   (`engine/mechanics/world/SpatialWorld.h` relativeTo).
 5. Verify: mesh tests in `tests/libraries/voxel_tests.cpp` (winding, upright side textures, greedy, AO, layers),
    `aiverse_voxel` timings, and real screenshots (`skills/verification/aiverse-visual-qa`).
 

@@ -84,8 +84,8 @@ public:
             const bool learned=row.getBool("learned");
             if(learned&&(!hasLearned||row.has("definition")))fail(p,"learned actor requires pinned model and no planner definition");
             const auto index=field(row,p,"placedIndex",0,65535);
-            if (index>=game.mapPlaced().size()) fail(p,"missing placed entity");
-            Binding b{game.mapPlaced()[index],static_cast<std::uint8_t>(field(row,p,"owner",1,255)),learned?0u:field(row,p,"definition"),{},learned};
+            if (index>=g::mapPlaced(sim.world()).size()) fail(p,"missing placed entity");
+            Binding b{g::mapPlaced(sim.world())[index],static_cast<std::uint8_t>(field(row,p,"owner",1,255)),learned?0u:field(row,p,"definition"),{},learned};
             if (!eligible(game,sim,b) || !seen.insert(b.actor.packed()).second ||
                 (!learned&&std::none_of(authored.definitions.begin(),authored.definitions.end(),[&](const auto& d){return d.id==b.definition;})))
                 fail(p,"ineligible actor or unknown definition");
@@ -127,9 +127,9 @@ public:
             const auto& authoredWorld=config["livingWorld"];
             keys(authoredWorld,"waypoints.livingWorld",{"observerPlacedIndex","lod"});
             const auto observerIndex=field(authoredWorld,"waypoints.livingWorld","observerPlacedIndex",0,65535);
-            if(observerIndex>=game.mapPlaced().size()||seen.contains(game.mapPlaced()[observerIndex].packed()))
+            if(observerIndex>=g::mapPlaced(sim.world()).size()||seen.contains(g::mapPlaced(sim.world())[observerIndex].packed()))
                 fail("waypoints.livingWorld","observer must be a separate placed entity");
-            collective.observer=game.mapPlaced()[observerIndex];
+            collective.observer=g::mapPlaced(sim.world())[observerIndex];
             if(!static_cast<const World&>(sim.world()).tryGetConst<Transform>(collective.observer))
                 fail("waypoints.livingWorld","observer must have a live transform");
             collective.lod=world::readSimulationLod(authoredWorld["lod"]);

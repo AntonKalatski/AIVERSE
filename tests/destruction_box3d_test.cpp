@@ -1,6 +1,6 @@
 // SHATTER D4: float-mode debris bridge to Box3D. The numeric-mode independent core runs in every build; the ECS
 // glue moves bodies only in the float numeric mode (in the deterministic mode SHATTER keeps its integrator).
-#include "engine/physics/DestructionDebris.h"
+#include "engine/destruction/DestructionDebris.h"
 #include "tests/AlwaysCheck.h"
 #include <cmath>
 #include <iostream>

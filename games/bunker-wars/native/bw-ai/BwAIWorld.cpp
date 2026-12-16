@@ -64,7 +64,7 @@ void BwImpl::refreshRoutes(Ctx& c) {
             if (it == first.end()) first.emplace(key, int(li));
             else if (std::abs(l.offset) < std::abs(gs.lanes[size_t(it->second)].offset)) it->second = int(li);
         }
-    const auto& defs = c.m.routeDefs();
+    const auto& defs = game::routesData(c.sim.world()).defs;
     for (size_t i = 0; i < n; ++i)
         for (size_t j = i + 1; j < n; ++j) {
             std::vector<Vec3> pl;
@@ -104,7 +104,7 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
     W.rows = R.routes.groups;                                          // BW groups: rows walk rowSpacing apart
     W.rowDistance = W.rows ? R.routes.rowSpacing : c.px(70);           // BW BattleParameters units.rowsOffset
     W.mapW = Real::fromInt(std::max(1, gs.grid.w)); W.mapH = Real::fromInt(std::max(1, gs.grid.h));
-    const size_t nPlayers = std::max<size_t>(gs.players.size(), 2);
+    const size_t nPlayers = std::max<size_t>(sideEconomySlots(w), 2);
     W.players.assign(std::max<size_t>(nPlayers, 256), BwPlayer{});
     uint16_t anyUnit = kNoType;
     for (size_t t = 0; t < R.types.size() && anyUnit == kNoType; ++t) if (R.types[t].entersGarrison) anyUnit = uint16_t(t);
@@ -129,12 +129,11 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
             auto it = std::find_if(since.begin(), since.end(), [&](auto& s) { return s.first == e; });
             if (!p.onScreen) { if (it != since.end()) since.erase(it); }
             else {
-                if (it == since.end()) { since.push_back({e, c.sim.tick() == 0 || !c.m.screen().enabled ? 0u : c.sim.tick()}); it = since.end() - 1; }
+                if (it == since.end()) { since.push_back({e, c.sim.tick() == 0 || !game::routesData(c.sim.world()).screen.enabled ? 0u : c.sim.tick()}); it = since.end() - 1; }
                 p.screenTime = Real::fromInt(int64_t(c.sim.tick() - it->second)) / int64_t(c.sim.tickRate());
             }
         }
-        if (const auto& pc = gs.modes.pointProduced; e.index < pc.size()) p.produced = int(pc[e.index]);
-        if (const auto& pk = gs.modes.pointKills; e.index < pk.size()) p.kills = int(pk[e.index]);
+        if (const auto* ps = w.tryGetConst<ModePointStats>(e)) { p.produced = int(ps->produced); p.kills = int(ps->kills); }
         p.max = adv ? int(c.m.stat(c.sim, e, Stat::GarrisonCap).floorInt()) : t.garrisonMax;
         p.def = t.garrisonDefense * (statDef ? c.m.stat(c.sim, e, Stat::Defense) : Real::fromInt(1));
         p.defNext = p.def;
@@ -192,11 +191,11 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
         bp.speed = c.m.typeStatWithMorale(c.sim, uint8_t(s), bp.unitType, Stat::Speed, 0);
         if (bp.speed <= Real{}) bp.speed = Real::fromInt(1);
         for (uint16_t src : R.playerModTypes) {
-            int n = src < gs.players[s].typeCount.size() && s < gs.players.size() ? gs.players[s].typeCount[src] : 0;
+            int n = src < sideEconomy(w, s).typeCount.size() && s < sideEconomySlots(w) ? sideEconomy(w, s).typeCount[src] : 0;
             if (R.types[src].playerModsMax > 0) n = std::min(n, R.types[src].playerModsMax);
             bp.smithy += n;
         }
-        for (uint16_t r : R.perUnitResources) if (s < gs.players.size()) { bp.morale += gs.players[s].stock[r]; bp.moraleLevel += int(fxMax(Real{}, gs.players[s].stock[r]).floorInt()); }
+        for (uint16_t r : R.perUnitResources) if (s < sideEconomySlots(w)) { bp.morale += sideEconomy(w, s).stock[r]; bp.moraleLevel += int(fxMax(Real{}, sideEconomy(w, s).stock[r]).floorInt()); }
     }
     // groups in transit: units walking into a garrison
     std::map<uint64_t, size_t> byKey;
@@ -439,20 +438,20 @@ std::string fill(std::string s, int player) {
 Real BwAI::Ctx::kothScore(uint8_t player) {
     GameState& gs = m.state(sim);
     const uint8_t team = world().players[player].team;
-    if (m.modes().koh && team < gs.modes.kohScore.size()) return gs.modes.kohScore[team];
+    if (aiverse::game::modesRules(sim.world()).koh && team < gs.modes.kohScore.size()) return gs.modes.kohScore[team];
     auto it = gs.trig.vars.find(fill(cfg.kothScoreVar, player));
     if (it != gs.trig.vars.end()) return it->second;
     return team < gs.score.size() ? gs.score[team] : Real{};
 }
 Real BwAI::Ctx::kothMax() {   // MapHeader.kingOfTheHillFFAScore
-    if (m.modes().koh) return m.modes().kohScore;
+    if (aiverse::game::modesRules(sim.world()).koh) return aiverse::game::modesRules(sim.world()).kohScore;
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.kothMaxVar);
     return it != gs.trig.vars.end() ? it->second : Real::fromInt(300);
 }
 // Environment.IsBlizzard (map environment weather), else the trigger variable vars.blizzard != 0.
 bool BwAI::Ctx::blizzard() {
-    if (Environment* env = m.environment()) { const EnvState* st = env->state(sim); return st && env->def().weather.blizzard && st->blizzardState == 0; }
+    if (const EnvDef* env = environmentDef(sim.world())) { const EnvState* st = envState(sim); return st && env->weather.blizzard && st->blizzardState == 0; }
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.blizzardVar);
     return it != gs.trig.vars.end() && it->second != Real{};

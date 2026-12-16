@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { chromeFlags } from './chrome_flags.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => {
     if (v.startsWith('--')) acc.push([v.slice(2), a[i + 1] && !a[i + 1].startsWith('--') ? a[i + 1] : true]);
@@ -43,9 +44,7 @@ const server = http.createServer((req, res) => {
 await new Promise(r => server.once('listening', r));
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const browser = await chromium.launch({ args: ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
-    '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', '--use-angle=vulkan',
-    ...(typeof args.chrome === 'string' ? args.chrome.split(',').filter(Boolean).map(f => '--' + f) : [])] });
+const browser = await chromium.launch({ args: chromeFlags(process.platform, args.chrome) });
 // --mobile 1: a phone (portrait 412x915, DPR 2.625, touch, coarse pointer): the game picks its mobile/touch tier
 // and portrait layout, whose programs a desktop run never compiles (A05s pack misses, W7 follow-up).
 const tab = await browser.newPage(args.mobile

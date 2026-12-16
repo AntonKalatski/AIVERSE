@@ -5,7 +5,7 @@
 // Lifetime: one exclusive world/graph ACK barrier, no live source retained
 // by nav::Mesh. No second SpatialWorld, ECS registry or path solver.
 #include "engine/nav/NavMesh.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <map>
 #include <optional>

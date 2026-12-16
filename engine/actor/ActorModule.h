@@ -1,18 +1,18 @@
 #pragma once
 #include "engine/sim/Simulation.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <cstddef>
 #include <deque>
 #include <map>
 #include <set>
 #include "ActorSystems.h"
 #include "ActorComponents.h"
-#include "engine/world/CollisionStream.h"
-#include "engine/world/VehicleRegionTransfer.h"
-#include "engine/world/RegionMoveRequests.h"
-#include "engine/world/RegionDirtyQueue.h"
-#include "engine/world/SimulationLod.h"
-#include "engine/world/RegionLifecycleRuntime.h"
+#include "engine/mechanics/world/CollisionStream.h"
+#include "engine/mechanics/world/VehicleRegionTransfer.h"
+#include "engine/mechanics/world/RegionMoveRequests.h"
+#include "engine/mechanics/world/RegionDirtyQueue.h"
+#include "engine/mechanics/world/SimulationLod.h"
+#include "engine/mechanics/world/RegionLifecycleRuntime.h"
 #include "engine/mechanics/Melee.h"
 #include "engine/mechanics/laststanding/LastStanding.h"
 #include "engine/systems/Gear.h"
@@ -24,7 +24,7 @@
 #include <span>
 #include <utility>
 
-#include "../game/HostSystems.h"
+#include "../sim/HostSystems.h"
 namespace aiverse::actor {
 constexpr uint32_t kBuildingColliderBase=0x40000000;
 constexpr uint32_t kRotatedColliderBase=0x50000000;   // triangles of map colliders with a "yaw" (12 per box)   // collider ids of map `buildings` (building-gen)

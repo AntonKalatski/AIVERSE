@@ -63,7 +63,7 @@ bool readProjectFile(const std::string& path, ProjectFile& out, std::string* err
         Json j = Json::parseFile(path);
         if (!j.isObject()) { if (err) *err = path + ": expected a JSON object"; return false; }
         out = {};
-        out.format = int(j.getInt("format", kProjectFormat));
+        out.format = int(j.getInt("format", kLegacyProjectFormat));
         out.name = j.getStr("name", fs::path(path).stem().string());
         out.engine = j.getStr("engine");
         out.manifest = j.getStr("manifest", "game.json");
@@ -127,6 +127,9 @@ std::string ensureProjectFile(const std::string& dir, bool* created) {
     if (name.empty()) name = fs::path(dir).filename().string();
     ProjectFile pf;
     pf.name = name;
+    // an existing project that only lacked the file: its content is not migrated yet, so it stays at the legacy
+    // format until `aiversebuild --migrate` / project_migrate (build/project-migrate-5)
+    pf.format = kLegacyProjectFormat;
     const std::string path = (fs::path(dir) / projectFileName(name)).string();
     if (!writeProjectFile(path, pf, nullptr)) return {};
     if (created) *created = true;

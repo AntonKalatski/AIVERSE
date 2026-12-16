@@ -1,0 +1,47 @@
+{
+  "id": "2026-12-14-voce-neural-voice",
+  "date": "2026-12-14",
+  "system": "audio",
+  "title": "VOCE: нейроголос Piper звучит прямо в игре, губы идут по таймингу модели",
+  "summary": "Голос с ключом neural читает реплики нейросетью Piper на устройстве игрока через SYNAPSE, без сети и без заранее записанных файлов. Модель сама говорит, сколько длится каждый звук, и по этим длительностям движок ставит губы и подсветку слов.",
+  "body": [
+    "В audio.json голос получает ключ neural с путём к модели Piper (файл .onnx и его .onnx.json рядом). Текст проходит через разбор VOCE: ударения, числа словами, разметка, русский и английский по словам. Звуки превращаются в те же символы, на которых учились голоса Piper (как у espeak: ударение, мягкость, редукция гласных), а модель выдаёт волну на 22 кГц.",
+    "Губы и субтитры не угадываются: модель предсказывает длительность каждого символа, движок читает этот выход сети и раскладывает по нему фонемы, слова и формы рта. Слово в субтитре загорается ровно тогда, когда его произносит голос.",
+    "Синтез идёт в фоновом потоке и не тормозит кадр. Реплика персонажа начинается, когда её звук готов, следующая в очереди считается, пока звучит текущая, а sound.prepare в Lua заранее готовит реплики диалога. Если модель не читается или падает, голос переходит на формантный синтез с одним предупреждением, и игра не замолкает.",
+    "В Studio и через MCP speech_preview проговаривает реплику нейроголосом и показывает символы, ушедшие в модель. По пути исправлен вылет английских правил чтения на словах вроде auto и data."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты нейроголоса (67 проверок: символы против espeak, id Piper, перераскладка времени, очередь и подготовка реплик с подставным синтезатором) и они же с настоящей моделью ru-irinia-medium, тесты звука VOCE, Lua и MCP-операций (превью с настоящей моделью отвечает source neural). Демо запущено в настоящем клиенте на Vulkan с голосом irina: кадр с открытым ртом на слове «Дорога», микс записан. Реплика 4,1 с синтезируется за 2,7 с на 4 потоках облачного контейнера, плюс около секунды на каждую новую длину реплики.",
+  "limits": "Модели Piper в репозиторий не входят: у голосов своя лицензия данных, класть в игру можно только голоса с подходящей лицензией. В вебе без потоков синтез идёт в главном потоке (кадр ждёт), там лучше запекать реплики. Скорость на телефонах не измерена, Mac, Windows и Android в этом этапе не запускались. Модель на GPU не проверялась.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-voce-neural-voice/neural-voice-client.jpg",
+      "caption": "Игровой клиент: нейроголос irina произносит «Дорога», рот округлён, слово подсвечено в субтитре.",
+      "captionEn": "The game client: the irina neural voice says «Дорога», the mouth is rounded and the word is lit in the caption."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-voce-neural-voice/neural-line-timing.jpg",
+      "caption": "Реплика нейроголоса: спектрограмма и границы слов из длительностей, предсказанных самой моделью.",
+      "captionEn": "A neural line: spectrogram and word spans taken from the durations the model itself predicts."
+    }
+  ],
+  "links": [
+    {
+      "title": "Нейроголоса на устройстве",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio",
+  "titleEn": "VOCE: a Piper neural voice speaks right in the game, lips follow the model's timing",
+  "summaryEn": "A voice with the neural key reads lines with a Piper neural network on the player's device through SYNAPSE, with no network and no pre-recorded files. The model reports how long each sound lasts, and the engine places lips and word highlights by those durations.",
+  "bodyEn": [
+    "In audio.json a voice gets a neural key with the path to a Piper model (the .onnx file with its .onnx.json beside it). The text goes through the VOCE front end: stress, numbers as words, markup, Russian and English per word. Sounds become the same symbols the Piper voices were trained on (espeak-style: stress, softness, vowel reduction), and the model returns a 22 kHz waveform.",
+    "Lips and captions are not guessed: the model predicts how long every symbol lasts, the engine reads that output of the network and lays phonemes, words and mouth shapes along it. A word in the caption lights up exactly when the voice says it.",
+    "Synthesis runs on a background thread and never stalls a frame. A character's line starts when its audio is ready, the next queued line renders while the current one plays, and sound.prepare in Lua renders dialogue lines ahead. When the model cannot be read or fails, the voice falls back to formant synthesis with one warning, so the game keeps talking.",
+    "In Studio and over MCP speech_preview speaks a line with the neural voice and shows the symbols sent to the model. Along the way a crash of the English reading rules on words like auto and data was fixed."
+  ],
+  "verifiedEn": "Linux: neural voice tests (67 checks: symbols against espeak, Piper ids, retiming, the line queue and preparation with a stand-in synthesizer) and the same with the real ru-irinia-medium model, VOCE audio, Lua and MCP tests (the preview with the real model answers source neural). The demo ran in the real game client on Vulkan with the irina voice: a frame with the mouth open on «Дорога», the mix captured. A 4.1 s line renders in 2.7 s on 4 threads of the cloud container, plus about a second for each new line length.",
+  "limitsEn": "Piper models are not in the repository: voices carry their own data licence, ship only voices whose licence allows it. On the web without threads synthesis runs on the main thread (the frame waits), so bake lines there. Phone speed is not measured; Mac, Windows and Android were not run in this stage. The model was not checked on the GPU."
+}

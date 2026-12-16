@@ -75,7 +75,7 @@ TEST(routes_replace_lanes_and_gate_sends) {
     auto& m = mod(*sim);
     auto& gs = m.state(*sim);
     World& w = sim->world();
-    CHECK(m.routesAuthored() && gs.lanes.size() == 12);                  // every route keeps its lines (stable lane indices)
+    CHECK(!game::routesData(w).defs.empty() && gs.lanes.size() == 12);                  // every route keeps its lines (stable lane indices)
     Entity a = villageAt(*sim, 5), b = villageAt(*sim, 20), c = villageAt(*sim, 35);
     CHECK(m.canSend(*sim, a, b) && m.canSend(*sim, b, a) && !m.canSend(*sim, a, c) && !m.canSend(*sim, b, c));
     CHECK(m.routeLength(*sim, a, b) > Real{} && m.routeLength(*sim, a, c) < Real{});
@@ -163,9 +163,9 @@ TEST(routes_screen_groups_and_multiscreen) {
     auto sim = makeSimJson(rules, map);
     auto& m = mod(*sim);
     World& w = sim->world();
-    CHECK(m.routeDefs().size() == 1);                                     // b-c dropped
+    CHECK(game::routesData(w).defs.size() == 1);                                     // b-c dropped
     Entity a = villageAt(*sim, 5), c = villageAt(*sim, 35);
-    CHECK(m.screen().enabled && m.onScreen(*sim, w.get<Transform>(a).pos) && !m.onScreen(*sim, w.get<Transform>(c).pos));
+    CHECK(game::routesData(w).screen.enabled && m.onScreen(*sim, w.get<Transform>(a).pos) && !m.onScreen(*sim, w.get<Transform>(c).pos));
     run(*sim, 3);
     CHECK(w.get<game::Garrison>(a).count > 20 && w.get<game::Garrison>(c).count == 5);   // off the screen: no growth
     m.setScreenCenter(*sim, {Real::fromInt(40), Real{}, Real::fromInt(2)});           // clamped to the bounds
@@ -308,7 +308,7 @@ TEST(routes_editor_ops) {
     CHECK(!ok(ws.call("screen_set", Json::parse(R"({"size": [0, 14]})"))));
     // the edited map plays: routes authored, sends gated
     auto sim = makeSimJson(ws.project.rulesJson.dump(), ws.map.toJson().dump());
-    CHECK(mod(*sim).routesAuthored() && mod(*sim).screen().enabled);
+    CHECK(!game::routesData(sim->world()).defs.empty() && game::routesData(sim->world()).screen.enabled);
     CHECK(ok(ws.call("route_delete", Json::parse(R"({"all": true})"))) && !ws.map.data.extra.has("routes"));
     fs::remove_all(root);
 }

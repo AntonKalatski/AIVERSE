@@ -4,9 +4,9 @@
 // also declares its own net namespace, which would shadow aiverse::net.
 // This file intentionally does NOT create anonymous sockets or credentials.
 #pragma once
-#include "engine/physis/PhysisRemoteClient.h"
+#include "engine/net/physis/PhysisRemoteClient.h"
 #ifndef __EMSCRIPTEN__
-#include "engine/physis/PhysisAdminEndpoint.h"
+#include "engine/net/physis/PhysisAdminEndpoint.h"
 #endif
 #include <cstdint>
 #include <memory>

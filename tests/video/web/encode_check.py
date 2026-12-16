@@ -3,7 +3,8 @@
 ClipRecorder, with a white flash and a click at 1.0 s. Checks with ffprobe/ffmpeg: H.264 + AAC streams, picture count,
 length, PSNR of every decoded picture against the handed-over RGBA (ref.rgba), and that the flash and the click line up.
 Usage: encode_check.py <clip> <ref.rgba> <width> <height> <fps> [audio codecs, default aac]
-(a .mov clip from a platform without an AAC encoder carries PCM: pass "aac,pcm_s16le")."""
+(a .mov clip from a platform without an AAC encoder carries PCM: pass "aac,pcm_s16le"; "none": a picture-only clip,
+no sound stream and no click to check)."""
 import json
 import math
 import struct
@@ -20,7 +21,8 @@ v, a = streams.get("video", {}), streams.get("audio", {})
 print(f"  streams: video {v.get('codec_name')} {v.get('profile')} {v.get('width')}x{v.get('height')} {v.get('nb_frames')} frames, "
       f"audio {a.get('codec_name')} {a.get('sample_rate')} Hz x{a.get('channels')}, length {float(probe['format']['duration']):.3f} s")
 if v.get("codec_name") != "h264": fails.append(f"video codec {v.get('codec_name')}")
-if a.get("codec_name") not in audio_ok: fails.append(f"audio codec {a.get('codec_name')}")
+silent = audio_ok == ["none"]
+if a.get("codec_name") not in ([None] if silent else audio_ok): fails.append(f"audio codec {a.get('codec_name')}")
 if (v.get("width"), v.get("height")) != (w, h): fails.append("size")
 ref = open(ref_path, "rb").read()
 frame = w * h * 4
@@ -38,7 +40,8 @@ for i in range(min(n, n_ref)):
     worst = min(worst, 99.0 if mse == 0 else 10 * math.log10(255 * 255 / mse))
     bright.append(sum(d[0:frame:4]) / (w * h))
 flash = max(range(len(bright)), key=lambda i: bright[i]) if bright else -1
-pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", clip, "-f", "f32le", "-ac", "1", "-ar", "48000", "-"], capture_output=True, check=True).stdout
+pcm = b"" if silent else subprocess.run(["ffmpeg", "-v", "error", "-i", clip, "-f", "f32le", "-ac", "1", "-ar", "48000", "-"],
+                                       capture_output=True, check=True).stdout
 samples = struct.unpack(f"<{len(pcm) // 4}f", pcm)
 click = next((i for i, s in enumerate(samples) if abs(s) > 0.5), -1)
 flash_s, click_s = flash / fps, click / 48000 if click >= 0 else -1
@@ -46,7 +49,7 @@ print(f"  min PSNR {worst:.1f} dB over {min(n, n_ref)} pictures; flash at {flash
 if worst < 30: fails.append(f"PSNR {worst:.1f} dB (30 dB floor)")
 if abs(flash_s - 1.0) > 0.001: fails.append(f"flash at {flash_s}")
 # AAC encoders add priming delay; the clip's audio edit list hides it (ffmpeg honours it). 10 ms.
-if click < 0 or abs(click_s - flash_s) > 0.010: fails.append(f"click at {click_s}")
+if not silent and (click < 0 or abs(click_s - flash_s) > 0.010): fails.append(f"click at {click_s}")
 if fails:
     print("FAIL", "; ".join(fails))
     sys.exit(1)

@@ -19,7 +19,12 @@
 //                   vec4 fog (x alpha explored, y alpha unexplored); vec4 tint[4] (layer tints, w: has normal map)
 //                   vec4 cliffTint (rgb, w: has normal map)
 //   U1 / U2 / tex0 / tex1: as the lit shader (Renderer3D::bindLitFrame)
-//   tex2 cell colour (RGBA8, W x H, vertex stage)   tex3 dynamic (r field mix, g ore 0/0.5/1, b creep; vertex stage)
+//                   vec4 cover (x on, y snow lift, z ice top height, w snow slope limit), vec4 coverColor (rgb, a specular),
+//                   vec4 iceColor (rgb, a specular): season cover (terrain.cover, docs/game-format.md § Season cover)
+//                   vec4 coverLevel (x snow level, y ice level, z snow range, w ice range; range 0 = amount mode)
+//                   vec4 coverBand (xy snow smoothstep band, zw ice band; threshold mode: byte 1..127 = threshold)
+//   tex2 cell colour (RGBA8, W x H, vertex stage)   tex3 dynamic (r field mix, g ore 0/0.5/1, b creep, a season cover:
+//                   bits 0..6 amount 0..127, bit 7 the cell is water (ice) else land (snow); vertex stage)
 //   tex4 splat weights (RGBA8 per cell, linear)     tex5..8 layer albedo   tex9..12 layer normals
 //   tex13 cliff albedo  tex14 cliff normal          tex15 vision (R8 per cell: 0 unexplored, .5 explored, 1 visible)
 //   tex18 height field of the drawn surface (16-bit, traced terrain shadows; Renderer3D::bindTrace)
@@ -37,7 +42,7 @@
 namespace aiverse::game::shaders {
 
 #define AIVERSE_TERRAIN_GLSL_U0 \
-    "layout(std140) uniform U0 { vec4 t_lod; vec4 t_mode; vec4 t_scale; vec4 t_cliff; vec4 t_fog; vec4 t_tint[4]; vec4 t_cliffTint; vec4 t_fogColor; vec4 t_fogGrid; vec4 t_detail; vec4 t_rock; vec4 t_blend; vec4 t_pbr; vec4 t_fs[7]; };\n"
+    "layout(std140) uniform U0 { vec4 t_lod; vec4 t_mode; vec4 t_scale; vec4 t_cliff; vec4 t_fog; vec4 t_tint[4]; vec4 t_cliffTint; vec4 t_fogColor; vec4 t_fogGrid; vec4 t_detail; vec4 t_rock; vec4 t_blend; vec4 t_pbr; vec4 t_cover; vec4 t_coverColor; vec4 t_iceColor; vec4 t_coverLevel; vec4 t_coverBand; vec4 t_fs[7]; };\n"
 
 AIVERSE_WEB_SHADER_SOURCE(kTerrainVS,
     AIVERSE_TERRAIN_GLSL_U0 AIVERSE_GLSL_FRAME
@@ -52,6 +57,7 @@ out vec3 v_nrm;
 out vec3 v_wpos;
 out vec3 v_col;
 out vec3 v_dyn;
+out vec4 v_cover;
 void main() {
     vec3 p = a_pos;
     float dist = length(u_camPos.xyz - p);
@@ -79,8 +85,42 @@ void main() {
         }
         dyn /= max(n, 1.0);
     }
+    // Season cover (tex3.a): bilinear over the four cell centres around the vertex. Land cells lift
+    // the surface by their snow depth, water cells raise it to the ice top (a flat frozen surface).
+    vec4 cover = vec4(0.0, 0.0, -1.0, 0.0);   // x snow depth 0..1, y ice 0..1, z snow margin (threshold mode)
+    vec3 nrm = a_nrm;
+    if (t_cover.x > 0.5) {
+        vec2 q = a_pos.xz - 0.5;
+        ivec2 c0 = ivec2(floor(q));
+        vec2 fr = q - vec2(c0);
+        ivec2 hi = ivec2(t_lod.zw) - 1;
+        cover.z = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            ivec2 o = ivec2(i & 1, i >> 1);
+            int b = int(texelFetch(tex3, clamp(c0 + o, ivec2(0), hi), 0).a * 255.0 + 0.5);
+            float wt = (o.x == 1 ? fr.x : 1.0 - fr.x) * (o.y == 1 ? fr.y : 1.0 - fr.y);
+            int a = b & 127;
+            float v = float(a) / 127.0, m = -1.0;
+            if (b >= 128) {
+                if (t_coverLevel.w > 0.0) v = a == 0 ? 0.0 : smoothstep(t_coverBand.z, t_coverBand.w, t_coverLevel.y - float(a - 1) / 126.0 * t_coverLevel.w);
+                cover.y += wt * v;
+            } else {
+                if (t_coverLevel.z > 0.0) {
+                    m = a == 0 ? -1.0 : t_coverLevel.x - float(a - 1) / 126.0 * t_coverLevel.z;
+                    v = a == 0 ? 0.0 : smoothstep(t_coverBand.x, t_coverBand.y, m);
+                }
+                cover.x += wt * v;
+            }
+            cover.z += wt * m;
+        }
+        p.y += t_cover.y * cover.x;
+        float ice = clamp(cover.y, 0.0, 1.0);   // world.js footing: mix(ground, iceTop, ice)
+        if (p.y < t_cover.z) p.y = mix(p.y, t_cover.z, ice);
+        nrm = normalize(mix(nrm, vec3(0.0, 1.0, 0.0), ice));
+    }
+    v_cover = cover;
     v_wpos = p;
-    v_nrm = a_nrm;
+    v_nrm = nrm;
     v_col = a_col.rgb;
     v_dyn = dyn;
     gl_Position = u_viewProj * vec4(p, 1.0);
@@ -150,6 +190,7 @@ in vec3 v_nrm;
 in vec3 v_wpos;
 in vec3 v_col;
 in vec3 v_dyn;
+in vec4 v_cover;
 out vec4 o_color;
 
 #if TERRAIN_TIER >= 2
@@ -270,7 +311,7 @@ void main() {
         vec4 w = texture(tex4, v_wpos.xz / t_lod.zw);
 #endif
         w /= max(w.r + w.g + w.b + w.a, 0.0001);
-        vec2 p = v_wpos.xz;
+)" R"(        vec2 p = v_wpos.xz;
         vec2 pdx = dFdx(p), pdy = dFdy(p);   // continuous gradients for stochastic layers
         vec3 s = vec3(0.0);
 #if TERRAIN_DETAIL
@@ -373,6 +414,26 @@ void main() {
         albedoS *= 1.0 + detail;
     }
 #endif
+    float specK = t_mode.x;
+    if (t_cover.x > 0.5) { // season cover: snow over land, ice over water (terrain.cover)
+        float edge = 0.0;
+#if TERRAIN_TIER >= 1
+        edge = groundBand(v_wpos, 1.3) * 0.35 + groundBand(v_wpos + vec3(5.0, 0.0, 9.0), 5.0) * 0.15;
+#endif
+        // threshold mode: the colour follows the deposition margin with ragged static edges (JS forest.js coat),
+        // amount mode: the amount itself
+        float m = v_cover.z + edge * 0.6;
+        float snowW = t_coverLevel.z > 0.0
+            ? smoothstep(0.0, 0.12, t_coverLevel.x) * (0.18 * smoothstep(-0.17, 0.03, m) + 0.82 * smoothstep(-0.055, 0.065, m))
+            : smoothstep(0.04, 0.42, v_cover.x + edge * min(v_cover.x * 4.0, 1.0));
+        snowW *= 1.0 - smoothstep(t_cover.w, t_cover.w + 0.2, 1.0 - geoN.y);
+        float iceW = smoothstep(0.05, 0.45, v_cover.y);
+        albedoS = mix(albedoS, t_coverColor.rgb * (1.0 + edge * 0.12), snowW);
+        n = normalize(mix(n, geoN, snowW * 0.6));
+        albedoS = mix(albedoS, t_iceColor.rgb * (1.0 + edge * 0.2), iceW);
+        n = normalize(mix(n, vec3(0.0, 1.0, 0.0), iceW));
+        specK = mix(mix(specK, t_coverColor.a, snowW), t_iceColor.a, iceW);
+    }
     vec3 alb = albedoS + v_dyn;
     vec3 base = alb * alb;                                // ~sRGB -> linear
     vec3 L = normalize(u_sunDir.xyz);
@@ -393,7 +454,7 @@ void main() {
     { vec3 bl; if (bakedTerrain(v_wpos, sun * ndl, sh, bl)) amb = bl; }   // baked lightmap (agent-lightbake)
 #endif
     vec3 H = normalize(L + V);
-    float spec = pow(max(dot(n, H), 0.0), 40.0) * t_mode.x;
+    float spec = pow(max(dot(n, H), 0.0), 40.0) * specK;
     float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.25;
     vec3 col = base * (amb + sun * ndl * sh) + sun * spec * sh + amb * rim * base;
     if(t_pbr.x>0.5) {
@@ -438,7 +499,7 @@ inline constexpr const char* kTerrainMSL = "";
 #else
 inline const char* kTerrainMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n"
-    "struct TU0 { float4 lod; float4 mode; float4 scale; float4 cliff; float4 fog; float4 tint[4]; float4 cliffTint; float4 fogColor; float4 fogGrid; float4 detail; float4 rock; float4 blend; float4 pbr; float4 fs[7]; };\n"
+    "struct TU0 { float4 lod; float4 mode; float4 scale; float4 cliff; float4 fog; float4 tint[4]; float4 cliffTint; float4 fogColor; float4 fogGrid; float4 detail; float4 rock; float4 blend; float4 pbr; float4 cover; float4 coverColor; float4 iceColor; float4 coverLevel; float4 coverBand; float4 fs[7]; };\n"
     AIVERSE_MSL_FRAME AIVERSE_MSL_SHADOW AIVERSE_MSL_LIGHTS AIVERSE_MSL_TRACE AIVERSE_MSL_BAKED_TERRAIN AIVERSE_MSL_TERRAIN_PBR AIVERSE_MSL_DYNAMIC_GI
     AIVERSE_STOCHASTIC_TILE_MSL
     AIVERSE_FOG_STYLE_MSL
@@ -468,7 +529,7 @@ float groundBand(float3 p, float scale) {
 #endif
 
 struct VIn { float3 pos [[attribute(0)]]; float3 nrm [[attribute(1)]]; float4 col [[attribute(2)]]; float2 morph [[attribute(3)]]; };
-struct VOut { float4 pos [[position]]; float3 nrm; float3 wpos; float3 col; float3 dyn; };
+struct VOut { float4 pos [[position]]; float3 nrm; float3 wpos; float3 col; float3 dyn; float4 cover; };
 vertex VOut vs_main(VIn in [[stage_in]], constant TU0& u [[buffer(1)]], constant U1& f [[buffer(2)]],
                     texture2d<float> tex2 [[texture(2)]], texture2d<float> tex3 [[texture(3)]]) {
     VOut o;
@@ -498,8 +559,40 @@ vertex VOut vs_main(VIn in [[stage_in]], constant TU0& u [[buffer(1)]], constant
         }
         dyn /= max(n, 1.0);
     }
+    float4 cover = float4(0.0, 0.0, -1.0, 0.0);   // x snow depth 0..1, y ice 0..1, z snow margin (threshold mode)
+    float3 nrm = in.nrm;
+    if (u.cover.x > 0.5) {
+        float2 q = in.pos.xz - 0.5;
+        int2 c0 = int2(floor(q));
+        float2 fr = q - float2(c0);
+        int2 hi = int2(u.lod.zw) - 1;
+        cover.z = 0.0;
+        for (int i = 0; i < 4; ++i) {
+            int2 o2 = int2(i & 1, i >> 1);
+            int b = int(tex3.read(uint2(clamp(c0 + o2, int2(0), hi))).a * 255.0 + 0.5);
+            float wt = (o2.x == 1 ? fr.x : 1.0 - fr.x) * (o2.y == 1 ? fr.y : 1.0 - fr.y);
+            int a = b & 127;
+            float v = float(a) / 127.0, m = -1.0;
+            if (b >= 128) {
+                if (u.coverLevel.w > 0.0) v = a == 0 ? 0.0 : smoothstep(u.coverBand.z, u.coverBand.w, u.coverLevel.y - float(a - 1) / 126.0 * u.coverLevel.w);
+                cover.y += wt * v;
+            } else {
+                if (u.coverLevel.z > 0.0) {
+                    m = a == 0 ? -1.0 : u.coverLevel.x - float(a - 1) / 126.0 * u.coverLevel.z;
+                    v = a == 0 ? 0.0 : smoothstep(u.coverBand.x, u.coverBand.y, m);
+                }
+                cover.x += wt * v;
+            }
+            cover.z += wt * m;
+        }
+        p.y += u.cover.y * cover.x;
+        float ice = clamp(cover.y, 0.0, 1.0);   // world.js footing: mix(ground, iceTop, ice)
+        if (p.y < u.cover.z) p.y = mix(p.y, u.cover.z, ice);
+        nrm = normalize(mix(nrm, float3(0.0, 1.0, 0.0), ice));
+    }
+    o.cover = cover;
     o.wpos = p;
-    o.nrm = in.nrm;
+    o.nrm = nrm;
     o.col = in.col.rgb;
     o.dyn = dyn;
     o.pos = f.viewProj * float4(p, 1.0);
@@ -712,6 +805,24 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
         albedoS *= 1.0 + detail;
     }
 #endif
+    float specK = u.mode.x;
+    if (u.cover.x > 0.5) {   // season cover, as the GLSL fragment shader
+        float edge = 0.0;
+#if TERRAIN_TIER >= 1
+        edge = groundBand(in.wpos, 1.3) * 0.35 + groundBand(in.wpos + float3(5.0, 0.0, 9.0), 5.0) * 0.15;
+#endif
+        float m = in.cover.z + edge * 0.6;
+        float snowW = u.coverLevel.z > 0.0
+            ? smoothstep(0.0, 0.12, u.coverLevel.x) * (0.18 * smoothstep(-0.17, 0.03, m) + 0.82 * smoothstep(-0.055, 0.065, m))
+            : smoothstep(0.04, 0.42, in.cover.x + edge * min(in.cover.x * 4.0, 1.0));
+        snowW *= 1.0 - smoothstep(u.cover.w, u.cover.w + 0.2, 1.0 - geoN.y);
+        float iceW = smoothstep(0.05, 0.45, in.cover.y);
+        albedoS = mix(albedoS, u.coverColor.rgb * (1.0 + edge * 0.12), snowW);
+        n = normalize(mix(n, geoN, snowW * 0.6));
+        albedoS = mix(albedoS, u.iceColor.rgb * (1.0 + edge * 0.2), iceW);
+        n = normalize(mix(n, float3(0.0, 1.0, 0.0), iceW));
+        specK = mix(mix(specK, u.coverColor.a, snowW), u.iceColor.a, iceW);
+    }
     float3 alb = albedoS + in.dyn;
     float3 base = alb * alb;
     float3 L = normalize(f.sunDir.xyz);
@@ -727,7 +838,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
         if (bakedTerrain(bt, tex19, sb, tex20, sb, in.wpos, sun * ndl, sh, bl)) amb = bl;
     }
     float3 H = normalize(L + V);
-    float spec = pow(max(dot(n, H), 0.0), 40.0) * u.mode.x;
+    float spec = pow(max(dot(n, H), 0.0), 40.0) * specK;
     float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.25;
     float3 col = base * (amb + sun * ndl * sh) + sun * spec * sh + amb * rim * base;
     if(u.pbr.x>0.5) {

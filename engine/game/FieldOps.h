@@ -19,7 +19,8 @@
 //  - type "repairPad": {"heal": 40, "radius": 1.5} heals units resting on it; type "seekRepair": 0.3 sends an idle
 //    unit below that health share to the nearest own pad.
 //
-// State lives in the FieldOpsStore world resource (hashed, saved, copied by rollback snapshots). Games without
+// State: the FieldOpsStore world resource (wind) and the FieldSelfDestruct / FieldStockpile / FieldAttackRun
+// components on the units (hashed and saved in entity index order, copied by rollback snapshots). Games without
 // any of these blocks have no store, no extra system and keep their checksums.
 #pragma once
 #include <cstdint>
@@ -55,13 +56,11 @@ struct AmbientDef {
     Real tidal{};
 };
 
+// Per unit (ECS-only E2.1): components on the unit entities.
+struct FieldSelfDestruct { uint32_t at = 0; };                     // armed countdown: dies at this tick
+struct FieldStockpile { int count = 0; Real progress{}; };         // stockpiled charges, progress of the next
+struct FieldAttackRun { Entity target; Vec3 goal{}; Vec3 dir{}; };  // aircraft pass over its target
 struct FieldOpsStore {
-    struct Countdown { Entity e; uint32_t at = 0; };
-    struct Stock { Entity e; int count = 0; Real progress{}; };
-    struct Run { Entity e; Entity target; Vec3 goal{}; Vec3 dir{}; };
-    std::vector<Countdown> selfDestruct;   // sorted by entity index
-    std::vector<Stock> stocks;             // sorted by entity index
-    std::vector<Run> runs;                 // sorted by entity index
     Real wind{};
     uint32_t nextWind = 0;
 };
@@ -69,45 +68,33 @@ struct FieldOpsStore {
 // kEvFieldOp values (event value = kind | data << 8)
 enum FieldOpEvent : int64_t { kFieldOpArmed = 1, kFieldOpDisarmed = 2, kFieldOpStockpiled = 3, kFieldOpIntercepted = 4, kFieldOpWind = 5 };
 
-class FieldOps {
-public:
-    bool active() const { return enabled_; }
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
-    bool command(Simulation& sim, const Command& cmd);   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct
-    void tick(Simulation& sim);                          // after targeting: countdowns, stockpiles, interceptors, runs, pads
-    void economy(Simulation& sim);                       // sysEconomy: ambient income
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    FieldOpsStore* store(Simulation& sim) const;
-    const FieldOpsTypeDef* def(uint16_t type) const { return type < types_.size() ? &types_[type] : nullptr; }
-
-    // hooks into the generic code
-    Real repairCost() const { return repairCost_; }               // Units.cpp OrderType::Repair
-    bool repairsUnits() const { return repairUnits_; }             // smart click on a damaged own unit
-    Real assistMult(Simulation& sim, Entity producer);            // sysProduction: 1 + assisting build power
-    bool castReady(Simulation& sim, Entity caster, int ability) const;   // canCast: a stockpile charge is there
-    void onCast(Simulation& sim, Entity caster, int ability);      // castAbility: uses the charge
-    bool runReclaim(Simulation& sim, Entity e, Order& o);          // OrderType::Reclaim
-    int stockpile(Simulation& sim, Entity e) const;                // charges ready (-1: no stockpile)
-    uint32_t selfDestructAt(Simulation& sim, Entity e) const;      // 0: not armed
-    Real wind(Simulation& sim) const;
-    Real tidal() const { return ambient_.tidal; }
-    bool selfDestructEnabled() const { return selfDestructOn_; }
-
-private:
-    bool builder(uint16_t type) const;
-    Real payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real step);
-    void patrolWork(Simulation& sim);
-    void interceptors(Simulation& sim, FieldOpsStore& st);
-    void attackRuns(Simulation& sim, FieldOpsStore& st);
-    void pads(Simulation& sim);
-
-    GameHost* m_ = nullptr;
-    bool enabled_ = false, anyStock_ = false, anyIntercept_ = false, anyRun_ = false, anyPad_ = false, anyPatrol_ = false, anyAssist_ = false;
-    bool selfDestructOn_ = false, reclaimUnits_ = false, repairUnits_ = false;
-    Real selfDestructTime_ = Real::fromInt(5), repairCost_ = Real::fromRatio(3, 10), reclaimRefund_ = Real::fromInt(1);
-    AmbientDef ambient_;
-    std::vector<FieldOpsTypeDef> types_;
+// Field operations as data (ECS-only E3.4): rules / type blocks parsed at setup, present as a resource only when
+// any of them is used.
+struct FieldOpsRules {
+    bool enabled = false, anyStock = false, anyIntercept = false, anyRun = false, anyPad = false, anyPatrol = false, anyAssist = false;
+    bool selfDestructOn = false, reclaimUnits = false, repairUnits = false;
+    Real selfDestructTime = Real::fromInt(5), repairCost = Real::fromRatio(3, 10), reclaimRefund = Real::fromInt(1);
+    AmbientDef ambient;
+    std::vector<FieldOpsTypeDef> types;   // [unit type]
 };
+
+void setupFieldOps(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map);
+const FieldOpsRules* fieldOpsRules(const World& w);           // null: the game uses no field operations
+FieldOpsStore* fieldOpsStore(Simulation& sim);
+const FieldOpsStore* fieldOpsStore(const World& w);
+const FieldOpsTypeDef* fieldOpsDef(const World& w, uint16_t type);
+bool fieldOpsCommand(Simulation& sim, GameHost& m, const Command& cmd);   // kCmdRepair / kCmdReclaim / kCmdSelfDestruct
+void tickFieldOps(Simulation& sim, GameHost& m);              // after targeting: countdowns, stockpiles, interceptors, runs, pads
+void fieldOpsEconomy(Simulation& sim);                        // sysEconomy: ambient income
+void hashFieldOps(Simulation& sim, Hasher& h);
+void ioFieldOps(Simulation& sim, Archive& a);
+// hooks into the generic code
+Real fieldOpsAssistMult(Simulation& sim, GameHost& m, Entity producer);   // sysProduction: 1 + assisting build power
+bool fieldOpsCastReady(Simulation& sim, Entity caster, int ability);      // canCast: a stockpile charge is there
+void fieldOpsOnCast(Simulation& sim, Entity caster, int ability);         // castAbility: uses the charge
+bool fieldOpsRunReclaim(Simulation& sim, GameHost& m, Entity e, Order& o);   // OrderType::Reclaim
+int fieldOpsStockpile(Simulation& sim, Entity e);                         // charges ready (-1: no stockpile)
+uint32_t fieldOpsSelfDestructAt(Simulation& sim, Entity e);               // 0: not armed
+Real fieldOpsWind(Simulation& sim);
 
 } // namespace aiverse::game

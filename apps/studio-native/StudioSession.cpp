@@ -11,6 +11,7 @@
 #include <fstream>
 #include "apps/editor/AuthoringWater.h"
 #include "StudioSession.h"
+#include "StudioPulseMap.h"
 #include "apps/editor/core/StudioPlugin.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/actor/ActorModule.h"
@@ -26,7 +27,7 @@
 #include "engine/view/game/GameTerrainRender.h"
 #include "apps/editor/core/Projects.h"
 #include "StudioGameWizard.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "apps/editor/EditorWorldEdit.h"
 #include "apps/studio-native/StudioContentDirectory.h"
 #include "apps/studio-native/StudioProjectDirectory.h"
@@ -64,7 +65,7 @@
 #include "apps/editor/core/DocumentWorldPreview.h"
 #include <charconv>
 #include "engine/world/WorldPersistenceDiagnostics.h"
-#include "engine/world/SimulationLod.h"
+#include "engine/mechanics/world/SimulationLod.h"
 #include "libraries/include/aiverselib/mechanics/SpectraSourceDocument.h"
 #include <cctype>
 #include <cmath>
@@ -4407,6 +4408,8 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if(params.has("expectedProject") && params.getStr("expectedProject")!=ws_.project.dir)
                 throw std::runtime_error("Studio operation project changed; reload before retrying");
             if (op.rfind("feature_readiness_",0)!=0 && ws_.project.dir.empty()) throw std::runtime_error("Open a project first");
+            if(op.starts_with("pulse_") && params.getStr("expectedProject")!=ws_.project.dir)
+                throw std::runtime_error("PULSE requires the current project");
             if((op=="graph_debug_session"||op=="graph_runtime_probe"||op=="graph_live_snapshot"||op=="graph_live_watch"||op=="graph_live_profile"||op=="graph_gpu_profile") && params.getStr("expectedProject")!=ws_.project.dir)
                 throw std::runtime_error("Graph runtime project changed; reopen the panel");
             if((op.starts_with("ai_graph_")||op.starts_with("ai_model_")||op=="ai_policy_train"||op.starts_with("strategic_campaign_")) && (params.getStr("expectedProject")!=ws_.project.dir ||
@@ -4438,6 +4441,8 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             const size_t depth=ws_.map.undoDepth(),entityCount=ws_.map.data.entities.size();
             Json result=ws_.call(op,input,"studio");
             spectraReport_.annotate(op,input,result);
+            if(op=="pulse_summary" && !result.has("error"))
+                result.set("projectMap",studioPulseMap(ws_,result,graphDocumentEpoch_));
             const bool graphRead=op=="fx_graph_get" || op=="fx_graph_draft_get" || op=="texture_graph_get" || op=="animation_graph_get";
             if((graphRead || graphWrite) && result["graph"].isObject())
                 result.set("originalJson",str(result["graph"].dump()));

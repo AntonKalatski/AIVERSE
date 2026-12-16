@@ -113,6 +113,7 @@ float pw(int op,float a,float b,float c,float al,float be){
     case 46:return a>0.0?1.0:(a<0.0?-1.0:0.0);
     case 47:return a*tanh(softp(a));
     case 48:return a/(1.0+abs(a));
+    case 49:return atan(a);
     default:return a;
     }
 }

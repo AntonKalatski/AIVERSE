@@ -9,7 +9,7 @@
 // A Box3D world (engine/physics) may render debris from DebrisRequest events; it is presentation-only.
 #include "engine/core/Fixed.h"
 #include "engine/core/FixedMath.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>

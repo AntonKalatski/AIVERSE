@@ -22,19 +22,18 @@ TEST(sensors_radar_sonar_jammer_stealth) {
         {"type":"jam","owner":2,"pos":[26,20]}])");
     auto sim = makeSimJson(foRules("", types), map);
     run(*sim, 0.5);
-    game::Sensors* sn = mod(*sim).sensors();
-    CHECK(sn != nullptr);
+    CHECK(game::sensorRules(sim->world()) != nullptr);   // SensorRules resource (ECS-only E3.1)
     Entity scout = unitNear(*sim, 20, 6), ghost = unitNear(*sim, 20, 12), jammed = unitNear(*sim, 24, 20);
-    CHECK(sn->onRadar(*sim, scout, 1));           // far outside sight, inside the radar circle
-    CHECK(!sn->onRadar(*sim, ghost, 1));          // stealth
-    CHECK(!sn->onRadar(*sim, jammed, 1));         // under its own side's jammer
-    CHECK(!sn->onRadar(*sim, scout, 2));          // own units are never contacts
-    auto blips = sn->blips(*sim, 1);
+    CHECK(game::onRadar(*sim, mod(*sim), scout, 1));           // far outside sight, inside the radar circle
+    CHECK(!game::onRadar(*sim, mod(*sim), ghost, 1));          // stealth
+    CHECK(!game::onRadar(*sim, mod(*sim), jammed, 1));         // under its own side's jammer
+    CHECK(!game::onRadar(*sim, mod(*sim), scout, 2));          // own units are never contacts
+    auto blips = game::radarBlips(*sim, mod(*sim), 1);
     CHECK(blips.size() == 1 && blips[0] == scout);
     // the radar dies: nothing tracked
     sim->world().get<game::Unit>(findType(*sim, "radar", 1)).hp = Real{};
     run(*sim, 0.2);
-    CHECK(!sn->onRadar(*sim, scout, 1));
+    CHECK(!game::onRadar(*sim, mod(*sim), scout, 1));
 }
 
 TEST(sensors_radar_targeting_and_underwater_weapons) {
@@ -128,7 +127,7 @@ TEST(fieldops_self_destruct) {
     Entity a = unitNear(*sim, 4, 4), b = unitNear(*sim, 8, 4);
     sim->submit(mechCmd(1, game::kCmdSelfDestruct, {a, b}));
     run(*sim, 1);
-    CHECK(mod(*sim).fieldOps()->selfDestructAt(*sim, a) > sim->tick());
+    CHECK(game::fieldOpsSelfDestructAt(*sim, a) > sim->tick());
     sim->submit(mechCmd(1, game::kCmdSelfDestruct, {b}));   // again: disarmed
     run(*sim, 0.1);
     CHECK(mechRoundTrip(*sim, rules, map, 20));
@@ -158,19 +157,18 @@ TEST(fieldops_stockpile_and_interceptor) {
         const std::string map = flatMap(48, 24, ents + (anti ? R"(,{"type":"anti","owner":2,"pos":[36,10]}])" : "]"));
         auto sim = makeSimJson(rules(anti), map);
         Entity silo = findType(*sim, "silo", 1), hq = findType(*sim, "hq", 2);
-        game::FieldOps* fo = mod(*sim).fieldOps();
         CHECK(!mod(*sim).canCast(*sim, silo, 0));    // no charge yet
         run(*sim, 2.5);
-        CHECK(fo->stockpile(*sim, silo) == 1);
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 1);
         CHECK(stockOf(*sim, 1, "metal") < Real::fromInt(1000));   // paid while building
         run(*sim, 3);
-        CHECK(fo->stockpile(*sim, silo) == 2);       // capped at max
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 2);       // capped at max
         sim->submit(mechCmd(1, game::kCmdAbility, {silo}, kNullEntity, at(40, 10), 0));
         run(*sim, 0.2);
-        CHECK(fo->stockpile(*sim, silo) == 1);
+        CHECK(game::fieldOpsStockpile(*sim, silo) == 1);
         run(*sim, 12);
         CHECK((hpOf(*sim, hq) < Real::fromInt(2000)) == !anti);   // the interceptor stops the missile
-        if (anti) CHECK(fo->stockpile(*sim, findType(*sim, "anti", 2)) <= 1);
+        if (anti) CHECK(game::fieldOpsStockpile(*sim, findType(*sim, "anti", 2)) <= 1);
         CHECK(mechRoundTrip(*sim, rules(anti), map));
     }
 }
@@ -186,10 +184,10 @@ TEST(fieldops_ambient_income) {
     std::vector<Real> seen;
     for (int i = 0; i < 10; ++i) {
         run(*sim, 1);
-        const Real inc = mod(*sim).state(*sim).players[1].income[en];
+        const Real inc = sideEconomy(sim->world(), 1).income[en];
         CHECK(inc >= Real::fromInt(5) && inc <= Real::fromInt(25));
         if (std::find(seen.begin(), seen.end(), inc) == seen.end()) seen.push_back(inc);
-        CHECK(mod(*sim).state(*sim).players[2].income[en] == Real::fromInt(30));   // the map's tide over the rules one
+        CHECK(sideEconomy(sim->world(), 2).income[en] == Real::fromInt(30));   // the map's tide over the rules one
     }
     CHECK(seen.size() >= 3);   // the wind changes
     CHECK(mechRoundTrip(*sim, rules, map));
@@ -247,7 +245,7 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
     SimConfig cfg; cfg.seed = 2;
     Simulation sim(cfg, std::make_unique<game::GameCore>());
     sim.setup(rulesJson, map);
-    CHECK(mod(sim).sensors() && mod(sim).fieldOps());
+    CHECK(game::sensorRules(sim.world()) && game::fieldOpsRules(sim.world()));
     std::vector<game::ComputerPlayer> bots;
     for (auto& p : sim.players()) bots.emplace_back(p.slot, 2);
     std::set<std::string> built;
@@ -257,7 +255,8 @@ TEST(fieldops_metaltide_bots_use_the_mechanics) {
         sim.step();
         for (auto& ev : sim.events())
             if (ev.type == game::kEvBuildDone || ev.type == game::kEvTrainDone) built.insert(mod(sim).rules().types[size_t(ev.value)].id);
-        if (t % 200 == 0 && !mod(sim).sensors()->blips(sim, 1).empty()) ++blipTicks;
+        // Sampled every second: contacts last a few seconds, a sparser sample can miss every one of them.
+        if (t % 20 == 0 && !game::radarBlips(sim, mod(sim), 1).empty()) ++blipTicks;
     }
     std::string list;
     for (auto& b : built) list += b + " ";

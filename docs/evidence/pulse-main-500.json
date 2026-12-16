@@ -1,0 +1,11 @@
+{
+  "sha": "a24370cd356fc300817ed447f3e337d36b8e986b",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e\nsource_root=\"$PWD\"\npython3 -B tests/pulse/test_analysis.py\ncd \"$BUILD_ROOT/mac\"\npython3 -B \"$source_root/tests/pulse/test_experiment.py\"\npython3 -B \"$source_root/tests/pulse/test_survey.py\"\npython3 -B \"$source_root/tests/pulse/test_regression.py\"\npython3 -I -B \"$source_root/tools/pulse/regression.py\" \"$BUILD_ROOT/post-flight/base/survey.json\" \"$BUILD_ROOT/post-flight/repeat/survey.json\"\npython3 -I -B \"$source_root/tools/pulse/regression.py\" \"$BUILD_ROOT/post-flight/clean1/survey.json\" \"$BUILD_ROOT/post-flight/clean2/survey.json\"\n./aiverse_pulse_recorder_test\n./aiverse_pulse_client_test\n./aiverse_pulse_route_test\npython3 -B \"$source_root/tests/pulse/pipeline.py\" ./aiverse_pulse_recorder_test ./aiversemcp\n./apps/studio-native/aiverse_studio_session_tests --pulse \"$source_root\"\necho \"PULSE Studio session passed\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-main-500.log.txt",
+  "sha256": "7ed52ca04ba2de28f0d64d8cea6c49bf51ff97281dacf1736ec27d934314def4"
+}

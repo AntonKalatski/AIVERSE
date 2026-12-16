@@ -1,9 +1,11 @@
 // REEL ECS components (docs/video.md, stage V2). Every playing video is an Entity:
 //   VideoSource   what to play and how (authored data, saved with the scene);
-//   VideoPlayback play/pause/seek state (saved; the presentation system writes the position back each frame).
+//   VideoPlayback play/pause/seek state (saved; the presentation system writes the position back each frame);
+//   VideoFullscreen   (stage V5) the picture covers the whole screen while it plays (intro, cutscene), optionally
+//                     skippable with the Video.Skip action (VideoInput.h); the host draws it (VideoOverlay.h).
 // Playback is presentation, not authoritative simulation: no gameplay system reads the position, and multiplayer
 // replicates only play/pause/seek (seekSerial) events. Persistence schemas: aiverse.video.source v2,
-// aiverse.video.playback v1 (registerVideoComponents).
+// aiverse.video.playback v1, aiverse.video.fullscreen v1 (registerVideoComponents).
 #pragma once
 #include "engine/core/Archive.h"
 #include "engine/sim/PersistentEcs.h"
@@ -33,7 +35,17 @@ struct VideoPlayback {
     bool operator==(const VideoPlayback&) const = default;
 };
 
+enum class VideoFit : uint8_t { Contain = 0, Cover = 1 };   // whole picture with black bars / fill the screen, crop
+
+struct VideoFullscreen {
+    bool skippable = true;        // Video.Skip ends it (sets VideoPlayback ended, playing = false, skipped)
+    VideoFit fit = VideoFit::Contain;
+    bool skipped = false;         // written by the host when the player skipped it
+    bool operator==(const VideoFullscreen&) const = default;
+};
+
 inline constexpr char kVideoSourceSchema[] = "aiverse.video.source";
+inline constexpr char kVideoFullscreenSchema[] = "aiverse.video.fullscreen";
 inline constexpr char kVideoPlaybackSchema[] = "aiverse.video.playback";
 
 inline void io(Archive& a, VideoSource& s) {
@@ -54,9 +66,19 @@ inline void io(Archive& a, VideoPlayback& p) {
     io(a, p.seekSerial);
 }
 
+inline void io(Archive& a, VideoFullscreen& f) {
+    uint8_t flags = uint8_t((f.skippable ? 1 : 0) | (f.skipped ? 2 : 0));
+    uint8_t fit = uint8_t(f.fit);
+    io(a, flags);
+    io(a, fit);
+    f.skippable = flags & 1; f.skipped = flags & 2;
+    f.fit = fit == 1 ? VideoFit::Cover : VideoFit::Contain;
+}
+
 inline void registerVideoComponents(PersistentEcsRegistry& registry, World& world) {
     registry.registerComponent<VideoSource>(world, kVideoSourceSchema, 2);   // v2: screenMaterial, glowPermille
     registry.registerComponent<VideoPlayback>(world, kVideoPlaybackSchema, 1);
+    registry.registerComponent<VideoFullscreen>(world, kVideoFullscreenSchema, 1);
 }
 
 } // namespace aiverse::video

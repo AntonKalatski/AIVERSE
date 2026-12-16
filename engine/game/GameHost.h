@@ -14,8 +14,7 @@
 
 namespace aiverse::game {
 
-class Arsenal; class Career; class Commerce; class Driving; class Encounters; class Environment; class FieldOps;
-class GridFields; class Progression; class Prompts; class Raid; class Sensors; class DirectControl; class Traffic;
+
 
 class GameHost {
 public:
@@ -25,20 +24,6 @@ public:
     virtual ScriptHooks* scripts() const = 0;   // null: no scripts
 
     // systems (null before setup; check active())
-    virtual Arsenal* arsenal() const = 0;
-    virtual Career* career() const = 0;
-    virtual Commerce* commerce() const = 0;
-    virtual Driving* driving() const = 0;
-    virtual Encounters* encounters() const = 0;
-    virtual Environment* environment() const = 0;
-    virtual FieldOps* fieldOps() const = 0;
-    virtual GridFields* gridFields() const = 0;
-    virtual Progression* progression() const = 0;
-    virtual Prompts* prompts() const = 0;
-    virtual Raid* raid() const = 0;
-    virtual Sensors* sensors() const = 0;
-    virtual DirectControl* directControl() const = 0;
-    virtual Traffic* traffic() const = 0;
 
     // queries
     virtual bool hostile(Simulation& sim, uint8_t a, uint8_t b) const = 0;
@@ -76,8 +61,7 @@ public:
     // Report actual stock changes after conversion, caps and goods storage.
     void payUnitBounty(Simulation& sim, Entity victim, uint8_t recipient) {
         auto& world = sim.world();
-        auto& players = state(sim).players;
-        if (!recipient || recipient >= players.size() || !world.alive(victim)) return;
+        if (!recipient || recipient >= sideEconomySlots(world) || !world.alive(victim)) return;
         const auto* unit = world.tryGetConst<Unit>(victim);
         const auto* owner = world.tryGetConst<Owner>(victim);
         const auto* transform = world.tryGetConst<Transform>(victim);
@@ -87,9 +71,9 @@ public:
         const uint16_t type = unit->type, victimOwner = owner->player;
         const Entity killer = unit->lastHitBy;
         const Vec3 pos = transform->pos;
-        const auto before = players[recipient].stock;
+        const auto before = sideEconomy(world, recipient).stock;
         for (const auto& amount : bounty) addResource(sim, recipient, amount.res, amount.value);
-        const auto& after = players[recipient].stock;
+        const auto& after = sideEconomy(world, recipient).stock;
         for (size_t res = 0; res < after.size() && res < before.size() && res < UINT16_MAX; ++res) {
             const Real credited = after[res] - before[res];
             if (credited <= Real{}) continue;

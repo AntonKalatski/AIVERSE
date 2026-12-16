@@ -269,7 +269,7 @@ Classification is a **migration destination**, not a claim of existing ECS integ
 | `run-graph` | simulation / cpp-subsystem | **S** | `libraries/include/aiverselib/strategy/RunGraph.h` |
 | `puzzle-machine` | simulation / cpp-subsystem | **S** | `libraries/include/aiverselib/strategy/PuzzleMachine.h` |
 | `session-admission` | presentation / cpp-subsystem | **P** | `libraries/include/aiverselib/net/Admission.h` |
-| `snapshot-delta` | presentation / cpp-subsystem | **P** | `engine/net/SnapshotDelta.h` |
+| `snapshot-delta` | presentation / cpp-subsystem | **P** | `engine/core/SnapshotDelta.h` |
 | `physical-interactions` | simulation / cpp-subsystem | **S** | `libraries/include/aiverselib/mechanics/PhysicalInteractions.h` |
 | `vehicle-controllers` | simulation / cpp-subsystem | **S** | `engine/mechanics/Vehicles.h` |
 | `sports-rules` | simulation / cpp-subsystem | **S** | `libraries/include/aiverselib/mechanics/Sports.h` |

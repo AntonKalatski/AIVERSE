@@ -28,7 +28,7 @@ void GameCore::mechTickTurns(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MechState& M = gs.mech;
-    const MechRules& R = rules_.mech;
+    const MechRules& R = rules_->mech;
     auto startTurn = [&](uint8_t p) {
         M.turnPlayer = p;
         ++M.turnIndex;
@@ -42,7 +42,7 @@ void GameCore::mechTickTurns(Simulation& sim) {
     std::vector<Entity> add, stop;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
         if (u.hp <= Real{}) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         if (t.structure && t.weapons.empty()) return;
         auto* tb = w.tryGet<TurnBudget>(e);
         if (!tb) { add.push_back(e); return; }

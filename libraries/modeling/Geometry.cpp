@@ -153,7 +153,37 @@ Mesh geometry(const Json &s, const std::atomic<bool> *cancel) {
             require(i >= 0 && size_t(i) < m.vertices.size(), "vertex index out of range");
             m.indices.push_back(uint32_t(i));
         }
-        modifier(m, Json::parse(R"({"kind":"normals"})"));
+        // Preserve attributes across UV cuts of an authored mesh. All
+        // arrays use the position index, including any seam duplicates.
+        for (const char* name : {"normals", "uvs", "colors"})
+            if (s.has(name))
+                require(s[name].isArray() && s[name].size() == m.vertices.size(),
+                        std::string(name) + " must have one item per vertex");
+        if (!s.has("normals")) modifier(m, Json::parse(R"({"kind":"normals"})"));
+        for (size_t i = 0; i < m.vertices.size(); ++i) {
+            auto& v = m.vertices[i];
+            if (s.has("normals")) {
+                const auto n = vector3(s["normals"][i], {}, "mesh normal");
+                require(length(n) > 1e-6f && std::isfinite(length(n)), "invalid mesh normal");
+                v.nrm = normalize(n);
+            }
+            if (s.has("uvs")) {
+                const auto& uv = s["uvs"][i];
+                require(uv.isArray() && uv.size() == 2 && uv[0].isNumber() && uv[1].isNumber(),
+                        "mesh uv must be [u,v]");
+                v.uv = {number(uv[0],0,"mesh u"), number(uv[1],0,"mesh v")};
+            }
+            if (s.has("colors")) {
+                const auto& rgb = s["colors"][i];
+                require(rgb.isArray() && rgb.size() == 3, "mesh color must be linear RGB");
+                v.color = 0xff000000u;
+                for (int c = 0; c < 3; ++c) {
+                    const float value = number(rgb[c], -1, "mesh color");
+                    require(value >= 0 && value <= 1, "mesh color must be in [0,1]");
+                    v.color |= uint32_t(value*255+.5f) << (8*c);
+                }
+            }
+        }
     } else if (kind == "text" || kind == "svg" || kind == "outline") {
         m = outlineGeometry(s, cancel); // 3D text and logos (Outline.cpp)
     } else

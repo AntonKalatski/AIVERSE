@@ -35,7 +35,7 @@ which libraries they link. It does not imply that every listed component ships.
 | miniaudio | MIT-0 / Unlicense; current header and separate license (their copyright years differ) |
 | stb, stb_image_write, stb_vorbis | MIT / Unlicense |
 | Monocypher | BSD-2-Clause option selected; notices from both vendored source headers |
-| RmlUi | MIT; original author notices, robin_hood, itlib, debugger font OFL-1.1 notice |
+| RmlUi | MIT (6.3: the root license covers every source file), robin_hood, itlib, debugger font OFL-1.1 notice |
 | ufbx | MIT / Unlicense |
 | xatlas | MIT; Thekla/NVIDIA/Brandon Pelfrey attributions, OpenNL BSD-style notice |
 | Zstandard | BSD option selected; Tino Reichardt, Yann Collet and libdivsufsort MIT attribution |

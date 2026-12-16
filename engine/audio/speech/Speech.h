@@ -127,6 +127,19 @@ float renderSample(const ControlTrack& t, size_t i);
 // Renders samples [begin, begin + out.size()).
 void render(const ControlTrack& t, std::span<float> out, size_t begin = 0);
 
+// Neural voices (Piper / VITS through SYNAPSE, engine/audio/speech/NeuralVoice.h): the planned phones as espeak-style
+// IPA symbols, one Unicode code point per token, in the order a Piper phoneme_id_map expects them ("ˈ" before a
+// stressed vowel, "ʲ" after a palatalised consonant, " " between words, the text's punctuation after a word).
+// `phone` is the index in u.phones the symbol belongs to (-1 for spaces and punctuation), so the model's per-symbol
+// durations can retime the plan for lips and subtitles.
+struct IpaToken {
+    std::string symbol;   // UTF-8, one code point
+    int phone = -1;
+};
+std::vector<IpaToken> ipaTokens(const Utterance& u, std::string_view text);
+// The symbols joined (tests, Studio).
+std::string ipaString(std::span<const IpaToken> tokens);
+
 struct VisemeKey { float time = 0; Viseme viseme = Viseme::Silence; float weight = 0; };
 // Keys at every phone start (same layout as libraries LipSync VisemeKey); closes with Silence at the end.
 std::vector<VisemeKey> visemeKeys(const Utterance& u);

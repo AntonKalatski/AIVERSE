@@ -1,0 +1,146 @@
+name: PULSE portable tests
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/pulse-5-investigations']
+    paths: ['engine/pulse/**', 'apps/client/ClientPulse*.h', 'tests/pulse/**', 'tools/pulse/**', '.github/workflows/pulse-portable.yml']
+  pull_request:
+    paths: ['engine/pulse/**', 'apps/client/ClientPulse*.h', 'tests/pulse/**', 'tools/pulse/**', '.github/workflows/pulse-portable.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: ubuntu-24.04, compiler: g++ }
+          - { system: windows-2022, compiler: clang++ }
+          - { system: ubuntu-24.04, compiler: em++ }
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.compiler == 'em++'
+        uses: mymindstorm/setup-emsdk@v14
+        with: { version: 6.0.13 }
+      - name: Run bounded recorder and adapter tests
+        shell: bash
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          set -euo pipefail
+          parts=(recorder route client recovery)
+          flags=(-std=c++20 -I.)
+          runner=()
+          ext=.exe
+          if [[ "$CXX" == em++ ]]; then
+            parts=(recorder route)
+            flags+=(-fexceptions -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+            runner=(node)
+            ext=.js
+          elif [[ "$CXX" == g++ ]]; then
+            flags+=(-pthread)
+          fi
+          for part in "${parts[@]}"; do
+            sources=("tests/pulse/$part.cpp")
+            if [[ "$part" == route ]]; then sources+=(engine/platform/PluginJson.cpp); fi
+            "$CXX" "${flags[@]}" "${sources[@]}" -o "pulse-$part$ext"
+            "${runner[@]}" "./pulse-$part$ext"
+          done
+      - name: Exercise cross-language trace analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B tests/pulse/test_analysis.py
+          python -B tests/pulse/test_regression.py
+          python -B tests/pulse/test_reproduce.py
+          python -B tests/pulse/test_resolve.py
+          python -B tests/pulse/test_diagnose.py
+          python -B tests/pulse/test_overhead.py
+          python -B tests/pulse/test_baseline.py
+
+  android:
+    name: Android emulator (native PULSE tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the native test executables for the emulator
+        run: bash tests/pulse/android.sh build
+      - name: Enable KVM for the hosted emulator
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+      - name: Run capture, route, recovery and trace analysis
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tests/pulse/android.sh run
+
+  web-game:
+    name: PULSE in a running HTML5 game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/pkg/fetch_templates.py
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 6.0.13 }
+      - name: Build the instrumented web client
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF \
+            -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_WEB_PRE_JS="$PWD/tests/pulse/web-pre.js"
+          cmake --build build/web --target aiverse_client --parallel 4
+      - name: Read and analyze cold and repeat Chromium captures
+        run: |
+          npm install --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+          node tests/pulse/web.mjs build/web web-pulse-smoke
+
+  linux-gpu:
+    name: PULSE offscreen GLES and Vulkan (software Mesa)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure the production backends and build timing fixtures
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev libvulkan-dev mesa-vulkan-drivers libgl1-mesa-dri
+          cmake -S . -B build/pulse-linux -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            -DAIVERSE_BUILD_TESTS=ON -DAIVERSE_PULSE_GPU_TESTS=ON \
+            -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF \
+            -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF \
+            -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF \
+            -DAIVERSE_VULKAN=ON -DAIVERSE_SPIRV_OPT=OFF
+          cmake --build build/pulse-linux --parallel 4 --target aiverse_pulse_gl_device aiverse_pulse_vulkan_device
+      - name: Verify render readback, timing coverage and serial association
+        working-directory: build/pulse-linux
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+          AIVERSE_GLES_GPU_TIMING: "1"
+        run: |
+          set -euo pipefail
+          icd=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "${icd[0]}"
+          ./aiverse_pulse_gl_device --require-software
+          VK_ICD_FILENAMES="${icd[0]}" ./aiverse_pulse_vulkan_device --require-software

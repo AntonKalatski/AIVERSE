@@ -6,7 +6,7 @@
 #include "engine/world/VegetationOwnershipCatalog.h"
 
 #include "engine/render/TerraWeaveForestAdapter.h"
-#include "engine/world/AsyncChunkStream.h"
+#include "engine/mechanics/world/AsyncChunkStream.h"
 #include "engine/world/TerraWeaveExclusions.h"
 #include "engine/spatial/OrderedCellMap.h"
 #include "engine/world/TerraWeaveVegetationSoil.h"

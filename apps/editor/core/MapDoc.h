@@ -142,6 +142,8 @@ public:
     void reset(int w, int h);
     // load/save resolve terrain.cornersFile against the game folder (parent of maps/), see cornersPath()
     bool load(const std::string& file, std::string* err);
+    // Compare the main document only. Sidecars have independent baselines.
+    bool matchesSavedMap(const std::string& bytes) const;
     // Detached preview only: bounded project-relative reads, no history IO.
     static std::shared_ptr<const MapDoc> loadPreview(const std::filesystem::path& project,
                                                     const std::string& relativeMap,std::string* err);

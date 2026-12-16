@@ -24,7 +24,7 @@ fails, a fixed one must be removed with --update).
 The build is checked too: an engine target (a library whose sources are all under engine/) never links a library
 package (AIVERSE::lib_*, AIVERSE::libraries, ...) and never adds libraries/include to its include path; no allowlist.
 
-Usage: tools/layers/check_layers.py [--update]   (--update rewrites the allowlist with the current edges, keeping ids)"""
+Usage: tools/layers/check_layers.py [--update]   (--update removes resolved edges only)"""
 import json, re, sys
 from pathlib import Path
 
@@ -120,19 +120,6 @@ def engine_tier_edges(top=None):
             if rank[t.parts[1]] > a:
                 out.add(f"{rel.as_posix()} ({names[a]}) -> {t.as_posix()} ({names[rank[t.parts[1]]]})")
     return out, problems
-
-
-def debt_id(edge):
-    src, dst = edge.split(" -> ")
-    if "Kingston" in dst or "/kingston/" in dst or "RtsBwAI" in dst:
-        return "G3"
-    if dst.startswith("engine/actor/"):
-        return "G4"
-    if dst.startswith("modules/rts/"):
-        return "G3"
-    if src.startswith("engine/") and dst.startswith("libraries/"):
-        return "L1"
-    return "L0"
 
 
 LIB_TARGET = re.compile(r"AIVERSE::(lib_\w+|libraries|gameplay_native|mechanics|genre|strategy|navmesh|session|aiverse_bots|fps_bots|"
@@ -244,16 +231,9 @@ def main():
     current = edges()
     allow = json.loads(allow_path.read_text(encoding="utf-8")) if allow_path.exists() else {}
     tier_edges, tier_problems = engine_tier_edges()
-    if "--update" in sys.argv:
-        data = {e: allow.get(e, debt_id(e)) for e in sorted(current)}
-        allow_path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"layers allowlist: {len(data)} edges written")
-        spec = json.loads(TIERS_PATH.read_text(encoding="utf-8"))
-        old = spec.get("debt", {})
-        spec["debt"] = {e: old.get(e, "T0") for e in sorted(tier_edges)}
-        TIERS_PATH.write_text(json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"engine tier debt: {len(spec['debt'])} edges written")
-        sys.exit(0)
+    update = "--update" in sys.argv
+    spec = json.loads(TIERS_PATH.read_text(encoding="utf-8"))
+    tier_debt = spec["debt"]
 
     new = sorted(current - allow.keys())
     gone = sorted(allow.keys() - current)
@@ -279,7 +259,6 @@ def main():
         sys.exit(1)
     for v in tier_problems:
         print("ENGINE TIER PROBLEM:", v)
-    tier_debt = json.loads(TIERS_PATH.read_text(encoding="utf-8")).get("debt", {}) if TIERS_PATH.exists() else {}
     tier_new = sorted(tier_edges - tier_debt.keys())
     tier_gone = sorted(tier_debt.keys() - tier_edges)
     for e in tier_new:
@@ -287,12 +266,23 @@ def main():
     for e in tier_gone:
         print("FIXED engine tier inversion, remove from debt:", e)
     print(f"engine tier inversions: {len(tier_edges)} (debt {len(tier_debt)})")
-    if tier_problems or tier_new or tier_gone:
+    if tier_problems or tier_new or (tier_gone and not update):
         print("Engine tiers: tools/layers/engine_tiers.json (docs/architecture-layers.md#tiers-inside-the-engine).")
         sys.exit(1)
-    if new or gone:
+    if new or (gone and not update):
         print("See docs/architecture-layers.md. Fix the include, or (debt only) run tools/layers/check_layers.py --update.")
         sys.exit(1)
+    # Validate both sets first. A new violation must never become its own exception.
+    if update and gone:
+        for edge in gone:
+            del allow[edge]
+        allow_path.write_text(json.dumps(allow, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"layers allowlist: {len(allow)} edges written")
+    if update and tier_gone:
+        for edge in tier_gone:
+            del tier_debt[edge]
+        TIERS_PATH.write_text(json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"engine tier debt: {len(tier_debt)} edges written")
     print("layers: OK")
 
 

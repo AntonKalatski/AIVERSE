@@ -19,7 +19,7 @@ static std::unique_ptr<Simulation> make(const Json& rules,const Json& map,bool c
     return sim;
 }
 static Entity actor(const Simulation& sim,std::size_t n){
-    return static_cast<const g::GameCore&>(sim.module()).mapPlaced().at(n+1);
+    return g::mapPlaced(sim.world()).at(n+1);
 }
 static void checkFinished(const Simulation& sim,bool collective=false){
     const auto& w=sim.world();

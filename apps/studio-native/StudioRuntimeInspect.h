@@ -116,8 +116,8 @@ public:
         out.set("tick",Json::number(int64_t(sim?sim->tick():0)));
         if(mod) {
             std::vector<uint64_t> links;
-            links.reserve(mod->mapPlaced().size());
-            for(const Entity e:mod->mapPlaced())links.push_back(e.valid()?editor::worldRef(e):0);
+            links.reserve(game::mapPlaced(sim->world()).size());
+            for(const Entity e:game::mapPlaced(sim->world()))links.push_back(e.valid()?editor::worldRef(e):0);
             editor::readWorld(*sim,*mod,group.config,links,setupRefs,nullptr,model_,{false});
             const bool scriptData=!group.keys.empty() && (!group.config.labelKey.empty() ||
                 std::any_of(group.keys.begin(),group.keys.end(),[](const auto& key){return key.starts_with("data:");}));

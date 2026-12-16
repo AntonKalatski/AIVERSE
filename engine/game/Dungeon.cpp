@@ -84,8 +84,8 @@ void GameCore::setTerritory(Simulation& sim, int cell, uint8_t owner) {
     if (cell < 0 || size_t(cell) >= g.territory.size()) return;
     uint8_t old = g.territory[size_t(cell)];
     if (old == owner) return;
-    if (old < gs.territoryCells.size()) gs.territoryCells[old]--;
-    if (owner < gs.territoryCells.size()) gs.territoryCells[owner]++;
+    if (old < game::sideCount<game::SideTerritory>(sim.world())) game::sideOf<game::SideTerritory>(sim.world(), old).cells--;
+    if (owner < game::sideCount<game::SideTerritory>(sim.world())) game::sideOf<game::SideTerritory>(sim.world(), owner).cells++;
     g.territory[size_t(cell)] = owner;
     if (g.room[size_t(cell)] >= 0) { g.room[size_t(cell)] = -1; gs.roomsDirty = true; } // rooms are lost with the floor
     gs.territoryDirty = true;
@@ -93,34 +93,30 @@ void GameCore::setTerritory(Simulation& sim, int cell, uint8_t owner) {
 }
 
 int GameCore::territoryOf(Simulation& sim, uint8_t player) const {
-    auto* gs = sim.world().resource<GameState>();
-    return player < gs->territoryCells.size() ? gs->territoryCells[player] : 0;
+    return player < game::sideCount<game::SideTerritory>(sim.world()) ? game::sideOf<game::SideTerritory>(sim.world(), player).cells : 0;
 }
 
 int GameCore::roomCellsOf(Simulation& sim, uint8_t player, int room) const {
-    auto* gs = sim.world().resource<GameState>();
-    if (player >= gs->roomCells.size() || room < 0 || size_t(room) >= gs->roomCells[player].size()) return 0;
-    return gs->roomCells[player][size_t(room)];
+    if (player >= game::sideCount<game::SideRoomCells>(sim.world()) || room < 0 || size_t(room) >= game::sideOf<game::SideRoomCells>(sim.world(), player).perRoom.size()) return 0;
+    return game::sideOf<game::SideRoomCells>(sim.world(), player).perRoom[size_t(room)];
 }
 
 std::vector<Amount> GameCore::techCost(Simulation& sim, uint8_t player, uint16_t tech) const {
-    std::vector<Amount> cost = rules_.techs[tech].cost;
-    auto* gs = sim.world().resource<GameState>();
-    int level = player < gs->players.size() && tech < gs->players[player].researched.size() ? gs->players[player].researched[tech] : 0;
-    if (rules_.techs[tech].costGrowth != Real{} && level > 0)
-        for (auto& c : cost) c.value = c.value + c.value * rules_.techs[tech].costGrowth * level;
+    std::vector<Amount> cost = rules_->techs[tech].cost;
+    int level = player < sideEconomySlots(sim.world()) && tech < sideEconomy(sim.world(), player).researched.size() ? sideEconomy(sim.world(), player).researched[tech] : 0;
+    if (rules_->techs[tech].costGrowth != Real{} && level > 0)
+        for (auto& c : cost) c.value = c.value + c.value * rules_->techs[tech].costGrowth * level;
     return cost;
 }
 
 bool GameCore::canUsePlayerAbility(Simulation& sim, uint8_t player, int index) const {
-    auto* gs = sim.world().resource<GameState>();
-    if (index < 0 || size_t(index) >= rules_.playerAbilities.size() || player == 0 || player >= gs->playerAbilities.size()) return false;
-    if (rules_.mech.deck && !mechInHand(sim, player, index)) return false;   // agent-mech: card deck
-    const PlayerAbilityState& st = gs->playerAbilities[player][size_t(index)];
-    const PlayerAbilityDef& a = rules_.advancedEffects ? playerAbilityFor(sim, player, index) : rules_.playerAbilities[size_t(index)];
-    if (rules_.advancedEffects) {
+    if (index < 0 || size_t(index) >= rules_->playerAbilities.size() || player == 0 || player >= game::sideCount<game::SideAbilities>(sim.world())) return false;
+    if (rules_->mech.deck && !mechInHand(sim, player, index)) return false;   // agent-mech: card deck
+    const PlayerAbilityState& st = game::sideOf<game::SideAbilities>(sim.world(), player).list[size_t(index)];
+    const PlayerAbilityDef& a = rules_->advancedEffects ? playerAbilityFor(sim, player, index) : rules_->playerAbilities[size_t(index)];
+    if (rules_->advancedEffects) {
         if (!st.owned || a.passive || st.pendingAt) return false;
-        if (player < gs->players.size() && (gs->players[player].statusFlags & kStSilence) && silencedFor(sim, player, index)) return false;
+        if (player < sideEconomySlots(sim.world()) && (sideEconomy(sim.world(), player).statusFlags & kStSilence) && silencedFor(sim, player, index)) return false;
         for (int rq : a.requires_) if (!requirementsMet(sim, player, {Requirement{(rq & 0x8000) != 0, uint16_t(rq & 0x7FFF)}})) return false;
     }
     if (st.readyAt > sim.tick()) return false;
@@ -134,19 +130,22 @@ void GameCore::setupDungeon(Simulation& sim, const Json& map) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const size_t np = gs.players.size();
-    gs.territoryCells.assign(np, 0);
-    gs.hand.assign(np, {});
-    gs.possessed.assign(np, kNullEntity);
-    if (rules_.possession.firstPerson)
+    const size_t np = sideEconomySlots(w);
+    (void)np;
+    assignSides<SideTerritory>(w, SideTerritory{});
+    assignSides<SideHand>(w, SideHand{});
+    assignSides<SidePossessed>(w, SidePossessed{});
+    if (rules_->possession.firstPerson)
         sim.registerPersistentComponent<CampaignFight>("game.campaign_fight", 1);
-    gs.roomCells.assign(np, std::vector<int>(rules_.rooms.size(), 0));
-    gs.playerAbilities.assign(np, std::vector<PlayerAbilityState>(rules_.playerAbilities.size()));
-    for (auto& pl : gs.playerAbilities)
-        for (size_t k = 0; k < pl.size(); ++k) pl[k].charges = rules_.playerAbilities[k].chargesMax;
+    assignSides<SideRoomCells>(w, SideRoomCells{std::vector<int>(rules_->rooms.size(), 0)});
+    {
+        SideAbilities abilities{std::vector<PlayerAbilityState>(rules_->playerAbilities.size())};
+        for (size_t k = 0; k < abilities.list.size(); ++k) abilities.list[k].charges = rules_->playerAbilities[k].chargesMax;
+        assignSides<SideAbilities>(w, abilities);
+    }
     gs.territoryTotal = 0;
     for (size_t i = 0; i < g.flags.size(); ++i) if ((g.flags[i] & kCellGround) || g.dig[i]) ++gs.territoryTotal;
-    if (!rules_.territory.enabled) return;
+    if (!rules_->territory.enabled) return;
 
     auto own = [&](int x, int y, uint8_t p) {
         if (!g.inside(x, y) || p == 0 || p >= np) return;
@@ -163,14 +162,14 @@ void GameCore::setupDungeon(Simulation& sim, const Json& map) {
                 if (row[x] >= '1' && row[x] <= '9') own(int(x), int(y), uint8_t(row[x] - '0'));
         }
     }
-    if (rules_.territory.startFromRegions && gs.regionCount > 0)
+    if (rules_->territory.startFromRegions && gs.regionCount > 0)
         for (int y = 0; y < g.h; ++y)
             for (int x = 0; x < g.w; ++x) {
                 int ri = g.region[size_t(g.index(x, y))];
                 if (ri >= 0) own(x, y, gs.regionOwner[size_t(ri)]);
             }
-    if (rules_.territory.startRadius > 0) {
-        const int r = rules_.territory.startRadius;
+    if (rules_->territory.startRadius > 0) {
+        const int r = rules_->territory.startRadius;
         std::vector<std::pair<Vec3, uint8_t>> anchors;
         for (size_t p = 1; p < np; ++p) {
             const Json& pj = map["players"][p - 1];
@@ -213,7 +212,7 @@ void GameCore::setupDungeon(Simulation& sim, const Json& map) {
                     if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) own(x, y, p);
         }
     }
-    for (auto t : g.territory) if (t < np) gs.territoryCells[t]++;
+    for (auto t : g.territory) if (t < np) game::sideOf<game::SideTerritory>(w, t).cells++;
 }
 
 // ================================================================= rooms
@@ -223,7 +222,10 @@ void GameCore::recomputeRooms(Simulation& sim) {
     MapGrid& g = gs.grid;
     gs.roomsDirty = false;
     gs.roomZones.clear();
-    for (auto& pc : gs.roomCells) std::fill(pc.begin(), pc.end(), 0);
+    for (size_t p = 0; p < sideCount<SideRoomCells>(sim.world()); ++p) {
+        auto& pc = sideOf<SideRoomCells>(sim.world(), p).perRoom;
+        std::fill(pc.begin(), pc.end(), 0);
+    }
     std::vector<uint8_t> seen(g.room.size(), 0);
     for (size_t i = 0; i < g.room.size(); ++i) {
         if (seen[i] || g.room[i] < 0) continue;
@@ -254,7 +256,7 @@ void GameCore::recomputeRooms(Simulation& sim) {
             z.center = g.surf->project(m / Real::fromInt(n));
         } else z.center = {Real::fromInt(sx) / n + kHalf, Real{}, Real::fromInt(sy) / n + kHalf};
         z.cells = std::move(q);
-        if (z.owner < gs.roomCells.size()) gs.roomCells[z.owner][z.type] += int(n);
+        if (z.owner < game::sideCount<game::SideRoomCells>(sim.world())) game::sideOf<game::SideRoomCells>(sim.world(), z.owner).perRoom[z.type] += int(n);
         gs.roomZones.push_back(std::move(z));
     }
 }
@@ -262,13 +264,13 @@ void GameCore::recomputeRooms(Simulation& sim) {
 void GameCore::roomEconomy(Simulation& sim) {
     GameState& gs = state(sim);
     if (gs.roomsDirty) recomputeRooms(sim);
-    if (rules_.rooms.empty()) return;
-    for (size_t p = 1; p < gs.players.size() && p < gs.roomCells.size(); ++p) {
-        auto& eco = gs.players[p];
-        for (size_t r = 0; r < rules_.rooms.size(); ++r) {
-            int n = gs.roomCells[p][r];
+    if (rules_->rooms.empty()) return;
+    for (size_t p = 1; p < sideEconomySlots(sim.world()) && p < game::sideCount<game::SideRoomCells>(sim.world()); ++p) {
+        auto& eco = sideEconomy(sim.world(), p);
+        for (size_t r = 0; r < rules_->rooms.size(); ++r) {
+            int n = game::sideOf<game::SideRoomCells>(sim.world(), p).perRoom[r];
             if (n <= 0) continue;
-            const RoomDef& rd = rules_.rooms[r];
+            const RoomDef& rd = rules_->rooms[r];
             eco.supplyCap += rd.supply * n;
             for (auto& a : rd.storage) eco.cap[a.res] += a.value * n;
             for (auto& a : rd.provides) eco.capProvided[a.res] += a.value * n;
@@ -301,7 +303,7 @@ bool GameCore::runDig(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* m = w.tryGet<Mobile>(e);
     const uint8_t owner = w.get<Owner>(e).player;
     const int dc = g.cellOf(o.point2);
@@ -320,7 +322,7 @@ bool GameCore::runDig(Simulation& sim, Entity e, Order& o) {
     if (face.length() > Real{}) w.get<Unit>(e).facing = face / face.length();
     g.digHp[di] -= t.digRate * stat(sim, e, Stat::GatherRate) * sim.dt();
     if (g.digHp[di] > Real{}) return false;
-    const DiggableDef& dd = rules_.diggables[size_t(g.dig[di] - 1)];
+    const DiggableDef& dd = rules_->diggables[size_t(g.dig[di] - 1)];
     for (auto& y : dd.yields) addResource(sim, owner, y.res, y.value);
     if (dd.infinite) {
         g.digHp[di] = dd.hardness;   // gem seam: never runs out
@@ -342,7 +344,7 @@ bool GameCore::runDig(Simulation& sim, Entity e, Order& o) {
 bool GameCore::runClaimCell(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     MapGrid& g = state(sim).grid;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* m = w.tryGet<Mobile>(e);
     const uint8_t owner = w.get<Owner>(e).player;
     const int cc = g.cellOf(o.point);
@@ -351,7 +353,7 @@ bool GameCore::runClaimCell(Simulation& sim, Entity e, Order& o) {
     // param 1: reinforce the rock cell at point2 (standing on the own floor cell at point) into an owned wall
     const bool fortify = o.param == 1;
     const int wc = fortify ? g.cellOf(o.point2) : -1;
-    if (fortify && (wc < 0 || rules_.territory.fortifyTime <= Real{})) return true;
+    if (fortify && (wc < 0 || rules_->territory.fortifyTime <= Real{})) return true;
     if (fortify ? (!g.dig[size_t(wc)] || g.wall[size_t(wc)] == owner || g.territory[ci] != owner)
                 : (g.territory[ci] == owner || !(g.flags[ci] & kCellGround))) return true;
     Transform& tr = w.get<Transform>(e);
@@ -361,7 +363,7 @@ bool GameCore::runClaimCell(Simulation& sim, Entity e, Order& o) {
             stopMoving(sim, e);
             o.state = 2;
             if (fortify) {
-                o.timer = rules_.territory.fortifyTime;
+                o.timer = rules_->territory.fortifyTime;
                 Vec3 face = flat(o.point2 - tr.pos);
                 if (face.length() > Real{}) w.get<Unit>(e).facing = face / face.length();
             } else o.timer = t.claimerTime * (g.territory[ci] != 0 ? 2 : 1); // enemy floor takes longer
@@ -389,7 +391,7 @@ bool GameCore::runNeed(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* nd = w.tryGet<Needs>(e);
     auto* m = w.tryGet<Mobile>(e);
     if (!nd || !t.hasNeeds) return true;
@@ -407,7 +409,7 @@ bool GameCore::runNeed(Simulation& sim, Entity e, Order& o) {
     }
     Transform& tr = w.get<Transform>(e);
     if (o.state == 0) {
-        if (atStructure) moveTo(sim, e, w.get<Transform>(o.target).pos, rules_.types[w.get<Unit>(o.target).type].radius + t.radius + Real::fromRatio(4, 10));
+        if (atStructure) moveTo(sim, e, w.get<Transform>(o.target).pos, rules_->types[w.get<Unit>(o.target).type].radius + t.radius + Real::fromRatio(4, 10));
         else moveTo(sim, e, o.point, Real::fromRatio(3, 10));
         o.state = 1;
         return false;
@@ -423,7 +425,7 @@ bool GameCore::runNeed(Simulation& sim, Entity e, Order& o) {
     }
     const Real dt = sim.dt();
     if (kind == kNeedWork) {
-        const RoomDef& rd = rules_.rooms[size_t(room)];
+        const RoomDef& rd = rules_->rooms[size_t(room)];
         if (!rd.workCost.empty()) {
             std::vector<Amount> c = rd.workCost;
             for (auto& a : c) a.value = a.value * dt;
@@ -453,7 +455,7 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const uint8_t pl = cmd.player;
-    if (pl == 0 || pl >= gs.players.size() || gs.hand.size() <= pl) return;
+    if (pl == 0 || pl >= sideEconomySlots(w) || game::sideCount<game::SideHand>(w) <= pl) return;
     auto ownUnit = [&](Entity e) -> Unit* {
         auto* u = w.tryGet<Unit>(e);
         auto* o = w.tryGet<Owner>(e);
@@ -461,15 +463,15 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
         return u;
     };
     auto release = [&]() {
-        Entity cur = gs.possessed[pl];
-        gs.possessed[pl] = kNullEntity;
+        Entity cur = game::sideOf<game::SidePossessed>(w, pl).unit;
+        game::sideOf<game::SidePossessed>(w, pl).unit = kNullEntity;
         if (w.alive(cur)) {
             if (auto* u = w.tryGet<Unit>(cur)) u->flags &= kKeepFlags(~kUnitPossessed);
             w.remove<Possessed>(cur);
             if (auto* c = w.tryGet<Combat>(cur)) c->target = kNullEntity;
             stopMoving(sim, cur);
         }
-        if (rules_.possession.firstPerson)
+        if (rules_->possession.firstPerson)
             sim.emit({kEvCampaignFightEnd, pl, cur, kNullEntity, 0, {}});
         sim.emit({kEvPossessed, pl, kNullEntity, cur, 0, {}});
     };
@@ -501,7 +503,7 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
         return;
     }
     case kCmdPaintRoom: {
-        if (extra >= int(rules_.rooms.size()) || extra < -1) return;
+        if (extra >= int(rules_->rooms.size()) || extra < -1) return;
         std::vector<size_t> cells;
         for (int dy = 0; dy < rh; ++dy)
             for (int dx = 0; dx < rw; ++dx) {
@@ -514,9 +516,9 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
             }
         if (cells.empty()) return;
         if (extra < 0) {
-            for (size_t i : cells) { refund(sim, pl, rules_.rooms[size_t(g.room[i])].cost, rules_.sellRefund); g.room[i] = -1; }
+            for (size_t i : cells) { refund(sim, pl, rules_->rooms[size_t(g.room[i])].cost, rules_->sellRefund); g.room[i] = -1; }
         } else {
-            std::vector<Amount> cost = rules_.rooms[size_t(extra)].cost;
+            std::vector<Amount> cost = rules_->rooms[size_t(extra)].cost;
             for (auto& c : cost) c.value = c.value * int64_t(cells.size());
             if (!pay(sim, pl, cost, {})) return;
             for (size_t i : cells) g.room[i] = int16_t(extra);
@@ -527,14 +529,14 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
         return;
     }
     case kCmdPickUp: {
-        if (rules_.hand.max <= 0) return;
+        if (rules_->hand.max <= 0) return;
         for (Entity e : cmd.units) {
-            if (int(gs.hand[pl].size()) >= rules_.hand.max) break;
+            if (int(game::sideOf<game::SideHand>(w, pl).units.size()) >= rules_->hand.max) break;
             Unit* u = ownUnit(e);
-            if (!u || flagged(*u, kUnitInHand | kUnitPossessed | kUnitUnderConstruction) || !w.has<Mobile>(e) || rules_.types[u->type].structure) continue;
-            if (std::find(gs.hand[pl].begin(), gs.hand[pl].end(), e) != gs.hand[pl].end()) continue;
+            if (!u || flagged(*u, kUnitInHand | kUnitPossessed | kUnitUnderConstruction) || !w.has<Mobile>(e) || rules_->types[u->type].structure) continue;
+            if (std::find(game::sideOf<game::SideHand>(w, pl).units.begin(), game::sideOf<game::SideHand>(w, pl).units.end(), e) != game::sideOf<game::SideHand>(w, pl).units.end()) continue;
             Vec3 p = w.get<Transform>(e).pos;
-            if (rules_.territory.enabled && rules_.hand.ownTerritoryOnly) {
+            if (rules_->territory.enabled && rules_->hand.ownTerritoryOnly) {
                 const int pc = g.cellOf(p);
                 if (pc < 0 || g.territory[size_t(pc)] != pl) continue;
             }
@@ -542,18 +544,18 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
             if (auto* ord = w.tryGet<Orders>(e)) ord->queue.clear();
             stopMoving(sim, e);
             if (auto* c = w.tryGet<Combat>(e)) c->target = kNullEntity;
-            gs.hand[pl].push_back(e);
+            game::sideOf<game::SideHand>(w, pl).units.push_back(e);
             sim.emit({kEvPickedUp, pl, e, kNullEntity, 0, p});
         }
         return;
     }
     case kCmdDrop: {
-        auto& hand = gs.hand[pl];
+        auto& hand = game::sideOf<game::SideHand>(w, pl).units;
         hand.erase(std::remove_if(hand.begin(), hand.end(), [&](Entity e) { return !w.alive(e); }), hand.end());
         if (hand.empty() || !g.inside(x0, y0)) return;
         size_t ci = size_t(g.index(x0, y0));
         if (!g.passable(x0, y0, kLayerGround) || !isVisible(sim, pl, cmd.point)) return;
-        if (rules_.territory.enabled && rules_.hand.ownTerritoryOnly && g.territory[ci] != pl) return;
+        if (rules_->territory.enabled && rules_->hand.ownTerritoryOnly && g.territory[ci] != pl) return;
         std::vector<Entity> drop;
         if (!cmd.units.empty()) { for (Entity e : cmd.units) if (std::find(hand.begin(), hand.end(), e) != hand.end() && std::find(drop.begin(), drop.end(), e) == drop.end()) drop.push_back(e); }
         else for (int k = 0; k < std::max<int>(1, int(cmd.param)) && k < int(hand.size()); ++k) drop.push_back(hand[hand.size() - 1 - size_t(k)]);
@@ -571,35 +573,35 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
         return;
     }
     case kCmdSlap: {
-        if (rules_.hand.max <= 0) return;
-        const uint32_t until = sim.tick() + uint32_t((rules_.hand.slapDuration * int64_t(sim.tickRate())).toInt());
+        if (rules_->hand.max <= 0) return;
+        const uint32_t until = sim.tick() + uint32_t((rules_->hand.slapDuration * int64_t(sim.tickRate())).toInt());
         for (Entity e : cmd.units) {
             Unit* u = ownUnit(e);
-            if (!u || flagged(*u, kUnitInHand) || rules_.types[u->type].structure) continue;
-            u->hp = fxMax(kOne, u->hp - rules_.hand.slapDamage);
+            if (!u || flagged(*u, kUnitInHand) || rules_->types[u->type].structure) continue;
+            u->hp = fxMax(kOne, u->hp - rules_->hand.slapDamage);
             if (auto* b = w.tryGet<Buffs>(e)) {
-                addBuffTo(*b, {Stat::Speed, Real{}, rules_.hand.slapSpeed, until, kSlapSource});
-                addBuffTo(*b, {Stat::GatherRate, Real{}, rules_.hand.slapWork, until, kSlapSource});
+                addBuffTo(*b, {Stat::Speed, Real{}, rules_->hand.slapSpeed, until, kSlapSource});
+                addBuffTo(*b, {Stat::GatherRate, Real{}, rules_->hand.slapWork, until, kSlapSource});
             }
-            if (auto* nd = w.tryGet<Needs>(e)) nd->happiness -= rules_.types[u->type].needs.slapLoss;
+            if (auto* nd = w.tryGet<Needs>(e)) nd->happiness -= rules_->types[u->type].needs.slapLoss;
             sim.emit({kEvSlapped, pl, e, kNullEntity, 0, w.get<Transform>(e).pos});
         }
         return;
     }
     case kCmdPossess: {
-        if (!rules_.possession.enabled) return;
-        if (cmd.units.empty()) { if (gs.possessed[pl].valid()) release(); return; }
+        if (!rules_->possession.enabled) return;
+        if (cmd.units.empty()) { if (game::sideOf<game::SidePossessed>(w, pl).unit.valid()) release(); return; }
         Entity e = cmd.units[0];
         Unit* u = ownUnit(e);
         if (!u || flagged(*u, kUnitInHand | kUnitPossessed) || !w.has<Mobile>(e)) return;
-        if (!pay(sim, pl, rules_.possession.cost, {})) return;
-        if (gs.possessed[pl].valid()) release();
+        if (!pay(sim, pl, rules_->possession.cost, {})) return;
+        if (game::sideOf<game::SidePossessed>(w, pl).unit.valid()) release();
         u = w.tryGet<Unit>(e);
         u->flags |= kUnitPossessed;
         if (auto* ord = w.tryGet<Orders>(e)) ord->queue.clear();
         stopMoving(sim, e);
         w.add<Possessed>(e, Possessed{{}, kNullEntity, false, sim.tick()});
-        if (rules_.possession.firstPerson) {
+        if (rules_->possession.firstPerson) {
             auto* fight = w.tryGet<CampaignFight>(e);
             if (!fight) fight = &w.add<CampaignFight>(e, CampaignFight{});
             fight->senses = {};
@@ -609,18 +611,18 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
             fight->shotNoisePending = false;
             fight->aimYaw = fxAtan2Turns(u->facing.x, u->facing.z);
         }
-        gs.possessed[pl] = e;
+        game::sideOf<game::SidePossessed>(w, pl).unit = e;
         sim.emit({kEvPossessed, pl, e, kNullEntity, 1, w.get<Transform>(e).pos});
         return;
     }
     case kCmdDirect: {
-        Entity e = gs.possessed[pl];
+        Entity e = game::sideOf<game::SidePossessed>(w, pl).unit;
         auto* ps = w.alive(e) ? w.tryGet<Possessed>(e) : nullptr;
         if (!ps) return;
         ps->dir = {cmd.point.x, Real{}, cmd.point.z};
         Real len = ps->dir.length();
         if (len > kOne) ps->dir = ps->dir / len;
-        if (rules_.possession.firstPerson) {
+        if (rules_->possession.firstPerson) {
             auto& fight = w.get<CampaignFight>(e);
             fight.crouching = (cmd.param & 2) != 0;
             fight.aimYaw = fxClamp(cmd.point.y, -1_fx, 1_fx);
@@ -632,15 +634,15 @@ void GameCore::applyDungeonCommand(Simulation& sim, const Command& cmd) {
     }
     case kCmdPlayerAbility: {
         int idx = int(cmd.param & 0xFFFF);
-        if (rules_.fidelity) takePoint2(sim, pl, cmd.param);   // pointPair abilities carry their second point
+        if (rules_->fidelity) takePoint2(sim, pl, cmd.param);   // pointPair abilities carry their second point
         else if (cmd.param >> 16) return;
-        if (rules_.advancedEffects) { castPlayerAbility(sim, pl, idx, cmd.point, cmd.target); return; }
+        if (rules_->advancedEffects) { castPlayerAbility(sim, pl, idx, cmd.point, cmd.target); return; }
         if (!canUsePlayerAbility(sim, pl, idx)) return;
-        if (rules_.mech.deck && !mechDeckAllows(sim, pl, idx, cmd.point)) return;   // agent-mech: deploy zone
-        const PlayerAbilityDef& a = rules_.playerAbilities[size_t(idx)];
+        if (rules_->mech.deck && !mechDeckAllows(sim, pl, idx, cmd.point)) return;   // agent-mech: deploy zone
+        const PlayerAbilityDef& a = rules_->playerAbilities[size_t(idx)];
         if (!pay(sim, pl, a.cost, {})) return;
-        if (rules_.mech.deck) mechDeckPlayed(sim, pl, idx);
-        PlayerAbilityState& st = gs.playerAbilities[pl][size_t(idx)];
+        if (rules_->mech.deck) mechDeckPlayed(sim, pl, idx);
+        PlayerAbilityState& st = game::sideOf<game::SideAbilities>(w, pl).list[size_t(idx)];
         if (a.chargesMax > 0) --st.charges;
         st.readyAt = sim.tick() + uint32_t((a.cooldown * int64_t(sim.tickRate())).toInt());
         sim.emit({kEvPlayerAbility, pl, kNullEntity, kNullEntity, idx, flat(cmd.point)});
@@ -661,12 +663,12 @@ void GameCore::movePossessed(Simulation& sim) {
     w.each<Possessed, Mobile, Unit, Transform>([&](Entity e, Possessed& ps, Mobile& m, Unit& u, Transform& tr) {
         m.moving = false;
         if (sim.tick() > ps.lastTick + 10) { ps.dir = {}; ps.fire = false; } // client stopped steering
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         auto* b = w.tryGet<Buffs>(e);
-        const bool stunned = (b && b->stunUntil > sim.tick()) || (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot)));
+        const bool stunned = (b && b->stunUntil > sim.tick()) || (rules_->advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot)));
         if (ps.dir.length() > Real{} && !stunned) {
             Real speed = stat(sim, e, Stat::Speed);
-            if (rules_.possession.firstPerson) {
+            if (rules_->possession.firstPerson) {
                 const auto& fight = w.get<CampaignFight>(e);
                 if (fight.crouching) speed = speed * Real::fromRatio(2, 5);
                 speed = speed * Real::fromRatio(1000 - fight.penaltyMilli, 1000);
@@ -688,7 +690,7 @@ void GameCore::movePossessed(Simulation& sim) {
         auto* c = w.tryGet<Combat>(e);
         if (!c) return;
         c->autoTarget = false;
-        if (rules_.possession.firstPerson) {
+        if (rules_->possession.firstPerson) {
             const auto yaw = w.get<CampaignFight>(e).aimYaw;
             u.facing = {fxSinTurns(yaw), Real{}, fxCosTurns(yaw)};
         }
@@ -701,7 +703,7 @@ void GameCore::movePossessed(Simulation& sim) {
         Real bestD{};
         gs.hash.query(tr.pos, range, [&](Entity s) {
             auto* su = w.tryGet<Unit>(s);
-            if (!su || su->hp <= Real{} || rules_.types[su->type].invulnerable || !hostile(sim, owner, w.get<Owner>(s).player)) return;
+            if (!su || su->hp <= Real{} || rules_->types[su->type].invulnerable || !hostile(sim, owner, w.get<Owner>(s).player)) return;
             Vec3 dd = flat(w.get<Transform>(s).pos - tr.pos);
             Real dl = dd.length();
             if (dl > range || dd.dot(u.facing) < Real{}) return;
@@ -712,7 +714,7 @@ void GameCore::movePossessed(Simulation& sim) {
 }
 
 bool GameCore::campaignGuardCanTarget(World& world, Entity guard, Entity target) const {
-    if (!rules_.possession.firstPerson || !world.has<Possessed>(target) || world.has<Possessed>(guard)) return true;
+    if (!rules_->possession.firstPerson || !world.has<Possessed>(target) || world.has<Possessed>(guard)) return true;
     const auto* fight = world.tryGet<CampaignFight>(target);
     if (!fight) return true;
     const auto* awareness = lib::mechanics::awarenessRecord(fight->senses, int64_t(guard.packed()) + 1,
@@ -782,38 +784,38 @@ void GameCore::sysDungeon(Simulation& sim) {
     MapGrid& g = gs.grid;
     const uint32_t tick = sim.tick();
     const Real dt = sim.dt();
-    const size_t np = gs.players.size();
+    const size_t np = sideEconomySlots(w);
     auto alivePlayer = [&](uint8_t p) { auto* pi = sim.player(p); return pi && pi->alive; };
 
     // ---- possession upkeep
-    for (size_t p = 1; p < np && p < gs.possessed.size(); ++p) {
-        Entity e = gs.possessed[p];
+    for (size_t p = 1; p < np && p < game::sideCount<game::SidePossessed>(w); ++p) {
+        Entity e = game::sideOf<game::SidePossessed>(w, p).unit;
         if (!e.valid()) continue;
         bool drop = !w.alive(e) || !w.has<Possessed>(e);
         Entity captor = kNullEntity;
-        if (!drop && rules_.possession.firstPerson) {
+        if (!drop && rules_->possession.firstPerson) {
             captor = stepCampaignFight(sim, e, uint8_t(p));
             drop = captor.valid();
         }
-        if (!drop && !rules_.possession.drain.empty()) {
-            std::vector<Amount> c = rules_.possession.drain;
+        if (!drop && !rules_->possession.drain.empty()) {
+            std::vector<Amount> c = rules_->possession.drain;
             for (auto& a : c) a.value = a.value * dt;
             if (!pay(sim, uint8_t(p), c, {}, false)) drop = true;
         }
         if (drop) {
             if (w.alive(e)) { w.get<Unit>(e).flags &= kKeepFlags(~kUnitPossessed); w.remove<Possessed>(e); }
-            gs.possessed[p] = kNullEntity;
-            if (rules_.possession.firstPerson)
+            game::sideOf<game::SidePossessed>(w, p).unit = kNullEntity;
+            if (rules_->possession.firstPerson)
                 sim.emit({kEvCampaignFightEnd, uint8_t(p), e, captor, captor.valid() ? 1 : 0, {}});
             sim.emit({kEvPossessed, uint8_t(p), kNullEntity, e, 0, {}});
         }
     }
 
     // ---- player ability charges rearm (paying the rearm cost)
-    for (size_t p = 1; p < np && p < gs.playerAbilities.size(); ++p)
-        for (size_t k = 0; k < rules_.playerAbilities.size(); ++k) {
-            const PlayerAbilityDef& a = rules_.playerAbilities[k];
-            PlayerAbilityState& st = gs.playerAbilities[p][k];
+    for (size_t p = 1; p < np && p < game::sideCount<game::SideAbilities>(w); ++p)
+        for (size_t k = 0; k < rules_->playerAbilities.size(); ++k) {
+            const PlayerAbilityDef& a = rules_->playerAbilities[k];
+            PlayerAbilityState& st = game::sideOf<game::SideAbilities>(w, p).list[k];
             if (a.chargesMax <= 0 || st.charges >= a.chargesMax) { st.rearm = Real{}; continue; }
             st.rearm += dt;
             if (st.rearm < a.rearmTime) continue;
@@ -822,11 +824,11 @@ void GameCore::sysDungeon(Simulation& sim) {
         }
 
     // ---- territory: structures follow the ground under / next to them
-    if (rules_.territory.enabled && tick % 20 == 0) {
+    if (rules_->territory.enabled && tick % 20 == 0) {
         struct Flip { Entity e; uint8_t to, from; };
         std::vector<Flip> flips;
         w.each<Unit, Owner, Footprint>([&](Entity e, Unit& u, Owner& o, Footprint& f) {
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (t.claimedByTerritory) {
                 std::vector<int> cnt(np, 0);
                 for (int y = f.y - 1; y <= f.y + f.h; ++y)
@@ -861,7 +863,7 @@ void GameCore::sysDungeon(Simulation& sim) {
     }
 
     // ---- reinforced walls stand only while their keeper owns floor next to them
-    if (rules_.territory.fortifyTime > Real{} && tick % 20 == 10)
+    if (rules_->territory.fortifyTime > Real{} && tick % 20 == 10)
         for (size_t i = 0; i < g.wall.size(); ++i) {
             if (!g.wall[i]) continue;
             if (!g.dig[i]) { g.wall[i] = 0; continue; }
@@ -872,11 +874,11 @@ void GameCore::sysDungeon(Simulation& sim) {
         }
 
     // ---- area claims by units (territory war front line)
-    if (rules_.territory.enabled && rules_.territory.claimBy != ClaimBy::Workers && tick % 10 == 0) {
+    if (rules_->territory.enabled && rules_->territory.claimBy != ClaimBy::Workers && tick % 10 == 0) {
         const Real step = dt * 10;
         w.each<ClaimState, Unit, Owner, Transform>([&](Entity, ClaimState& cs, Unit& u, Owner& o, Transform& tr) {
             if (o.player == 0 || o.player >= np || u.hp <= Real{} || flagged(u, kUnitInHand | kUnitUnderConstruction)) return;
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             cs.acc = fxMin(cs.acc + t.claimRate * step, Real::fromInt(4));
             const int r = int((t.claimRadius + fromQ16((int64_t(1) << kQ16FracBits) - 1)).floorInt());
             int cx = g.cellX(tr.pos.x), cy = g.cellY(tr.pos.z);
@@ -898,7 +900,7 @@ void GameCore::sysDungeon(Simulation& sim) {
                         Vec3 cc = g.surf ? g.centerOf(i) : g.cellCenter(x, y);
                         gs.hash.query(cc, Real::fromRatio(3, 2), [&](Entity s) {
                             auto* su = w.tryGet<Unit>(s);
-                            if (contested || !su || su->hp <= Real{} || rules_.types[su->type].structure) return;
+                            if (contested || !su || su->hp <= Real{} || rules_->types[su->type].structure) return;
                             if (hostile(sim, o.player, w.get<Owner>(s).player) && dist2D(w.get<Transform>(s).pos, cc) <= Real::fromRatio(3, 2)) contested = true;
                         });
                         if (contested) continue;
@@ -918,8 +920,8 @@ void GameCore::sysDungeon(Simulation& sim) {
         std::vector<Entity> idle;
         bool anyWorker = false;
         w.each<Orders, Unit, Owner>([&](Entity e, Orders& ord, Unit& u, Owner& o) {
-            const UnitType& t = rules_.types[u.type];
-            const bool claimer = t.claimerTime > Real{} && rules_.territory.enabled && rules_.territory.claimBy != ClaimBy::Units;
+            const UnitType& t = rules_->types[u.type];
+            const bool claimer = t.claimerTime > Real{} && rules_->territory.enabled && rules_->territory.claimBy != ClaimBy::Units;
             if (t.digRate <= Real{} && !claimer) return;
             anyWorker = true;
             if (!ord.queue.empty() || o.player == 0 || o.player >= np || u.hp <= Real{} || flagged(u, kUnitInHand | kUnitPossessed)) return;
@@ -935,15 +937,15 @@ void GameCore::sysDungeon(Simulation& sim) {
                 if (o.type == OrderType::ClaimCell) { const int c = g.cellOf(o.param == 1 ? o.point2 : o.point); if (c >= 0) claimTaken[size_t(c)] = 1; }
             });
             for (Entity e : idle) {
-                const UnitType& t = rules_.types[w.get<Unit>(e).type];
+                const UnitType& t = rules_->types[w.get<Unit>(e).type];
                 const uint8_t owner = w.get<Owner>(e).player;
                 const uint8_t bit = markBit(owner);
-                const bool claimer = t.claimerTime > Real{} && rules_.territory.enabled && rules_.territory.claimBy != ClaimBy::Units;
+                const bool claimer = t.claimerTime > Real{} && rules_->territory.enabled && rules_->territory.claimBy != ClaimBy::Units;
                 Vec3 p = w.get<Transform>(e).pos;
                 const int sc = g.cellOf(p);
                 if (sc < 0) continue;
                 int claimCell = -1, digCell = -1, standCell = -1, wallCell = -1, wallStand = -1;
-                const bool fortifier = claimer && rules_.territory.fortifyTime > Real{};
+                const bool fortifier = claimer && rules_->territory.fortifyTime > Real{};
                 bfsCells(g, sc, t.pathLayer, 6000, [&](int c) {
                     if (t.digRate > Real{} && bit)
                         for (int k = 0; k < 4; ++k) {
@@ -962,7 +964,7 @@ void GameCore::sysDungeon(Simulation& sim) {
                             const int nc = nb4(g, c, k);
                             if (nc < 0) continue;
                             size_t n = size_t(nc);
-                            if (!g.dig[n] || g.wall[n] == owner || (g.digMark[n] & bit) || claimTaken[n] || !rules_.diggables[size_t(g.dig[n] - 1)].fortifiable) continue;
+                            if (!g.dig[n] || g.wall[n] == owner || (g.digMark[n] & bit) || claimTaken[n] || !rules_->diggables[size_t(g.dig[n] - 1)].fortifiable) continue;
                             if (g.wall[n] != 0) continue;   // another keeper's wall: take the floor next to it first
                             wallCell = int(n); wallStand = c; break;
                         }
@@ -992,7 +994,7 @@ void GameCore::sysDungeon(Simulation& sim) {
         w.each<PortalState, Owner>([&](Entity e, PortalState&, Owner&) { portals.push_back(e); });
         w.each<Needs, Unit, Owner, Transform>([&](Entity e, Needs& n, Unit& u, Owner& o, Transform& tr) {
             if (o.player == 0 || o.player >= np || u.hp <= Real{} || flagged(u, kUnitInHand | kUnitPossessed)) return;
-            const NeedsDef& nd = rules_.types[u.type].needs;
+            const NeedsDef& nd = rules_->types[u.type].needs;
             if (nd.hunger.enabled) n.hunger += step / nd.hunger.interval;
             if (nd.sleep.enabled) n.sleep += step / nd.sleep.interval;
             if (nd.payInterval > Real{}) {
@@ -1092,19 +1094,19 @@ void GameCore::sysDungeon(Simulation& sim) {
         w.each<PortalState, Unit, Owner>([&](Entity e, PortalState& ps, Unit& u, Owner& o) {
             if (o.player == 0 || o.player >= np || flagged(u, kUnitUnderConstruction) || !alivePlayer(o.player)) return;
             ps.timer += dt;
-            const UnitType& t = rules_.types[u.type];
+            const UnitType& t = rules_->types[u.type];
             if (ps.timer < t.portalInterval) return;
             ps.timer = Real{};
             reqs.push_back({e, o.player});
         });
         for (auto& rq : reqs) {
-            const UnitType& pt = rules_.types[w.get<Unit>(rq.portal).type];
-            auto& eco = gs.players[rq.owner];
+            const UnitType& pt = rules_->types[w.get<Unit>(rq.portal).type];
+            auto& eco = sideEconomy(sim.world(), rq.owner);
             std::vector<uint16_t> cands;
             std::vector<Real> weights;
             Real total{};
             auto consider = [&](uint16_t ti) {
-                const UnitType& t = rules_.types[ti];
+                const UnitType& t = rules_->types[ti];
                 if (!t.attractable && pt.portalPool.empty()) return;
                 if (!canTrain(sim, rq.owner, ti)) return;
                 if (eco.supplyUsed + t.supplyUsed > eco.supplyCap) return;
@@ -1115,22 +1117,22 @@ void GameCore::sysDungeon(Simulation& sim) {
                 total += t.attract.weight;
             };
             if (!pt.portalPool.empty()) for (uint16_t ti : pt.portalPool) consider(ti);
-            else for (size_t ti = 0; ti < rules_.types.size(); ++ti) consider(uint16_t(ti));
+            else for (size_t ti = 0; ti < rules_->types.size(); ++ti) consider(uint16_t(ti));
             if (cands.empty() || total <= Real{}) continue;
             Real roll = sim.rng().unit() * total;
             size_t pick = 0;
             for (; pick + 1 < cands.size(); ++pick) { if (roll < weights[pick]) break; roll -= weights[pick]; }
             const uint16_t type = cands[pick];
-            Vec3 spot = freeSpotNear(sim, rq.portal, rules_.types[type].pathLayer);
+            Vec3 spot = freeSpotNear(sim, rq.portal, rules_->types[type].pathLayer);
             Entity n = spawn(sim, type, rq.owner, spot);
-            eco.supplyUsed += rules_.types[type].supplyUsed;
+            eco.supplyUsed += rules_->types[type].supplyUsed;
             sim.emit({kEvRecruited, rq.owner, n, rq.portal, type, spot});
         }
     }
 
     // ---- auto-training structures push units to the nearest front
     auto frontFrom = [&](uint8_t owner, Vec3 from, Vec3& out) -> bool {
-        if (rules_.territory.enabled && g.surf) {
+        if (rules_->territory.enabled && g.surf) {
             // planets: breadth-first over the body's cells (across seams), nearest front cell in steps
             const int c0 = g.cellOf(from);
             if (c0 >= 0) {
@@ -1146,7 +1148,7 @@ void GameCore::sysDungeon(Simulation& sim) {
                     }
                 }
             }
-        } else if (rules_.territory.enabled) {
+        } else if (rules_->territory.enabled) {
             int cx = g.cellX(from.x), cy = g.cellY(from.z);
             for (int r = 0; r <= std::max(g.w, g.h); ++r) {
                 int best = -1, bestD = 0;
@@ -1166,7 +1168,7 @@ void GameCore::sysDungeon(Simulation& sim) {
         bool found = false;
         Real bestD{};
         w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-            if (!hostile(sim, owner, o.player) || o.player == kHostileNeutral || u.hp <= Real{} || !rules_.types[u.type].countsForVictory) return;
+            if (!hostile(sim, owner, o.player) || o.player == kHostileNeutral || u.hp <= Real{} || !rules_->types[u.type].countsForVictory) return;
             Real d = dist2D(t.pos, from);
             if (!found || d < bestD) { found = true; bestD = d; out = t.pos; }
         });
@@ -1177,21 +1179,21 @@ void GameCore::sysDungeon(Simulation& sim) {
         std::vector<Rel> rel;
         w.each<AutoTrainState, Unit, Owner>([&](Entity e, AutoTrainState& at, Unit& u, Owner& o) {
             if (o.player == 0 || o.player >= np || flagged(u, kUnitUnderConstruction | kUnitDisabled) || !alivePlayer(o.player)) return;
-            const UnitType& t = rules_.types[u.type];
-            auto& eco = gs.players[o.player];
-            if (eco.supplyUsed + rules_.types[t.autoTrainUnit].supplyUsed > eco.supplyCap && rules_.types[t.autoTrainUnit].supplyUsed > Real{}) return;
+            const UnitType& t = rules_->types[u.type];
+            auto& eco = sideEconomy(sim.world(), o.player);
+            if (eco.supplyUsed + rules_->types[t.autoTrainUnit].supplyUsed > eco.supplyCap && rules_->types[t.autoTrainUnit].supplyUsed > Real{}) return;
             at.timer += dt * eco.productionMult * stat(sim, e, Stat::ProductionSpeed);
             if (at.timer < t.autoTrainInterval) return;
             at.timer -= t.autoTrainInterval;
             rel.push_back({e, t.autoTrainUnit, o.player});
         });
         for (auto& r : rel) {
-            const UnitType& ut = rules_.types[r.type];
+            const UnitType& ut = rules_->types[r.type];
             if (!canAfford(sim, r.owner, ut.cost, ut.supplyUsed) || !pay(sim, r.owner, ut.cost, ut.supplyUsed, false)) continue;
             Vec3 spot = freeSpotNear(sim, r.from, ut.pathLayer);
             Entity n = spawn(sim, r.type, r.owner, spot);
             sim.emit({kEvTrainDone, r.owner, n, r.from, r.type, spot});
-            if (!rules_.types[w.get<Unit>(r.from).type].autoTrainAdvance) continue;   // births stay home
+            if (!rules_->types[w.get<Unit>(r.from).type].autoTrainAdvance) continue;   // births stay home
             w.add<Advancer>(n);
             Vec3 goal;
             auto* prod = w.tryGet<Production>(r.from);
@@ -1225,10 +1227,14 @@ void GameCore::hashDungeon(Simulation& sim, Hasher& h) {
         if (g.wall[i]) h.u32(uint32_t(g.wall[i]) | uint32_t(i) << 8);
         if (g.dig[i]) h.fx(g.digHp[i]);
     }
-    for (int c : gs.territoryCells) h.i32(c);
-    for (auto& hand : gs.hand) { h.u32(uint32_t(hand.size())); for (Entity e : hand) h.u64(e.packed()); }
-    for (Entity e : gs.possessed) h.u64(e.packed());
-    for (auto& pl : gs.playerAbilities) for (auto& st : pl) { h.u32(st.readyAt); h.i32(st.charges); h.fx(st.rearm); }
+    for (size_t p = 0; p < sideCount<SideTerritory>(w); ++p) h.i32(sideOf<SideTerritory>(w, p).cells);
+    for (size_t p = 0; p < sideCount<SideHand>(w); ++p) {
+        const auto& hand = sideOf<SideHand>(w, p).units;
+        h.u32(uint32_t(hand.size())); for (Entity e : hand) h.u64(e.packed());
+    }
+    for (size_t p = 0; p < sideCount<SidePossessed>(w); ++p) h.u64(sideOf<SidePossessed>(w, p).unit.packed());
+    for (size_t p = 0; p < sideCount<SideAbilities>(w); ++p)
+        for (auto& st : sideOf<SideAbilities>(w, p).list) { h.u32(st.readyAt); h.i32(st.charges); h.fx(st.rearm); }
     w.each<Needs>([&](Entity e, Needs& n) { h.u64(e.packed()); h.fx(n.hunger); h.fx(n.sleep); h.fx(n.happiness); h.fx(n.payTimer); h.fx(n.unhappyTime); h.u32(n.leaving); });
     w.each<PortalState>([&](Entity e, PortalState& p) { h.u64(e.packed()); h.fx(p.timer); });
     w.each<AutoTrainState>([&](Entity e, AutoTrainState& p) { h.u64(e.packed()); h.fx(p.timer); });

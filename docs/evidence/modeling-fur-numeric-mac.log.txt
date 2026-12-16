@@ -1,0 +1,19 @@
+1/6 Test #416: modeling_mesh_ops ................   Passed    6.74 sec
+2/6 Test #422: modeling_fur .....................   Passed   18.87 sec
+3/6 Test #435: modeling_fur_mcp .................   Passed   11.43 sec
+4/6 Test #459: compute_profile ..................   Passed    0.07 sec
+5/6 Test #460: compute_policy ...................   Passed    0.14 sec
+6/6 Test #470: compute_twin_catalog .............   Passed    2.82 sec
+100% tests passed, 0 tests failed out of 6
+COAT_SHADOW triangles=2 rays=30 blocked=5
+COAT_SHADOW triangles=1 rays=30 blocked=0
+COAT_SHADOW triangles=2 rays=30 blocked=0
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "modeling-fur", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["modeling_build", "modeling_catalog", "modeling_create", "modeling_edit", "modeling_export", "modeling_get", "modeling_redo", "modeling_undo"]}
+Validated 332 skills, 25 intents and isolated library mappings
+0 error(s), 0 warning(s)
+compute_twin_catalog: OK, 178 algorithms (55 bit-exact, 56 tolerance/conservative, 67 exempt), 39 support headers
+255 entries, 0 errors
+Ran 77 tests in 0.206s
+OK (skipped=1)
+Studio web passed 504 skipped 5

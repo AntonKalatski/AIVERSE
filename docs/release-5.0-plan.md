@@ -12,7 +12,7 @@ Roadmap items carry `target: "5.0.0"` in `docs/devlog/systems.json`.
 | 2 | Native and Lua API v2 on components (`kAbiVersion` 1 -> 2) | `ecs/native-lua-api-v2` |
 | 3 | One API version for native ABI, Lua, MCP and Studio plugins; deprecation policy (breaks only in majors) | `build/api-version-policy` |
 | 4 | Project format 5, `aiversebuild migrate` + Studio wizard; 4.x saves (v17) and replays v2 are refused, not converted | `build/project-migrate-5` |
-| 5 | Remove legacy: A/B flags (incl. `AIVERSE_LEGACY_MODELS`), non-InputFlow fallbacks in `apps/client`, old aliases (`aiverse_fps`, royale, `topDown`, old input contexts), `engine/experiments` | `build/legacy-removal-5` |
+| 5 | Remove legacy: A/B flags (not the `legacy-models` build module: `AIVERSE_LEGACY_MODELS` stays, it keeps old importers out of games that do not need them, user decision 2026-12-15), non-InputFlow fallbacks in `apps/client`, old aliases (`aiverse_fps`, royale, `topDown`, old input contexts), `engine/experiments` | `build/legacy-removal-5` |
 | 6 | Engine tier inversions to zero (`tools/layers/engine_tiers.json`) | `build/engine-layers-clean` |
 | 7 | Split Renderer3D together with E7 (presentation on ECS) | `render/renderer3d-split` |
 | 8 | GPU twins for algorithms moved in E3-E7; WebGPU joins the twin backend family | `render/gpu-twins-webgpu` |
@@ -27,4 +27,23 @@ Roadmap items carry `target: "5.0.0"` in `docs/devlog/systems.json`.
 5. P4: E8-E9 (AI players, SDKs), legacy removal, ECS and layer hard bans.
 6. P5: package migration, full platform gate, migration guide, tag v5.0.0.
 
-Out of scope: unfinished 4.2 items (stay in 4.2.x), a save converter, migrating external games pinned with `engine-lock.json`, AIVERSE-paid servers.
+Out of scope: a save converter, migrating external games pinned with `engine-lock.json`, AIVERSE-paid servers.
+
+## Branch model and 4.2 leftovers (2026-12-15)
+
+v4.2.0 is tagged (5d29655ded). There is no `release/4.2` branch yet: if a 4.2.1 is needed, it is cut from the
+`v4.2.0` tag then. `main` is 5.0. The 4.2.0 items that only waited for devices or platform runs (`xr-ar` headset,
+`video-mocap` live camera, `reel-video-playback` / `reel-clip-recording` on Android and Windows,
+`gaussian-splat-scenes` G6-G8, `terrain-season-cover` Mac capture, `webgpu-tools-relative-dir`) now carry
+`target: "5.0.0"`; they do not hold the 5.0.0 tag.
+
+## What holds the 5.0.0 tag
+
+Items 1-9 of the themes table, saves v17 / replays v2 refused with a readable error, packages and SDKs
+(AIVERSE-PACKAGES, Hospital, Simulation, Human Creator) migrated, the 4.x -> 5.0 migration guide (ru + en)
+with the breaking-change list, and the full platform gate. PULSE and LIQUA items with target 5.0.0 may move
+to 5.1 if they are not ready.
+
+Owners: the ECS migration thread owns E1-E9, `native-lua-api-v2`, `renderer3d-split` (with E7) and the save
+version; the release thread owns `api-version-policy`, `project-migrate-5`, `legacy-removal-5` and
+`engine-layers-clean`.

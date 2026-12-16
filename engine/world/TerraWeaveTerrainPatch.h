@@ -3,7 +3,7 @@
 // The host controls ECS tick barriers, GPU lifetime, navmesh and save/replay.
 #pragma once
 #include "engine/world/TerraWeaveEarthworks.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/world/TerraWeaveSnowRefinement.h"
 #include <algorithm>
 #include <cstddef>

@@ -3,7 +3,7 @@
 // after rollback/disk load. Authored solid cells and non-water bits survive.
 #pragma once
 #include "PlanetSeaVolume.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 
 namespace aiverse::game {
 inline bool refreshPlanetSeaGrid(const World& world,const Surface& surface,MapGrid& grid){

@@ -1,0 +1,28 @@
+Validated 339 skills, 26 intents and isolated library mappings
+layer edges by debt id: {}
+engine tier inversions: 72 (debt 72)
+layers: OK
+PASS Studio linked-only metadata and standalone refusal
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "not_run", "id": "pulse", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["pulse_compare", "pulse_experiment_report", "pulse_frame", "pulse_hotspots", "pulse_reproduction_report", "pulse_situations", "pulse_summary", "pulse_survey_report"]}
+NOTE: authoring and GPU validation still need dedicated per-system tests.
+ 1/18 Test  #198: pulse_recorder ...................   Passed    0.01 sec
+ 2/18 Test  #199: pulse_client .....................   Passed    0.01 sec
+ 3/18 Test  #200: pulse_route ......................   Passed    0.01 sec
+ 4/18 Test  #201: pulse_recovery ...................   Passed    0.01 sec
+ 5/18 Test  #202: pulse_source .....................   Passed    0.01 sec
+ 6/18 Test  #203: pulse_match ......................   Passed    0.01 sec
+ 7/18 Test  #204: pulse_survey .....................   Passed    0.47 sec
+ 8/18 Test  #205: pulse_regression .................   Passed    0.33 sec
+ 9/18 Test  #206: pulse_reproduce ..................   Passed    0.83 sec
+10/18 Test  #207: pulse_resolve ....................   Passed    1.12 sec
+11/18 Test  #208: pulse_diagnose ...................   Passed    1.29 sec
+12/18 Test  #209: pulse_baseline ...................   Passed    3.93 sec
+13/18 Test  #210: pulse_overhead ...................   Passed    1.10 sec
+14/18 Test  #211: pulse_experiment .................   Passed    0.58 sec
+15/18 Test  #212: pulse_analysis ...................   Passed    0.82 sec
+16/18 Test  #213: pulse_pipeline ...................   Passed    2.29 sec
+17/18 Test  #214: pulse_mcp ........................   Passed    5.33 sec
+18/18 Test #1040: pulse_studio .....................   Passed    0.21 sec
+100% tests passed, 0 tests failed out of 18
+Total Test time (real) =  18.41 sec

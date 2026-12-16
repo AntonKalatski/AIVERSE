@@ -1,5 +1,6 @@
 // VOCE: the Lua `sound` table speech calls (sound.say / sound.speaking / sound.caption) over AudioScriptSound.
 #include "engine/audio/AudioScriptSound.h"
+#include "engine/view/game/ScriptSound.h"
 #include "engine/data/Json.h"
 extern "C" {
 #include "lua.h"
@@ -89,6 +90,7 @@ int main() {
         assert(cur and q == 0, "queued line did not start")
         sound.silence(11)
         assert(sound.speaker(11) == nil and #sound.captions() == 0, "silence")
+        assert(sound.prepare("Дальше.", {voice = "guard", speaker = 11}) == true, "formant voices are always ready")
     )"));
     lua_close(L);
     std::printf("speech lua tests: %d passed, %d failed\n", g_pass, g_fail);

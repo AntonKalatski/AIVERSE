@@ -41,8 +41,7 @@ const char* kArsenalRules = R"J({
   }
 })J";
 
-game::Arsenal& ars(Simulation& sim) { return *mod(sim).arsenal(); }
-const game::ArsenalHand& hand1(Simulation& sim) { return *ars(sim).hand(sim, 1); }
+const game::ArsenalHand& hand1(Simulation& sim) { return *game::arsenalHand(sim, 1); }
 Entity typed(Simulation& sim, const char* id) {
     Entity out = kNullEntity;
     auto& types = mod(sim).rules().types;
@@ -51,7 +50,7 @@ Entity typed(Simulation& sim, const char* id) {
     });
     return out;
 }
-Real cash(Simulation& sim) { return mod(sim).state(sim).players[1].stock[0]; }
+Real cash(Simulation& sim) { return sideEconomy(sim.world(), 1).stock[0]; }
 Real arsHp(Simulation& sim, Entity e) { return sim.world().get<game::Unit>(e).hp; }
 void shoot(Simulation& sim, Vec3 dir) { steer(sim, 1, {}, 0, true, dir); }
 void holdFire(Simulation& sim) { steer(sim, 1, {}, 0); }
@@ -62,13 +61,13 @@ std::string arsenalMap(const std::string& ents, bool wall = true) { return direc
 
 TEST(arsenal_rules_parse_and_errors) {
     std::vector<std::string> ids = {"guy", "crate"}, res = {"cash"};
-    auto r = game::Arsenal::parse(Json::parse(R"({"weapons": ["fists", {"weapon": "gun", "start": 5, "pellets": 2, "spread": 90}],
+    auto r = game::parseArsenal(Json::parse(R"({"weapons": ["fists", {"weapon": "gun", "start": 5, "pellets": 2, "spread": 90}],
         "pickups": {"crate": {"weapon": "gun", "ammo": 3, "price": 10}}})"), ids, res);
     CHECK(r.enabled && r.weapons.size() == 2 && r.weapons[0].name == "fists" && r.weapons[1].start == 5 && r.weapons[1].pellets == 2);
     CHECK(r.weapons[1].spread == Real::fromRatio(1, 4) && r.money == 0 && r.pickups.size() == 1 && r.pickups[0].weapon == 1 && r.pickups[0].type == 1);
-    CHECK(!game::Arsenal::parse(Json(), ids, res).enabled);
+    CHECK(!game::parseArsenal(Json(), ids, res).enabled);
     auto fails = [&](const char* json, const char* what) {
-        try { game::Arsenal::parse(Json::parse(json), ids, res); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
+        try { game::parseArsenal(Json::parse(json), ids, res); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
         return false;
     };
     CHECK(fails(R"({"weapons": []})", "list at least one weapon slot"));
@@ -141,7 +140,7 @@ TEST(arsenal_rocket_goes_off_at_the_wall) {
     // the wall is at x = 12; a ped stands next to it, off the line of fire, and a car too
     auto sim = makeSimJson(kArsenalRules, arsenalMap(R"({"type":"guy","owner":1,"pos":[6.5,8.5]},{"type":"ped","owner":2,"pos":[11.5,9.5]},{"type":"car","owner":0,"pos":[11.4,7.4]},{"type":"ped","owner":2,"pos":[9.5,12.5]})"));
     run(*sim, 0.1);
-    ars(*sim).store(*sim)->hands[1].ammo[3] = 1;
+    game::arsenalStore(*sim)->hands[1].ammo[3] = 1;
     weaponKey(*sim, game::kWeaponSlot + 3);
     run(*sim, 0.25);
     CHECK(hand1(*sim).current == 3);
@@ -151,7 +150,7 @@ TEST(arsenal_rocket_goes_off_at_the_wall) {
     for (int i = 0; i < 30; ++i) {
         sim->step();
         for (const auto& ev : sim->events()) {
-            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == mod(*sim).directControl()->heroOf(*sim, 1)); }
+            if (ev.type == game::kEvShotEnd) { ++ends; endAt = ev.pos; CHECK(ev.value == 3 && ev.a == game::directControlHeroOf(*sim, 1)); }
             if (ev.type == game::kEvAttack) { ++launches; launchAt = ev.pos; }
         }
     }
@@ -187,9 +186,9 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
         {"type":"crate_pistol","owner":0,"pos":[4.5,8.5]},{"type":"shop_shotgun","owner":0,"pos":[6.5,8.5]},
         {"type":"crate_cash","owner":0,"pos":[8.5,8.5]},{"type":"crate_health","owner":0,"pos":[10.5,8.5]})", false));
     auto& w = sim->world();
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     Entity pistol = typed(*sim, "crate_pistol"), shop = typed(*sim, "shop_shotgun"), money = typed(*sim, "crate_cash"), health = typed(*sim, "crate_health");
-    CHECK(ars(*sim).isCrate(*sim, pistol) && ars(*sim).isCrate(*sim, shop) && !ars(*sim).isCrate(*sim, hero));
+    CHECK(game::arsenalIsCrate(*sim, pistol) && game::arsenalIsCrate(*sim, shop) && !game::arsenalIsCrate(*sim, hero));
     w.get<game::Unit>(hero).hp = Real::fromInt(40);
     // walk east over the row: ammo, the shop (no money yet: skipped), money, health
     steer(*sim, 1, kEast);
@@ -211,7 +210,7 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
     run(*sim, 0.1);
     CHECK(hand1(*sim).ammo[2] == 4 && hand1(*sim).current == 2 && cash(*sim) == Real::fromInt(50));
     // a full pistol leaves the ammo crate where it is
-    auto st = ars(*sim).store(*sim);
+    auto st = game::arsenalStore(*sim);
     st->hands[1].ammo[1] = 20;
     steer(*sim, 1, Vec3{Real::fromInt(-1), Real{}, Real{}});
     run(*sim, 1.2);
@@ -235,7 +234,7 @@ TEST(arsenal_crates_ammo_money_health_shop_and_respawn) {
 TEST(arsenal_switching_skips_empty_slots) {
     auto sim = makeSimJson(kArsenalRules, arsenalMap(R"({"type":"guy","owner":1,"pos":[4.5,8.5]})"));
     run(*sim, 0.1);
-    auto* st = ars(*sim).store(*sim);
+    auto* st = game::arsenalStore(*sim);
     CHECK(hand1(*sim).current == 1);
     weaponKey(*sim, game::kWeaponNext);   // shotgun empty: wraps to fists
     run(*sim, 0.25);
@@ -256,14 +255,14 @@ TEST(arsenal_dying_loses_the_weapons_and_pays_the_fine) {
     auto sim = makeSimJson(kArsenalRules, arsenalMap(R"({"type":"guy","owner":1,"pos":[4.5,8.5]},{"type":"dummy","owner":1,"pos":[2.5,2.5]})"));
     auto& w = sim->world();
     run(*sim, 0.1);
-    auto* st = ars(*sim).store(*sim);
+    auto* st = game::arsenalStore(*sim);
     st->hands[1].ammo = {-1, 15, 6, 2};
     st->hands[1].current = 2;
     mod(*sim).addResource(*sim, 1, 0, Real::fromInt(100));
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     w.get<game::Unit>(hero).hp = Real{};
     run(*sim, 1.5);
-    Entity again = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity again = game::directControlHeroOf(*sim, 1);
     CHECK(again.valid() && again != hero);
     CHECK(hand1(*sim).hero == again && hand1(*sim).ammo == std::vector<int32_t>({-1, 3, 0, 0}) && hand1(*sim).current == 1);
     CHECK(cash(*sim) == Real::fromInt(70));
@@ -282,9 +281,9 @@ TEST(arsenal_migrates_legacy_hand_cooldown) {
     CHECK(oldHand.readyAt > oldGame->tick() && oldHand.ammo[1] == 2);
     std::string bytes;
     Archive writer(&bytes);
-    ars(*oldGame).io(*oldGame, writer);
+    game::ioArsenal(*oldGame, writer);
     Archive reader(bytes);
-    ars(*newGame).io(*newGame, reader);
+    game::ioArsenal(*newGame, reader);
     CHECK(reader.ok() && reader.remaining() == 0);
     CHECK(hand1(*newGame).readyAt == oldHand.readyAt && hand1(*newGame).ammo == oldHand.ammo);
     shoot(*newGame, kEast);
@@ -315,7 +314,7 @@ TEST(arsenal_determinism_save_and_rollback) {
     auto s3 = makeSimJson(kArsenalRules, map, 3);
     std::string err;
     CHECK(s3->deserialize(save, &err));
-    CHECK(s3->checksum() == s1->checksum() && ars(*s3).hand(*s3, 1)->ammo == hand1(*s1).ammo);
+    CHECK(s3->checksum() == s1->checksum() && game::arsenalHand(*s3, 1)->ammo == hand1(*s1).ammo);
     shoot(*s1, kEast); shoot(*s3, kEast);
     run(*s1, 1.0); run(*s3, 1.0);
     CHECK(s3->checksum() == s1->checksum());
@@ -334,8 +333,8 @@ TEST(arsenal_determinism_save_and_rollback) {
 
 TEST(arsenal_games_without_the_block_are_untouched) {
     auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
-    CHECK(mod(*sim).arsenal() && !mod(*sim).arsenal()->active() && !mod(*sim).arsenal()->store(*sim));
+    CHECK(!game::arsenalRules(sim->world()) && !game::arsenalStore(*sim));
     weaponKey(*sim, game::kWeaponNext);   // ignored
     run(*sim, 0.2);
-    CHECK(sim->world().alive(mod(*sim).directControl()->heroOf(*sim, 1)));
+    CHECK(sim->world().alive(game::directControlHeroOf(*sim, 1)));
 }

@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "native-camera-scene-pose",
+  "owner": "game",
+  "changed_paths": [
+    "engine/game/Native.h",
+    "engine/game/Native.cpp",
+    "engine/game/NativeLua.cpp",
+    "engine/view/game/GameView.cpp",
+    "docs/native-modules.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "NativeModule::Body (kHookScene) gains posed / hasY / rotX / rotZ / scale (drawn like AuthoredPose). (The kHookCamera hook of the first version was removed: the third-person view is the ECS screen camera, feature lens-screen-camera.)",
+      "evidence": [
+        "engine/game/Native.h",
+        "engine/view/game/GameView.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation-only hooks next to kHookScene; no simulation state; Lua twin wrapper forwards.",
+      "evidence": [
+        "engine/game/NativeLua.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "NativeModule::Body pose fields.",
+      "evidence": [
+        "engine/game/Native.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; no new authoring surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; no new authoring surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; nothing to author in Studio.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; no new authoring surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Presentation; nothing saved.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; no new authoring surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "One virtual call per frame plus per-body pose copy; no profile captured.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (Emscripten 6.0.13) verified in the consumer project; desktop / mobile not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "engine/game/Native.h"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Native module C++ hook only; no new authoring surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "No in-repo example; the consumer project chromealex/AIVERSE-Demo-Bear (taiga_core) uses both.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No unit test yet; verified by web frames of the consumer project (trees / rocks / logs at their sizes and tilt, camera kept in front of trunks).",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/native-camera-scene-pose-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/native-camera-scene-pose-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/native-modules.md hook list.",
+      "evidence": [
+        "docs/native-modules.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Not merged.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

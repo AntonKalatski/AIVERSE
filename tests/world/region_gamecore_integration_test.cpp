@@ -4,8 +4,8 @@
 #include "engine/game/Native.h"
 #include "engine/game/Components.h"
 #include "engine/data/JsonCompose.h"
-#include "engine/world/RegionLifecycleRuntime.h"
-#include "engine/world/VehicleRegionTransfer.h"
+#include "engine/mechanics/world/RegionLifecycleRuntime.h"
+#include "engine/mechanics/world/VehicleRegionTransfer.h"
 #include "engine/actor/ActorComponents.h"
 #include <aiverselib/mechanics/InteractionPersistence.h>
 #include "tests/AlwaysCheck.h"
@@ -36,6 +36,7 @@ void io(Archive& archive,Links& links) { archive(links.targets); }
 
 class Native final:public g::NativeModule {
 public:
+    Native(){ tickAccess_=g::nativeOpsAccess(g::NativeOps::None).write<RegionWork>(); }
     void setup(g::GameCore&,Simulation& sim,g::NativeState& state,const Json&)const override {
         w::RegionDormancyController controller;
         if(!controller.registerComponent<RegionWork>("fixture.region_work",1))

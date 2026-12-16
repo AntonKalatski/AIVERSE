@@ -91,7 +91,7 @@ the Gradle project for Android Studio goes to `Builds/android/<Name>`. The packa
 
 The same is available in the editor: the **Build** menu. Generated iOS and Android projects are self-contained
 (engine sources and content are copied into them), so they can be handed over. For iOS on a device: open the
-project in Xcode and choose a team under Signing (or `--team <TeamID>`, or `"appleTeamId"` in game.json).
+project in Xcode and choose a team under Signing (or `--team <TeamID>`, or `"appleTeamId"` in game.json). With a team, `--install` builds the signed device app, puts it on the connected or Wi-Fi-paired iPhone and starts it (`xcrun devicectl`).
 
 Identifier, name, version, orientation and icon (`icon.png`, 1024×1024; generated if missing) are in `game.json`.
 

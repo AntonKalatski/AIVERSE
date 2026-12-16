@@ -2,7 +2,7 @@
 // A planetary cave region is a rigid local chart, not a global heightfield.
 // Persist the authored anchor (body ID, face and fixed face coordinates).
 // Surface's simulation anchor is distinct from the orbit/render centre.
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include "engine/core/FixedMath.h"
 #include "engine/world/TerraWeaveCavernsPlanetRegion.h"
 #include <memory>

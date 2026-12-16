@@ -2081,6 +2081,9 @@ struct Pending {
     bool record = false, packDone = false, deviceDone = false;
     std::string pack;
     wgpu::Device wdevice;
+    // The pack download while it runs (null holder: none): the callbacks' reference to this request.
+    std::shared_ptr<Pending>* packHolder = nullptr;
+    int packHandle = 0;
 };
 void finish(const std::shared_ptr<Pending>& p) {
     if (!p->packDone || !p->deviceDone || !p->ready) return;
@@ -2094,15 +2097,26 @@ void finish(const std::shared_ptr<Pending>& p) {
     ready(std::move(dev), {});
 }
 
-void packArrived(void* arg, void* data, int size) {
+void packArrived(unsigned, void* arg, void* data, unsigned size) {
     auto* holder = static_cast<std::shared_ptr<Pending>*>(arg);
     std::shared_ptr<Pending> p = *holder;
+    p->packHolder = nullptr;
     delete holder;
     if (data && size > 0) p->pack.assign(static_cast<const char*>(data), size_t(size));
     p->packDone = true;
     finish(p);
 }
-void packFailed(void* arg) { packArrived(arg, nullptr, 0); }
+void packFailed(unsigned handle, void* arg, int, const char*) { packArrived(handle, arg, nullptr, 0); }
+
+// The page gives up on WebGPU: stop the pack download so it does not compete with WebGL2 startup. An aborted
+// request calls neither callback, so its holder is freed here (the caller still holds p).
+void abortPackFetch(const std::shared_ptr<Pending>& p) {
+    auto* holder = p->packHolder;
+    if (!holder) return;
+    p->packHolder = nullptr;
+    emscripten_async_wget2_abort(p->packHandle);
+    delete holder;
+}
 
 void startPackFetch(const std::shared_ptr<Pending>& p) {
     // A pack preloaded into index.data (CMake AIVERSE_WEBGPU_PACK) wins over the separate file.
@@ -2114,7 +2128,8 @@ void startPackFetch(const std::shared_ptr<Pending>& p) {
         p->packDone = true;
         return;
     }
-    emscripten_async_wget_data(kWebGPUPackUrl, new std::shared_ptr<Pending>(p), packArrived, packFailed);
+    p->packHolder = new std::shared_ptr<Pending>(p);
+    p->packHandle = emscripten_async_wget2_data(kWebGPUPackUrl, "GET", "", p->packHolder, 1, packArrived, packFailed, nullptr);
 }
 
 void requestDevice(std::shared_ptr<Pending> p) {
@@ -2158,6 +2173,7 @@ void requestDevice(std::shared_ptr<Pending> p) {
     p->adapter.RequestDevice(&dd, wgpu::CallbackMode::AllowSpontaneous,
         [p](wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::StringView msg) {
             if (status != wgpu::RequestDeviceStatus::Success || !device) {
+                abortPackFetch(p);
                 if (auto ready = std::move(p->ready)) { p->ready = nullptr; ready(nullptr, "WebGPU device request failed: " + viewString(msg)); }
                 return;
             }
@@ -2187,6 +2203,7 @@ bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready, We
     p->instance.RequestAdapter(&opts, wgpu::CallbackMode::AllowSpontaneous,
         [p, filter = std::move(adapterFilter)](wgpu::RequestAdapterStatus status, wgpu::Adapter adapter, wgpu::StringView msg) {
             if (status != wgpu::RequestAdapterStatus::Success || !adapter) {
+                abortPackFetch(p);
                 if (auto ready = std::move(p->ready)) { p->ready = nullptr; ready(nullptr, "no WebGPU adapter: " + viewString(msg)); }
                 return;
             }
@@ -2195,6 +2212,7 @@ bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready, We
                 adapter.GetInfo(&ai);
                 const std::string vendor = viewString(ai.vendor), arch = viewString(ai.architecture), desc = viewString(ai.description);
                 if (std::string reason = filter(vendor, arch, desc); !reason.empty()) {
+                    abortPackFetch(p);
                     if (auto ready = std::move(p->ready)) {
                         p->ready = nullptr;
                         ready(nullptr, "WebGPU adapter " + vendor + " " + arch + (desc.empty() ? "" : " (" + desc + ")") + " declined: " +

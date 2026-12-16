@@ -169,6 +169,8 @@ std::string exportGlb(const Model &m, const Json& assetExtras) {
         j.set("emissiveFactor", floats({mt.emissive.x, mt.emissive.y, mt.emissive.z}));
         j.set("doubleSided", Json::fromBool(mt.doubleSided));
         if(mt.thinTransmission>0){auto extras=Json::object();extras.set("aiverseThinTransmission",Json::number(double(mt.thinTransmission),8));j.set("extras",extras);}
+        if (mt.shadowDiffusion > 0)
+            j.member("extras").set("aiverseShadowDiffusion",Json::number(double(mt.shadowDiffusion),8));
         // Universal subsurface block (thickness textures are not exported; the factor is).
         if(mt.subsurface.mode!=render::SubsurfaceMode::None)j.member("extras").set("aiverseSubsurface",render::subsurfaceToJson(mt.subsurface));
         if (alphaBlended(mt.alpha))

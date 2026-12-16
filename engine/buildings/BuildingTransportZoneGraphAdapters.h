@@ -3,7 +3,7 @@
 // They never mutate an ECS road network or a persisted ZoneState.
 // Owner supplies physically committed access policy for each edge.
 #include "engine/buildings/BuildingGraphChanges.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/data/Json.h"
 #include <engine/strategy/ZoneGraph.h>
 #include <engine/mechanics/Railways.h>

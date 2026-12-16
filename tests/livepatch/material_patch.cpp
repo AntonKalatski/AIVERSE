@@ -9,7 +9,12 @@
 using namespace aiverse::livepatch;
 using namespace aiverse::agent_bridge;
 static void check(bool b){if(!b)std::abort();}
+// A cancelled CpuTextureJob worker is detached and may still compile a graph while exit runs static destructors.
+// This object is built before the first catalog() call, so it is destroyed after the catalog's storage would be:
+// the catalog must still be readable then (ASan reports heap-use-after-free if it is not).
+struct CatalogReadAtExit{~CatalogReadAtExit(){check(aiverse::render::texture_graph::op("add").inputs.size()==2);}};
 int main(){
+    static CatalogReadAtExit catalogAtExit;
     check(parseMaterialAddress("material:1:0:2").has_value());
     check(!parseMaterialAddress("material:1:0:2:3"));
     check(!parseMaterialAddress("material:01:0:2"));

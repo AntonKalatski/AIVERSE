@@ -12,7 +12,7 @@
 // with the borders of a dirty cluster and the clusters on their other side, so lockstep peers always agree.
 // The borders, graph and abstract route are NAV (engine/nav/CellClusterHpa.h); this file tiles the faces into
 // clusters, binds the surface's neighbours and step rules and refines routes with A*.
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/core/FixedMath.h"
 #include <algorithm>
 

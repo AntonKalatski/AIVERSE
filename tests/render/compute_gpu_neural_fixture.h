@@ -210,7 +210,7 @@ inline ModelBuilder pointwise() {
     const auto x = b.input("x", {4, 3, 7});
     const auto y = b.input("y", {3, 1});
     for (const char* u : {"Relu", "Sigmoid", "Tanh", "HardSwish", "Exp", "Neg", "Abs", "Erf", "Softplus", "Floor", "Ceil", "Round",
-                          "Sin", "Cos", "Sign", "Mish", "Softsign", "Not"})
+                          "Sin", "Cos", "Atan", "Sign", "Mish", "Softsign", "Not"})
         b.output(b.op(u, {x}));
     const auto pos = b.op("Add", {b.op("Abs", {x}), b.weights({1}, 0.1f, 0.1f)});
     b.output(b.op("Sqrt", {pos}));
@@ -231,6 +231,16 @@ inline ModelBuilder pointwise() {
     b.output(b.op("Where", {b.op("Greater", {x, y}), x, y}));
     b.output(b.op("Sum", {x, y, x}));
     b.output(b.op("Mean", {x, y}));
+    return b;
+}
+
+// STFT (onesided, window, hop) as Kokoro's iSTFTNet uses it: planned as a strided frame copy and a DFT matrix product.
+inline ModelBuilder spectral() {
+    ModelBuilder b;
+    using M = ModelBuilder;
+    const auto sig = b.input("sig", {2, 125});
+    b.output(b.op("STFT", {sig, b.qtensor({}, DType::Int64, 5, 5), b.weights({20}, 0.f, 1.f), b.qtensor({}, DType::Int64, 20, 20)},
+                  {M::ai("onesided", 1)}));
     return b;
 }
 
@@ -409,6 +419,7 @@ inline void runNeural(gfx::Device& d) {
     compareModel(d, "norms", norms());
     compareModel(d, "layout", layout());
     compareModel(d, "pointwise", pointwise());
+    compareModel(d, "spectral", spectral());
     compareModel(d, "recurrent", recurrent());
     compareModel(d, "scatter", scatter());
     compareModel(d, "dynamic shapes", dynamicShapes());

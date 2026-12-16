@@ -115,21 +115,26 @@ struct VehicleDoor {
     int8_t open = 0;
     friend void io(Archive& a, VehicleDoor& d) { using aiverse::io; io(a, d.open); }
 };
-// World resource: per player (index = player slot) and totals.
+// What a held player sees: a component on the player's seat entity (ECS-only E1.4; custodyOf()).
 struct CustodyPlayer {
     uint8_t phase = kHeldNone;
     Entity car = kNullEntity;
     uint32_t deliveries = 0;
     friend void io(Archive& a, CustodyPlayer& p) { using aiverse::io; io(a, p.phase); io(a, p.car); io(a, p.deliveries); }
 };
+// World resource: service totals.
 struct ServiceLedger {
-    std::vector<CustodyPlayer> players;
     uint32_t custodyDelivered = 0, carryDelivered = 0;
     uint32_t dispatchReused = 0;             // calls answered by a vehicle already out (not from a station)
     std::vector<CarryResult> carried;        // the last minute's ends of carries, oldest first
-    CustodyPlayer& player(size_t slot) { if (players.size() <= slot) players.resize(slot + 1); return players[slot]; }
-    friend void io(Archive& a, ServiceLedger& l) { using aiverse::io; io(a, l.players); io(a, l.custodyDelivered); io(a, l.carryDelivered); io(a, l.dispatchReused); io(a, l.carried); }
+    friend void io(Archive& a, ServiceLedger& l) { using aiverse::io; io(a, l.custodyDelivered); io(a, l.carryDelivered); io(a, l.dispatchReused); io(a, l.carried); }
 };
+// The held-player record on a seat entity, created on first use (null: no such seat).
+inline CustodyPlayer* custodyOf(World& w, Entity seat) {
+    if (!w.alive(seat)) return nullptr;
+    if (auto* c = w.tryGet<CustodyPlayer>(seat)) return c;
+    return &w.add<CustodyPlayer>(seat);
+}
 inline ServiceLedger& serviceLedger(World& w) {
     if (auto* l = w.resource<ServiceLedger>()) return *l;
     return w.setResource<ServiceLedger>();

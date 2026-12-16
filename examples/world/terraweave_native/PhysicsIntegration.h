@@ -4,8 +4,8 @@
 #pragma once
 #include "examples/world/terraweave_native/Integration.h"
 #include "engine/world/TerraWeaveNereidObstacleBridge.h"
-#include "engine/world/TerraWeaveCavernsPlanetNativeHost.h"
-#include "engine/world/TerraWeaveCavernsPlanetExteriorCollision.h"
+#include "engine/view/game/caverns/TerraWeaveCavernsPlanetNativeHost.h"
+#include "engine/view/game/caverns/TerraWeaveCavernsPlanetExteriorCollision.h"
 #include <functional>
 #include <span>
 #include <set>

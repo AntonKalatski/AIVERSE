@@ -27,6 +27,7 @@ validated commands.
 | Phone AR on the device (ARCore / ARKit, opt-in builds) | `makeNativeArBackend(&why)`, `nativeArSetDisplay()` | `engine/xr/ArNativeBackend.h`, `engine/xr/ArNativeMapping.h` |
 | Checking AR on a phone | `ArProbe` (log of tracking/planes/anchors); `aiversebuild --ar-probe` | `engine/xr/ArProbe.h` |
 | Camera picture behind the scene (phone AR) | `ArSession::cameraImage()`, `ArCameraBackground` (`upload`, `draw` after `beginScene`) | `engine/xr/ArCameraBackground.h` |
+| Real objects hide virtual ones (depth occlusion, LiDAR iPhone / ARCore Depth API) | `ArSessionConfig::depth`, `ArSession::depthImage()`, `ArCameraBackground::uploadDepth` + `setOcclusion(true, zNear, zFar, clipDepthZeroToOne)`; scene camera from `arCameraView(session, cam)` (pose + `ArSession::fov()`) | `engine/xr/ArCameraBackground.h`, `engine/xr/ArNativeMapping.h` |
 | Browser XR | `webxr.js` packer, `decodeWebXrFrame()`, `WebXrArBackend` | `engine/platform/web/webxr.js`, `engine/xr/WebXrProtocol.h` |
 | Saves | `registerXrRigPersistence(sim)` (rig, grabbable, held, teleporter, panel) | `engine/xr/XrRigPersistence.h` |
 
@@ -61,7 +62,7 @@ validated commands.
 - Do not read OpenXR/WebXR/ARCore/ARKit input outside these hosts or bind devices to gameplay directly.
 - Do not put poses, AR planes or anchors into simulation state; send validated commands.
 - Do not add a second UI system for VR: panels forward ordinary pointer events to `UiLayer`.
-- RmlUi is process-global: one `UiLayer`, so `XrPanelView` keeps ONE live panel (the game's UI moves onto it in XR).
+- Several live panels: one `UiLayer` + `XrPanelView` per panel. The first `UiLayer` initialises RmlUi; further ones get their own context and renderer and share its fonts and files (`init(dev)` without font/reader). Shut further layers down before the first.
 - Do not claim headset or phone behaviour from Linux tests; report hardware checks as NOT RUN.
 
 ## Tests

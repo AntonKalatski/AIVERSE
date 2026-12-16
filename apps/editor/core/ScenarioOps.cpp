@@ -79,9 +79,9 @@ double measure(Run& r, const Json& c, std::string& what) {
         for (size_t i = 0; i < R.resources.size(); ++i) if (R.resources[i].id == c.getStr("resource")) res = int(i);
         if (res < 0) throw std::runtime_error("check: unknown resource '" + c.getStr("resource") + "'");
         size_t pl = size_t(c["player"].integer(1));
-        if (pl >= gs.players.size()) throw std::runtime_error("check: no player " + std::to_string(pl));
+        if (pl >= sideEconomySlots(w)) throw std::runtime_error("check: no player " + std::to_string(pl));
         what = "resource " + c.getStr("resource") + " of player " + std::to_string(pl);
-        return gs.players[pl].stock[size_t(res)].toDouble();
+        return sideEconomy(w, pl).stock[size_t(res)].toDouble();
     }
     if (c.has("event")) {
         if (simEventByName(c.getStr("event")) < 0) throw std::runtime_error("check: unknown event '" + c.getStr("event") + "' (" + simEventNames() + ")");
@@ -142,7 +142,7 @@ Json evalCheck(Run& r, const Json& c) {
 
 void collectEvents(Run& r, const std::vector<int>& logTypes, bool logAll, int64_t maxLog) {
     GameState& gs = r.mod->state(*r.sim);
-    const TriggerSet& ts = r.mod->triggers();
+    const TriggerSet& ts = game::triggerSet(r.sim->world());
     for (auto& ev : r.sim->events()) {
         const char* name = simEventName(ev.type);
         r.eventCounts[name]++;

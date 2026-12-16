@@ -1,0 +1,60 @@
+{
+  "id": "2026-12-15-shatter-bays",
+  "date": "2026-12-15",
+  "system": "physics",
+  "title": "SHATTER: выбитая колонна роняет только свой пролёт, обломки колются по Вороному",
+  "summary": "Если выбить одну колонну, падает только то, что она держала: столб пролёта над ней со стенами и плитами по обе стороны. Остальной дом стоит. Падающие плиты раскалываются на неровные куски Вороного, а не на кубы.",
+  "body": [
+    "Раньше после одной колонны рушилось всё здание. Причин было несколько: плита, потерявшая колонну, держалась на дальней колонне как консоль без всякого изгиба; колонны верхнего этажа «опирались» на стеновые панели соседних пролётов и тянули их за собой; в одном такте рвались сразу все перегруженные связи, и нагрузка успевала перейти на соседние колонны раньше, чем ломалось слабое место; падающие обломки били по соседним колоннам взрывной волной.",
+    "Теперь в движке есть изгиб: нагрузка приложена в своей точке (вес куска в центре, вес стоящего на нём там, где они касаются), и если эта точка вне площади опор, момент рвёт стыки. Опора бывает только строго снизу, а кусок разбитой колонны под плитой тоже считается опорой. Перегруженные связи рвутся по очереди, сначала самые перегруженные, с пересчётом нагрузки после каждого шага. Обломок, лёгший краем на соседнюю колонну, соскальзывает и опрокидывается, а не висит в воздухе. Лимиты подняты до 16384 кусков и 65536 связей, плиты колются на 6 частей Вороного.",
+    "Демо: выбили одну колонну — обрушился её пролёт на все этажи, груда неровных обломков внизу, соседние пролёты стоят. Три колонны — вываливается середина фасада. Все передние колонны — передние пролёты осыпаются, задняя половина дома остаётся на внутренних колоннах. Расчёт изгиба и опор есть на GPU и совпадает с CPU бит в бит."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты destruction и fracture (13/13 на ветке, 12/12 и MCP-тест на свежем main), среди них новые: пролёт над выбитой колонной падает с изгибом и висит без него, изгиб плиты на двух диагональных опорах, обломок соскальзывает со столба, MCP destruction_preview с bendingLoad. GPU-двойники (опоры, изгиб, обломки) на Vulkan (lavapipe) и GLES (llvmpipe) совпали с CPU бит в бит. Кадры из рендера движка (renderbench, полный профиль) по данным демо aiverse_shatter_building_demo.",
+  "limits": "Столкновения обломков по габаритным коробкам. Стрельба и правило «падающий обломок давит то, на что упал» пока в демо. Metal на Mac и WebGPU для этих изменений ещё не запускались. Видео будет после одобрения кадров.",
+  "branch": "claude/project-thread-d75g8s",
+  "commit": "",
+  "author": "physics",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-shatter-bays/before.jpg",
+      "caption": "До выстрелов: каркасный дом на колоннах",
+      "captionEn": "Before the shots: a frame house on columns"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-shatter-bays/one-column-falling.jpg",
+      "caption": "Одна колонна выбита: пролёт над ней начинает падать",
+      "captionEn": "One column shot away: the bay above it starts to fall"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-shatter-bays/one-column-after.jpg",
+      "caption": "После одной колонны обрушился только её пролёт, остальной дом стоит",
+      "captionEn": "After one column only its bay has come down; the rest of the house stands"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-shatter-bays/three-columns-after.jpg",
+      "caption": "Три колонны: вывалилась середина фасада",
+      "captionEn": "Three columns: the middle of the facade has fallen out"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-shatter-bays/all-front-columns-after.jpg",
+      "caption": "Все передние колонны: передние пролёты осыпались, задняя половина стоит на внутренних колоннах",
+      "captionEn": "All front columns: the front bays have fallen, the back half stands on the interior columns"
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование: разрушаемые объекты",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/modeling.md"
+    }
+  ],
+  "titleEn": "SHATTER: a column shot away drops only its bay, debris breaks into Voronoi pieces",
+  "summaryEn": "Shoot one column and only what it carried falls: the stack of the bay above it with the walls and slabs on both sides. The rest of the house stands. Falling slabs break into irregular Voronoi pieces, not cubes.",
+  "bodyEn": [
+    "Before, one column brought the whole building down. There were several causes: a slab that lost its column stayed on the far column as a cantilever with no bending at all; the columns of the storey above \"stood\" on the wall panels of the neighbouring bays and dragged them along; all overloaded bonds broke in the same tick, so the load moved to the next columns before the weak spot gave; and falling debris hit neighbouring columns with a blast.",
+    "The engine now has bending: a load acts at its own point (a piece's weight at its centre, the weight standing on it where they touch), and when that point lies outside the supports, the moment tears the joints. Support only comes from strictly below, and a piece of a broken column under a slab counts as a support. Overloaded bonds break in turn, the most overloaded first, with the load solved again after each step. Debris that lands with an edge on the next column slides off and tips over instead of hanging in the air. Budgets are raised to 16384 pieces and 65536 bonds, slabs break into 6 Voronoi pieces.",
+    "Demo: one column shot away brings down its bay on every storey, a heap of irregular debris below, the neighbouring bays stand. Three columns: the middle of the facade falls out. All front columns: the front bays fall, the back half of the house stays on the interior columns. The support and bending solve runs on the GPU too and matches the CPU bit for bit."
+  ],
+  "verifiedEn": "Linux: destruction and fracture tests (13/13 on the branch, 12/12 plus the MCP test on fresh main), new ones among them: the bay over a lost column falls with bending and hangs without it, bending of a slab on two diagonal supports, debris sliding off a post, MCP destruction_preview with bendingLoad. GPU twins (supports, bending, debris) matched the CPU bit for bit on Vulkan (lavapipe) and GLES (llvmpipe). Frames from the engine renderer (renderbench, full profile) on data from the aiverse_shatter_building_demo demo.",
+  "limitsEn": "Debris collides as bounding boxes. Shooting and the rule that falling debris crushes what it lands on live in the demo for now. Metal on the Mac and WebGPU have not run these changes yet. The video comes after the stills are approved."
+}

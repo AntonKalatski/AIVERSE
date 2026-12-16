@@ -1,5 +1,5 @@
 #pragma once
-#include "PersistentEntityReferences.h"
+#include "engine/mechanics/world/PersistentEntityReferences.h"
 namespace aiverse::world {
 // Durable value: never caches a runtime handle across materialization or rollback.
 struct PersistentDeferredReference {

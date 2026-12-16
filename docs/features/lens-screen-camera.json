@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "id": "lens-screen-camera",
+  "owner": "render",
+  "changed_paths": [
+    "engine/gameplay/ThirdPersonCamera.h",
+    "engine/render/CameraShoulder.h",
+    "engine/render/CameraRig.h",
+    "engine/sim/CameraRigComponents.h",
+    "engine/sim/CameraSceneAsset.h",
+    "engine/platform/EnhancedInputPresets.h",
+    "apps/client/ClientViewCamera.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClientInput.cpp",
+    "CMakeLists.txt",
+    "tests/render/camera_behavior.cpp",
+    "docs/camera-behaviors.md",
+    "docs/direct-control.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The game client's main view can come from an ECS camera entity (cameras.json, game.json lens.screen) in a presentation ECS world; its rig runs every frame and a rig without a target follows the local hero in the simulation world (CameraRigEvaluator::targetResolver). Third-person view = Shoulder rig + new CameraShoulderComponent: heading follow, orbit from InputFlow CameraOrbit / CameraTilt, return after a delay (optionally only while steering), pitch limits, obstacle boom settings. The shared boom (ThirdPersonCamera.h) gains the heading-follow mode; the actor host's free-look boom is unchanged.",
+      "evidence": [
+        "apps/client/ClientViewCamera.cpp",
+        "engine/render/CameraRig.h",
+        "engine/gameplay/ThirdPersonCamera.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Camera = ECS entity with engine camera components (CameraComponent, CameraRigComponent, CameraShoulderComponent), presentation world only; no camera state in the simulation; input only through InputFlow actions; no mode-specific camera code (replaces the earlier topDown.camera heading/orbit options and the kHookCamera hook).",
+      "evidence": [
+        "apps/client/ClientViewCamera.cpp"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "CameraShoulderComponent; CameraRigEvaluator::targetResolver / shoulderLookX / shoulderLookY / shoulderMoving; CameraShoulder::evaluateHeading; BoomProfile headingResponse / returnWhileMoving / pitch.",
+      "evidence": [
+        "engine/sim/CameraRigComponents.h",
+        "engine/render/CameraRig.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "cameras.json data; documented in docs/camera-behaviors.md.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "LensOps saves cameras.json including the shoulder block through cameraSceneToJson; no dedicated MCP tool.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio Cameras window edits the rig mode (Shoulder exists); a panel for the CameraShoulderComponent fields is not added yet.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "cameras.json \"shoulder\" block load and save (cameraShoulderFromJson / cameraShoulderJson), round trip tested.",
+      "evidence": [
+        "engine/sim/CameraSceneAsset.h"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "One rig evaluation per frame; no profile captured.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux host unit test; web verified in the consumer project; Mac / mobile not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "engine/view/game/DirectControls.h"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "game.json data read by the client; no new authoring surface beyond JSON.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Consumer project chromealex/AIVERSE-Demo-Bear (taiga/cameras.json).",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "camera_behavior: third-person heading follow, orbit, no return while standing, return once moving, target from another world, JSON round trip.",
+      "evidence": [
+        "tests/render/camera_behavior.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/lens-screen-camera-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/lens-screen-camera-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/camera-behaviors.md ECS screen camera.",
+      "evidence": [
+        "docs/camera-behaviors.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Not merged.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/lens-screen-camera-2026-12-14.json"
+  ]
+}

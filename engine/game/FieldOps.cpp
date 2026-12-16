@@ -23,44 +23,50 @@ void amounts(const Rules& R, const std::string& where, const Json& j, std::vecto
     }
 }
 
-template <class V> auto findEntry(V& list, Entity e) {
-    auto it = std::lower_bound(list.begin(), list.end(), e.index, [](const auto& x, uint32_t i) { return x.e.index < i; });
-    return it != list.end() && it->e == e ? it : list.end();
-}
-template <class V, class T> T& insertEntry(V& list, T entry) {
-    auto it = std::lower_bound(list.begin(), list.end(), entry.e.index, [](const auto& x, uint32_t i) { return x.e.index < i; });
-    if (it != list.end() && it->e.index == entry.e.index) { *it = entry; return *it; }
-    return *list.insert(it, entry);
-}
-template <class V> void dropDead(World& w, V& list) {
-    list.erase(std::remove_if(list.begin(), list.end(), [&](const auto& x) { return !w.alive(x.e); }), list.end());
-}
 } // namespace
 
-FieldOpsStore* FieldOps::store(Simulation& sim) const { return enabled_ ? sim.world().resource<FieldOpsStore>() : nullptr; }
+namespace {
+const FieldOpsRules kNoFieldOps{};
+const FieldOpsRules& rulesOf(const World& w) { const FieldOpsRules* r = fieldOpsRules(w); return r ? *r : kNoFieldOps; }
+} // namespace
+static bool builder(const GameHost& m, uint16_t type);
+static Real payStep(Simulation& sim, GameHost& m, uint8_t player, const std::vector<Amount>& cost, Real step);
+static void interceptors(Simulation& sim, GameHost& m, FieldOpsStore& st);
+static void patrolWork(Simulation& sim, GameHost& m);
+static void attackRuns(Simulation& sim, GameHost& m, FieldOpsStore& st);
+static void pads(Simulation& sim, GameHost& m);
 
-void FieldOps::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map) {
-    m_ = &m;
+const FieldOpsRules* fieldOpsRules(const World& w) { return w.resourceConst<FieldOpsRules>(); }
+const FieldOpsStore* fieldOpsStore(const World& w) { return fieldOpsRules(w) ? w.resourceConst<FieldOpsStore>() : nullptr; }
+const FieldOpsTypeDef* fieldOpsDef(const World& w, uint16_t type) {
+    const FieldOpsRules* r = fieldOpsRules(w);
+    return r && type < r->types.size() ? &r->types[type] : nullptr;
+}
+FieldOpsStore* fieldOpsStore(Simulation& sim) { return fieldOpsRules(sim.world()) ? sim.world().resource<FieldOpsStore>() : nullptr; }
+
+void setupFieldOps(Simulation& sim, GameHost& m, const Json& rulesJson, const Json& map) {
+    World& w = sim.world();
+    FieldOpsRules F;
     const Rules& R = m.rules();
-    types_.assign(R.types.size(), {});
+    F.types.assign(R.types.size(), {});
     bool any = false;
     if (const Json& j = rulesJson["repair"]; !j.isNull()) {
         if (!j.isObject()) bad("rules repair", "expected an object {\"cost\": 0, \"units\": true}");
-        repairCost_ = fxMax(Real{}, j.getFx("cost", repairCost_));
-        repairUnits_ = j.getBool("units", false);
+        F.repairCost = fxMax(Real{}, j.getFx("cost", F.repairCost));
+        F.repairUnits = j.getBool("units", false);
         any = true;
     }
     if (const Json& j = rulesJson["reclaim"]; !j.isNull()) {
         if (!j.isObject()) bad("rules reclaim", "expected an object {\"units\": true, \"refund\": 1}");
-        reclaimUnits_ = j.getBool("units", true);
-        reclaimRefund_ = fxMax(Real{}, j.getFx("refund", reclaimRefund_));
+        F.reclaimUnits = j.getBool("units", true);
+        F.reclaimRefund = fxMax(Real{}, j.getFx("refund", F.reclaimRefund));
         any = true;
     }
     if (const Json& j = rulesJson["selfDestruct"]; !j.isNull()) {
-        if (j.isObject()) selfDestructTime_ = j.getFx("time", selfDestructTime_);
-        selfDestructOn_ = j.isObject() || j.boolean(false);
-        if (selfDestructTime_ < Real{}) bad("rules selfDestruct", "time must be >= 0");
-        any = any || selfDestructOn_;
+        if (j.isObject()) F.selfDestructTime = j.getFx("time", F.selfDestructTime);
+        F.selfDestructOn = j.isObject() || j.boolean(false);
+        if (F.selfDestructTime < Real{}) bad("rules selfDestruct", "time must be >= 0");
+        any = any || F.selfDestructOn;
     }
     // ambient: rules block, map block merged over it key by key
     for (const Json* aj : {&rulesJson["ambient"], &map["ambient"]}) {
@@ -68,22 +74,22 @@ void FieldOps::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
         if (!aj->isObject()) bad("ambient", "expected an object {\"wind\": {...}, \"tidal\": n}");
         if (const Json& wj = (*aj)["wind"]; !wj.isNull()) {
             if (!wj.isObject()) bad("ambient wind", "expected an object {\"min\", \"max\", \"every\": [a, b]}");
-            ambient_.wind = true;
-            ambient_.windMin = wj.getFx("min", ambient_.windMin);
-            ambient_.windMax = wj.getFx("max", ambient_.windMax);
-            if (const Json& ev = wj["every"]; ev.isArray() && ev.size() == 2) { ambient_.everyMin = ev[size_t(0)].fx(); ambient_.everyMax = ev[size_t(1)].fx(); }
-            else if (ev.isNumber()) ambient_.everyMin = ambient_.everyMax = ev.fx();
-            if (ambient_.windMax < ambient_.windMin || ambient_.everyMin <= Real{} || ambient_.everyMax < ambient_.everyMin)
+            F.ambient.wind = true;
+            F.ambient.windMin = wj.getFx("min", F.ambient.windMin);
+            F.ambient.windMax = wj.getFx("max", F.ambient.windMax);
+            if (const Json& ev = wj["every"]; ev.isArray() && ev.size() == 2) { F.ambient.everyMin = ev[size_t(0)].fx(); F.ambient.everyMax = ev[size_t(1)].fx(); }
+            else if (ev.isNumber()) F.ambient.everyMin = F.ambient.everyMax = ev.fx();
+            if (F.ambient.windMax < F.ambient.windMin || F.ambient.everyMin <= Real{} || F.ambient.everyMax < F.ambient.everyMin)
                 bad("ambient wind", "needs min <= max and 0 < every[0] <= every[1]");
         }
-        ambient_.tidal = aj->getFx("tidal", ambient_.tidal);
+        F.ambient.tidal = aj->getFx("tidal", F.ambient.tidal);
         any = true;
     }
     for (const auto& [id, tj] : rulesJson["types"].members()) {
         if (!tj.isObject()) continue;
         const int ti = R.findType(id);
         if (ti < 0) continue;
-        FieldOpsTypeDef& d = types_[size_t(ti)];
+        FieldOpsTypeDef& d = F.types[size_t(ti)];
         const UnitType& ut = R.types[size_t(ti)];
         const std::string where = "type '" + id + "'";
         d.assist = tj.getBool("assist", false);
@@ -103,7 +109,7 @@ void FieldOps::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
                     d.stockpile.abilities |= uint8_t(1u << k);
                 }
             }
-            anyStock_ = true;
+            F.anyStock = true;
         }
         if (const Json& ij = tj["intercept"]; !ij.isNull()) {
             if (!ij.isObject()) bad(where + " intercept", "expected an object {\"radius\", \"tags\": [...]}");
@@ -115,7 +121,7 @@ void FieldOps::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
                 d.intercept.tags |= bit;
             }
             if (!d.intercept.tags) bad(where + " intercept", "needs \"tags\": the shooters whose projectiles it stops");
-            anyIntercept_ = true;
+            F.anyIntercept = true;
         }
         if (const Json& aj = tj["ambientIncome"]; !aj.isNull()) {
             if (!aj.isObject()) bad(where + " ambientIncome", "expected an object {\"wind\": {\"energy\": 1}, \"tidal\": {...}}");
@@ -130,37 +136,37 @@ void FieldOps::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const 
         if (const Json& rj = tj["attackRun"]; !rj.isNull()) {
             d.overshoot = rj.isObject() ? rj.getFx("overshoot", Real::fromInt(4)) : Real::fromInt(4);
             if (d.overshoot <= Real{}) bad(where + " attackRun", "overshoot must be > 0");
-            anyRun_ = true;
+            F.anyRun = true;
         }
         if (const Json& pj = tj["repairPad"]; !pj.isNull()) {
             if (!pj.isObject()) bad(where + " repairPad", "expected an object {\"heal\", \"radius\"}");
             d.padHeal = pj.getFx("heal");
             d.padRadius = pj.getFx("radius", d.padRadius);
             if (d.padHeal <= Real{}) bad(where + " repairPad", "heal must be > 0");
-            anyPad_ = true;
+            F.anyPad = true;
         }
         d.seekRepair = tj.getFx("seekRepair");
-        anyPatrol_ = anyPatrol_ || d.patrolWork;
-        anyAssist_ = anyAssist_ || d.assist;
+        F.anyPatrol = F.anyPatrol || d.patrolWork;
+        F.anyAssist = F.anyAssist || d.assist;
         any = any || d.assist || d.patrolWork || d.stockpile.max > 0 || d.intercept.radius > Real{} || !d.ambient.empty() ||
               d.overshoot > Real{} || d.padHeal > Real{} || d.seekRepair > Real{};
     }
-    enabled_ = any;
-    if (!enabled_) return;
-    sim.world().setResource<FieldOpsStore>();
-    store(sim)->wind = ambient_.windMin;
+    F.enabled = any;
+    if (!F.enabled) { w.eraseResource<FieldOpsRules>(); w.eraseResource<FieldOpsStore>(); return; }
+    const Real windMin = F.ambient.windMin;
+    w.setResource<FieldOpsRules>(std::move(F));
+    w.setResource<FieldOpsStore>().wind = windMin;
 }
 
-bool FieldOps::builder(uint16_t type) const { return !m_->rules().types[type].builds.empty(); }
+static bool builder(const GameHost& m, uint16_t type) { return !m.rules().types[type].builds.empty(); }
 
-Real FieldOps::wind(Simulation& sim) const { auto* st = store(sim); return st ? st->wind : Real{}; }
+Real fieldOpsWind(Simulation& sim) { auto* st = fieldOpsStore(sim); return st ? st->wind : Real{}; }
 
 // Progressive payment: pays `cost * step`, less when short (the ratio of the scarcest resource). Returns the step paid.
-Real FieldOps::payStep(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real step) {
-    GameState& gs = m_->state(sim);
-    if (step <= Real{} || player >= gs.players.size()) return Real{};
-    PlayerEconomy& eco = gs.players[player];
-    const Rules& R = m_->rules();
+static Real payStep(Simulation& sim, GameHost& m, uint8_t player, const std::vector<Amount>& cost, Real step) {
+    if (step <= Real{} || player >= sideEconomySlots(sim.world())) return Real{};
+    PlayerEconomy& eco = sideEconomy(sim.world(), player);
+    const Rules& R = m.rules();
     Real ratio = kOne;
     for (auto& c : cost) {
         if (R.resources[c.res].kind == ResourceKind::Capacity || c.value <= Real{}) continue;
@@ -175,11 +181,12 @@ Real FieldOps::payStep(Simulation& sim, uint8_t player, const std::vector<Amount
 
 // ---------------------------------------------------------------- commands
 
-bool FieldOps::command(Simulation& sim, const Command& cmd) {
+bool fieldOpsCommand(Simulation& sim, GameHost& m, const Command& cmd) {
+    const FieldOpsRules& F = rulesOf(sim.world());
     if (cmd.type != kCmdRepair && cmd.type != kCmdReclaim && cmd.type != kCmdSelfDestruct) return false;
-    if (!enabled_) return true;
+    if (!F.enabled) return true;
     World& w = sim.world();
-    const Rules& R = m_->rules();
+    const Rules& R = m.rules();
     const bool queue = cmd.flags & kCmdQueue;
     for (Entity e : cmd.units) {
         auto* o = w.tryGet<Owner>(e);
@@ -187,19 +194,18 @@ bool FieldOps::command(Simulation& sim, const Command& cmd) {
         if (!o || !u || o->player != cmd.player || u->hp <= Real{} || (u->flags & (kUnitOffMap | kUnitPossessed))) continue;
         const UnitType& t = R.types[u->type];
         if (cmd.type == kCmdSelfDestruct) {
-            if (!selfDestructOn_ || (u->flags & kUnitUnderConstruction)) continue;
-            FieldOpsStore& st = *store(sim);
-            if (auto it = findEntry(st.selfDestruct, e); it != st.selfDestruct.end()) {
-                st.selfDestruct.erase(it);
+            if (!F.selfDestructOn || (u->flags & kUnitUnderConstruction)) continue;
+            if (w.has<FieldSelfDestruct>(e)) {
+                w.remove<FieldSelfDestruct>(e);
                 sim.emit({kEvFieldOp, cmd.player, e, kNullEntity, kFieldOpDisarmed, w.get<Transform>(e).pos});
                 continue;
             }
-            const uint32_t ticks = uint32_t(std::max<int64_t>(1, (selfDestructTime_ * int64_t(sim.tickRate())).toInt()));
-            insertEntry(st.selfDestruct, FieldOpsStore::Countdown{e, sim.tick() + ticks});
+            const uint32_t ticks = uint32_t(std::max<int64_t>(1, (F.selfDestructTime * int64_t(sim.tickRate())).toInt()));
+            w.add<FieldSelfDestruct>(e, FieldSelfDestruct{sim.tick() + ticks});
             sim.emit({kEvFieldOp, cmd.player, e, kNullEntity, kFieldOpArmed | int64_t(ticks) << 8, w.get<Transform>(e).pos});
             continue;
         }
-        if (!w.alive(cmd.target) || cmd.target == e || !w.has<Unit>(cmd.target) || !w.has<Orders>(e) || !builder(u->type)) continue;
+        if (!w.alive(cmd.target) || cmd.target == e || !w.has<Unit>(cmd.target) || !w.has<Orders>(e) || !builder(m, u->type)) continue;
         const Unit& tu = w.get<Unit>(cmd.target);
         const UnitType& tt = R.types[tu.type];
         const uint8_t towner = w.get<Owner>(cmd.target).player;
@@ -207,9 +213,9 @@ bool FieldOps::command(Simulation& sim, const Command& cmd) {
         ord.target = cmd.target;
         ord.point = flat(w.get<Transform>(cmd.target).pos);
         if (cmd.type == kCmdRepair) {
-            if (towner == 0 || m_->hostile(sim, cmd.player, towner) || w.has<Construction>(cmd.target)) continue;
-            if (!tt.structure && !repairUnits_) continue;
-            if (tu.hp >= m_->stat(sim, cmd.target, Stat::MaxHp)) continue;
+            if (towner == 0 || m.hostile(sim, cmd.player, towner) || w.has<Construction>(cmd.target)) continue;
+            if (!tt.structure && !F.repairUnits) continue;
+            if (tu.hp >= m.stat(sim, cmd.target, Stat::MaxHp)) continue;
             ord.type = OrderType::Repair;
         } else {
             if (auto* rs = w.tryGet<ResourceStock>(cmd.target)) {   // a wreck / rock / tree: gather it
@@ -218,50 +224,52 @@ bool FieldOps::command(Simulation& sim, const Command& cmd) {
                 if (!can) continue;
                 ord.type = OrderType::Gather;
             } else {
-                if (!reclaimUnits_ || tt.invulnerable || towner == 0 || tt.cost.empty()) continue;
+                if (!F.reclaimUnits || tt.invulnerable || towner == 0 || tt.cost.empty()) continue;
                 ord.type = OrderType::Reclaim;
             }
         }
-        m_->issue(sim, e, ord, queue);
+        m.issue(sim, e, ord, queue);
     }
     return true;
 }
 
 // ---------------------------------------------------------------- reclaim order
 
-bool FieldOps::runReclaim(Simulation& sim, Entity e, Order& o) {
+bool fieldOpsRunReclaim(Simulation& sim, GameHost& m, Entity e, Order& o) {
+    const FieldOpsRules& F = rulesOf(sim.world());
     World& w = sim.world();
-    if (!enabled_ || !w.alive(o.target) || !w.has<Unit>(o.target)) return true;
+    if (!F.enabled || !w.alive(o.target) || !w.has<Unit>(o.target)) return true;
     Unit& tu = w.get<Unit>(o.target);
     if (tu.hp <= Real{} || (tu.flags & kUnitOffMap)) return true;
-    const Rules& R = m_->rules();
+    const Rules& R = m.rules();
     const UnitType& t = R.types[w.get<Unit>(e).type];
     const UnitType& tt = R.types[tu.type];
     auto* mob = w.tryGet<Mobile>(e);
-    if (m_->contactDistance(sim, e, o.target) > Real::fromRatio(8, 10)) {
+    if (m.contactDistance(sim, e, o.target) > Real::fromRatio(8, 10)) {
         if (!mob) return true;
-        if (!mob->moving) m_->moveTo(sim, e, w.get<Transform>(o.target).pos, tt.radius + t.radius + Real::fromRatio(3, 10));
+        if (!mob->moving) m.moveTo(sim, e, w.get<Transform>(o.target).pos, tt.radius + t.radius + Real::fromRatio(3, 10));
         return false;
     }
-    if (mob && mob->moving) m_->stopMoving(sim, e);
+    if (mob && mob->moving) m.stopMoving(sim, e);
     // taking apart runs at the builder's speed over the target's build time, scaled by its health left
-    const Real maxHp = fxMax(m_->stat(sim, o.target, Stat::MaxHp), kOne);
+    const Real maxHp = fxMax(m.stat(sim, o.target, Stat::MaxHp), kOne);
     const Real share = fxMin(tu.hp / maxHp, t.buildPower * sim.dt() / fxMax(tt.buildTime, kOne));
     tu.hp -= maxHp * share;
     const uint8_t owner = w.get<Owner>(e).player;
     for (auto& c : tt.cost)
-        if (R.resources[c.res].kind != ResourceKind::Capacity) m_->addResource(sim, owner, c.res, c.value * share * reclaimRefund_);
+        if (R.resources[c.res].kind != ResourceKind::Capacity) m.addResource(sim, owner, c.res, c.value * share * F.reclaimRefund);
     if (tu.hp <= Real{}) { tu.hp = Real{}; tu.flags |= kUnitSilent; return true; }   // gone: no wreck, no death blast
     return false;
 }
 
 // ---------------------------------------------------------------- hooks
 
-Real FieldOps::assistMult(Simulation& sim, Entity producer) {
-    if (!anyAssist_) return kOne;
+Real fieldOpsAssistMult(Simulation& sim, GameHost& m, Entity producer) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    if (!F.anyAssist) return kOne;
     World& w = sim.world();
-    GameState& gs = m_->state(sim);
-    const Rules& R = m_->rules();
+    GameState& gs = m.state(sim);
+    const Rules& R = m.rules();
     const Unit& pu = w.get<Unit>(producer);
     const UnitType& pt = R.types[pu.type];
     const uint8_t owner = w.get<Owner>(producer).player;
@@ -270,99 +278,102 @@ Real FieldOps::assistMult(Simulation& sim, Entity producer) {
     const Real reach = pt.radius + Real::fromInt(6);
     gs.hash.query(pos, reach, [&](Entity b) {
         auto* bu = w.tryGet<Unit>(b);
-        if (!bu || bu->hp <= Real{} || bu->type >= types_.size() || !types_[bu->type].assist) return;
+        if (!bu || bu->hp <= Real{} || bu->type >= F.types.size() || !F.types[bu->type].assist) return;
         if (w.get<Owner>(b).player != owner || (bu->flags & (kUnitUnderConstruction | kUnitDisabled | kUnitOffMap))) return;
         auto* ord = w.tryGet<Orders>(b);
         if (!ord || ord->queue.empty()) return;
         const Order& f = ord->queue.front();
         if (f.type != OrderType::Follow || f.param != 1 || f.target != producer) return;
-        if (m_->contactDistance(sim, b, producer) > Real::fromInt(5)) return;
+        if (m.contactDistance(sim, b, producer) > Real::fromInt(5)) return;
         add += R.types[bu->type].buildPower;
     });
     return kOne + add / fxMax(pt.buildPower, Real::fromRatio(1, 10));
 }
 
-int FieldOps::stockpile(Simulation& sim, Entity e) const {
-    auto* st = store(sim);
+int fieldOpsStockpile(Simulation& sim, Entity e) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    auto* st = fieldOpsStore(sim);
     if (!st) return -1;
     auto* u = sim.world().tryGet<Unit>(e);
-    if (!u || u->type >= types_.size() || types_[u->type].stockpile.max <= 0) return -1;
-    auto it = findEntry(st->stocks, e);
-    return it == st->stocks.end() ? 0 : it->count;
+    if (!u || u->type >= F.types.size() || F.types[u->type].stockpile.max <= 0) return -1;
+    const auto* sp = sim.world().tryGetConst<FieldStockpile>(e);
+    return sp ? sp->count : 0;
 }
 
-bool FieldOps::castReady(Simulation& sim, Entity caster, int ability) const {
-    if (!anyStock_ || ability < 0 || ability >= 8) return true;
+bool fieldOpsCastReady(Simulation& sim, Entity caster, int ability) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    if (!F.anyStock || ability < 0 || ability >= 8) return true;
     auto* u = sim.world().tryGet<Unit>(caster);
-    if (!u || u->type >= types_.size()) return true;
-    const StockpileDef& sd = types_[u->type].stockpile;
+    if (!u || u->type >= F.types.size()) return true;
+    const StockpileDef& sd = F.types[u->type].stockpile;
     if (sd.max <= 0 || !(sd.abilities & (1u << ability))) return true;
-    return stockpile(sim, caster) > 0;
+    return fieldOpsStockpile(sim, caster) > 0;
 }
 
-void FieldOps::onCast(Simulation& sim, Entity caster, int ability) {
-    if (!anyStock_ || ability < 0 || ability >= 8) return;
+void fieldOpsOnCast(Simulation& sim, Entity caster, int ability) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    if (!F.anyStock || ability < 0 || ability >= 8) return;
     auto* u = sim.world().tryGet<Unit>(caster);
-    if (!u || u->type >= types_.size()) return;
-    const StockpileDef& sd = types_[u->type].stockpile;
+    if (!u || u->type >= F.types.size()) return;
+    const StockpileDef& sd = F.types[u->type].stockpile;
     if (sd.max <= 0 || !(sd.abilities & (1u << ability))) return;
-    FieldOpsStore& st = *store(sim);
-    if (auto it = findEntry(st.stocks, caster); it != st.stocks.end() && it->count > 0) --it->count;
+    if (auto* sp = sim.world().tryGet<FieldStockpile>(caster); sp && sp->count > 0) --sp->count;
 }
 
-uint32_t FieldOps::selfDestructAt(Simulation& sim, Entity e) const {
-    auto* st = store(sim);
+uint32_t fieldOpsSelfDestructAt(Simulation& sim, Entity e) {
+    auto* st = fieldOpsStore(sim);
     if (!st) return 0;
-    auto it = findEntry(st->selfDestruct, e);
-    return it == st->selfDestruct.end() ? 0 : it->at;
+    const auto* sd = sim.world().tryGetConst<FieldSelfDestruct>(e);
+    return sd ? sd->at : 0;
 }
 
-void FieldOps::economy(Simulation& sim) {
-    if (!enabled_) return;
+void fieldOpsEconomy(Simulation& sim) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    if (!F.enabled) return;
     World& w = sim.world();
-    GameState& gs = m_->state(sim);
-    const Real wnd = wind(sim);
+    const Real wnd = fieldOpsWind(sim);
     w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
-        if (u.type >= types_.size() || types_[u.type].ambient.empty() || o.player == 0 || o.player >= gs.players.size()) return;
+        if (u.type >= F.types.size() || F.types[u.type].ambient.empty() || o.player == 0 || o.player >= sideEconomySlots(w)) return;
         if (u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-        for (const AmbientIncome& a : types_[u.type].ambient) gs.players[o.player].income[a.res] += a.amount * (a.source == 0 ? wnd : ambient_.tidal);
+        for (const AmbientIncome& a : F.types[u.type].ambient) sideEconomy(w, o.player).income[a.res] += a.amount * (a.source == 0 ? wnd : F.ambient.tidal);
     });
 }
 
 // ---------------------------------------------------------------- tick
 
-void FieldOps::tick(Simulation& sim) {
-    if (!enabled_) return;
+void tickFieldOps(Simulation& sim, GameHost& m) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    if (!F.enabled) return;
     World& w = sim.world();
-    FieldOpsStore& st = *store(sim);
+    FieldOpsStore& st = *fieldOpsStore(sim);
     const uint32_t now = sim.tick();
     // wind: a new strength every few seconds (sim.rng, only in games with ambient wind)
-    if (ambient_.wind && now >= st.nextWind) {
-        st.wind = ambient_.windMin + (ambient_.windMax - ambient_.windMin) * sim.rng().unit();
-        const Real secs = ambient_.everyMin + (ambient_.everyMax - ambient_.everyMin) * sim.rng().unit();
+    if (F.ambient.wind && now >= st.nextWind) {
+        st.wind = F.ambient.windMin + (F.ambient.windMax - F.ambient.windMin) * sim.rng().unit();
+        const Real secs = F.ambient.everyMin + (F.ambient.everyMax - F.ambient.everyMin) * sim.rng().unit();
         st.nextWind = now + uint32_t(std::max<int64_t>(1, (secs * int64_t(sim.tickRate())).toInt()));
         sim.emit({kEvFieldOp, 0, kNullEntity, kNullEntity, kFieldOpWind | int64_t(st.wind.toInt()) << 8, {}});
     }
     // self-destruct countdowns
-    dropDead(w, st.selfDestruct);
-    for (auto& c : st.selfDestruct)
-        if (c.at <= now) if (auto* u = w.tryGet<Unit>(c.e); u && u->hp > Real{}) { u->hp = Real{}; u->lastAttacker = 0; }
-    st.selfDestruct.erase(std::remove_if(st.selfDestruct.begin(), st.selfDestruct.end(), [&](const auto& c) { return c.at <= now; }), st.selfDestruct.end());
+    for (Entity e : entitiesByIndex<FieldSelfDestruct>(w)) {
+        if (w.get<FieldSelfDestruct>(e).at > now) continue;
+        if (auto* u = w.tryGet<Unit>(e); u && u->hp > Real{}) { u->hp = Real{}; u->lastAttacker = 0; }
+        w.remove<FieldSelfDestruct>(e);
+    }
     // stockpiles: build charges while paying for them
-    if (anyStock_) {
-        dropDead(w, st.stocks);
-        const Rules& R = m_->rules();
-        std::vector<FieldOpsStore::Stock> fresh;
+    if (F.anyStock) {
+        const Rules& R = m.rules();
+        std::vector<Entity> fresh;
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-            if (u.type >= types_.size()) return;
-            const StockpileDef& sd = types_[u.type].stockpile;
+            if (u.type >= F.types.size()) return;
+            const StockpileDef& sd = F.types[u.type].stockpile;
             if (sd.max <= 0 || o.player == 0 || u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-            auto it = findEntry(st.stocks, e);
-            if (it == st.stocks.end()) { fresh.push_back({e, 0, Real{}}); return; }
+            auto* it = w.tryGet<FieldStockpile>(e);
+            if (!it) { fresh.push_back(e); return; }
             if (it->count >= sd.max) return;
-            const Real mult = m_->state(sim).players[o.player].productionMult;
+            const Real mult = sideEconomy(w, o.player).productionMult;
             Real step = fxMin(kOne - it->progress, sim.dt() * mult / sd.time);
-            step = sd.cost.empty() ? step : payStep(sim, o.player, sd.cost, step);
+            step = sd.cost.empty() ? step : payStep(sim, m, o.player, sd.cost, step);
             it->progress += step;
             if (it->progress >= kOne) {
                 it->progress = Real{};
@@ -371,23 +382,25 @@ void FieldOps::tick(Simulation& sim) {
             }
             (void)R;
         });
-        for (auto& f : fresh) insertEntry(st.stocks, f);
+        for (Entity f : fresh) w.add<FieldStockpile>(f);
     }
-    if (anyIntercept_) interceptors(sim, st);
-    if (anyPatrol_ && now % 8 == 0) patrolWork(sim);
-    if (anyRun_) attackRuns(sim, st);
-    if (anyPad_) pads(sim);
+    if (F.anyIntercept) interceptors(sim, m, st);
+    if (F.anyPatrol && now % 8 == 0) patrolWork(sim, m);
+    if (F.anyRun) attackRuns(sim, m, st);
+    if (F.anyPad) pads(sim, m);
 }
 
-void FieldOps::interceptors(Simulation& sim, FieldOpsStore& st) {
+static void interceptors(Simulation& sim, GameHost& m, FieldOpsStore& st) {
+    const FieldOpsRules& F = rulesOf(sim.world());
+    (void)st;
     World& w = sim.world();
-    const Rules& R = m_->rules();
+    const Rules& R = m.rules();
     struct Guard { Entity e; Vec3 pos; Real radius; uint64_t tags; uint8_t owner; bool stock; };
     std::vector<Guard> guards;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (u.type >= types_.size() || types_[u.type].intercept.radius <= Real{} || o.player == 0) return;
+        if (u.type >= F.types.size() || F.types[u.type].intercept.radius <= Real{} || o.player == 0) return;
         if (u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-        guards.push_back({e, tr.pos, types_[u.type].intercept.radius, types_[u.type].intercept.tags, o.player, types_[u.type].stockpile.max > 0});
+        guards.push_back({e, tr.pos, F.types[u.type].intercept.radius, F.types[u.type].intercept.tags, o.player, F.types[u.type].stockpile.max > 0});
     });
     if (guards.empty()) return;
     std::vector<std::pair<Entity, Entity>> hits;   // projectile, interceptor
@@ -395,10 +408,10 @@ void FieldOps::interceptors(Simulation& sim, FieldOpsStore& st) {
         if (pr.sourceType >= R.types.size() || pr.owner == 0) return;
         const uint64_t tags = R.types[pr.sourceType].tags;
         for (Guard& g : guards) {
-            if (!(tags & g.tags) || !m_->hostile(sim, g.owner, pr.owner) || dist2D(g.pos, tr.pos) > g.radius) continue;
+            if (!(tags & g.tags) || !m.hostile(sim, g.owner, pr.owner) || dist2D(g.pos, tr.pos) > g.radius) continue;
             if (g.stock) {
-                auto it = findEntry(st.stocks, g.e);
-                if (it == st.stocks.end() || it->count <= 0) continue;
+                auto* it = w.tryGet<FieldStockpile>(g.e);
+                if (!it || it->count <= 0) continue;
                 --it->count;
             }
             hits.push_back({p, g.e});
@@ -411,17 +424,18 @@ void FieldOps::interceptors(Simulation& sim, FieldOpsStore& st) {
     }
 }
 
-void FieldOps::patrolWork(Simulation& sim) {
+static void patrolWork(Simulation& sim, GameHost& m) {
+    const FieldOpsRules& F = rulesOf(sim.world());
     World& w = sim.world();
-    GameState& gs = m_->state(sim);
-    const Rules& R = m_->rules();
+    GameState& gs = m.state(sim);
+    const Rules& R = m.rules();
     struct Job { Entity e; Order o; };
     std::vector<Job> jobs;
     w.each<Unit, Owner, Orders, Transform>([&](Entity e, Unit& u, Owner& ow, Orders& ord, Transform& tr) {
-        if (u.type >= types_.size() || !types_[u.type].patrolWork || ord.queue.empty() || ord.queue.front().type != OrderType::Patrol) return;
+        if (u.type >= F.types.size() || !F.types[u.type].patrolWork || ord.queue.empty() || ord.queue.front().type != OrderType::Patrol) return;
         if (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitOffMap)) return;
         const UnitType& t = R.types[u.type];
-        const Real reach = m_->stat(sim, e, Stat::Sight);
+        const Real reach = m.stat(sim, e, Stat::Sight);
         Entity best; Real bestD{}; bool repair = false;
         gs.hash.query(tr.pos, reach, [&](Entity x) {
             if (x == e) return;
@@ -432,8 +446,8 @@ void FieldOps::patrolWork(Simulation& sim) {
             const Real d = dist2D(w.get<Transform>(x).pos, tr.pos);
             if (d > reach) return;
             bool fix = false, take = false;
-            if (xo != 0 && !m_->hostile(sim, ow.player, xo) && (xt.structure || repairUnits_) && !w.has<Construction>(x) && !t.builds.empty() &&
-                xu->hp < m_->stat(sim, x, Stat::MaxHp))
+            if (xo != 0 && !m.hostile(sim, ow.player, xo) && (xt.structure || F.repairUnits) && !w.has<Construction>(x) && !t.builds.empty() &&
+                xu->hp < m.stat(sim, x, Stat::MaxHp))
                 fix = true;
             else if (auto* rs = w.tryGet<ResourceStock>(x); rs && rs->res >= 0 && R.resources[size_t(rs->res)].kind == ResourceKind::Flow &&
                      !w.has<Construction>(x) && (!xt.ownerOnly || xo == ow.player))
@@ -456,13 +470,14 @@ void FieldOps::patrolWork(Simulation& sim) {
     }
 }
 
-void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
+static void attackRuns(Simulation& sim, GameHost& m, FieldOpsStore& st) {
+    const FieldOpsRules& F = rulesOf(sim.world());
     World& w = sim.world();
-    const GameState& gs = m_->state(sim);
-    dropDead(w, st.runs);
-    std::vector<FieldOpsStore::Run> keep;
-    w.each<Unit, Owner, Combat, Mobile, Transform>([&](Entity e, Unit& u, Owner& o, Combat& c, Mobile& m, Transform& tr) {
-        if (u.type >= types_.size() || types_[u.type].overshoot <= Real{} || o.player == 0) return;
+    const GameState& gs = m.state(sim);
+    (void)st;
+    std::vector<std::pair<Entity, FieldAttackRun>> keep;
+    w.each<Unit, Owner, Combat, Mobile, Transform>([&](Entity e, Unit& u, Owner& o, Combat& c, Mobile& mob, Transform& tr) {
+        if (u.type >= F.types.size() || F.types[u.type].overshoot <= Real{} || o.player == 0) return;
         if (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitOffMap | kUnitHold)) return;
         if (!w.alive(c.target) || !w.has<Unit>(c.target) || w.get<Unit>(c.target).hp <= Real{}) return;
         if (auto* ord = w.tryGet<Orders>(e); ord && !ord->queue.empty()) {
@@ -470,10 +485,10 @@ void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
             if (ot != OrderType::Attack && ot != OrderType::AttackMove && ot != OrderType::Patrol) return;
         }
         const Vec3 tp = flat(w.get<Transform>(c.target).pos), me = flat(tr.pos);
-        const Real over = types_[u.type].overshoot;
-        FieldOpsStore::Run run{e, c.target, {}, {}};
-        auto it = findEntry(st.runs, e);
-        const bool fresh = it == st.runs.end() || it->target != c.target;
+        const Real over = F.types[u.type].overshoot;
+        FieldAttackRun run{c.target, {}, {}};
+        const auto* it = w.tryGetConst<FieldAttackRun>(e);
+        const bool fresh = !it || it->target != c.target;
         if (!fresh) run = *it;
         if (fresh || dist2D(me, run.goal) <= kOne) {
             Vec3 d = tp - me;
@@ -487,73 +502,72 @@ void FieldOps::attackRuns(Simulation& sim, FieldOpsStore& st) {
             g.z = std::clamp(g.z, Real{}, Real::fromInt(gs.grid.h) - kHalf);
             run.goal = g;
         }
-        keep.push_back(run);
-        if (!m.moving || dist2D(m.goal, run.goal) > kHalf) m_->moveTo(sim, e, run.goal, kHalf);
+        keep.push_back({e, run});
+        if (!mob.moving || dist2D(mob.goal, run.goal) > kHalf) m.moveTo(sim, e, run.goal, kHalf);
     });
-    st.runs = std::move(keep);   // ECS order = entity index order
-    std::sort(st.runs.begin(), st.runs.end(), [](const auto& a, const auto& b) { return a.e.index < b.e.index; });
+    for (Entity e : entitiesByIndex<FieldAttackRun>(w)) w.remove<FieldAttackRun>(e);   // runs not continued end
+    for (auto& [e, run] : keep) w.add<FieldAttackRun>(e, run);
 }
 
-void FieldOps::pads(Simulation& sim) {
+static void pads(Simulation& sim, GameHost& m) {
+    const FieldOpsRules& F = rulesOf(sim.world());
     World& w = sim.world();
-    GameState& gs = m_->state(sim);
-    const Rules& R = m_->rules();
+    GameState& gs = m.state(sim);
+    const Rules& R = m.rules();
     struct Pad { Entity e; Vec3 pos; Real heal, radius; uint8_t owner; };
     std::vector<Pad> list;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (u.type >= types_.size() || types_[u.type].padHeal <= Real{} || o.player == 0) return;
+        if (u.type >= F.types.size() || F.types[u.type].padHeal <= Real{} || o.player == 0) return;
         if (u.hp <= Real{} || (u.flags & (kUnitUnderConstruction | kUnitDisabled))) return;
-        list.push_back({e, tr.pos, types_[u.type].padHeal, types_[u.type].padRadius, o.player});
+        list.push_back({e, tr.pos, F.types[u.type].padHeal, F.types[u.type].padRadius, o.player});
     });
     const Real dt = sim.dt();
     std::vector<std::pair<Entity, Vec3>> seek;
-    w.each<Unit, Owner, Transform, Mobile>([&](Entity e, Unit& u, Owner& o, Transform& tr, Mobile& m) {
-        if (u.type >= types_.size() || o.player == 0 || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
-        const Real maxHp = m_->stat(sim, e, Stat::MaxHp);
+    w.each<Unit, Owner, Transform, Mobile>([&](Entity e, Unit& u, Owner& o, Transform& tr, Mobile& mob) {
+        if (u.type >= F.types.size() || o.player == 0 || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
+        const Real maxHp = m.stat(sim, e, Stat::MaxHp);
         if (u.hp >= maxHp) return;
         const Pad* nearest = nullptr; Real nd{};
         for (const Pad& p : list) {
-            if (p.owner != o.player && m_->hostile(sim, p.owner, o.player)) continue;
+            if (p.owner != o.player && m.hostile(sim, p.owner, o.player)) continue;
             const Real d = dist2D(p.pos, tr.pos);
-            if (d <= p.radius && !m.moving) { u.hp = fxMin(maxHp, u.hp + p.heal * dt); return; }
+            if (d <= p.radius && !mob.moving) { u.hp = fxMin(maxHp, u.hp + p.heal * dt); return; }
             if (p.owner == o.player && (!nearest || d < nd)) { nearest = &p; nd = d; }
         }
-        const Real seekAt = types_[u.type].seekRepair;
-        if (seekAt <= Real{} || !nearest || u.hp > maxHp * seekAt || m.moving || (sim.tick() + e.index) % 16 != 0) return;
+        const Real seekAt = F.types[u.type].seekRepair;
+        if (seekAt <= Real{} || !nearest || u.hp > maxHp * seekAt || mob.moving || (sim.tick() + e.index) % 16 != 0) return;
         if (auto* ord = w.tryGet<Orders>(e); ord && !ord->queue.empty()) return;
         seek.push_back({e, nearest->pos});
     });
     for (auto& [e, p] : seek) {
         Order o; o.type = OrderType::Move; o.point = flat(p); o.param = 1;
-        m_->issue(sim, e, o, false);
+        m.issue(sim, e, o, false);
     }
     (void)gs; (void)R;
 }
 
 // ---------------------------------------------------------------- hash / save
 
-void FieldOps::hash(Simulation& sim, Hasher& h) const {
-    auto* st = store(sim);
+void hashFieldOps(Simulation& sim, Hasher& h) {
+    auto* st = fieldOpsStore(sim);
     if (!st) return;
     h.fx(st->wind); h.u32(st->nextWind);
-    h.u32(uint32_t(st->selfDestruct.size())); for (auto& c : st->selfDestruct) { h.u32(c.e.index); h.u32(c.at); }
-    h.u32(uint32_t(st->stocks.size())); for (auto& s : st->stocks) { h.u32(s.e.index); h.i32(s.count); h.fx(s.progress); }
-    h.u32(uint32_t(st->runs.size())); for (auto& r : st->runs) { h.u32(r.e.index); h.u32(r.target.index); h.v3(r.goal); h.v3(r.dir); }
+    const World& w = sim.world();
+    const auto sd = entitiesByIndex<FieldSelfDestruct>(w), sp = entitiesByIndex<FieldStockpile>(w), ar = entitiesByIndex<FieldAttackRun>(w);
+    h.u32(uint32_t(sd.size())); for (Entity e : sd) { h.u32(e.index); h.u32(w.tryGetConst<FieldSelfDestruct>(e)->at); }
+    h.u32(uint32_t(sp.size())); for (Entity e : sp) { const auto& s = *w.tryGetConst<FieldStockpile>(e); h.u32(e.index); h.i32(s.count); h.fx(s.progress); }
+    h.u32(uint32_t(ar.size())); for (Entity e : ar) { const auto& r = *w.tryGetConst<FieldAttackRun>(e); h.u32(e.index); h.u32(r.target.index); h.v3(r.goal); h.v3(r.dir); }
 }
 
-void FieldOps::io(Simulation& sim, Archive& a) {
-    auto* st = store(sim);
+void ioFieldOps(Simulation& sim, Archive& a) {
+    auto* st = fieldOpsStore(sim);
     if (!st) return;
     a(st->wind, st->nextWind);
-    uint32_t n = a.count(st->selfDestruct.size());
-    if (!a.writing()) st->selfDestruct.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->selfDestruct[i].e, st->selfDestruct[i].at);
-    n = a.count(st->stocks.size());
-    if (!a.writing()) st->stocks.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->stocks[i].e, st->stocks[i].count, st->stocks[i].progress);
-    n = a.count(st->runs.size());
-    if (!a.writing()) st->runs.assign(n, {});
-    for (uint32_t i = 0; i < n && a.ok(); ++i) a(st->runs[i].e, st->runs[i].target, st->runs[i].goal, st->runs[i].dir);
+    // the per-unit components, in entity index order (the former sorted store lists)
+    World& w = sim.world();
+    ioByIndex<FieldSelfDestruct>(a, w, [&](FieldSelfDestruct& c) { a(c.at); });
+    ioByIndex<FieldStockpile>(a, w, [&](FieldStockpile& c) { a(c.count, c.progress); });
+    ioByIndex<FieldAttackRun>(a, w, [&](FieldAttackRun& c) { a(c.target, c.goal, c.dir); });
 }
 
 } // namespace aiverse::game

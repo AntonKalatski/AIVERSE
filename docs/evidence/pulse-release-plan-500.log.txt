@@ -1,0 +1,18 @@
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 0.058s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 5.516s
+
+OK
+[pulse] invalid threshold; capture disabled
+[pulse] invalid threshold; capture disabled
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.852s
+
+OK
+PULSE Studio session passed

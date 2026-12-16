@@ -197,6 +197,18 @@ bool within(Rml::Element* e, Rml::Element* ancestor) {
     for (; e; e = e->GetParentNode()) if (e == ancestor) return true;
     return false;
 }
+// RmlUi keeps its interfaces and fonts process-wide. The first UiLayer initialises RmlUi (its system, file and font
+// interfaces serve every layer); each further layer gets its own context with its own renderer (X6c: several
+// in-world panels, each a UiLayer drawn into its own texture). The first layer shuts RmlUi down; the contexts of
+// layers still alive then are gone, and those layers become inert.
+struct RmlLayerSlot { Rml::Context** context; bool* shared; };
+struct RmlRuntime {
+    int layers = 0;
+    int nextId = 0;
+    std::vector<RmlLayerSlot> secondaries;
+};
+RmlRuntime& rmlRuntime() { static RmlRuntime r; return r; }
+
 } // namespace
 
 struct UiLayer::Impl {
@@ -229,6 +241,9 @@ struct UiLayer::Impl {
     bool debugger = false;
     bool rtl = false;   // right-to-left UI language (class "rtl" on documents)
     Rml::Element* textField = nullptr; // field the on-screen keyboard was opened for
+    bool owner = false;    // this layer initialised RmlUi (and shuts it down)
+    bool shared = false;   // a further layer: own context and renderer on the first layer's RmlUi
+    std::string contextName;
 };
 
 UiLayer::UiLayer() = default;
@@ -240,6 +255,21 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
     m.dev = &dev;
     if (reader) m.files.reader = std::move(reader);
     if (!m.renderer.init(dev)) { impl_.reset(); return false; }
+    RmlRuntime& rt = rmlRuntime();
+    if (rt.layers > 0) {
+        // A further layer: fonts, files and the system interface are the first layer's.
+        m.contextName = "layer" + std::to_string(++rt.nextId);
+        m.context = Rml::CreateContext(m.contextName, {platform::framebufferWidth(), platform::framebufferHeight()}, &m.renderer);
+        if (!m.context) { m.renderer.shutdown(); impl_.reset(); return false; }
+        m.shared = true;
+        ++rt.layers;
+        rt.secondaries.push_back({&m.context, &m.shared});
+        m.context->SetDensityIndependentPixelRatio(platform::dpiScale());
+        m.keyboard.init(*m.context);
+        setOnScreenKeyboard(OnScreenKeyboard::Never);   // the system interface opens the first layer's keyboard
+        initTouchScroll(m.scrollFlow);
+        return true;
+    }
     Rml::SetSystemInterface(&m.system);
     Rml::SetFileInterface(&m.files);
     Rml::SetRenderInterface(&m.renderer);
@@ -256,6 +286,9 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
     if (m.files.reader("fonts/title.ttf", ttf) && !ttf.empty())
         m.fonts.addFont(std::move(ttf), "title", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Auto);
 
+    m.owner = true;
+    ++rt.layers;
+    m.contextName = "main";
     m.context = Rml::CreateContext("main", {platform::framebufferWidth(), platform::framebufferHeight()});
     if (!m.context) { shutdown(); return false; }
     m.context->SetDensityIndependentPixelRatio(platform::dpiScale());
@@ -269,6 +302,25 @@ bool UiLayer::init(gfx::Device& dev, const char* gameFont, FileReader reader) {
 
 void UiLayer::shutdown() {
     if (!impl_) return;
+    RmlRuntime& rt = rmlRuntime();
+    if (impl_->shared) {   // a further layer: only its context goes
+        if (impl_->context) {
+            impl_->keyboard.shutdown();
+            Rml::RemoveContext(impl_->contextName);
+            impl_->context = nullptr;
+        }
+        std::erase_if(rt.secondaries, [&](const RmlLayerSlot& s) { return s.context == &impl_->context; });
+        --rt.layers;
+        impl_->renderer.shutdown();
+        impl_.reset();
+        return;
+    }
+    if (impl_->owner) {
+        // Rml::Shutdown below releases every context: the further layers still alive become inert.
+        for (const RmlLayerSlot& s : rt.secondaries) { *s.context = nullptr; *s.shared = false; }
+        rt.secondaries.clear();
+        rt.layers = 0;
+    }
     if (impl_->context) {
         impl_->system.keyboard = nullptr;
         impl_->keyboard.shutdown();
@@ -282,7 +334,7 @@ void UiLayer::shutdown() {
 }
 
 void UiLayer::attachLua(lua_State* L) {
-    if (L && context()) Rml::Lua::Initialise(L);   // RmlUi is up: the plugin initialises at once
+    if (L && context() && impl_->owner) Rml::Lua::Initialise(L);   // RmlUi is up: the plugin initialises at once (once per process)
 }
 
 Rml::Context* UiLayer::context() const { return impl_ ? impl_->context : nullptr; }

@@ -16,5 +16,12 @@
     "yaw": 0,
     "pixelsPerCell": 56,
     "rotate": true
+  },
+  "intro": {
+    "video": "videos/reel-demo.mov",
+    "skippable": true
+  },
+  "clips": {
+    "replaySeconds": 10
   }
 }

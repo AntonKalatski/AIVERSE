@@ -23,6 +23,7 @@ struct CameraShoulder {
         p.fov=std::clamp(float(block["fov"].toDouble(p.fov)),5.f,120.f);
         return result;
     }
+    // View-angle mode (actor host): the boom takes the player's view yaw / pitch (turns) directly.
     bool evaluate(float3 target,float yaw,float pitch,float dt,
                   const lib::gameplay::camera::SweepQuery& sweep,Camera& out) {
         namespace boom=lib::gameplay::camera;
@@ -34,6 +35,24 @@ struct CameraShoulder {
         input.lookYaw=state.initialized?boom::wrapDegrees(heading-state.yaw):0.f;
         input.lookPitch=-pitch*360.f-(state.initialized?state.pitch:10.f);
         input.dt=std::min(dt,1.f);
+        return run(input,sweep,out);
+    }
+    // Heading mode (profile.headingResponse > 0): the boom trails the target's heading (turns); lookYaw / lookPitch
+    // are this frame's look deltas in degrees (an orbit around the heading that returns after profile.recenterAfter).
+    bool evaluateHeading(float3 target,float heading,float lookYaw,float lookPitch,bool moving,float dt,
+                         const lib::gameplay::camera::SweepQuery& sweep,Camera& out) {
+        namespace boom=lib::gameplay::camera;
+        if(!enabled || !std::isfinite(dt) || dt<0 || !std::isfinite(lookYaw) || !std::isfinite(lookPitch))return false;
+        boom::BoomInput input;
+        input.target={target.x,target.y,target.z};
+        input.targetYaw=heading*360.f;
+        input.lookYaw=lookYaw;input.lookPitch=lookPitch;input.moving=moving;
+        input.dt=std::min(dt,1.f);
+        return run(input,sweep,out);
+    }
+private:
+    bool run(lib::gameplay::camera::BoomInput& input,const lib::gameplay::camera::SweepQuery& sweep,Camera& out) {
+        namespace boom=lib::gameplay::camera;
         // The boom uses +X for right. With a +Z viewing direction,
         // the LENS screen-right vector is -X.
         state.shoulderSign=left?1.f:-1.f;
@@ -58,5 +77,6 @@ struct CameraShoulder {
         out.fovY=pose.fov*kCameraDeg;
         return true;
     }
+public:
 };
 } // namespace aiverse::render

@@ -4,7 +4,7 @@
 #include "apps/editor/core/ProjectFileEdits.h"
 #include "engine/atlas/AtlasFormat.h"
 #include "engine/render/TextureCache.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include <map>
 #include <optional>
 

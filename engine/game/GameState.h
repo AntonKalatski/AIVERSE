@@ -1,16 +1,18 @@
 // The match state of the game simulation (a World resource): players' economies, the map grid and its derived
 // caches, vision, regions, waves, triggers, lanes, routes, match modes. Components: Components.h; rules: GameData.h.
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 #include "../../engine/core/ECS.h"
 #include "../../engine/core/Fixed.h"
 #include "Colliders.h"
 #include "Components.h"
 #include "GameData.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "Mech.h"
 #include "ModesData.h"
 #include "Routes.h"
@@ -45,6 +47,271 @@ struct PlayerEconomy {
     std::vector<uint8_t> fieldCells;           // derived: cells covered by own power fields (needsField)
     Vec3 point2{};                             // second point of the last pointPair player ability (Fidelity.cpp)
 };
+
+}  // namespace aiverse::game
+namespace aiverse {
+// Sides by slot: 1..N are the Simulation's player seat entities (PlayerEconomy component); slot 0, the neutral side,
+// owns no seat and keeps its economy in the NeutralSide World resource (bySlot[0] is the null entity).
+// A derived index written only at setup; it travels with the World. Read economies through sideEconomy()/sideEconomySlots().
+struct SideRoster {
+    std::vector<Entity> bySlot;
+};
+struct NeutralSide {
+    game::PlayerEconomy economy;
+};
+
+inline size_t sideEconomySlots(const World& w) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r ? r->bySlot.size() : 0;
+}
+inline game::PlayerEconomy& sideEconomy(World& w, size_t slot) {
+    if (slot == 0) return w.resource<NeutralSide>()->economy;
+    return w.get<game::PlayerEconomy>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+inline const game::PlayerEconomy& sideEconomy(const World& w, size_t slot) {
+    if (slot == 0) return w.resourceConst<NeutralSide>()->economy;
+    return *w.tryGetConst<game::PlayerEconomy>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+
+// Range over the side economies in slot order (0 = neutral): for (auto& eco : sideEconomies(w)).
+template <class WorldT, class EcoT>
+class EconomyRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i) : w_(w), i_(i) {}
+        EcoT& operator*() const { return sideEconomy(*w_, i_); }
+        iterator& operator++() { ++i_; return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        WorldT* w_; size_t i_;
+    };
+    explicit EconomyRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 0); }
+    iterator end() const { return iterator(w_, sideEconomySlots(*w_)); }
+private:
+    WorldT* w_;
+};
+inline EconomyRange<World, game::PlayerEconomy> sideEconomies(World& w) { return EconomyRange<World, game::PlayerEconomy>(w); }
+inline EconomyRange<const World, const game::PlayerEconomy> sideEconomies(const World& w) {
+    return EconomyRange<const World, const game::PlayerEconomy>(w);
+}
+
+
+// Per-side data of a match feature (fog, dungeon hand, player abilities, ...): component T on the seat entities
+// (slots 1..N), the neutral side's value in the NeutralSideOf<T> resource. A feature is active once assignSides<T>()
+// ran (sideCount<T>() == side slots) and inactive after clearSides<T>() (sideCount<T>() == 0), as the former
+// per-slot vectors were sized or empty.
+template <class T> struct NeutralSideOf { T value{}; };
+template <class T> size_t sideCount(const World& w) {
+    return w.resourceConst<NeutralSideOf<T>>() ? sideEconomySlots(w) : 0;
+}
+template <class T> T& sideOf(World& w, size_t slot) {
+    if (slot == 0) return w.resource<NeutralSideOf<T>>()->value;
+    return w.get<T>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+template <class T> const T& sideOf(const World& w, size_t slot) {
+    if (slot == 0) return w.resourceConst<NeutralSideOf<T>>()->value;
+    return *w.tryGetConst<T>(w.resourceConst<SideRoster>()->bySlot[slot]);
+}
+template <class T> void assignSides(World& w, const T& value) {
+    w.setResource<NeutralSideOf<T>>(NeutralSideOf<T>{value});
+    const auto& bySlot = w.resourceConst<SideRoster>()->bySlot;
+    for (size_t slot = 1; slot < bySlot.size(); ++slot) {
+        if (auto* c = w.tryGet<T>(bySlot[slot])) *c = value;
+        else w.add<T>(bySlot[slot], value);
+    }
+}
+template <class T> void clearSides(World& w) {
+    w.eraseResource<NeutralSideOf<T>>();
+    if (const auto* r = w.resourceConst<SideRoster>())
+        for (size_t slot = 1; slot < r->bySlot.size(); ++slot) w.remove<T>(r->bySlot[slot]);
+}
+// Slot-ordered copies of one member, for save streams and hashes that keep the former per-slot vector layout.
+template <class T, class M> std::vector<M> gatherSides(const World& w, M T::*member) {
+    std::vector<M> out;
+    for (size_t slot = 0; slot < sideCount<T>(w); ++slot) out.push_back(sideOf<T>(w, slot).*member);
+    return out;
+}
+// Inverse of gatherSides: an empty list deactivates the feature; otherwise it must have one entry per side.
+template <class T, class M> bool scatterSides(World& w, std::vector<M>&& values, M T::*member) {
+    if (values.empty()) { clearSides<T>(w); return true; }
+    if (values.size() != sideEconomySlots(w)) return false;
+    assignSides<T>(w, T{});
+    for (size_t slot = 0; slot < values.size(); ++slot) sideOf<T>(w, slot).*member = std::move(values[slot]);
+    return true;
+}
+
+// Entities that have T, in entity index order (ECS-only E2): the order the former "sorted by entity index" store
+// vectors kept, for hashes, save streams and passes whose order the simulation depends on.
+template <class T> std::vector<Entity> entitiesByIndex(const World& w) {
+    std::vector<Entity> out;
+    w.eachExistingConst<T>([&](Entity e, const T&) { out.push_back(e); });
+    std::sort(out.begin(), out.end(), [](Entity a, Entity b) { return a.index < b.index; });
+    return out;
+}
+
+// Entities that have T in packed-handle order (generation, then index): the order of the former store vectors
+// sorted by packed handle (encounters).
+template <class T> std::vector<Entity> entitiesByPacked(const World& w) {
+    std::vector<Entity> out;
+    w.eachExistingConst<T>([&](Entity e, const T&) { out.push_back(e); });
+    std::sort(out.begin(), out.end(), [](Entity a, Entity b) { return a.packed() < b.packed(); });
+    return out;
+}
+
+// Save stream of the T components in entity index order: count, then (entity, fields) per entity; the layout of the
+// former sorted store vectors. Loading replaces every T. fields(T&) reads / writes the members with the archive.
+template <class T, class ArchiveT, class Fn> void ioByIndex(ArchiveT& a, World& w, Fn&& fields) {
+    if (a.writing()) {
+        const auto list = entitiesByIndex<T>(w);
+        a.count(list.size());
+        for (Entity e : list) { Entity key = e; a(key); fields(w.get<T>(e)); }
+        return;
+    }
+    for (Entity e : entitiesByIndex<T>(w)) w.remove<T>(e);
+    const uint32_t n = a.count(0);
+    for (uint32_t i = 0; i < n && a.ok(); ++i) {
+        Entity e;
+        a(e);
+        T c{};
+        fields(c);
+        if (!a.ok() || !w.alive(e) || w.has<T>(e)) { a.fail(); return; }
+        w.add<T>(e, std::move(c));
+    }
+}
+
+// Range over the entities that have T, ascending entity index, as a snapshot taken when the range is made:
+// for (TrafficCar& c : byIndex<TrafficCar>(w)). Each step fetches the component again, so the body may add or
+// remove T on other entities (an entity that lost T meanwhile is skipped); a reference must not outlive its step.
+template <class WorldT, class T>
+class ByIndexRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, const std::vector<Entity>* l, size_t i) : w_(w), l_(l), i_(i) { skip(); }
+        T& operator*() const { return *w_->template tryGet<std::remove_const_t<T>>((*l_)[i_]); }
+        T* operator->() const { return &**this; }
+        Entity entity() const { return (*l_)[i_]; }
+        iterator& operator++() { ++i_; skip(); return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+    private:
+        void skip() { while (i_ < l_->size() && !w_->template has<std::remove_const_t<T>>((*l_)[i_])) ++i_; }
+        WorldT* w_; const std::vector<Entity>* l_; size_t i_;
+    };
+    explicit ByIndexRange(WorldT& w) : w_(&w), list_(entitiesByIndex<std::remove_const_t<T>>(w)) {}
+    iterator begin() const { return iterator(w_, &list_, 0); }
+    iterator end() const { return iterator(w_, &list_, list_.size()); }
+private:
+    WorldT* w_;
+    std::vector<Entity> list_;
+};
+template <class T> ByIndexRange<World, T> byIndex(World& w) { return ByIndexRange<World, T>(w); }
+
+// Components that carry their own entity in field `e` (records also passed around alone, e.g. traffic cars):
+// copy them out in ascending entity index (the layout of the former sorted store vectors) and put a list back,
+// replacing every T. scatterByIndex fails on an unsorted list, a dead or repeated entity.
+template <class T> std::vector<T> gatherByIndex(const World& w) {
+    std::vector<T> out;
+    for (Entity e : entitiesByIndex<T>(w)) out.push_back(*w.tryGetConst<T>(e));
+    return out;
+}
+template <class T> bool scatterByIndex(World& w, std::vector<T>&& list) {
+    for (size_t i = 0; i < list.size(); ++i)
+        if (!w.alive(list[i].e) || (i && list[i - 1].e.index >= list[i].e.index)) return false;
+    for (Entity e : entitiesByIndex<T>(w)) w.remove<T>(e);
+    for (auto& x : list) { const Entity e = x.e; w.add<T>(e, std::move(x)); }
+    return true;
+}
+
+// Range over a dense per-side T in slot order, slot 0 (neutral) included: for (auto& x : allSides<T>(w)).
+template <class WorldT, class T>
+class AllSidesRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i) : w_(w), i_(i) {}
+        T& operator*() const { return sideOf<std::remove_const_t<T>>(*w_, i_); }
+        iterator& operator++() { ++i_; return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        WorldT* w_; size_t i_;
+    };
+    explicit AllSidesRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 0); }
+    iterator end() const { return iterator(w_, sideCount<std::remove_const_t<T>>(*w_)); }
+private:
+    WorldT* w_;
+};
+template <class T> AllSidesRange<World, T> allSides(World& w) { return AllSidesRange<World, T>(w); }
+template <class T> AllSidesRange<const World, const T> allSides(const World& w) { return AllSidesRange<const World, const T>(w); }
+
+// Sparse per-side data (ECS-only E1.4): T only on the seats it applies to (raid players, held players). sideIf<T>()
+// is the seat's T or null (slot 0 and unknown slots: null); sidesWith<T>() ranges over the seats that have T in slot order.
+template <class T> T* sideIf(World& w, size_t slot) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r && slot > 0 && slot < r->bySlot.size() ? w.tryGet<T>(r->bySlot[slot]) : nullptr;
+}
+template <class T> const T* sideIf(const World& w, size_t slot) {
+    const auto* r = w.resourceConst<SideRoster>();
+    return r && slot > 0 && slot < r->bySlot.size() ? w.tryGetConst<T>(r->bySlot[slot]) : nullptr;
+}
+template <class WorldT, class T>
+class SidesWithRange {
+public:
+    class iterator {
+    public:
+        iterator(WorldT* w, size_t i, size_t n) : w_(w), i_(i), n_(n) { skip(); }
+        T& operator*() const { return *sideIf<std::remove_const_t<T>>(*w_, i_); }
+        T* operator->() const { return &**this; }
+        iterator& operator++() { ++i_; skip(); return *this; }
+        bool operator!=(const iterator& o) const { return i_ != o.i_; }
+        bool operator==(const iterator& o) const { return i_ == o.i_; }
+    private:
+        void skip() {   // has<>(): no change notification for the seats skipped over
+            const auto* r = w_->template resourceConst<SideRoster>();
+            while (i_ < n_ && !(r && w_->template has<std::remove_const_t<T>>(r->bySlot[i_]))) ++i_;
+        }
+        WorldT* w_; size_t i_, n_;
+    };
+    explicit SidesWithRange(WorldT& w) : w_(&w) {}
+    iterator begin() const { return iterator(w_, 1, sideEconomySlots(*w_)); }
+    iterator end() const { const size_t n = sideEconomySlots(*w_); return iterator(w_, n < 1 ? 1 : n, n); }
+    size_t size() const { size_t k = 0; for (auto it = begin(); it != end(); ++it) ++k; return k; }
+    bool empty() const { return !(begin() != end()); }
+private:
+    WorldT* w_;
+};
+template <class T> SidesWithRange<World, T> sidesWith(World& w) { return SidesWithRange<World, T>(w); }
+template <class T> SidesWithRange<const World, const T> sidesWith(const World& w) { return SidesWithRange<const World, const T>(w); }
+
+}  // namespace aiverse
+
+namespace aiverse::game {
+
+using aiverse::SideRoster;
+using aiverse::NeutralSide;
+using aiverse::sideEconomySlots;
+using aiverse::sideEconomy;
+using aiverse::sideEconomies;
+using aiverse::NeutralSideOf;
+using aiverse::sideCount;
+using aiverse::sideOf;
+using aiverse::assignSides;
+using aiverse::clearSides;
+using aiverse::gatherSides;
+using aiverse::scatterSides;
+using aiverse::sideIf;
+using aiverse::sidesWith;
+using aiverse::allSides;
+using aiverse::entitiesByIndex;
+using aiverse::entitiesByPacked;
+using aiverse::ioByIndex;
+using aiverse::byIndex;
+using aiverse::gatherByIndex;
+using aiverse::scatterByIndex;
 
 struct WaveDef {
     uint32_t tick = 0;
@@ -101,21 +368,43 @@ struct FogMemoryRecord {
 };
 inline constexpr uint8_t kFogMemUnderConstruction = 1;
 
+// Per-side match data (ECS-only E1.3): components on the seat entities, see sideOf<T>() / sideCount<T>().
+struct SideVision { std::vector<uint8_t> cells; };          // per cell: 0 unexplored, 1 explored, 2 visible
+struct SideVisibleCells { std::vector<int32_t> cells; };    // cells at 2 (derived, so fog reset is O(visible))
+struct SideFogMemory { std::vector<FogMemoryRecord> records; };   // rules fogOfWar.memory; save version 16
+struct SideAutoBuilt { int count = 0; };
+struct SideTerritory { int cells = 0; };                    // owned cells (HUD share = cells / territoryTotal)
+struct SideRoomCells { std::vector<int> perRoom; };         // [room type] cells owned
+struct SideHand { std::vector<Entity> units; };             // units picked up (order = pick order)
+struct SidePossessed { Entity unit = kNullEntity; };
+struct SideAbilities { std::vector<PlayerAbilityState> list; };   // [ability]
+struct SideDeck { std::vector<int> abilities; };            // rules mech.deck: player ability indices, hand = first N
+struct SideAllyRequests { std::vector<uint8_t> to; };      // rules mech.diplomacy: [slot] 1 = alliance asked of that side
+// PlayerEconomy, the eleven Side* components above and SideCareer, SidePrompt (Career.h, Prompts.h), RaidPlayer (Raid.h),
+// SideFogSeen (Environment.h), SideProgression (Progression.h), SideMatch (ModesData.h),
+// DirectControlPilot (DirectControl.h): pools a GameCore World has beside its kPools (Save.cpp kSidePoolList).
+inline constexpr size_t kSideComponentCount = 19;
+// Per-unit components of the game modules (ECS-only E2; Save.cpp kModulePoolList): FieldSelfDestruct,
+// FieldStockpile, FieldAttackRun (FieldOps.h), EncBossState, EncAdd, EncMobState (Encounters.h),
+// ProgUnit (Progression.h), RaidUse (Raid.h), EnvBlizzard (Environment.h),
+// ArsenalCrate (Arsenal.h), TrafficCar, TrafficPerson, TrafficUsedCar (Traffic.h),
+// ModePointStats (ModesData.h).
+inline constexpr size_t kModuleComponentCount = 14;
+
 struct GameState {
     MechState mech;                           // agent-mech global state (Mech.h)
     bool mechActive = false;                  // agent-mech: a mech component exists (stance given in any game); derived
-    std::vector<PlayerEconomy> players;   // index = slot (0 = neutral)
+    // Per-side economies are PlayerEconomy components on the side entities (SideRoster; ECS-only E1.2).
     MapGrid grid;
     RoadGraph roads;
     SpatialHash hash;
     StaticColliders colliders;               // map entities of "collider" types (Colliders.h); derived from the map
     bool roadsOnly = false;
-    std::vector<std::vector<uint8_t>> vision; // per player per cell: 0 unexplored, 1 explored, 2 visible
-    std::vector<std::vector<int32_t>> visibleCells; // per player: cells at 2 (derived, so fog reset is O(visible))
+    // Per-side vision, fog memory, auto-built counts, territory, rooms, hand, possession and player abilities are
+    // Side* components on the seat entities (ECS-only E1.3).
     uint8_t fogMode = 0;                            // FogMode of this match (rules, map override)
     std::vector<int64_t> visionBase, visionOcc;     // line of sight: ground / occluder heights (1/64 units, derived)
     uint64_t visionToken = 0;                       // vision cache that last updated this state (Vision.cpp; not saved / hashed)
-    std::vector<std::vector<FogMemoryRecord>> fogMemory;   // per player (rules fogOfWar.memory; save version 16)
     // regions
     int regionCount = 0;
     std::vector<uint8_t> regionOwner;
@@ -131,19 +420,13 @@ struct GameState {
     // lane battler
     uint32_t nextWaveTick = 0;
     std::vector<Real> score;            // per team
-    std::vector<int> autoBuilt;          // per player
     int winnerTeam = -1;                 // set by timed modes / triggers
     TriggerState trig;
     // dungeon / territory
-    std::vector<int> territoryCells;     // per player slot: owned cells (HUD share = territoryCells[p] / territoryTotal)
     int territoryTotal = 0;              // claimable cells (ground or diggable)
     bool territoryDirty = true;          // presentation: territory / dig / room layers changed
     std::vector<RoomZone> roomZones;     // connected painted areas
-    std::vector<std::vector<int>> roomCells; // [player][room type] cells owned
     bool roomsDirty = true;
-    std::vector<std::vector<Entity>> hand;   // per player: units picked up (order = pick order)
-    std::vector<Entity> possessed;           // per player
-    std::vector<std::vector<PlayerAbilityState>> playerAbilities; // [player][ability]
     uint32_t nextGroupId = 1;                // ids of groups of units sent together
     uint32_t pathSeq = 0;                    // last asynchronous path request (Mobile::pathWait)
     // settlers economy

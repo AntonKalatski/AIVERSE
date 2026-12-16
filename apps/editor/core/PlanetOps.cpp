@@ -5,7 +5,7 @@
 #include <functional>
 #include <map>
 #include <stdexcept>
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/spatial/CubeSphere.h"
 
 namespace aiverse::editor {

@@ -305,7 +305,7 @@ std::vector<WPhone> enRules(const std::string& w, int stressSyl) {
     std::vector<WPhone> out;
     const size_t n = w.size();
     auto at = [&](size_t i) { return i < n ? w[i] : '\0'; };
-    auto starts = [&](size_t i, const char* p) { return w.compare(i, std::strlen(p), p) == 0; };
+    auto starts = [&](size_t i, const char* p) { return i <= n && w.compare(i, std::strlen(p), p) == 0; };   // i can pass the end
     auto push = [&](std::initializer_list<Ph> ps) { for (auto p : ps) out.push_back({p}); };
     auto pushV = [&](std::initializer_list<Ph> ps) { bool first = true; for (auto p : ps) { out.push_back({p}); out.back().len = ps.size() > 1 ? (first ? 0.75f : 0.55f) : 1.f; first = false; } };
     // final silent e: vowel + consonant(s) + e at the end ("make", "these"); also +es / +ed

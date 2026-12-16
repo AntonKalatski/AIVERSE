@@ -1,33 +1,4 @@
-/*
- * This source file is part of RmlUi, the HTML/CSS Interface Middleware
- *
- * For the latest information, see http://github.com/mikke89/RmlUi
- *
- * Copyright (c) 2008-2010 CodePoint Ltd, Shift Technology Ltd
- * Copyright (c) 2019-2023 The RmlUi Team, and contributors
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- *
- */
-
-#ifndef RMLUI_CORE_ELEMENT_H
-#define RMLUI_CORE_ELEMENT_H
+#pragma once
 
 #include "Box.h"
 #include "Core.h"
@@ -71,13 +42,11 @@ struct StackingContextChild;
 
 /**
     A generic element in the DOM tree.
-
-    @author Peter Curry
  */
 
 class RMLUICORE_API Element : public ScriptInterface, public EnableObserverPtr<Element> {
 public:
-	RMLUI_RTTI_DefineWithParent(Element, ScriptInterface)
+	RMLUI_RTTI_DeclareWithParent(Element, ScriptInterface)
 
 	/// Constructs a new RmlUi element. This should not be called directly; use the Factory instead.
 	/// @param[in] tag The tag the element was declared as in RML.
@@ -215,10 +184,12 @@ public:
 	/// @param[in] name The name of the local property definition to remove.
 	void RemoveProperty(const String& name);
 	void RemoveProperty(PropertyId id);
-	/// Returns one of this element's properties. If the property is not defined for this element and not inherited
-	/// from an ancestor, the default value will be returned.
+	/// Returns one of this element's properties. If the property is not defined for this element and not inherited from an ancestor,
+	/// the default value will be returned. Cascading variables ("var()") are fully resolved.
 	/// @param[in] name The name of the property to fetch the value for.
 	/// @return The value of this property for this element, or nullptr if no property exists with the given name.
+	/// @note When resolving any cascading variables ("var()") in the property, correctness is only guaranteed after a context update.
+	/// @lifetime The returned pointer is invalidated on any following call into RmlUi, please copy by value to store the property around.
 	const Property* GetProperty(const String& name);
 	const Property* GetProperty(PropertyId id);
 	/// Returns the values of one of this element's properties.
@@ -226,10 +197,10 @@ public:
 	/// @return The value of this property.
 	template <typename T>
 	T GetProperty(const String& name);
-	/// Returns one of this element's properties. If this element is not defined this property, nullptr will be
-	/// returned.
+	/// Returns one of this element's local style properties. Cascading variables ("var()") are not resolved.
 	/// @param[in] name The name of the property to fetch the value for.
 	/// @return The value of this property for this element, or nullptr if this property has not been explicitly defined for this element.
+	/// @lifetime The returned pointer is invalidated on any following call into RmlUi, please copy by value to store the property around.
 	const Property* GetLocalProperty(const String& name);
 	const Property* GetLocalProperty(PropertyId id);
 	/// Returns the local style properties. Does not include properties applied from any locally set classes.
@@ -270,16 +241,20 @@ public:
 	/// @return True if a new animation was added.
 	bool Animate(const String& property_name, const Property& target_value, float duration, Tween tween = Tween{}, int num_iterations = 1,
 		bool alternate_direction = true, float delay = 0.0f, const Property* start_value = nullptr);
+	bool Animate(PropertyId id, const Property& target_value, float duration, Tween tween = Tween{}, int num_iterations = 1,
+		bool alternate_direction = true, float delay = 0.0f, const Property* start_value = nullptr);
 
 	/// Add a key to an animation, extending its duration.
 	/// If no animation exists for the given property name, the call will be ignored.
 	/// @return True if a new animation key was added.
 	bool AddAnimationKey(const String& property_name, const Property& target_value, float duration, Tween tween = Tween{});
+	bool AddAnimationKey(PropertyId id, const Property& target_value, float duration, Tween tween = Tween{});
 
 	/// Iterator for the local (non-inherited) properties defined on this element.
+	/// @param[in] filter_inherited_by If set, only iterates properties that are inherited by the given element.
 	/// @warning Modifying the element's properties or classes invalidates the iterator.
 	/// @return Iterator to the first property defined on this element.
-	PropertiesIteratorView IterateLocalProperties() const;
+	PropertiesIteratorView IterateLocalProperties(Element* filter_inherited_by) const;
 	///@}
 
 	/** @name Pseudo-classes
@@ -470,7 +445,7 @@ public:
 	String GetInnerRML() const;
 	/// Sets the markup and content of the element. All existing children will be replaced.
 	/// @param[in] rml The new content of the element.
-	void SetInnerRML(const String& rml);
+	virtual void SetInnerRML(const String& rml);
 
 	//@}
 
@@ -696,6 +671,7 @@ private:
 	void AddChildrenToStackingContext(Vector<StackingContextChild>& stacking_children);
 	void AddToStackingContext(Vector<StackingContextChild>& stacking_children, bool is_flex_item, bool is_non_dom_element);
 	void DirtyStackingContext();
+	Element* ClosestStackingContextContainer();
 
 	void UpdateDefinition();
 
@@ -823,5 +799,3 @@ private:
 } // namespace Rml
 
 #include "Element.inl"
-
-#endif

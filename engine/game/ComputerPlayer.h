@@ -65,7 +65,7 @@ private:
     void fidelity(Simulation& sim, GameCore& m);  // ComputerPlayerFidelity.cpp: concrete slabs, traps
     // agent-ai-terrain (ComputerPlayerTactics.cpp): terrain-aware army control, build spots, stuck builders, planets
     void tactics(Simulation& sim, GameCore& m, std::vector<Entity>& idleArmy, std::vector<Entity>& army, bool defend);
-    void applyRulesConfig(GameCore& m);
+    void applyRulesConfig(Simulation& sim, GameCore& m);
     void ensureTerrain(Simulation& sim, GameCore& m);
     bool findSpot(Simulation& sim, GameCore& m, uint16_t type, Vec3 near, int radius, Vec3& out, bool defensive);
     void watchBuilders(Simulation& sim, GameCore& m);

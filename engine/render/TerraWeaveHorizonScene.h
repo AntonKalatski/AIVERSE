@@ -15,7 +15,7 @@
 #include "engine/render/Renderer3D.h"
 #include "engine/render/SunShadowRigidPose.h"
 #include "engine/render/TerraWeaveHorizonVsmCoverage.h"
-#include "engine/world/AsyncChunkStream.h"
+#include "engine/mechanics/world/AsyncChunkStream.h"
 #include "engine/render/TerraWeaveForestAdapter.h"
 #include <atomic>
 #include <cstdint>

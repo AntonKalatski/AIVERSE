@@ -157,6 +157,11 @@ void layerTests(UiLayer& ui) {
     const float caught = list->GetScrollTop();
     sleepMs(20); ui.update();
     check(!ui.touchScrolling() && list->GetScrollTop() == caught, "a touch stops the fling");
+    // RmlUi 6.2+ has its own touch scrolling with inertia (Context::ProcessTouch*). UiLayer never feeds it, so once
+    // UiLayer's fling is caught mid-list nothing else keeps the list gliding or clicks.
+    for (int i = 0; i < 20; ++i) { sleepMs(5); ui.update(); }
+    check(list->GetScrollTop() == caught && list->GetScrollTop() < list->GetScrollHeight() - list->GetClientHeight() - 1,
+          "one scroller per gesture: a caught fling stays caught mid-list");
     check(clicks == 1, "the catching touch is not a tap");
     touch(ui, EventType::TouchBegin, 50, 150); touch(ui, EventType::TouchEnd, 50, 150);
     check(clicks == 2, "next tap clicks again");

@@ -10,7 +10,9 @@
 #include <cstdio>
 
 #include "GameClient.h"
+#include "engine/platform/SystemSpeech.h"
 #include "engine/ui/UiLua.h"
+#include "engine/ui/UiScreenReader.h"
 #include "engine/ui/UiLanguage.h"
 #include "ClientMinimap.h"
 #include "engine/render/Renderer3D.h"
@@ -122,7 +124,9 @@ void GameClient::initUi() {
     c.Bind("sfx", &sfxVolume_);          // sound effects (every bus but music), percent
     c.Bind("musicOn", &musicOn_);        // music on / off (1 / 0), keeps the volume
     c.Bind("sfxOn", &sfxOn_);
-    c.Bind("screenReader", &screenReader_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
+    c.Bind("screenReader", &screenReader_);
+    c.Bind("screenReaderVoice", &screenReaderVoice_);   // 1 = the OS voice, 0 = the game's VOCE voice
+    c.Bind("screenReaderHover", &screenReaderHover_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
     c.Bind("netAddress", &netAddress_);
     c.Bind("netName", &netName_);
     c.Bind("chatInput", &chatInput_);
@@ -536,7 +540,7 @@ void GameClient::updateUi() {
         if (planet()) minimap_->updatePlanet(*dev_, *view_, *scene_, rules_, !spectator_);
         else {
         const bool haveQuad = groundAt(0, 0, q[0]) && groundAt(W, 0, q[1]) && groundAt(W, H, q[2]) && groundAt(0, H, q[3]);
-        minimap_->update(*dev_, gs, rules_, *scene_, spectator_ ? nullptr : &gs.vision[human_], q, haveQuad, &view_->overlays().minimapMarks());
+        minimap_->update(*dev_, gs, rules_, *scene_, spectator_ ? nullptr : &game::sideOf<game::SideVision>(sim_->world(), human_).cells, q, haveQuad, &view_->overlays().minimapMarks());
         }
         const float side = s.touch ? 150.0f : 190.0f;
         const int imageWidth = std::max(1, minimap_->width()), imageHeight = std::max(1, minimap_->height());
@@ -568,6 +572,16 @@ void GameClient::updateUi() {
         }
     }
     if (screenReader_ != boundScreenReader_) setScreenReader(screenReader_ != 0, true);   // pause menu row
+    if (screenReaderVoice_ != boundScreenReaderVoice_ || screenReaderHover_ != boundScreenReaderHover_) {   // main menu
+        auto rs = ui_.screenReader().settings();
+        rs.systemVoice = screenReaderVoice_ != 0;
+        rs.hover = screenReaderHover_ != 0;
+        ui_.screenReader().setSettings(rs);
+        boundScreenReaderVoice_ = screenReaderVoice_;
+        boundScreenReaderHover_ = screenReaderHover_;
+        if (!rs.systemVoice) platform::systemSpeechStop();
+        saveScreenReader();
+    }
     ui_.update();
     {   // localization fit check (AIVERSE_UI_TEXT_REPORT, used by i18n_fit_check)
         static long uiFrames = 0;
@@ -593,7 +607,7 @@ void GameClient::beginBuildPlacement(uint16_t type) {
 
 void GameClient::buildTopBar(UiState& s) {
     auto& gs = mod().state(*sim_);
-    const auto& eco = gs.players[spectator_ ? 1 : human_];
+    const auto& eco = sideEconomy(sim_->world(), spectator_ ? 1 : human_);
     for (size_t r = 0; r < rules_.resources.size(); ++r) {
         const auto& rd = rules_.resources[r];
         UiItem it;
@@ -606,11 +620,11 @@ void GameClient::buildTopBar(UiState& s) {
         }
         s.top.push_back(it);
     }
-    if (const Arsenal* ar = mod().arsenal(); ar && ar->active() && !spectator_) {   // weapon in hand and its ammo (rules "arsenal")
-        const ArsenalHand* h = mod().arsenal()->hand(*sim_, human_);
+    if (const ArsenalRules* ar = arsenalRules(sim_->world()); ar && !spectator_) {   // weapon in hand and its ammo (rules "arsenal")
+        const ArsenalHand* h = arsenalHand(*sim_, human_);
         if (h && size_t(h->current) < h->ammo.size()) {
             const int32_t n = h->ammo[size_t(h->current)];
-            const std::string name = tr(ar->rules().weapons[size_t(h->current)].name);
+            const std::string name = tr(ar->weapons[size_t(h->current)].name);
             s.top.push_back({n < 0 ? name : fmt("%s: %d", name.c_str(), int(n)), "", "", n == 0});
         }
     }
@@ -839,12 +853,12 @@ void GameClient::buildCommandCard(UiState& s) {
         add("card.stop", "S", false, simple(kCmdStop, selection_));
         if (anyMobile) add("card.hold", "H", false, simple(kCmdHold, selection_));
         if (anyMobile) add("card.patrol", "P", mode_ == Mode::Patrol, [this] { mode_ = Mode::Patrol; });
-        if (const FieldOps* fo = mod().fieldOps(); anyMobile && fo) {   // field operations (rules repair / reclaim / selfDestruct)
+        if (const FieldOpsRules* fo = fieldOpsRules(sim_->world()); anyMobile && fo) {   // field operations (rules repair / reclaim / selfDestruct)
             if (!buildable.empty()) {
                 add("card.repair", "R", mode_ == Mode::Repair, [this] { mode_ = Mode::Repair; });
                 add("card.reclaim", "E", mode_ == Mode::Reclaim, [this] { mode_ = Mode::Reclaim; });
             }
-            if (fo->selfDestructEnabled()) add("card.self_destruct", "", false, simple(kCmdSelfDestruct, selection_));
+            if (fo->selfDestructOn) add("card.self_destruct", "", false, simple(kCmdSelfDestruct, selection_));
         }
         pushSection(s, sec);
     }
@@ -923,7 +937,7 @@ void GameClient::buildCommandCard(UiState& s) {
             bindCardKey(a, rules_.types[p].hotkey);
             sec.actions.push_back(a);
         }
-        const auto& eco = mod().state(*sim_).players[human_];
+        const auto& eco = sideEconomy(sim_->world(), human_);
         for (uint16_t k : t0.researches) {
             const TechDef& tech = rules_.techs[k];
             if (eco.researched[k]) continue;

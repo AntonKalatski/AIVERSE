@@ -21,7 +21,7 @@ static void check(const Simulation& sim,bool finished){
     const auto* book=w.resourceConst<GatherBook>();
     AIVERSE_TEST_CHECK(scope&&book&&scope->leases.size()<=2&&book->book.tickets.size()==scope->leases.size());
     AIVERSE_TEST_CHECK(aiInteractionScopeMatches(book->book,*scope));
-    const auto& placed=static_cast<const g::GameCore&>(sim.module()).mapPlaced();
+    const auto& placed=g::mapPlaced(sim.world());
     std::size_t delivered=0;
     for(std::size_t i=2;i<=4;++i){
         const auto* p=w.tryGetConst<GatherProgress>(placed[i]);
@@ -31,7 +31,7 @@ static void check(const Simulation& sim,bool finished){
     if(finished){
         AIVERSE_TEST_CHECK(delivered==9&&scope->leases.empty()&&book->book.tickets.empty());
         const auto* state=w.resourceConst<g::GameState>();
-        AIVERSE_TEST_CHECK(state&&state->players.at(2).stock.at(0)==Real::fromInt(90));
+        AIVERSE_TEST_CHECK(state&&g::sideEconomy(w,2).stock.at(0)==Real::fromInt(90));
     }
 }
 int main(int argc,char** argv){

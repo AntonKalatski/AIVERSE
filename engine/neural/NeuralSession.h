@@ -107,6 +107,9 @@ public:
     NeuralSession(const NeuralSession&) = delete;
     NeuralSession& operator=(const NeuralSession&) = delete;
     bool create(const NeuralModel& model, const SessionOptions& options, std::string& error);
+    // Same, sharing the model instead of copying it when its shapes depend on data (the session keeps it to plan at
+    // run()): several sessions of one large model (e.g. one per input length) hold a single copy.
+    bool create(std::shared_ptr<const NeuralModel> model, const SessionOptions& options, std::string& error);
     bool valid() const { return valid_; }
 
     // Writable input tensor (float; integer inputs take their values as floats). Empty span for unknown names.
@@ -168,6 +171,8 @@ private:
     std::vector<std::vector<float>> stage_;
     std::vector<Planned> cache_;
     bool adopt(NeuralPlan&& plan, std::string& error);
+    bool createShared(const NeuralModel& model, std::shared_ptr<const NeuralModel> shared, const SessionOptions& options,
+                      std::string& error);
     void swapCurrent(Planned& p);
     int execute();   // 1 done, 0 a guard did not hold, -1 error
     bool runDynamic();

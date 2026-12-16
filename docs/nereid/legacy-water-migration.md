@@ -92,3 +92,14 @@ repeated (`migration-postmerge/`).
 - The legacy path stays the default; remove it only after external projects are verified.
 
 Flat maps can select `"terrainWaterSource": "nereidWater"` to render their saved `nereidWater.surfaces` instead of inferring heights from cells. The game keeps the same traversal flags. Maps without the selector retain their original renderer. Invalid surfaces fall back to the cell layout.
+
+## Map water rise (2026-12-14)
+
+The level of the converted map water can move: `lib::nereid::MapWaterLevel` (`engine/world/nereid/NereidMapWaterLevel.h`)
+holds the rise in metres above the authored level, NEREID-owned, one writer per world (the game module that models
+the cause - a spring flood, a tide), written every tick with `setMapWaterRise(world, metres)`. `sceneFromSim` copies it,
+and `GameView` raises the legacy mesh and the converted NEREID surfaces (`NereidWaterScene::setPresentationLift`) by it,
+clamped to ±`terrain.water.floodMax`. With `floodMax` the layout already spans the bank cells below level + `floodMax`,
+so a raised surface covers them. Derived state: the writer saves its own cause and rewrites the rise each tick. The
+baked cells (paths, naval layers, the checksum) keep their extent; volume-conserving routing stays
+`NereidFloodRouting.h`.

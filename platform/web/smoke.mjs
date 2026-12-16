@@ -5,6 +5,7 @@
 //   npm install --no-save playwright && npx playwright install chromium
 //   node platform/web/smoke.mjs <build dir with index.html> [out dir] [seconds] [query]
 // AIVERSE_SMOKE_REQUIRE_MATCH=1 requires the engine's first-map-frame log.
+// AIVERSE_SMOKE_VIEWPORT=WxH (default 1280x760) sizes the page, e.g. 640x380 for a heavy scene on a software-GL runner.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -34,7 +35,9 @@ const browser = await chromium.launch({
 });
 let failed = false;
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  // AIVERSE_SMOKE_VIEWPORT=WxH: a smaller canvas for heavy scenes on software GL runners (SwiftShader is fill-bound).
+  const [vw, vh] = (process.env.AIVERSE_SMOKE_VIEWPORT ?? '1280x760').split('x').map(Number);
+  const page = await browser.newPage({ viewport: { width: vw > 0 ? vw : 1280, height: vh > 0 ? vh : 760 } });
   if (process.env.AIVERSE_SMOKE_NO_PARALLEL_SHADER_COMPILE === '1') {
     // Exercise the non-KHR route even when SwiftShader supports it.
     await page.addInitScript(() => {
@@ -61,7 +64,11 @@ try {
     if (m.type() === 'error' && !engineLog(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
+  page.on('requestfailed', (r) => {
+    // A page that falls back to WebGL2 aborts its WebGPU shader pack download on purpose (GfxWebGPU.cpp).
+    if (/\/shaders\.wgslpack$/.test(new URL(r.url()).pathname) && r.failure()?.errorText === 'net::ERR_ABORTED') return;
+    errors.push(`request failed: ${r.url()}`);
+  });
 
   await page.goto(url);
   // Loading is done when the shell hides its status line (content preloaded, runtime started).

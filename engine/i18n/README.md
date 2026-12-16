@@ -10,7 +10,8 @@ or stored in sim state, and the client localizes its own display copy of `Rules`
 | `Localization.{h,cpp}` | string tables, fallback chain, `{placeholders}`, CLDR plural rules, pseudo-locale, `check()` |
 | `GameLanguage.{h,cpp}` | `game.json` languages, choosing the language (saved → OS → source), loading engine + game tables |
 | `SystemLanguage.cpp` | OS languages: CoreFoundation (macOS/iOS), `GetUserPreferredUILanguages` (Windows), `navigator.languages` (web), system properties (Android), `LANGUAGE`/`LANG` (Linux). `AIVERSE_LANG=de` overrides everywhere |
-| `engine/game/Localize.{h,cpp}` | key scheme for unit data, `localizeRules()`, `collectSourceStrings()` |
+| `engine/i18n/SourceStrings.{h,cpp}` | `mapStem()` and `collectSourceStrings()` read project JSON without game rules. GPU-TWIN: exempt — infrequent project JSON and string processing. |
+| `engine/game/Localize.{h,cpp}` | `localizeRules()` and localized player names for the game client |
 | `Translation.{h,cpp}` | agent translation: `pendingStrings` / `pendingBatch` (what to translate, with rules), `applyTranslations` (validated, in-place patch of the table), `languageStatus`; site languages |
 | `ProjectLocalization.{h,cpp}` | a project's tables (game or engine scope), `extractTable`, `addLanguages`, font check, width estimate |
 | `TextDirection.{h,cpp}` | RTL languages, UTF-8, Arabic shaping, simplified Unicode bidi (`toVisual`) — library `aiverse_text` |

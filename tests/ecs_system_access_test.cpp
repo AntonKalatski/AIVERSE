@@ -121,5 +121,34 @@ int main() {
         for (int i = 0; i < 8; ++i) s.step();
         AIVERSE_TEST_CHECK(s.checksum() == expected && s.accessViolations().empty());
     }
-    std::cout << "PASS declared system access: declarations, waves, audit, checksum parity, rollback\n";
+    // Access discovery records what every system touched, declared or not (tools/ecs/declare_access.py), and never
+    // changes the simulation.
+    {
+        const uint64_t plain = run(2, false);
+        Simulation s(SimConfig{7, 20, 2, true}, std::make_unique<Toy>(2));
+        s.setAccessDiscovery(true);
+        s.setup(Json::object(), Json::object());
+        for (int i = 0; i < 12; ++i) s.step();
+        AIVERSE_TEST_CHECK(s.checksum() == plain);
+        const auto& found = s.discoveredAccess();
+        AIVERSE_TEST_CHECK(found.size() == 4);
+        const auto& move = found.at("move");
+        AIVERSE_TEST_CHECK(move.declared && move.runs == 12 && !move.structural);
+        AIVERSE_TEST_CHECK(SystemAccess::contains(move.reads, accessId<Velocity>()) &&
+                           SystemAccess::contains(move.writes, accessId<Position>()) && move.writes.size() == 1);
+        const auto& heal = found.at("heal");
+        AIVERSE_TEST_CHECK(SystemAccess::contains(heal.writes, accessId<Health>()) &&
+                           SystemAccess::contains(heal.reads, accessId<Position>()));
+        const auto& legacy = found.at("legacy.tally");
+        AIVERSE_TEST_CHECK(!legacy.declared && legacy.writes.empty() &&
+                           SystemAccess::contains(legacy.resourceWrites, accessId<Tally>()));
+        const auto& tally = found.at("tally");
+        AIVERSE_TEST_CHECK(SystemAccess::contains(tally.reads, accessId<Velocity>()));
+        // Structure: a system that creates entities is reported as structural.
+        s.addSystem("spawn", [](Simulation& sim) { sim.world().add<Health>(sim.world().create()); });
+        s.step();
+        AIVERSE_TEST_CHECK(s.discoveredAccess().at("spawn").structural &&
+                           SystemAccess::contains(s.discoveredAccess().at("spawn").writes, accessId<Health>()));
+    }
+    std::cout << "PASS declared system access: declarations, waves, audit, checksum parity, rollback, discovery\n";
 }

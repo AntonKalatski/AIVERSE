@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "id": "site-dark-theme",
+  "owner": "build",
+  "changed_paths": [
+    "docs/agent-handoffs/site-dark-theme-initial.md",
+    "docs/agents/contracts/workflow-parallel.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/README.md",
+    "docs/devlog/entries/2026-12-15-build-site-theme.json",
+    "docs/devlog/live/entries/2026-12-15.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-15-build-site-theme/dark.jpg",
+    "docs/devlog/media/2026-12-15-build-site-theme/light.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/site-theme-0d03acf66.json",
+    "docs/evidence/site-theme-0d03acf66.log.txt",
+    "docs/evidence/site-theme-1215.json",
+    "docs/evidence/site-theme-1215.log.txt",
+    "docs/evidence/site-theme-rml-1215.json",
+    "docs/evidence/site-theme-rml-1215.log.txt",
+    "docs/evidence/site-theme-roadmap-1215.json",
+    "docs/evidence/site-theme-roadmap-1215.log.txt",
+    "docs/evidence/site-theme-voce-1215.json",
+    "docs/evidence/site-theme-voce-1215.log.txt",
+    "docs/features/site-dark-theme.json",
+    "site/_layout.html",
+    "site/i18n/de.json",
+    "site/i18n/en.json",
+    "site/i18n/es.json",
+    "site/i18n/fr.json",
+    "site/i18n/ja.json",
+    "site/i18n/ko.json",
+    "site/i18n/pt-BR.json",
+    "site/i18n/ru.json",
+    "site/i18n/zh-CN.json",
+    "site/style.css",
+    "site/theme.js",
+    "tests/site_live_parity.mjs",
+    "tests/site_web_demos.py",
+    "tools/site/build.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Native three-option appearance selector in the shared localized header.",
+      "evidence": [
+        "site/_layout.html",
+        "site/theme.js",
+        "site/style.css"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One script before stylesheets on static and generated pages. Fixed media colors are separate from themed text.",
+      "evidence": [
+        "tools/site/build.py",
+        "site/style.css"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No engine API changes for a browser preference.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Existing website delivery and diary workflows cover the public site.",
+      "evidence": [
+        "skills/workflow/aiverse-site-publish/SKILL.md",
+        "skills/workflow/aiverse-devlog/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No editor or automation operation.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio panel changes.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No entity or asset properties.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Explicit light and dark choices persist across languages. System removes the key. Blocked storage leaves a working picker.",
+      "evidence": [
+        "site/theme.js",
+        "tests/site_live_parity.mjs"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring graph.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "One inline bootstrap per page. No script fetch, polling or per-frame work.",
+      "evidence": [
+        "site/theme.js",
+        "tools/site/build.py"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Chromium desktop and mobile layouts, plus Playwright WebKit on macOS. Firefox and physical mobile devices not tested.",
+      "evidence": [
+        "docs/agent-handoffs/site-dark-theme-initial.md",
+        "docs/evidence/site-theme-voce-1215.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Uses existing site generator, CSS, browser APIs and Playwright.",
+      "evidence": [
+        "tools/site/build.py",
+        "tests/site_live_parity.mjs"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "No game host or simulation.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "The documentation index in both appearances, with the control next to language selection.",
+      "evidence": [
+        "docs/devlog/media/2026-12-15-build-site-theme/dark.jpg",
+        "docs/devlog/media/2026-12-15-build-site-theme/light.jpg"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Current 5.0 roadmap and diary checked. The same site UI passed the nine generator tests, 42 Chromium cases and two WebKit theme cases.",
+      "evidence": [
+        "docs/evidence/site-theme-rml-1215.json",
+        "docs/evidence/site-theme-voce-1215.json",
+        "tests/site_live_parity.mjs",
+        "docs/evidence/site-theme-roadmap-1215.json",
+        "docs/evidence/site-theme-0d03acf66.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source commits, test results and publication conditions are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/site-dark-theme-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Describes controls, storage key and CSS roles.",
+      "evidence": [
+        "docs/devlog/README.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Prepared real screenshots and interactive themes in the existing website. Site workflow publishes from main. The owner requested immediate deployment before Mac quick completion.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-15-build-site-theme.json",
+        "docs/evidence/site-theme-voce-1215.json",
+        "docs/agent-handoffs/site-dark-theme-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-devlog",
+      "aiverse-site-publish"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/site-theme-0d03acf66.json"
+  ]
+}

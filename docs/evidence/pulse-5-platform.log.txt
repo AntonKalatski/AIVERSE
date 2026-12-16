@@ -1,0 +1,29 @@
+Validated 339 skills, 26 intents and isolated library mappings
+layer edges by debt id: {}
+engine tier inversions: 72 (debt 72)
+layers: OK
+PASS Studio linked-only metadata and standalone refusal
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "pulse", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["pulse_compare", "pulse_experiment_report", "pulse_frame", "pulse_hotspots", "pulse_reproduction_report", "pulse_situations", "pulse_summary", "pulse_survey_report"]}
+NOTE: authoring and GPU validation still need dedicated per-system tests.
+ 1/19 Test  #198: pulse_recorder ...................   Passed    0.01 sec
+ 2/19 Test  #199: pulse_client .....................   Passed    0.02 sec
+ 3/19 Test  #200: pulse_route ......................   Passed    0.03 sec
+ 4/19 Test  #201: pulse_recovery ...................   Passed    0.02 sec
+ 5/19 Test  #202: pulse_source .....................   Passed    0.19 sec
+ 6/19 Test  #203: pulse_match ......................   Passed    0.19 sec
+ 7/19 Test  #204: pulse_gl_device ..................   Passed    0.32 sec
+ 8/19 Test  #205: pulse_survey .....................   Passed    4.54 sec
+ 9/19 Test  #206: pulse_regression .................   Passed    0.50 sec
+10/19 Test  #207: pulse_reproduce ..................   Passed    1.29 sec
+11/19 Test  #208: pulse_resolve ....................   Passed    1.52 sec
+12/19 Test  #209: pulse_diagnose ...................   Passed    1.86 sec
+13/19 Test  #210: pulse_baseline ...................   Passed    5.57 sec
+14/19 Test  #211: pulse_overhead ...................   Passed    2.14 sec
+15/19 Test  #212: pulse_experiment .................   Passed    0.93 sec
+16/19 Test  #213: pulse_analysis ...................   Passed    1.19 sec
+17/19 Test  #214: pulse_pipeline ...................   Passed    3.20 sec
+18/19 Test  #215: pulse_mcp ........................   Passed    7.40 sec
+19/19 Test #1041: pulse_studio .....................   Passed    0.54 sec
+100% tests passed, 0 tests failed out of 19
+Total Test time (real) =  31.57 sec

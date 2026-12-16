@@ -14,6 +14,24 @@ from render import catalog_nav, catalog_systems, core_html, system_entries, Ctx,
 
 
 class WebDemoPublication(unittest.TestCase):
+    def test_theme_before_styles_and_localized_header(self):
+        from build import with_theme
+        from render import fill_tokens
+        site = Path(__file__).resolve().parents[1] / 'site'
+        layout = (site / '_layout.html').read_text(encoding='utf-8')
+        script = (site / 'theme.js').read_text(encoding='utf-8')
+        for lang in SITE_LANGS:
+            labels = json.loads((site / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
+            header = fill_tokens(layout, Ctx(lang, labels, SITE_LANGS), 'docs.html')
+            self.assertEqual(header.count('id="site-theme"'), 1)
+            for key in ('themeLabel', 'themeSystem', 'themeLight', 'themeDark'):
+                self.assertIn(labels[key], header)
+            folder = site if lang == 'en' else site / lang
+            for source in (layout, *(folder.joinpath(name).read_text(encoding='utf-8')
+                                     for name in ('index.html', 'devlog.html'))):
+                page = with_theme(source, script)
+                self.assertLess(page.index(script), page.index('rel="stylesheet"'))
+
     def test_portable_preload(self):
         folder = b'/' + b'Volumes' + b'/example/output/'
         source = b'var PACKAGE_NAME="' + folder + b'index.data";add("datafile_' + folder + b'index.data");remove("datafile_' + folder + b'index.data")'

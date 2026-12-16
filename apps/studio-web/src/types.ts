@@ -1556,3 +1556,97 @@ export interface StudioTimeSeries {
     readings: Array<{ raw: string; recorded: boolean } | null>;
   }>;
 }
+
+// Read-only PULSE reports returned by the existing studio.op Workspace bridge.
+export type PulseOp = 'pulse_summary' | 'pulse_frame' | 'pulse_compare';
+export interface PulseMetrics {
+  frames: number; overBudget: number; lostMs: number; worstFrame: number;
+  p50Ms: number; p95Ms: number; p99Ms: number; peakMs: number;
+  gpuSamples: number; gpuP95Ms: number | null;
+}
+export interface PulseProjectMap {
+  status:'ready'; epoch:string; revision:string; captureSha256:string;
+  mapIdentity:string; projectIdentity:string; mapRegion:string;
+  width:number; height:number; stride:number; terrain:number[];
+  objects:[number,number][]; roads:[number,number][]; partial:boolean;
+}
+export interface PulseLocation extends PulseMetrics {
+  worstEye?:[number,number,number]|null;
+  region: string | null; cell: [number, number, number] | null; yawDeg: number | null;
+}
+export interface PulseSituation extends PulseMetrics { events: string[]; match: 'exact' | 'contains' }
+export interface PulseInterval {
+  firstFrame:number; lastFrame:number; frames:number; worstFrame:number; ms:number; overBudget:number;
+  gpuMs:number|null; gpuSamples:number; memorySamples:number; memoryBytes:number|null; memoryMetric:string|null;
+}
+export interface PulseMemory {
+  samples:number; firstBytes:number; lastBytes:number; peakBytes:number; peakFrame:number; deltaBytes:number|null;
+}
+export interface PulseResource {
+  kind:string; id:string; frames:number; overBudget:number; lostMs:number; peakMs:number|null;
+  msSamples:number; worstFrame:number; confidence:'association';
+}
+export interface PulseFrame {
+  f: number; ms: number; body?: number; outsideBodyMs?: number | null; trigger?: string;
+  ctx: { region?: string; events?: string[]; eye?: [number, number, number]; yaw?: number; tick?: number;
+    pacing?: {endFrameMs:number; nextFrameMs:number};
+    streaming?: Record<string,number>; memory?: Record<string,number>;
+    resources?: {kind:string; id:string; count?:number; ms?:number}[];
+  };
+  s: Record<string, number>; scopeCount: number; diagnostics?:Record<string,number>;
+  gpu: {ms: number; p: Record<string, number>; passCount: number} | null;
+}
+export interface PulseContrast {
+  inBudgetPeers: number;
+  outsideBody?: {ms: number; referenceP50Ms: number; samples: number; deltaMs: number} | null;
+  increases: {domain: 'host' | 'gpu'; label: string; referenceP50Ms: number; samples: number; deltaMs: number}[];
+}
+interface PulseReport {
+  schema: 1; snapshotOnly: true; captureSha256: string; budgetMs: number; cellSize: number; summary: PulseMetrics;
+  coverage: { positionedFrames: number; eventContextFrames: number; triggerFrames: number[] };
+}
+export interface PulseSummary extends PulseReport {
+  mapIdentity?:string|null; projectIdentity?:string|null; mapRegion?:string|null;
+  projectMap?:PulseProjectMap|{status:'unverified'|'mismatch'|'dirty'|'unsupported'};
+  view: 'summary'; hotspots: PulseLocation[]; situations: PulseSituation[];
+  coverage: PulseReport['coverage'] & { locationGroups: number; situationGroups: number; resourceGroups?:number };
+  worst: PulseFrame; contrast: PulseContrast;
+  timeline?:PulseInterval[]; memory?:Record<string,PulseMemory>; resources?:PulseResource[];
+  streaming?: {samples:number; peaks:Record<string,number|null>; stallSamples:number; stallDelta:number|null}|null;
+  endurance?: {elapsedSeconds:number|null; earlyP95Ms:number|null; lateP95Ms:number|null; deltaP95Ms:number|null;
+    windowFrames:number; sameObservedMix:boolean|null}|null;
+  memoryHistory?: (PulseMemory & {metric:string; firstTime:number; lastTime:number; firstFrame:number; lastFrame:number})|null;
+  frameHistory?: {frames:number; windowFrames:number; firstP95Ms:number; lastP95Ms:number; deltaP95Ms:number;
+    firstTime:number; lastTime:number; firstFrame:number; lastFrame:number}|null;
+}
+export interface PulseDetail extends PulseReport { view: 'frame'; frame: PulseFrame; contrast: PulseContrast }
+export interface PulseComparison extends PulseReport {
+  view: 'compare'; baselineSha256: string;
+  compare: {baseline: PulseMetrics; deltaP95Ms: number; deltaPeakMs: number; deltaGpuP95Ms: number | null;
+    sameObservedMix: boolean; sameObservedRoute?: boolean | null};
+}
+export type PulseSnapshotOp = 'pulse_survey_report' | 'pulse_experiment_report' | 'pulse_reproduction_report';
+interface PulseSnapshot {
+  schema:1; snapshotOnly:true; reportSha256:string;
+}
+export interface PulseSurvey extends PulseSnapshot {
+  view:'survey'; summary:{rows:number; frames:number; overBudget:number; fps:number};
+  lanes:{row:number; startX:number; endX:number; z:number; frames:number; p95Ms:number; peakMs:number;
+    worstFrame:number; overBudget:number; lostMs:number; captureSha256:string}[];
+}
+export interface PulseExperiment extends PulseSnapshot {
+  view:'experiment';
+  summary:{order:'ABBA'; setting:string; a:string; b:string; confidence:'descriptive'; sameObservedRoute:true;
+    pairs:{baseline:number; candidate:number; deltaP95Ms:number; deltaGpuP95Ms:number|null}[];
+    control:{aDeltaP95Ms:number; bDeltaP95Ms:number}};
+  runs:{variant:'A'|'B'; summary:Pick<PulseMetrics,'frames'|'p95Ms'|'gpuSamples'|'gpuP95Ms'>}[];
+}
+
+export interface PulseReproduction extends PulseSnapshot {
+  view:'reproduction'; clientSha256:string; candidateSha256:string; captureSha256:string; replaySha256:string|null;
+  summary:{row:number; frame:number; tick:number; ms:number; frames:number; budgetMs:number; sameBuild:boolean;
+    sameObservedRoute:true; mode:'matchAndCamera'|'camera'; confidence:'descriptive'; maxControlDeltaMs:number;
+    status:'withinBudget'|'notReproduced'|'unstable'|'reproduced'|'improved'|'regressed'|'unchanged'};
+  runs:{variant:'A'|'B'; frame:number; captureSha256:string; ms:number; p95Ms:number; peakMs:number}[];
+  pairs:{baseline:number; candidate:number; deltaMs:number; deltaP95Ms:number}[];
+}

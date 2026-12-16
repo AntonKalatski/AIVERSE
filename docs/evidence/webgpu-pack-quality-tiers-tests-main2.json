@@ -1,0 +1,10 @@
+{
+  "sha": "d1a04c50e10fb0ac1103fbf74972825a75a0a975",
+  "argv": [
+    "build\\windows\\Release\\aiverse_tests",
+    "lighting_quality_governor"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-pack-quality-tiers-tests-main2.log.txt",
+  "sha256": "a50273bc38bd182ca0bc3b0f290e143824460bd0048d01b8e51653f5081b1897"
+}

@@ -274,6 +274,77 @@ static void testEmitDrain(const char* mode) {
     std::printf("%s emitter: %u added, %u drained, %zu left\n", mode, added, drained, s.size());
 }
 
+
+// Open volume ("bounds": "open"): no walls, hashed neighbour grid. A floor SDF (plane y = 0 over |x|,|z| <= 2 m)
+// holds the liquid. (1) With the same particles and the walls far away, the open run equals a boxed run bit for
+// bit in the fixed mode (hashed lists == dense lists). (2) A dam spreads past its box. (3) Liquid running off the
+// floor's edge falls out of the limit and is removed.
+template <class S>
+static BasicLiquaSdf<S> floorSdf(int halfMetres) {
+    BasicLiquaSdf<S> g;
+    const uint32_t n = uint32_t(halfMetres * 20 + 1);   // 0.1 m cells
+    g.dims = {n, 11, n};
+    g.origin = {S::fromInt(-halfMetres), S::fromRatio(-5, 10), S::fromInt(-halfMetres)};
+    g.cell = S::fromRatio(1, 10);
+    g.values.resize(size_t(n) * 11 * n);
+    for (uint32_t z = 0; z < n; ++z)
+        for (uint32_t y = 0; y < 11; ++y)
+            for (uint32_t x = 0; x < n; ++x) g.values[x + n * (y + 11 * size_t(z))] = S::fromRatio(int64_t(y) - 5, 10);
+    return g;
+}
+template <class S>
+static void fillDam(BasicLiquaSolver<S>& s) {
+    const S step = s.params().spacing * s.params().h;
+    for (int z = 0; z < 6; ++z)
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 6; ++x)
+                s.addParticle({S::fromRatio(3, 100) + step * S::fromInt(x), S::fromRatio(3, 100) + step * S::fromInt(y),
+                               S::fromRatio(3, 100) + step * S::fromInt(z)});
+}
+template <class S>
+static void testOpen(const char* mode, bool exact) {
+    BasicLiquaParams<S> boxed;
+    boxed.boxLo = {S::fromInt(-3), S::fromInt(-1), S::fromInt(-3)};
+    boxed.boxHi = {S::fromInt(3), S::fromInt(2), S::fromInt(3)};
+    BasicLiquaParams<S> open = boxed;
+    open.boxHi = {S::fromRatio(-27, 10), S::fromRatio(-7, 10), S::fromRatio(-27, 10)};   // a small anchor box
+    open.open = true;
+    open.limitLo = {S::fromInt(-3), S::fromInt(-1), S::fromInt(-3)};
+    open.limitHi = {S::fromInt(3), S::fromInt(2), S::fromInt(3)};
+    BasicLiquaSolver<S> a, b;
+    CHECK(a.configure(boxed) && b.configure(open), "%s open configure", mode);
+    CHECK(a.setSdf(floorSdf<S>(2)) && b.setSdf(floorSdf<S>(2)), "%s open sdf", mode);
+    fillDam(a); fillDam(b);
+    CHECK(b.neighborParams().origin[3] == 1, "%s open uses the hashed grid", mode);
+    for (int i = 0; i < 120; ++i) { a.step(); b.step(); }
+    if (exact) CHECK(a.hash() == b.hash(), "%s open == boxed with far walls: %llx vs %llx", mode,
+                     (unsigned long long)a.hash(), (unsigned long long)b.hash());
+    double maxX = -1e9, minY = 1e9;
+    for (size_t i = 0; i < b.size(); ++i) {
+        const auto w = b.worldPosition(i);
+        maxX = std::max(maxX, w.x.toDouble()); minY = std::min(minY, w.y.toDouble());
+    }
+    CHECK(maxX > -2.7 + 0.3, "%s open dam spread past its box: max x %f", mode, maxX);
+    CHECK(minY > -0.02, "%s open liquid stays on the floor: min y %f", mode, minY);
+    // run off the floor's edge: a block placed at x 1.9 flows over x = 2 and falls below the limit
+    BasicLiquaParams<S> edge = open;
+    edge.limitLo.y = S::fromRatio(-5, 10);
+    edge.boxLo.y = S::fromRatio(-5, 10); edge.boxHi.y = S::fromRatio(-2, 10);
+    BasicLiquaSolver<S> c;
+    CHECK(c.configure(edge) && c.setSdf(floorSdf<S>(2)), "%s edge configure", mode);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x)
+            c.addParticle({S::fromRatio(19, 10) + S::fromRatio(5 * x, 100), S::fromRatio(5 + 5 * y, 100), S{}}, {S::fromInt(2), S{}, S{}});
+    const size_t before = c.size();
+    uint32_t lost = 0;
+    for (int t = 0; t < 120; ++t) { c.step(); lost += c.removeOutsideLimit(); }
+    CHECK(lost > before / 2, "%s edge: %u of %zu particles fell off and were removed", mode, lost, before);
+    CHECK(c.size() + lost == before, "%s edge: count %zu + %u == %zu", mode, c.size(), lost, before);
+    BasicLiquaParams<S> bad = open;
+    bad.limitHi.x = S::fromRatio(-28, 10);   // the limit must contain the box
+    CHECK(!validLiquaParams(bad), "%s open: a limit inside the box is refused", mode);
+}
+
 int main() {
     testKernels<Fixed>("fixed");
     testKernels<FloatReal>("float");
@@ -293,6 +364,8 @@ int main() {
     testMaterials<FloatReal>("float");
     testEmitDrain<Fixed>("fixed");
     testEmitDrain<FloatReal>("float");
+    testOpen<Fixed>("fixed", true);
+    testOpen<FloatReal>("float", false);
     {
         const double light = floatingBox<FloatReal>("float", 400, 600), heavy = floatingBox<FloatReal>("float", 3000, 600);
         CHECK(light > 0.22 && light < 0.32, "float light box should float near the surface: y %f", light);

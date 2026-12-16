@@ -36,6 +36,9 @@ public:
 
     // gameFont: TTF in the game's content (optional); the engine font (Latin + Cyrillic) is the fallback.
     using FileReader = std::function<bool(const std::string&, std::string&)>;
+    // The first live UiLayer initialises RmlUi (fonts, files, system interface for the process); a further one gets its
+    // own context and renderer on it (its gameFont/reader are not used: documents and fonts come from the first).
+    // Shut further layers down before the first; after the first is gone they are inert.
     bool init(gfx::Device& dev, const char* gameFont = "fonts/ui.ttf", FileReader reader = {});
     // Embedded targets: framebuffer pixels and pixels per dp; zero sizes restore the window.
     void setViewport(int width, int height, float density);

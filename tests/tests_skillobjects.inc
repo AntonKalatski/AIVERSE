@@ -309,11 +309,10 @@ TEST(skillobj2_levels_silence_slots_spawn_payloads) {
     auto sim = skillObj2Sim(R"(["a0","a1","stars","coop","haunt","tele"])");
     World& w = sim->world();
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     const int morale = m.rules().findResource("morale");
     cast(*sim, 1, "stars", {});
     run(*sim, 0.3);
-    CHECK(gs.players[1].stock[size_t(morale)] == Real::fromInt(750));     // 1.5 levels: 500 + half of 500..1000
+    CHECK(sideEconomy(w, 1).stock[size_t(morale)] == Real::fromInt(750));     // 1.5 levels: 500 + half of 500..1000
     // per-slot silence: only loadout slot 1 (a1) is blocked
     cast(*sim, 2, "mute1", {});
     run(*sim, 0.3);

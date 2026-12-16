@@ -1,0 +1,23 @@
+   7/1006 Test  #780: nav_sparse_anyangle_big .........................   Passed   92.96 sec
+  16/1006 Test  #422: modeling_texture_bake ...........................   Passed   34.20 sec
+  24/1006 Test  #997: studio_session ..................................   Passed   42.71 sec
+  38/1006 Test  #778: nav_sparse_anyangle_links .......................   Passed   15.02 sec
+  44/1006 Test  #776: nav_sparse_anyangle .............................   Passed    9.18 sec
+  67/1006 Test  #423: modeling_fur ....................................   Passed    7.14 sec
+ 151/1006 Test  #417: modeling_mesh_ops ...............................   Passed    2.76 sec
+ 185/1006 Test  #779: nav_sparse_anyangle_budget ......................   Passed    1.71 sec
+ 255/1006 Test  #471: compute_twin_catalog ............................   Passed    0.45 sec
+ 304/1006 Test  #436: modeling_fur_mcp ................................   Passed    0.90 sec
+ 329/1006 Test  #777: nav_sparse_anyangle_lines .......................   Passed    0.69 sec
+ 816/1006 Test  #460: compute_profile .................................   Passed    0.01 sec
+ 885/1006 Test  #461: compute_policy ..................................   Passed    0.02 sec
+ 993/1006 Test  #150: museum_range_assets .............................***Skipped   0.03 sec
+ 994/1006 Test  #551: material_technique_frame ........................***Skipped   0.06 sec
+ 995/1006 Test  #554: model_triplanar_frame ...........................***Skipped   0.07 sec
+ 996/1006 Test  #555: prisma_compositor_metal .........................***Skipped   0.09 sec
+ 998/1006 Test  #556: quake3_bsp_frame ................................***Skipped   0.09 sec
+ 999/1006 Test  #557: lens_metal_frame ................................***Skipped   1.23 sec
+100% tests passed, 0 tests failed out of 1006
+PASS: all selected test stages
+runtime flags: 362 listed, 0 problems
+256 entries, 0 errors

@@ -66,8 +66,11 @@ for chosen in cases:
     registry = set(re.findall(r'android:name="aiverse\.plugin\.([^"]+)"', manifest))
     check(registry == {n for n in chosen if plugins.get(n, {}).get("android", {}).get("classes")},
           f"{label}: manifest registry {sorted(registry)}")
-    java = {str(p.relative_to(main / "java"))[:-5].replace("/", ".") for p in (main / "java").rglob("*.java")}
-    java -= {"com.aiverse.platform.AiverseActivity", "com.aiverse.platform.AiversePlugin"}
+    # These three classes ship in the Android template even with no plugins.
+    want_cls.update({"com.aiverse.platform.AiverseActivity", "com.aiverse.platform.AiversePlugin",
+                     "com.aiverse.platform.SystemSpeech"})
+    java = {p.relative_to(main / "java").with_suffix("").as_posix().replace("/", ".")
+            for p in (main / "java").rglob("*.java")}
     check(java == want_cls, f"{label}: Java classes {sorted(java)} != {sorted(want_cls)}")
     for d in want_deps:
         check(d in gradle, f"{label}: missing dependency {d}")

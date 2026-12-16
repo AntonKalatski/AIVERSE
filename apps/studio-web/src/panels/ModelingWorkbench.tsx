@@ -7,8 +7,10 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {invoke} from '../bridge';
 import {StudioAlert,StudioButton,StudioField,StudioInput,StudioSection,StudioSelect,StudioTabs,StudioTextarea,createPanelInput,type PanelInputEvent} from '../ui';
 import ModelingGenerators from './ModelingGenerators';
+import ModelingFur from './ModelingFur';
 import ModelingBakePanel from './ModelingBakePanel';
 import ModelingReferencePanel from './ModelingReferencePanel';
+import ModelingDestructionPanel from './ModelingDestructionPanel';
 import ModelingJointsPanel from './ModelingJointsPanel';
 import './ModelingWorkbench.css';
 import ModelingSculptControls,{SCULPT_DEFAULTS,sculptMaskShown,sculptRequest,type SculptPoint,type SculptSettings} from './ModelingSculpt';
@@ -287,12 +289,14 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
       <ModelingGenerators op={op} run={run} model={name} revision={revision} nodes={nodes} busy={busy}/>
       <ModelingJointsPanel name={name} revision={revision} nodes={nodes} picked={pick?.node??''}
         pickedPoint={pick&&pick.position.length===3?pick.position:null} busy={busy} run={run} call={op}/>
+      <ModelingFur key={name} nodes={nodes} picked={pick?.node} busy={busy} edit={edit}/>
       <ModelingBakePanel name={name} revision={revision} nodes={nodes} busy={busy} run={run} call={op}/>
       <StudioSection title="Lua script" actions={<StudioButton size="sm" disabled={busy} onClick={()=>void runScript()}>Run and save</StudioButton>}>
         <StudioTextarea aria-label="Lua model script" rows={10} spellCheck={false} value={script} onChange={e=>setScript(e.target.value)}/>
         {log.length>0&&<pre className="modeling-workbench__log">{log.join('\n')}</pre>}
       </StudioSection>
       <ModelingReferencePanel name={name} revision={revision} busy={busy} nodeIds={nodes.map(n=>String(n.id))} edit={edit}/>
+      <ModelingDestructionPanel name={name} revision={revision} busy={busy} nodeIds={nodes.map(n=>String(n.id))} run={run}/>
     </>}
   </div>;
 }

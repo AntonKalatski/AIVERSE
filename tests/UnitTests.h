@@ -95,7 +95,7 @@ static inline int countType(Simulation& sim, const std::string& type, uint8_t ow
     return n;
 }
 static inline void run(Simulation& sim, double seconds) { for (int i = 0; i < int(seconds * sim.tickRate()); ++i) sim.step(); }
-static inline Real stockOf(Simulation& sim, uint8_t p, const std::string& res) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource(res))]; }
+static inline Real stockOf(Simulation& sim, uint8_t p, const std::string& res) { return sideEconomy(sim.world(), p).stock[size_t(mod(sim).rules().findResource(res))]; }
 static inline std::string flatMap(int w, int h, const std::string& extra, const std::string& players = R"([{"name":"A","team":1},{"name":"B","team":2}])") {
     std::string rows;
     for (int y = 0; y < h; ++y) rows += std::string(y ? "," : "") + "\"" + std::string(size_t(w), '.') + "\"";
@@ -388,7 +388,7 @@ static inline bool scriptLogHas(Simulation& sim, const std::string& text, bool e
     for (auto& e : se->log()) if (e.error == error && e.text.find(text) != std::string::npos) return true;
     return false;
 }
-static inline Real gold(Simulation& sim, uint8_t p) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource("gold"))]; }
+static inline Real gold(Simulation& sim, uint8_t p) { return sideEconomy(sim.world(), p).stock[size_t(mod(sim).rules().findResource("gold"))]; }
 // from tests/tests_modes.inc
 namespace modes_t {
 inline const char* kTypes = R"("types": {

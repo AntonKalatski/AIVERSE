@@ -14,8 +14,8 @@
 #include <vector>
 
 namespace aiverse::fracture {
-inline constexpr std::size_t kMaxMembers=4096;
-inline constexpr std::size_t kMaxBonds=16384;
+inline constexpr std::size_t kMaxMembers=16384;
+inline constexpr std::size_t kMaxBonds=65536;
 inline constexpr std::int64_t kMaxBondStrength=1000000000;
 
 // Attached to any scene member/entity; enabled topology is an opt-in capability.

@@ -59,9 +59,9 @@ public:
         if (!n || n > spatial::kMaxGpuQueryEntries) return false;
         Volume& v = volumes_[key];
         if (!v.headroom) v.headroom = initialHeadroom_;
-        const auto grid = s.neighborParams();
         // headroom for what the emitters add during the batch (learned: grows after a refusal)
         const size_t want = n + v.headroom;
+        const auto grid = s.neighborParamsFor(want);   // open volumes: hashed table sized for the reserve
         if (!reserve<S>(d, v, want, s.sdf().values.size(), grid)) { release(v); volumes_.erase(key); return false; }
         static const int kTwin = compute::computeTwinIndex("fluid.liqua_substep");
         using Clock = std::chrono::steady_clock;
@@ -84,7 +84,9 @@ public:
                     const size_t n0 = s.size();
                     before(k);
                     const size_t n1 = s.size();
-                    if (n1 > v.capacity || n1 > spatial::kMaxGpuQueryEntries) { overflow = true; ok = false; break; }
+                    if (n1 > v.capacity || n1 > spatial::kMaxGpuQueryEntries || s.neighborParams().dims[3] > v.cells) {
+                        overflow = true; ok = false; break;
+                    }
                     if (n1 > n0) {   // appended particles: write their state and lam rows behind the batch so far
                         const auto st = gpuLiquaPackState(s), lm = gpuLiquaPackLam(s);
                         const size_t so = n0 * kLqStateReals * realBytes, sb = (n1 - n0) * kLqStateReals * realBytes;

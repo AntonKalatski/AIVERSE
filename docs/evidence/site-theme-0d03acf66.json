@@ -1,0 +1,11 @@
+{
+  "sha": "bd66dad5434907ad2b4c77116fec184f450e6927",
+  "argv": [
+    "python3",
+    "tools/site/build.py",
+    "check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/site-theme-0d03acf66.log.txt",
+  "sha256": "e844632e4d0b355c4a40e4db1e0a73a15946784bce6a9fcd810369aa63db8068"
+}

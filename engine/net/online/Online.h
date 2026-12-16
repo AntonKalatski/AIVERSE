@@ -41,6 +41,12 @@ struct Reply {
 };
 using Done = std::function<void(const Reply&)>;
 
+// An integer field of a server reply. Replies are untrusted: a number Json::integer() refuses (an exponent such as
+// 1e2, or a literal outside int64) reads as `def` instead of throwing out of the pump() that runs the completions.
+inline int64_t replyInt(const Json& j, const char* key, int64_t def = 0) {
+    try { return j.getInt(key, def); } catch (const JsonError&) { return def; }
+}
+
 // How requests leave the process. The default is the platform HTTP stack; tests and hosts with their own networking
 // pass another (completion may be called from any thread: OnlineClient queues it for pump()).
 using Transport = std::function<void(const pack::HttpCall&, std::function<void(pack::HttpReply)>)>;

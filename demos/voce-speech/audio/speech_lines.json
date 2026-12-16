@@ -1,0 +1,24 @@
+{
+  "neural_ru": [
+    "Стой! Кто идёт?",
+    "Здравствуй, путник. Дорога на север закрыта до утра.",
+    "Я нашёл *древний* з+амок. [pause 300] Идём, пока светло.",
+    "До цели 1250 метров, осталось 3 минуты.",
+    "Ты правда думаешь, что он вернётся?"
+  ],
+  "neural_en": [
+    "Hello, traveller. The north road is closed until morning.",
+    "Mission complete. Returning to base in 15 seconds."
+  ],
+  "neural_ru_m": [
+    "Стой! Кто идёт?",
+    "Здравствуй, путник. Дорога на север закрыта до утра.",
+    "Я нашёл *древний* з+амок. [pause 300] Идём, пока светло.",
+    "До цели 1250 метров, осталось 3 минуты.",
+    "Ты правда думаешь, что он вернётся?"
+  ],
+  "neural_en_m": [
+    "Hello, traveller. The north road is closed until morning.",
+    "Mission complete. Returning to base in 15 seconds."
+  ]
+}

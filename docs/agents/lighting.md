@@ -243,6 +243,10 @@ docs/handoffs/prisma-stage-night-sky-2026-11-30.md.
 
 - **One governor**: `render::QualityGovernor` (`engine/render/QualityGovernor.h`) stays the only frame-time governor of
   shadow / light / material tiers; `RtQualityGovernor` keeps GPU timings for RT reflections. Do not add another.
+- **Seconds-per-frame devices (2026-12-14)**: a sustained run of long frames (3+ frames clamped to 250 ms) ends the
+  30-frame warmup and counts each frame as 1 s of window / cooldown time (`kLongFrameSeconds`), so software GL or a
+  weak GPU under a heavy scene starts stepping down within a few dozen frames instead of after minutes of wall time.
+  Test: `lighting_quality_governor` (crawl case). Handoff: docs/agent-handoffs/quality-governor-long-frames.md.
 - **Absolute bound = minimum frame rate**: a frame over `absoluteSlowMs()` = 1000 / `minFps()` x 1.1 is slow whatever the
   best frame was, so a device that is slow from its first frame steps down (a 68 ms phone used to keep its start tiers).
   `setMinFps` (default `kDefaultMinFps` = 30, kept across `reset`, 0 = off; env `AIVERSE_ADAPTIVE_MIN_FPS`) is the floor
@@ -484,3 +488,14 @@ sample that missed same-size vertex reorders. Hashes are memoised in `<cache>/ge
 and mtime. Each bake writes `<cache file>.inputs.json`; on a miss the newest earlier one is diffed and the changed
 files are logged (`light cache: stale geometry …`) and reported as `lightCacheChangedInputs`. Existing caches bake
 once more after this change (new key). File I/O and hashing only: `GPU-TWIN: exempt — I/O`. CTest `geometry_inputs`.
+
+### PRISMA AO bands on GLES: highp samplers (2026-12-14)
+
+On GL ES (Mesa, mobile GPUs, WebGL2) the graphics prelude set `precision highp float` but left
+`sampler2D`/`samplerCube` at the GLSL ES default `lowp`. Drivers that honour sampler precision fetched
+the scene depth at reduced precision, so `ambientOcclusion` reconstructed terraced ground (world
+positions stepping every ~8 px) and drew parallel bands across grazing terrain; Vulkan and Metal were
+unaffected. `engine/gfx/GlesShaderPrelude.h` now declares `highp` for both sampler types, as the GLES
+compute prelude already did. Checked on llvmpipe GLES with the GENESIS wild scene: AO-on/AO-off ratio
+over bare ground went from row-banded (row std 0.015) to flat (0.0002), matching Vulkan. CTest
+`gles_compute_source` checks the prelude.

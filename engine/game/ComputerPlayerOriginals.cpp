@@ -50,7 +50,7 @@ void ComputerPlayer::originals(Simulation& sim, GameCore& m) {
     // structures that unlock units by upgrading in place (add-ons, hall tiers, lair): upgrade when a combat unit
     // we could otherwise train needs the result and we have none of it
     if (sim.tick() % 50 < 12) {
-        auto& eco = m.state(sim).players[player_];
+        auto& eco = sideEconomy(w, player_);
         std::vector<uint16_t> wanted;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const UnitType& t = R.types[ti];

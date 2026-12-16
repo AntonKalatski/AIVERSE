@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/game/UnitVitals.h"
-#include "engine/world/RegionEcsBridge.h"
+#include "engine/mechanics/world/RegionEcsBridge.h"
 #include <charconv>
 #include <stdexcept>
 #include <string>

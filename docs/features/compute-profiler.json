@@ -105,9 +105,11 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "ComputeTwinCatalog/ComputeProfiler/ComputePolicy/ComputeRuntime/ComputeReport, GameCore::setCompute; exercised by compute_profile, compute_policy, game_orca_gpu_* CTests.",
+      "note": "ComputeTwinCatalog/ComputeProfiler/ComputePolicy/ComputeRuntime/ComputeReport, GameCore::setCompute; exercised by compute_profile, compute_policy, game_orca_gpu_* CTests. FUR adds modeling.fur to ComputeTwinCatalog with tolerance comparison. The catalog guard passed on Mac. This registration changes no profiler command or Studio control. 5.0 layer review. ComputeTwinCatalog.h now names the relocated destruction adapter and registers SourceStrings.cpp as host string processing. Profiler interfaces are unchanged.",
       "evidence": [
-        "docs/evidence/compute-profiler-linux-gpu.json"
+        "docs/evidence/compute-profiler-linux-gpu.json",
+        "engine/compute/ComputeTwinCatalog.h",
+        "docs/evidence/modeling-fur-integration-mac.json"
       ]
     },
     "skill": {

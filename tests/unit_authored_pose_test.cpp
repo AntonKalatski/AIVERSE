@@ -44,7 +44,7 @@ static void checkPlanetSeaPose() {
     })");
     Simulation sim(SimConfig{7,20,0,true},std::make_unique<g::GameCore>());
     sim.setup(rules,map);
-    const auto ship=static_cast<g::GameCore&>(sim.module()).mapPlaced().at(0);
+    const auto ship=g::mapPlaced(sim.world()).at(0);
     g::GameScene frame;
     for (int tick=0;tick<=60;++tick) {
         sim.step();

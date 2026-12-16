@@ -1,4 +1,4 @@
-#include "WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/pack/Sha256.h"
 #include <algorithm>
 #include <cctype>

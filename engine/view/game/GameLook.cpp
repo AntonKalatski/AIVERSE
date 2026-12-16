@@ -4,13 +4,13 @@
 // type id, never errors: a broken model must not stop a game from starting.
 #include "GameView.h"
 #include "Game2DView.h"
-#include "engine/view/ModelPoseRetarget.h"
+#include "engine/animation/ModelPoseRetarget.h"
 #include "engine/view/ModelPublicationEpoch.h"
 #include "GameModelStreaming.h"
 #include "engine/view/AppearanceAuthoringService.h"
 #include "engine/render/MacroResidentNormalBake.h"
 #include "engine/view/AppearanceChoiceAuthoring.h"
-#include "engine/render/graph/TextureGraphGpuOwner.h"
+#include "engine/view/TextureGraphGpuOwner.h"
 
 #include <algorithm>
 #include <chrono>

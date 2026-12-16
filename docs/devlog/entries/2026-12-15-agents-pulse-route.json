@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-15-agents-pulse-route",
+  "date": "2026-12-15",
+  "system": "agents",
+  "title": "PULSE повторяет пролёт и сравнивает настройки",
+  "summary": "Что изменится, если убрать тени? PULSE повторяет движение камеры и сравнивает два режима на одном участке. Можно проверить и постобработку.",
+  "body": [
+    "Для сравнения нужны четыре пролёта. Первый и последний проходят с исходной настройкой, два средних с изменённой. Так видно, насколько различаются повторы одного режима.",
+    "В начале проверки события матча разошлись уже на кадре №84. Камера шла тем же путём, но игра выбирала начальное число матча по часам. Теперь PULSE задаёт одно число на всю серию и прекращает сравнение при расхождении поз камеры, тактов или записанных событий.",
+    "Без теней время работы GPU на границе 95 процентов кадров уменьшилось на 0,67 и 0,50 мс в двух парах. Время всего кадра изменилось меньше, чем разброс повторов одного из режимов. По этим данным нельзя уверенно обещать игроку более плавную картинку."
+  ],
+  "status": "done",
+  "verified": "На Mac с Metal выполнены четыре пролёта с разным качеством теней и четыре повтора записанного пути со сменой постобработки. Снимки сделаны отдельно на кадре №119 при одинаковых положении камеры и такте игры.",
+  "limits": "Проверен один маршрут. Повтор восстанавливает вид камеры. Загрузка ресурсов и сама игра продолжаются независимо. Изображение с отключёнными тенями меняется.",
+  "branch": "feature/aiv20261215_pulse",
+  "commit": "3303d716e8",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-route/01.jpg",
+      "caption": "Высокое качество теней. Видны тени под деревьями и крышей",
+      "captionEn": "High shadow quality. Shadows are visible under the trees and roof"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-route/02.jpg",
+      "caption": "Та же камера и тот же такт игры с отключёнными тенями",
+      "captionEn": "The same camera pose and game tick with shadows off"
+    }
+  ],
+  "links": [
+    {
+      "title": "PULSE",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/pulse.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "PULSE repeats a camera flight to compare settings",
+  "summaryEn": "What changes when shadows are turned off? PULSE repeats a camera path and compares two settings in the same part of a map. It can also test post-processing.",
+  "bodyEn": [
+    "The first and last flights use the original setting. The middle two use the alternative. That gives two comparisons and a measure of variation between repeats of the same setting.",
+    "In the first test, match events diverged at frame 84. The camera followed the same path, but the game picked its match seed from the clock. PULSE now fixes the seed for the series and stops the comparison if camera poses, ticks or recorded events diverge.",
+    "With shadows off, the 95th percentile of GPU time fell by 0.67 and 0.50 ms in the two pairs. The frame time changes were smaller than the variation between repeats of one setting. These measurements alone cannot promise smoother gameplay."
+  ],
+  "verifiedEn": "Four shadow trials and four recorded-path post-processing trials ran on Mac with Metal. The screenshots were taken separately at frame 119 with matching camera pose and game tick.",
+  "limitsEn": "One route was tested. Replay restores the camera view. Asset loading and gameplay advance independently. Turning off shadows changes the image."
+}

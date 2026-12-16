@@ -39,7 +39,7 @@
     "docs/features/projectile-impact-height.json",
     "docs/handoff/studio-html5/issue-197-projectile-impact-height.md",
     "docs/models.md",
-    "engine/fx/GameFx.cpp",
+    "engine/view/game/GameFx.cpp",
     "engine/fx/GameFx.h",
     "engine/view/game/GameLook.cpp",
     "engine/view/game/GameView.cpp",
@@ -69,7 +69,7 @@
       "note": "The ECS projectile remains authoritative. Presentation interpolates existing scene transforms, and particles read the displayed point.",
       "evidence": [
         "engine/view/game/GameView.cpp",
-        "engine/fx/GameFx.cpp"
+        "engine/view/game/GameFx.cpp"
       ]
     },
     "native_api": {
@@ -120,7 +120,7 @@
       "status": "not_applicable",
       "note": "Target height is a scalar in the existing unit view. The trail consumes the displayed point regardless of its effect asset; no graph topology or nodes are authored.",
       "evidence": [
-        "engine/fx/GameFx.cpp"
+        "engine/view/game/GameFx.cpp"
       ]
     },
     "performance": {

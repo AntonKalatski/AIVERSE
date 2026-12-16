@@ -20,7 +20,7 @@
 //   shuffle RNG input, deck order or version. Acks and packet delivery go through the host's existing engine/net Conn.
 // Integer ids, ascending order; record kinds 222 (SecretState), 223 (CommitRound) and 224 (SecureCommitRound).
 #include "engine/mechanics/PolicyCommon.h"
-#include "engine/net/SnapshotDelta.h"
+#include "engine/core/SnapshotDelta.h"
 #include "engine/pack/Sha256.h"
 #include <array>
 #include <string_view>

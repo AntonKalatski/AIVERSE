@@ -7,6 +7,7 @@ description: Package an AIVERSE game for macOS, iOS, Android, web, Windows or Li
 
 Reference: `docs/overview.md` "Building for platforms - aiversebuild". No Mac/SDK for a target, or all platforms at once: skill `aiverse-cloud-build` (GitHub Actions in the game's own repository, `docs/cloud-build.md`). Output: `<project>/Builds/<platform>/` with a size report; never the engine checkout's `build/`.
 
+0. Project made with 4.x (project file `"format"` below 5): `project_migrate` (dry run by default) or `aiversebuild --project <dir> --migrate --dry-run`; show the user the listed edits and notices (4.x saves and replays do not load in 5.0), then apply with `dryRun: false` / without `--dry-run` (`docs/api-versioning.md`).
 1. Identity: `branding_get` / `branding_set` (name, icon, ids), `set_manifest`; `splash_preview` for the loading screen.
 2. `toolchain_check` for the target (web: the one tested Emscripten version is in `platform/web/emscripten-version.txt`; CMake stops on another major version and prints the `emsdk install` command); `toolchain_install` (or `build_start {installMissing: true}`) for what is missing - Android pulls JDK 17, SDK, NDK, Gradle.
 3. `build_estimate` - size per part; shrink big assets before building.

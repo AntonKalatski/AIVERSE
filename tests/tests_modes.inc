@@ -12,7 +12,7 @@ TEST(modes_domination_ffa_hold_timer) {
     CHECK(alive(*sim, 2) && alive(*sim, 3));                  // timers still running (set on the first owner seen)
     run(*sim, 1.0);
     CHECK(!alive(*sim, 2) && !alive(*sim, 3) && alive(*sim, 1));   // FFA: every side holding no point is out
-    CHECK(sim->result() == 1 && gs.modes.outcome[2] == 2);
+    CHECK(sim->result() == 1 && game::sideOf<game::SideMatch>(sim->world(), 2).outcome == 2);
 }
 
 TEST(modes_domination_coop_needs_all_points) {
@@ -98,14 +98,14 @@ TEST(modes_sudden_death_phases) {
     CHECK(ms.sdPhase == 2 && m.speedScale(*sim) == 1.0);
     const int boost = m.rules().findStatus("sd_boost");
     bool has = false;
-    for (auto& in : m.state(*sim).players[2].statuses) has = has || in.def == boost;
+    for (auto& in : sideEconomy(sim->world(), 2).statuses) has = has || in.def == boost;
     CHECK(has);
     const Real mana0 = stockOf(*sim, 1, "mana");
     run(*sim, 1.0);
     CHECK(stockOf(*sim, 1, "mana") - mana0 > Real::fromRatio(19, 10));   // factor 2 on income
     CHECK(sim->result() == 0);
     run(*sim, 1.1);
-    CHECK(ms.sdPhase == 3 && sim->result() == 1 && m.state(*sim).modes.outcome[2] == 2);
+    CHECK(ms.sdPhase == 3 && sim->result() == 1 && game::sideOf<game::SideMatch>(sim->world(), 2).outcome == 2);
 }
 
 TEST(modes_sudden_death_rule_sets_and_partial_tie) {
@@ -118,7 +118,7 @@ TEST(modes_sudden_death_rule_sets_and_partial_tie) {
     auto& ms = mod(*sim).state(*sim).modes;
     CHECK(ms.sdRuleSet == 0 || ms.sdRuleSet == 1);
     run(*sim, 1.2);
-    CHECK(sim->result() == -1 && ms.outcome[1] == 1 && ms.outcome[2] == 1 && ms.outcome[3] == 3);
+    CHECK(sim->result() == -1 && game::sideOf<game::SideMatch>(sim->world(), 1).outcome == 1 && game::sideOf<game::SideMatch>(sim->world(), 2).outcome == 1 && game::sideOf<game::SideMatch>(sim->world(), 3).outcome == 3);
 }
 
 TEST(modes_zones_shrink_and_neutralize) {
@@ -149,9 +149,8 @@ TEST(modes_timed_rules_and_levels) {
     auto sim = makeSimJson(r, map({1, 2}, ent("village", 1, 5, 5) + "," + ent("village", 2, 30, 15) +
                                           R"(,{"type":"shroom","owner":1,"pos":[6,9]},{"type":"shroom","owner":2,"pos":[30,9]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     const int rush = m.rules().findStatus("rush");
-    auto has = [&](uint8_t p) { for (auto& in : gs.players[p].statuses) if (in.def == rush && in.until > sim->tick()) return true; return false; };
+    auto has = [&](uint8_t p) { for (auto& in : sideEconomy(sim->world(), p).statuses) if (in.def == rush && in.until > sim->tick()) return true; return false; };
     Entity s1 = at(*sim, 6, 9);
     run(*sim, 0.5);
     CHECK(!has(1) && m.stat(*sim, s1, game::Stat::Damage) == m.stat(*sim, at(*sim, 30, 9), game::Stat::Damage));
@@ -242,7 +241,7 @@ TEST(modes_team_conquest_rule_sets_and_hud_vars) {
     auto& m = mod(*sim);
     const int rush = m.rules().findStatus("rush");
     bool has = false;
-    for (auto& in : m.state(*sim).players[3].statuses) has = has || in.def == rush;
+    for (auto& in : sideEconomy(sim->world(), 3).statuses) has = has || in.def == rush;
     CHECK(has);
     auto& V = m.state(*sim).trig.vars;
     CHECK(fxAbs(V["mode_time_left"] - Real::fromInt(49)) < Real::fromRatio(1, 10));
@@ -257,30 +256,32 @@ TEST(modes_team_conquest_rule_sets_and_hud_vars) {
     CHECK(threw);
 }
 
-// ------------------------------------------------------------------ native module hooks (Native.h NativeHook)
+// ------------------------------------------------------------------ native module hook + gameplay data (Native.h)
 namespace hooks_t {
-// A synthetic module: sends only from "village" types, neutral garrisons grow at half rate up to 7, player 2 grows
-// at double rate, upgrades into "tower" cost nothing and take twice as long, upgrades of player 2 are refused.
+// A synthetic module: sends only from "village" types (command hook), neutral garrisons grow at half rate up to 7,
+// player 2 grows at double rate (GarrisonGrowthMod), upgrades of player 1 cost nothing and take twice as long,
+// upgrades of player 2 are refused (UpgradeModifier): the gameplay data is written in setup (ECS-only E4.2).
 class HookProbe final : public game::NativeModule {
 public:
-    void setup(game::GameCore& g, Simulation&, game::NativeState& s, const Json&) const override {
+    HookProbe() { tickAccess_ = game::nativeOpsAccess(game::NativeOps::None); }   // tick reads events only
+    void setup(game::GameCore& g, Simulation& sim, game::NativeState& s, const Json&) const override {
         s.values["mapKey"] = g.matchMap().getInt("probeKey", -1);
+        World& w = sim.world();
+        std::vector<std::pair<Entity, uint8_t>> structures;
+        w.each<game::Garrison, Owner>([&](Entity e, game::Garrison&, Owner& o) { structures.push_back({e, o.player}); });
+        for (const auto& [e, owner] : structures) {
+            if (owner == 0) w.add<game::GarrisonGrowthMod>(e, game::GarrisonGrowthMod{Real::fromRatio(1, 2), 7});
+            if (owner == 2) w.add<game::GarrisonGrowthMod>(e, game::GarrisonGrowthMod{Real::fromInt(2), -1});
+            if (owner == 1) w.add<game::UpgradeModifier>(e, game::UpgradeModifier{Real{}, Real::fromInt(2), -1, 0});
+            if (owner == 2) w.add<game::UpgradeModifier>(e, game::UpgradeModifier{Real::fromInt(1), Real::fromInt(1), -1, 1});
+        }
     }
-    uint32_t hooks() const override { return game::kNativeHookCommand | game::kNativeHookGarrison | game::kNativeHookUpgrade; }
+    uint32_t hooks() const override { return game::kNativeHookCommand; }
     bool filterCommand(game::GameCore& g, Simulation& sim, game::NativeState& s, Command& c) const override {
         if (c.type != game::kCmdSend || c.units.empty() || !sim.world().alive(c.units[0])) return true;
         ++s.values["sends"];
         if (g.rules().types[sim.world().get<game::Unit>(c.units[0]).type].id != "village") return false;
         if (c.param == 100) c.param = -2;   // changed: exactly two units
-        return true;
-    }
-    void garrisonGrowth(game::GameCore&, Simulation&, game::NativeState&, Entity, uint8_t owner, Real& rate, int& cap) const override {
-        if (owner == 0) { rate = Real::fromRatio(1, 2); cap = 7; }
-        else if (owner == 2) rate = rate * Real::fromInt(2);
-    }
-    bool upgradeOrder(game::GameCore& g, Simulation&, game::NativeState&, Entity, uint8_t player, uint16_t& type, Real& cost, Real& time) const override {
-        if (player == 2) return false;
-        if (g.rules().types[type].id == "tower") { cost = Real{}; time = Real::fromInt(2); }
         return true;
     }
     void tick(game::GameCore&, Simulation& sim, game::NativeState& s) const override {
@@ -319,7 +320,7 @@ TEST(native_hooks_command_garrison_upgrade_cast) {
     auto& m = mod(*sim);
     auto& st = sim->world().resource<game::NativeStore>()->modules[0];
     CHECK(st.values.at("mapKey") == 42);                                  // matchMap(): the module's own map key
-    // garrisonGrowth: 4 s -> player 1 +4, player 2 +8 (rate 2), neutral +2 (rate 0.5), and the neutral cap 7
+    // GarrisonGrowthMod: 4 s -> player 1 +4, player 2 +8 (rate 2), neutral +2 (rate 0.5), and the neutral cap 7
     run(*sim, 4.05);
     CHECK(hooks_t::garrison(*sim, 5, 5) == 14 && hooks_t::garrison(*sim, 30, 15) == 18 && hooks_t::garrison(*sim, 14, 5) == 5);
     run(*sim, 8);
@@ -337,7 +338,7 @@ TEST(native_hooks_command_garrison_upgrade_cast) {
     CHECK(hooks_t::garrison(*sim, 5, 5) == village0 - 2);
     run(*sim, 6);
     CHECK(st.values.at("assaults") == 2 && st.values.at("defendersLost") == 2);   // kEvAssault per unit
-    // upgradeOrder: free for player 1 (garrison cost 4 x 0), twice the time; refused for player 2
+    // UpgradeModifier: free for player 1 (garrison cost 4 x 0), twice the time; refused for player 2
     const int before = hooks_t::garrison(*sim, 5, 5);
     Command u; u.player = 1; u.type = game::kCmdUpgrade; u.units = {at(*sim, 5, 5)}; u.param = m.rules().findType("tower");
     sim->submit(u);
@@ -361,8 +362,15 @@ TEST(native_hooks_command_garrison_upgrade_cast) {
     auto plain = hooks_t::sim(ents, false);
     run(*plain, 4.05);
     CHECK(hooks_t::garrison(*plain, 14, 5) == 3 && hooks_t::garrison(*plain, 30, 15) == 14);
-    // deterministic with the hooks: two runs, same checksum
+    // deterministic with the hook and the data: two runs, same checksum; save / load keeps the data (version 18)
     auto a = hooks_t::sim(ents), b = hooks_t::sim(ents);
     for (int i = 0; i < 200; ++i) { a->step(); b->step(); }
     CHECK(a->checksum() == b->checksum());
+    const std::string saved = a->serialize();
+    auto restored = hooks_t::sim(ents);
+    std::string error;
+    CHECK(restored->deserialize(saved, &error));
+    CHECK(restored->world().count<game::GarrisonGrowthMod>() == 2 && restored->world().count<game::UpgradeModifier>() == 3);
+    for (int i = 0; i < 50; ++i) { a->step(); restored->step(); }
+    CHECK(a->checksum() == restored->checksum());
 }

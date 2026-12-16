@@ -1,0 +1,9 @@
+PASS SHATTER D1 core: damage inbox, hierarchy, pending bonds, cascade, events, dirty region, save, rollback, COW
+PASS SHATTER D3: area damage kernel, load paths, tower collapse, area damage in the tick, determinism
+PASS SHATTER D4: debris integrator, islands, rest on ground, save mid-fall, lifetime, budget, external mode
+PASS SHATTER D4 Box3D bridge: bodies stack and sleep, lifecycle, deterministic mode untouched
+PASS SHATTER D5: Voronoi split reference, seeded sites, split pieces in the tick, inherited bonds, levels, save
+PASS FRACTURE ECS, native hosts, graph cascade, ack, overflow, COW, save and rollback
+layer edges by debt id: {}
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)

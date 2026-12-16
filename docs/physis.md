@@ -308,6 +308,14 @@ to update fire and quake but clears/skips its local shallow-flood depth. This
 opt-in switch is authored and covered by tests; cross-module NEREID/Terra
 integration and real build/CTest verification remain pending.
 
+**External snow/ice authority (2026-12-14).** A game whose seasons follow its own calendar (snow cover and river
+ice set by the game's clock, not by the weather) sets `"snowIce": "external"` in the map's `physis` block
+(`InstallOptions::externalSnowIce`; excludes the `snowpack` model). PHYSIS then keeps temperature, precipitation and
+wetness but never writes `Surface.snowpack` or `Surface.ice`; the game writes them with `physis::writeSnowIce(world,
+snowpack, ice)` (every cell) or `physis::writeSnowIce(world, x, z, snowpack, ice)` (one cell), one writer per field.
+The values are ordinary saved Surface state. Heightfield game maps draw them through `terrain.cover`
+(`docs/game-format.md` § Season cover). Code: `SurfaceAuthority` in `engine/physis/Physis.h`.
+
 This is a **design contract only**. <!-- internal:start -->Terra/NEREID integration, rendering and
 cross-system tests remain NOT IMPLEMENTED / NOT RUN on this branch.<!-- internal:end -->
 
@@ -867,7 +875,7 @@ PHYSIS has a separate, versioned admin protocol over existing net::Conn
 (reliable UDP, WebSocket or loopback). It is NOT the ordinary player
 InputFrame or a shortcut around AIVERSE networking authorization.
 
-Runtime protocol files: engine/physis/PhysisRemoteProtocol.h,
+Runtime protocol files: engine/net/physis/PhysisRemoteProtocol.h,
 PhysisRemoteServer.h and PhysisRemoteClient.h. The client uses unique
 instance/request IDs, bounded retries, Query-before-resend on reconnect,
 and explicit Unknown/Queued/Applied/Rejected/Conflict/Denied receipts.
@@ -921,7 +929,7 @@ other agents is NOT connected to this editor and must not be enabled at the
 same time.
 
 New generic engine files:
-- engine/physis/PhysisRemoteJournal.h: FileJournal stores a bounded
+- engine/net/physis/PhysisRemoteJournal.h: FileJournal stores a bounded
   checksummed snapshot of the server's request/receipt cache in an
   operator-owned private directory. Entries include trusted principal,
   client instance and request ID, exact original edit bytes, typed authored
@@ -930,12 +938,12 @@ New generic engine files:
   fsync, atomic rename/replacement and POSIX directory sync. A bad
   checksum or missing permission rejects startup rather than silently
   dropping history. Only ONE server process may own a journal path.
-- engine/physis/PhysisAdminAuth.h: versioned admin challenge/proof handshake
+- engine/net/physis/PhysisAdminAuth.h: versioned admin challenge/proof handshake
   using a new random nonce and keyed BLAKE2b. The shared secret is not
   sent. Principal string is tied to proof, checked against a host-supplied
   key lookup, followed by server ACL and reserved PHYSIS command type.
   Client-supplied player=0 / instance tokens never grant rights.
-- engine/physis/PhysisAdminEndpoint.h: LoopbackAdminEndpoint owns a
+- engine/net/physis/PhysisAdminEndpoint.h: LoopbackAdminEndpoint owns a
   real net::WsListener listening at 127.0.0.1 ONLY, and admits
   authenticated connections to the Stage 25 ServerGateway. It requires
   a nonzero host-reserved PHYSIS command ID, ACL callbacks and a private
@@ -1452,7 +1460,7 @@ Verification: exact standalone pressure kernel, sparse track lattice and retaine
 
 ### Stage 20I5A — native contact loads, snow materials and grass burial
 
-Opt-in single-authority `engine/physics/PhysisSnowBox3D.h` reads real touching Box3D manifolds after the existing Scene step and before collider replacement. It uses `totalNormalImpulse` across substeps, projects the ground-to-body normal onto local up, quantizes impulse once and combines points into canonical snow bins. Explicit live ground-owner filter, scene and climate/contact tick guards, awake dynamic sources, sensor and unsupported normal rejection. Native handles stay outside ECS. The host supplies per-source effective contact area; integer allocation distributes it once across occupied bins by load with capacity bounds and reports actual versus requested area. No measured pressure footprint, no cached sleeping impulse, no inferred gait or automatic native installation. Planar and expected-body planetary site resolvers use existing PHYSIS columns; motor proxies can submit an explicitly supplied normal load only from their actual grounded state. Record quantized samples for replay; do not treat float physics as deterministic lockstep. Publish through existing persistent SnowLoadContact slots before compaction.
+Opt-in single-authority `engine/world/PhysisSnowBox3D.h` reads real touching Box3D manifolds after the existing Scene step and before collider replacement. It uses `totalNormalImpulse` across substeps, projects the ground-to-body normal onto local up, quantizes impulse once and combines points into canonical snow bins. Explicit live ground-owner filter, scene and climate/contact tick guards, awake dynamic sources, sensor and unsupported normal rejection. Native handles stay outside ECS. The host supplies per-source effective contact area; integer allocation distributes it once across occupied bins by load with capacity bounds and reports actual versus requested area. No measured pressure footprint, no cached sleeping impulse, no inferred gait or automatic native installation. Planar and expected-body planetary site resolvers use existing PHYSIS columns; motor proxies can submit an explicitly supplied normal load only from their actual grounded state. Record quantized samples for replay; do not treat float physics as deterministic lockstep. Publish through existing persistent SnowLoadContact slots before compaction.
 
 The planar native SnowTerrainBinding now enables snow optics and grass burial using the same immutable height offset. TerrainPatch retains optional centimetre depths at its existing physical vertices; classify each original triangle into six buckets (0..5 cm), emit it once into a bounded material group. Compatible active normal-mapped opaque MACRO materials use shared `applySnowDepthCoating` on a copy of the authored profile; no invented SWE or new shader. Ordinary opaque PBR can use an explicitly approximate untextured factor proxy, unsupported graph/transparent/slab/team materials remain unchanged. Dry restores the authored material, and uniform flat quads remain indexed. Native frame/auto driver accepts an optional authored material provider. Grass samples the same frozen snow offset, keeps roots at original substrate, omits conservatively fully buried blades/heads at existing LODs, preserves fire/wind and authoritative coverage, dirties only intersecting patches. Partial burial relies on terrain occlusion; no plant mortality/canopy snow or new fine tessellation. Existing PHYSIS SWE and planetary water/bulk owners unchanged.
 

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "engine/render/Renderer3D.h"
-#include "ModelPoseRetarget.h"
+#include "engine/animation/ModelPoseRetarget.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

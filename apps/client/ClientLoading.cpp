@@ -1,5 +1,6 @@
 // Map-scoped, frame-budgeted presentation loading. Simulation rules are never filtered.
 #include "GameClient.h"
+#include "ClientPulse.h"
 #include "engine/view/game/GameView.h"
 #include <algorithm>
 // Build option packaging.targets.web.shaderWarmup (aiversebuild): 0 all, 1 visible, 2 after-first-frame (default all, #427).
@@ -84,6 +85,15 @@ void GameClient::configureLoading() {
     }
 }
 
+void GameClient::pulseStreaming(size_t pendingVariants) {
+    auto* sample = pulse_ ? pulse_->pending() : nullptr;
+    if (!sample) return;
+    const size_t foreground = mapLoading_ && loadingCursor_ < loadingTypes_.size()
+        ? loadingTypes_.size() - loadingCursor_ : 0;
+    sample->streaming = pulse::Streaming{backgroundTypes_.size() + foreground,
+        pendingVariants, loadingStalls_, view_->textureCache()->gpuCount()};
+}
+
 void GameClient::updateBackgroundLoading() {
     if (initialAssetRadius_ > 0) {
         for (const auto& o : scene_->objects) {
@@ -103,9 +113,15 @@ void GameClient::updateBackgroundLoading() {
                 backgroundType_ = *std::min_element(backgroundTypes_.begin(), backgroundTypes_.end(), [&](auto a, auto b) { return distance[a] < distance[b]; });
             }
             const auto type = uint16_t(backgroundType_);
-            if (!view_->prepareType(type)) return;
-            view_->loadType(type);
-            if (typeAssetLoader_) typeAssetLoader_(type);
+            auto* sample = pulse_ ? pulse_->pending() : nullptr;
+            bool prepared = false;
+            ClientPulse::measureType(sample, pulse::ResourceKind::Prepare, type,
+                [&] { prepared = view_->prepareType(type); });
+            if (!prepared) return;
+            ClientPulse::measureType(sample, pulse::ResourceKind::Load, type, [&] {
+                view_->loadType(type);
+                if (typeAssetLoader_) typeAssetLoader_(type);
+            });
             backgroundTypes_.erase(std::remove(backgroundTypes_.begin(), backgroundTypes_.end(), type), backgroundTypes_.end());
             backgroundType_ = -1;
             if (backgroundTypes_.empty()) std::printf("[streaming] map types ready tick=%u stalls=%zu textures=%zu gpuTextures=%zu\n",unsigned(sim_->tick()),loadingStalls_,view_->textureCache()->decodedCount(),view_->textureCache()->gpuCount());
@@ -118,6 +134,7 @@ void GameClient::updateBackgroundLoading() {
     const size_t after = view_->pendingModelVariants();
     if (before && !after) std::printf("[streaming] all model variants ready at tick=%u\n", unsigned(sim_->tick()));
     backgroundRemaining_ = after;
+    if (pulse_) pulseStreaming(after);
 }
 
 float GameClient::assetDistance(const SceneObject& o) const {
@@ -137,7 +154,19 @@ bool GameClient::ensureLocalAssets() {
     for (const auto& o : scene_->objects) if (!o.isProjectile && !view_->typeLoaded(o.modelType()) && assetDistance(o) < requiredRadius) {
         ++loadingStalls_;
         std::printf("[streaming] local readiness wait tick=%u type=%u distance=%.2f\n",unsigned(sim_->tick()),unsigned(o.modelType()),assetDistance(o));
-        beginMapLoading();
+        auto* sample = pulse_ ? pulse_->pending() : nullptr;
+        if (sample) {
+            sample->addEvent("stream_wait");
+            char region[32];
+            std::snprintf(region, sizeof region, "map.%zu", mapIndex_);
+            sample->region = region;
+            sample->tick = sim_->tick();
+            if (sample->streaming) sample->streaming->stalls = loadingStalls_;
+        }
+        // Time only the transition to the loading screen. Subsequent
+        // preparation and uploads belong to the frames where they run.
+        ClientPulse::measureType(sample, pulse::ResourceKind::Wait, o.modelType(),
+            [&] { beginMapLoading(); });
         return mapLoading_;
     }
     return false;
@@ -244,12 +273,18 @@ void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(8);
         while (loadingCursor_ < loadingTypes_.size()) {
             const auto type = loadingTypes_[loadingCursor_];
-            if (!view_->prepareType(type)) break;
+            auto* sample = pulse_ ? pulse_->pending() : nullptr;
+            bool prepared = false;
+            ClientPulse::measureType(sample, pulse::ResourceKind::Prepare, type,
+                [&] { prepared = view_->prepareType(type); });
+            if (!prepared) break;
             ++loadingCursor_;
             const auto started = std::chrono::steady_clock::now();
-            view_->loadType(type);
-            if (warmDuringLoad(initialAssetRadius_)) queueLoadingWarm(type);
-            if (typeAssetLoader_) typeAssetLoader_(type);
+            ClientPulse::measureType(sample, pulse::ResourceKind::Load, type, [&] {
+                view_->loadType(type);
+                if (warmDuringLoad(initialAssetRadius_)) queueLoadingWarm(type);
+                if (typeAssetLoader_) typeAssetLoader_(type);
+            });
             if (std::getenv("AIVERSE_LOAD_TRACE")) {
                 const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
                 std::printf("[loading] type=%u resource=%s ms=%.2f\n", unsigned(type), view_->typeResource(type).c_str(), ms);
@@ -276,6 +311,8 @@ void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
     // renderer, never holding the loading screen indefinitely.
     const bool shadersReady=warmingTypes_.empty()&&
         (!sliced||!r3d_->hasPendingModelPipelineJobs());
+    if (pulse_ && pulse_->pending() && !pulse_->pending()->streaming)
+        pulseStreaming(view_->pendingModelVariants());
     loadingPrimed_ = true;
     const float modelsProgress = loadingTypes_.empty() ? 1.0f :
         (float(loadingCursor_) + view_->typePreparationProgress()) / float(loadingTypes_.size());

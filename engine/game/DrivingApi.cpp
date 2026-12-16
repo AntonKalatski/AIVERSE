@@ -12,43 +12,40 @@ bool unitArg(lua_State* L, Vm& vm, int idx, Entity& e) {
     World& w = vm.sim->world();
     return argEntity(L, idx, e) && w.alive(e) && w.has<Unit>(e) && w.has<Transform>(e);
 }
-Driving* drivingOf(Vm& vm) {
-    Driving* d = vm.module ? vm.module->driving() : nullptr;
-    return d && d->active() && vm.sim ? d : nullptr;
-}
+const DrivingData* drivingOf(Vm& vm) { return vm.module && vm.sim ? drivingData(vm.sim->world()) : nullptr; }
 // driving.car_of(player) -> the vehicle the player's hero drives, or nil
 int dCarOf(lua_State* L, Vm& vm) {
-    Driving* d = drivingOf(vm);
+    const DrivingData* d = drivingOf(vm);
     int64_t s;
     if (!argInt(L, vm, 1, s, "player")) return -1;
     Entity car = kNullEntity;
-    if (d && s > 0 && s < 256 && vm.module->directControl() && vm.module->directControl()->active()) {
-        const Entity hero = vm.module->directControl()->heroOf(*vm.sim, uint8_t(s));
-        if (hero.valid()) car = d->vehicleOf(*vm.sim, hero);
+    if (d && s > 0 && s < 256 && directControlRules(vm.sim->world())) {
+        const Entity hero = directControlHeroOf(*vm.sim, uint8_t(s));
+        if (hero.valid()) car = drivingVehicleOf(*vm.sim, hero);
     }
     if (car.valid()) pushEntity(L, car); else lua_pushnil(L);
     return 1;
 }
 // driving.speed(vehicle) -> forward speed in m/s (0 for anything that is not a vehicle)
 int dSpeed(lua_State* L, Vm& vm) {
-    Driving* d = drivingOf(vm);
+    const DrivingData* d = drivingOf(vm);
     Entity e;
     if (!d || !unitArg(L, vm, 1, e)) { pushFx(L, Real{}); return 1; }
-    pushFx(L, d->speed(*vm.sim, e));
+    pushFx(L, drivingSpeed(*vm.sim, e));
     return 1;
 }
 // driving.driver(vehicle) -> the hero at the wheel, or nil
 int dDriver(lua_State* L, Vm& vm) {
-    Driving* d = drivingOf(vm);
+    const DrivingData* d = drivingOf(vm);
     Entity e;
-    const vehicles::VehicleDrive* c = d && unitArg(L, vm, 1, e) ? d->car(*vm.sim, e) : nullptr;
+    const vehicles::VehicleDrive* c = d && unitArg(L, vm, 1, e) ? drivingCar(*vm.sim, e) : nullptr;
     if (c && c->driver.valid()) pushEntity(L, c->driver); else lua_pushnil(L);
     return 1;
 }
 int dIsVehicle(lua_State* L, Vm& vm) {
-    Driving* d = drivingOf(vm);
+    const DrivingData* d = drivingOf(vm);
     Entity e;
-    lua_pushboolean(L, d && unitArg(L, vm, 1, e) && d->car(*vm.sim, e) != nullptr);
+    lua_pushboolean(L, d && unitArg(L, vm, 1, e) && drivingCar(*vm.sim, e) != nullptr);
     return 1;
 }
 

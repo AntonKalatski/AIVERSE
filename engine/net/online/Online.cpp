@@ -55,14 +55,14 @@ Reply toReply(const pack::HttpReply& r) {
 CloudSave saveFromJson(const Json& j) {
     CloudSave s;
     s.slot = j.getStr("slot");
-    s.revision = j.getInt("revision");
+    s.revision = replyInt(j, "revision");
     s.numericMode = j.getStr("numericMode") == "float" ? NumericMode::Float : NumericMode::Deterministic;
-    s.format = uint32_t(j.getInt("format"));
+    s.format = uint32_t(replyInt(j, "format"));
     s.build = j.getStr("build");
     s.label = j.getStr("label");
     s.sha256 = j.getStr("sha256");
-    s.updated = j.getInt("updated");
-    s.size = uint64_t(j.getInt("size"));
+    s.updated = replyInt(j, "updated");
+    s.size = uint64_t(replyInt(j, "size"));
     return s;
 }
 } // namespace
@@ -96,7 +96,7 @@ Session Session::fromJson(const Json& j) {
     s.display = j.getStr("display");
     s.token = j.getStr("token");
     s.guest = j.getBool("guest");
-    s.expires = j.getInt("expires");
+    s.expires = replyInt(j, "expires");
     return s;
 }
 
@@ -310,10 +310,10 @@ void OnlineClient::applyMatch(const Json& d) {
     m.match = d.getStr("match");
     m.server = d.getStr("server");
     m.ticket = d.getStr("ticket");
-    m.slot = int(d.getInt("slot"));
-    m.team = int(d.getInt("team"));
-    m.waitedSec = int(d.getInt("waitedSec"));
-    m.inQueue = int(d.getInt("inQueue"));
+    m.slot = int(replyInt(d, "slot"));
+    m.team = int(replyInt(d, "team"));
+    m.waitedSec = int(replyInt(d, "waitedSec"));
+    m.inQueue = int(replyInt(d, "inQueue"));
     m.players = d["players"].isArray() ? d["players"] : Json::array();
     match_ = std::move(m);
 }
@@ -358,7 +358,7 @@ void OnlineClient::applyParty(const Json& d) {
     if (!p.party.empty()) {
         p.leader = d.getStr("leader");
         p.code = d.getStr("code");
-        p.maxSize = int(d.getInt("maxSize"));
+        p.maxSize = int(replyInt(d, "maxSize"));
         p.voice = d.getBool("voice");
         const Json& ms = d["members"];
         for (size_t i = 0; i < ms.size(); ++i)
@@ -428,7 +428,7 @@ void OnlineClient::partyVoiceTicket(std::function<void(const Reply&, const Voice
             t.room = r.data.getStr("room");
             t.relay = r.data.getStr("relay");
             t.ticket = r.data.getStr("ticket");
-            t.expiresInSec = int(r.data.getInt("expiresInSec"));
+            t.expiresInSec = int(replyInt(r.data, "expiresInSec"));
             if (!t.decode()) { r.status = 502; r.code = "invalid"; r.detail = "the online server sent an unreadable voice ticket"; }
         }
         if (done) done(r, t);
@@ -452,7 +452,7 @@ meta::RemoteBackend::Transport OnlineClient::metaTransport() {
             if (r.status == 0 || r.status >= 500) { cb(meta::transportFailure(r.detail)); return; }
             meta::ServiceReply out;
             if (!r.ok()) { out.result = {meta::Code::Denied, r.detail}; cb(out); return; }
-            out.result = {meta::Code(r.data.getInt("code", int64_t(meta::Code::Invalid))), r.data.getStr("detail")};
+            out.result = {meta::Code(replyInt(r.data, "code", int64_t(meta::Code::Invalid))), r.data.getStr("detail")};
             out.data = r.data["data"].isObject() ? r.data["data"] : Json::object();
             cb(out);
         });

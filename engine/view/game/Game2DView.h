@@ -17,7 +17,7 @@
 #include "../../render/SpriteBatch.h"
 #include "../../render/TextureCache.h"
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "../../game/Tiles.h"
 #include "GameSpriteShadow.h"
 #include "EntityFx.h"

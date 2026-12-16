@@ -58,3 +58,45 @@ jobs:
         with:
           name: pose-regress
           path: perf-current/
+
+  pulse:
+    name: PULSE camera survey vs approved device baseline
+    if: >-
+      vars.AIVERSE_MAC_RUNNER == '1' && vars.AIVERSE_PULSE_REGRESSION == '1' &&
+      (github.ref == 'refs/heads/main' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/pulse-5-investigations'))
+    runs-on: [self-hosted, macOS, ARM64, aiverse-mac]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Measure and compare the same local game route
+        shell: bash
+        run: |
+          set -euo pipefail
+          source tools/env/build_volume.sh
+          volume=$(aiverse_build_volume)
+          test -n "$volume" && test -w "$volume"
+          root="$volume/AIVERSE-builds/pulse-ci"
+          baseline="$root/baseline"
+          python3 -I -B tools/pulse/baseline.py --verify "$baseline" || {
+            echo "::error::Prepare a verified, operator-approved PULSE baseline on this runner"
+            exit 2
+          }
+          mkdir -p "$root"
+          out=$(mktemp -d "$root/run-XXXXXXXX")
+          export TMPDIR="$out" CLANG_MODULE_CACHE_PATH="$root/modules"
+          cmake -S . -B "$root/mac" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DAIVERSE_BUILD_CLIENT=ON -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF \
+            -DAIVERSE_BUILD_STUDIO_HTML5=OFF > "$out/configure.log" 2>&1
+          cmake --build "$root/mac" --target aiverse_client --parallel 6 > "$out/build.log" 2>&1
+          templates=$(sed -n 's/^AIVERSE_TEMPLATES_DIR:PATH=//p' "$root/mac/CMakeCache.txt")
+          test -n "$templates"
+          for run in current repeat; do
+            python3 -I -B tools/pulse/survey.py --client "$root/mac/AiverseGame.app/Contents/MacOS/AiverseGame" \
+              --project "$templates/skirmish" --device mac-metal --bounds 9 9 44 40 --rows 4 \
+              --out "$out/$run" > "$out/$run-summary.json"
+          done
+          python3 -I -B tools/pulse/baseline.py --verify "$baseline" \
+            --candidate "$out/current/survey.json" --repeat "$out/repeat/survey.json"

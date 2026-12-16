@@ -3,7 +3,8 @@
 // UI in games without audio.json. Presentation only; every call returns at once (speech is asynchronous).
 //   macOS / iOS: AVSpeechSynthesizer (VoiceOver state from the OS)   Windows: SAPI 5 (Narrator state from the OS)
 //   Web: Web Speech API (speechSynthesis)                             Linux: speech-dispatcher (`spd-say`) when installed
-//   Android and others: none yet (systemSpeechAvailable() == false, the engine voice is used)
+//   Android: android.speech.tts through AiverseActivity (TalkBack state from AccessibilityManager)
+//   Others: none (systemSpeechAvailable() == false, the engine voice is used)
 #pragma once
 #include <string>
 

@@ -1,4 +1,4 @@
-add_library(aiverse_world STATIC ../../engine/world/SpatialWorld.cpp ../../engine/world/ChunkScene.cpp ../../engine/world/ChunkStreamer.cpp
+add_library(aiverse_world STATIC ../../engine/world/LocomotionMap.cpp ../../engine/world/SpatialWorld.cpp ../../engine/world/ChunkScene.cpp ../../engine/world/ChunkStreamer.cpp
     ../../engine/world/AsyncChunkStream.cpp ../../engine/world/WorldAssets.cpp
     ../../engine/world/TriangleCollision.cpp ../../engine/world/CollisionStream.cpp)
 target_link_libraries(aiverse_world PUBLIC aiverse_engine aiverse_pack aiverse_zstd_dec)

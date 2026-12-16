@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/sim/Replay.h"
+#include "engine/pack/Sha256.h"
 #include "engine/data/Json.h"
 #include <algorithm>
 #include <chrono>
@@ -71,13 +72,40 @@ public:
         const bool native = replay && name.size()>4 && name.substr(name.size()-4)==".rpl";
         const auto stem = native ? name.substr(0,name.size()-4) : name;
         if (!validName(stem)) { error="Invalid slot name"; return false; }
-        const auto path = root/(native ? name : name+suffix(replay));
+        return readPath(root/(native ? name : name+suffix(replay)), replay, native, nullptr, result, error);
+    }
+
+    // GPU-TWIN: exempt — bounded, opt-in file admission before local playback.
+    static bool readLocalReplay(const std::filesystem::path& path, const char* expectedSha256,
+                                MatchFile& result, std::string& error) {
+        std::error_code ec;
+        const bool native = path.extension() == ".rpl";
+        if (!path.is_absolute() || (!native && path.extension() != suffix(true)) ||
+            !validName(path.stem().string()) ||
+            !std::filesystem::is_regular_file(std::filesystem::symlink_status(path, ec))) {
+            error = "Invalid local replay";
+            return false;
+        }
+        // Keep the exact path. A slot lookup would reinterpret a stem ending in .rpl.
+        return readPath(path, true, native, expectedSha256, result, error);
+    }
+
+private:
+    static bool readPath(const std::filesystem::path& path, bool replay, bool native,
+                         const char* expectedSha256, MatchFile& result, std::string& error) {
         std::error_code ec;
         const auto size = std::filesystem::file_size(path,ec);
         if (ec || size > maxBytes) { error=ec ? ec.message() : "Match file exceeds size limit"; return false; }
         std::ifstream in(path,std::ios::binary);
         std::string bytes(size_t(size),'\0');
         if (!in.read(bytes.data(),std::streamsize(size))) { error="Could not read match file"; return false; }
+        if (expectedSha256) {
+            const auto digest = pack::sha256(bytes.data(), bytes.size());
+            if (in.peek() != std::char_traits<char>::eof() || pack::toHex(digest.data(),digest.size()) != expectedSha256) {
+                error = "Local replay changed";
+                return false;
+            }
+        }
         if (native) {
             MatchFile data;
             if (!data.replay.decode(bytes,&error)) return false;
@@ -105,7 +133,6 @@ public:
         result=std::move(data);
         return true;
     }
-private:
     static constexpr uint32_t magic=0x464d5641;
     static constexpr size_t maxBytes=256u<<20;
     static const char* suffix(bool replay) { return replay ? ".avreplay" : ".avsave"; }

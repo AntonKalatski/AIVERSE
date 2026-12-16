@@ -7,7 +7,7 @@
 #include "engine/buildings/BuildingLiftRenderState.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/RenderDeviceLifetime.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <functional>
 #include <cstdint>

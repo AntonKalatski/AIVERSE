@@ -1,6 +1,6 @@
 ---
 name: aiverse-video
-description: Play video in an AIVERSE game or tool - video textures, in-world screens and clips with synced sound (REEL), H.264/HEVC/AAC through the platform codecs, live webcam / phone camera frames (CameraCapture), read video frames on the CPU (analysis, motion capture), inspect MP4/MOV files and grab pictures through MCP, record gameplay clips to MP4/MOV with one button (Clip.Record, ClipRecorder) or MCP clip_record.
+description: Play video in an AIVERSE game or tool - video textures, in-world screens and clips with synced sound (REEL), H.264/HEVC/AAC through the platform codecs, live webcam / phone camera frames (CameraCapture), read video frames on the CPU (analysis, motion capture), inspect MP4/MOV files and grab pictures through MCP, record gameplay clips to MP4/MOV with one button (Clip.Record, ClipRecorder) or MCP clip_record, instant replay of the last seconds (Clip.SaveReplay), full-screen skippable intros and cutscenes (VideoFullscreen, game.json intro, Lua game.playVideo).
 ---
 
 # Video (REEL)
@@ -23,6 +23,8 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 | H.264 / HEVC parameter sets, Annex B, SPS, AAC config | `CodecConfig.h` (shared by every platform backend) |
 | Record what a running game shows and plays | `ClipCapture` (`ClipCapture.h`): `start(cfg, &audio)`, `frame(device, us)` inside the gfx frame, `stop(&status)`; the game client already has it (`Clip.Record`, F6, `apps/client/ClientClip.h`; game.json `"clips"`) |
 | Record pictures/sound from your own source (offscreen renderer, tool) | `ClipRecorder` (`ClipRecorder.h`): `pushFrame(w, h, rgba, us)` / `pushFrame(VideoFrame)`, `pushSound(interleaved)`, `stop` |
+| Save the last N seconds after something happened (instant replay) | game.json `"clips": {"replaySeconds": 30}`; the player presses `Clip.SaveReplay` (F5). Native: `ClipConfig::replaySeconds` + `ClipCapture::saveReplay(path)` / `replayStatus()` |
+| Intro or cutscene over the whole screen, skippable | game.json `"intro": {"video", "skippable", "fit"}` (before the menu); Lua `game.playVideo(path, {skippable, fit})`, then `game.on("video_ended", fn)`; native: `VideoFullscreen` on a `VideoSource` entity, drawn by `VideoOverlay` (`VideoOverlay.h`), skipped by InputFlow `Video.Skip` (`VideoInput.h`) |
 | The mixed game sound as PCM | `AudioEngine::outputTap()` + `setOutputTapEnabled(true)` (interleaved stereo ring, `AudioFeed.h`) |
 
 ## Rules
@@ -44,12 +46,16 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
    frame. Tag clips `-colorspace bt709` when colours must match across platforms; web clips use PCM sound.
 8. Camera frames are presentation input: never feed them straight into the deterministic simulation.
 9. Recording never waits for the encoder: a full queue drops the picture (`ClipStatus::dropped`) and the previous one
-   stays longer, so the clip keeps real time. Bind recording to InputFlow (`ClipInput.h`), never to a raw key. In
+   stays longer, so the clip keeps real time. A game drawing fewer frames than the clip's fps (slow or
+   throttled window) is not a drop: those slots are counted in `ClipStatus::missed`. Bind recording to InputFlow (`ClipInput.h`), never to a raw key. In
    capture runs (`AIVERSE_EXIT_AFTER_FRAMES`) clips run on game time with `threaded = false`.
 10. Clips use the platform H.264/AAC encoders where they exist (.mp4) and fall back by themselves: Motion-JPEG when
     the video encoder refuses, PCM when the AAC encoder refuses or fails (then .mov). Read the result from
     `ClipStatus::videoBackend` / `audioCodec` / `path`, never assume the extension. Pin `ClipConfig::video` /
     `audio` only in byte-exact tests.
+11. Replays live in memory only (encoded, keyframe every second) and start at most one second before the asked
+    length; saving never blocks the game. Full-screen videos are presentation: the simulation never waits for them,
+    skip goes through `Video.Skip` (context `FullscreenVideo`), never a raw key.
 
 ## MCP
 
@@ -61,12 +67,12 @@ Guide and stage state: `docs/video.md`. Code: `engine/video/`. GPU twins: `docs/
 - `camera_list` - cameras of the machine (id, name, facing, modes) and the camera backends of the build.
 - `camera_grab {"device", "width", "height", "fps", "wait_ms", "max_width", "out"}` - one picture from a camera (or
   `"file:<video>"`) as base64 PNG, optionally written to `out`.
-- `clip_record {"seconds", "map", "width", "height", "fps", "out"}` - runs the game client and records a clip into
-  `captures/clips/`; returns length, size, codec, frames, a middle picture and the client log (needs a display).
+- `clip_record {"seconds", "map", "width", "height", "fps", "out", "replay_seconds"}` - runs the game client and records a clip into
+  `captures/clips/` (with `replay_seconds`: keeps a replay of that length and saves it at `seconds`); returns length, size, codec, frames, a middle picture and the client log (needs a display).
 - `clip_list` - clips in `captures/clips/`, newest first.
 
 ## Studio
 
 Window **Video** (Look workspace): file list, contents and whether this build plays them, scrub/preview, save frame;
-Camera part: pick a camera (or the selected video), Take picture, Save; Record a clip part: seconds, map, Record
+Camera part: pick a camera (or the selected video), Take picture, Save; Record a clip part: seconds, map, Replay (seconds kept), Record
 (the new clip is selected in the file list).

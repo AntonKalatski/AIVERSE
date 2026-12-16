@@ -22,15 +22,15 @@ bool own(Simulation& sim, Entity e, uint8_t player) {
 
 bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
-    if (rules_.mech.turns && mechTurnCommand(sim, cmd)) return true;   // turn-based mode
-    if (rules_.mech.altitude) mechAltitudeCommand(sim, cmd);           // 3D flight: the point's y is the altitude
+    if (rules_->mech.turns && mechTurnCommand(sim, cmd)) return true;   // turn-based mode
+    if (rules_->mech.altitude) mechAltitudeCommand(sim, cmd);           // 3D flight: the point's y is the altitude
     switch (cmd.type) {
     case kCmdStance: {
         state(sim).mechActive = true;
         const uint8_t mode = uint8_t(std::clamp<int64_t>(cmd.param, 0, 3));
         std::vector<Entity> add;
         for (Entity e : cmd.units) {
-            if (!own(sim, e, cmd.player) || rules_.types[w.get<Unit>(e).type].structure || (w.get<Unit>(e).flags & kUnitOffMap)) continue;
+            if (!own(sim, e, cmd.player) || rules_->types[w.get<Unit>(e).type].structure || (w.get<Unit>(e).flags & kUnitOffMap)) continue;
             if (!w.has<Stance>(e)) add.push_back(e);
         }
         for (Entity e : add) w.add<Stance>(e, Stance{});
@@ -52,7 +52,7 @@ bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
         return true;
     }
     case kCmdRetreat: {
-        if (!rules_.mech.retreat) return true;
+        if (!rules_->mech.retreat) return true;
         state(sim).mechActive = true;
         std::vector<std::pair<Entity, Entity>> go;
         for (Entity e : cmd.units) {
@@ -73,7 +73,7 @@ bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
     }
     case kCmdLoad: {
         // an empty crewed vehicle (Z, killsCrew): the first selected unit that may man it goes in (Originals.cpp)
-        if (rules_.originals && w.alive(cmd.target) && w.has<Unit>(cmd.target) && rules_.types[w.get<Unit>(cmd.target).type].crewed &&
+        if (rules_->originals && w.alive(cmd.target) && w.has<Unit>(cmd.target) && rules_->types[w.get<Unit>(cmd.target).type].crewed &&
             w.get<Owner>(cmd.target).player == 0) {
             for (Entity p : cmd.units) {
                 if (!own(sim, p, cmd.player) || !canCrew(sim, p, cmd.target)) continue;
@@ -85,12 +85,12 @@ bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
             }
             return true;
         }
-        if (!rules_.mech.transports) return true;
+        if (!rules_->mech.transports) return true;
         std::vector<Entity> passengers = cmd.units;
         Entity carrier = cmd.target;
         // transports selected, a unit clicked: that unit boards the first transport with room
-        if (!passengers.empty() && own(sim, passengers[0], cmd.player) && rules_.types[w.get<Unit>(passengers[0]).type].mech.transport.slots > 0 &&
-            own(sim, cmd.target, cmd.player) && rules_.types[w.get<Unit>(cmd.target).type].mech.transport.slots == 0) {
+        if (!passengers.empty() && own(sim, passengers[0], cmd.player) && rules_->types[w.get<Unit>(passengers[0]).type].mech.transport.slots > 0 &&
+            own(sim, cmd.target, cmd.player) && rules_->types[w.get<Unit>(cmd.target).type].mech.transport.slots == 0) {
             Entity p = cmd.target;
             carrier = kNullEntity;
             for (Entity c : passengers) if (own(sim, c, cmd.player) && accepts(sim, c, p)) { carrier = c; break; }
@@ -109,7 +109,7 @@ bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
     case kCmdUnload: {
         for (Entity c : cmd.units) {
             if (!own(sim, c, cmd.player)) continue;
-            if (rules_.mech.tunnels && rules_.types[w.get<Unit>(c).type].mech.tunnel >= 0) mechTunnelGather(sim, c);
+            if (rules_->mech.tunnels && rules_->types[w.get<Unit>(c).type].mech.tunnel >= 0) mechTunnelGather(sim, c);
             auto* tp = w.tryGet<Transport>(c);
             if (!tp || tp->cargo.empty()) continue;
             if (cmd.param == 1 && w.has<Mobile>(c)) {
@@ -126,8 +126,8 @@ bool GameCore::applyMechCommand(Simulation& sim, const Command& cmd) {
     }
     case kCmdSmart: {
         // right click on an own transport with room: board it
-        if (!rules_.mech.transports || !own(sim, cmd.target, cmd.player) || cmd.units.empty()) return false;
-        if (rules_.types[w.get<Unit>(cmd.target).type].mech.transport.slots == 0) return false;
+        if (!rules_->mech.transports || !own(sim, cmd.target, cmd.player) || cmd.units.empty()) return false;
+        if (rules_->types[w.get<Unit>(cmd.target).type].mech.transport.slots == 0) return false;
         bool any = false;
         for (Entity p : cmd.units) if (p != cmd.target && own(sim, p, cmd.player) && accepts(sim, cmd.target, p)) any = true;
         if (!any) return false;
@@ -146,8 +146,8 @@ bool GameCore::accepts(Simulation& sim, Entity carrier, Entity p) const {
     if (!w.alive(carrier) || !w.alive(p) || !w.has<Unit>(carrier) || !w.has<Unit>(p)) return false;
     const Unit& cu = w.get<Unit>(carrier);
     const Unit& pu = w.get<Unit>(p);
-    const TransportDef& d = rules_.types[cu.type].mech.transport;
-    const UnitType& pt = rules_.types[pu.type];
+    const TransportDef& d = rules_->types[cu.type].mech.transport;
+    const UnitType& pt = rules_->types[pu.type];
     if (d.slots == 0 || cu.hp <= Real{} || pu.hp <= Real{} || (cu.flags & (kUnitUnderConstruction | kUnitOffMap)) || (pu.flags & kUnitOffMap)) return false;
     if (pt.structure || !w.has<Mobile>(p) || pt.mech.transport.slots > 0) return false;
     if (w.get<Owner>(carrier).player != w.get<Owner>(p).player) return false;
@@ -184,8 +184,8 @@ bool GameCore::board(Simulation& sim, Entity p, Entity carrier) {
     u.flags = uint16_t((u.flags | kUnitInCargo) & kKeepFlags(~kUnitHold));
     Transport& tp = w.get<Transport>(carrier);
     tp.cargo.push_back(p);
-    tp.used += rules_.types[u.type].mech.cargoSize;
-    refreshGunners(w, rules_, carrier, tp);
+    tp.used += rules_->types[u.type].mech.cargoSize;
+    refreshGunners(w, *rules_, carrier, tp);
     Transform& pt = w.get<Transform>(p);
     pt.pos = pt.prevPos = w.get<Transform>(carrier).pos;
     sim.emit({kEvLoaded, w.get<Owner>(p).player, p, carrier, int64_t(tp.cargo.size()), pt.pos});
@@ -198,32 +198,32 @@ void GameCore::unloadOne(Simulation& sim, Entity carrier, size_t index) {
     if (index >= tp.cargo.size()) return;
     Entity p = tp.cargo[index];
     tp.cargo.erase(tp.cargo.begin() + ptrdiff_t(index));
-    if (!w.alive(p) || !w.has<Unit>(p)) { refreshGunners(w, rules_, carrier, tp); return; }
+    if (!w.alive(p) || !w.has<Unit>(p)) { refreshGunners(w, *rules_, carrier, tp); return; }
     Unit& u = w.get<Unit>(p);
-    const UnitType& t = rules_.types[u.type];
+    const UnitType& t = rules_->types[u.type];
     tp.used = std::max(0, tp.used - t.mech.cargoSize);
     u.flags &= kKeepFlags(~kUnitInCargo);
     if (w.has<Boarded>(p)) w.remove<Boarded>(p);
     Vec3 at;
-    if (rules_.types[w.get<Unit>(carrier).type].structure) at = freeSpotNear(sim, carrier, t.layer);
+    if (rules_->types[w.get<Unit>(carrier).type].structure) at = freeSpotNear(sim, carrier, t.layer);
     else {
         // a ring around the carrier, one spot per passenger already out (deterministic)
         static const int dx[8] = {1, 0, -1, 0, 1, -1, -1, 1}, dz[8] = {0, 1, 0, -1, 1, 1, -1, -1};
         const int k = int(tp.cargo.size()) % 8;
-        Real r = rules_.types[w.get<Unit>(carrier).type].radius + t.radius + Real::fromRatio(1, 5);
+        Real r = rules_->types[w.get<Unit>(carrier).type].radius + t.radius + Real::fromRatio(1, 5);
         at = w.get<Transform>(carrier).pos + Vec3{r * dx[k], Real{}, r * dz[k]};
         at = flat(at);
     }
     Transform& pt = w.get<Transform>(p);
     pt.pos = pt.prevPos = at;
-    refreshGunners(w, rules_, carrier, tp);
+    refreshGunners(w, *rules_, carrier, tp);
     sim.emit({kEvUnloaded, w.get<Owner>(p).player, p, carrier, int64_t(tp.cargo.size()), at});
 }
 
 bool GameCore::runBoard(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
     if (!accepts(sim, o.target, e)) return true;
-    const Real range = rules_.types[w.get<Unit>(o.target).type].mech.transport.loadRange;
+    const Real range = rules_->types[w.get<Unit>(o.target).type].mech.transport.loadRange;
     if (contactDistance(sim, e, o.target) <= range) { board(sim, e, o.target); return true; }
     auto* m = w.tryGet<Mobile>(e);
     if (!m) return true;
@@ -247,23 +247,23 @@ bool GameCore::runUnload(Simulation& sim, Entity e, Order& o) {
 void GameCore::mechOnDeath(Simulation& sim, Entity e) {
     World& w = sim.world();
     mechVeteranKill(sim, e);
-    if (rules_.mech.morale) mechMoraleDeath(sim, e);
-    if (rules_.mech.hasItems) mechDropItems(sim, e);
-    if ((rules_.mech.bridges && rules_.types[w.get<Unit>(e).type].mech.bridge) || (rules_.mech.gates && rules_.types[w.get<Unit>(e).type].mech.gate)) mechBridgeDied(sim, e);   // gates too: keep the block count
+    if (rules_->mech.morale) mechMoraleDeath(sim, e);
+    if (rules_->mech.hasItems) mechDropItems(sim, e);
+    if ((rules_->mech.bridges && rules_->types[w.get<Unit>(e).type].mech.bridge) || (rules_->mech.gates && rules_->types[w.get<Unit>(e).type].mech.gate)) mechBridgeDied(sim, e);   // gates too: keep the block count
     if (auto* b = w.tryGet<Boarded>(e)) {   // a passenger died inside
         if (auto* tp = w.alive(b->carrier) ? w.tryGet<Transport>(b->carrier) : nullptr) {
             auto it = std::find(tp->cargo.begin(), tp->cargo.end(), e);
             if (it != tp->cargo.end()) {
                 tp->cargo.erase(it);
-                tp->used = std::max(0, tp->used - rules_.types[w.get<Unit>(e).type].mech.cargoSize);
-                refreshGunners(w, rules_, b->carrier, *tp);
+                tp->used = std::max(0, tp->used - rules_->types[w.get<Unit>(e).type].mech.cargoSize);
+                refreshGunners(w, *rules_, b->carrier, *tp);
             }
         }
         return;
     }
     auto* tp = w.tryGet<Transport>(e);
     if (!tp || tp->cargo.empty()) return;
-    const TransportDef& d = rules_.types[w.get<Unit>(e).type].mech.transport;
+    const TransportDef& d = rules_->types[w.get<Unit>(e).type].mech.transport;
     const int n = int(tp->cargo.size());
     const int kill = std::clamp(int((d.killOnDeath * int64_t(n)).floorInt()), 0, n);
     std::vector<Entity> victims(tp->cargo.begin(), tp->cargo.begin() + kill);
@@ -284,7 +284,7 @@ Entity GameCore::nearestRetreatPoint(Simulation& sim, uint8_t owner, Vec3 from) 
     Real bd[3];
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
         if (o.player != owner || u.hp <= Real{} || (u.flags & kUnitUnderConstruction)) return;
-        const UnitType& ut = rules_.types[u.type];
+        const UnitType& ut = rules_->types[u.type];
         int rank = ut.mech.retreatPoint ? 0 : ut.key ? 1 : (ut.structure && !ut.produces.empty()) ? 2 : -1;
         if (rank < 0) return;
         Real d = dist2D(t.pos, from);
@@ -299,10 +299,10 @@ bool GameCore::mechCanAcquire(Simulation& sim, Entity e) const {
     const Unit& u = w.get<Unit>(e);
     if (u.flags & kUnitInCargo) { auto* b = w.tryGet<Boarded>(e); return b && b->fires; }
     if (auto* st = w.tryGet<Stance>(e); st && st->mode == uint8_t(StanceMode::Passive)) return false;
-    if (rules_.mech.rounds && w.resource<GameState>()->mech.roundPhase == 0) return false;   // rounds: no fighting while preparing
+    if (rules_->mech.rounds && w.resource<GameState>()->mech.roundPhase == 0) return false;   // rounds: no fighting while preparing
     if (w.has<Retreating>(e)) return false;
-    if (rules_.mech.morale && mechRouting(sim, e)) return false;   // routing: runs, does not fight
-    if (rules_.mech.turns && w.get<Owner>(e).player != w.resource<GameState>()->mech.turnPlayer) return false;   // not its turn
+    if (rules_->mech.morale && mechRouting(sim, e)) return false;   // routing: runs, does not fight
+    if (rules_->mech.turns && w.get<Owner>(e).player != w.resource<GameState>()->mech.turnPlayer) return false;   // not its turn
     return true;
 }
 
@@ -310,42 +310,42 @@ bool GameCore::mechMayChase(Simulation& sim, Entity e, Vec3 targetPos) {
     World& w = sim.world();
     auto* st = w.tryGet<Stance>(e);
     if (!st || st->mode != uint8_t(StanceMode::Defensive) || !st->homeSet) return true;
-    if (dist2D(targetPos, st->home) <= rules_.mech.defendRadius) return true;
+    if (dist2D(targetPos, st->home) <= rules_->mech.defendRadius) return true;
     if (dist2D(w.get<Transform>(e).pos, st->home) > kOne) moveTo(sim, e, st->home, kHalf);
     return false;
 }
 
 void GameCore::mechStatMod(Simulation& sim, Entity e, Stat s, Real& add, Real& mul) const {
     World& w = sim.world();
-    if (rules_.mech.battle()) mechBattleStat(sim, e, s, mul);   // stage 4: morale, fatigue, charge, supply
-    if (rules_.mech.turns) mechTurnStat(sim, e, s, mul);
-    if (s == Stat::Speed && w.has<Retreating>(e)) mul = mul * rules_.mech.retreatSpeed;
+    if (rules_->mech.battle()) mechBattleStat(sim, e, s, mul);   // stage 4: morale, fatigue, charge, supply
+    if (rules_->mech.turns) mechTurnStat(sim, e, s, mul);
+    if (s == Stat::Speed && w.has<Retreating>(e)) mul = mul * rules_->mech.retreatSpeed;
     if (s == Stat::Damage) {
         if (auto* tp = w.tryGet<Transport>(e)) {
-            const Real per = rules_.types[w.get<Unit>(e).type].mech.transport.damagePerCargo;
+            const Real per = rules_->types[w.get<Unit>(e).type].mech.transport.damagePerCargo;
             if (per > Real{}) mul = mul * (kOne + per * int64_t(tp->cargo.size()));
         }
     }
-    if (auto* sp = w.tryGet<Suppression>(e); sp && sp->value >= rules_.mech.supSuppressed) {   // suppressed / pinned
-        if (s == Stat::Speed) mul = sp->value >= rules_.mech.supPinned ? Real{} : mul * rules_.mech.supSpeed;
-        if (s == Stat::AttackSpeed) mul = mul * rules_.mech.supAttack;
+    if (auto* sp = w.tryGet<Suppression>(e); sp && sp->value >= rules_->mech.supSuppressed) {   // suppressed / pinned
+        if (s == Stat::Speed) mul = sp->value >= rules_->mech.supPinned ? Real{} : mul * rules_->mech.supSpeed;
+        if (s == Stat::AttackSpeed) mul = mul * rules_->mech.supAttack;
     }
-    if (rules_.mech.staffing && (s == Stat::ProductionSpeed || s == Stat::GatherRate) && rules_.types[w.get<Unit>(e).type].mech.staff > 0)
+    if (rules_->mech.staffing && (s == Stat::ProductionSpeed || s == Stat::GatherRate) && rules_->types[w.get<Unit>(e).type].mech.staff > 0)
         mul = mul * staffFraction(sim, e);
     if (auto* inv = w.tryGet<ItemBag>(e))   // items carried
         for (int16_t it : inv->items) {
             if (it < 0) continue;
-            for (auto& pl : rules_.mech.items[size_t(it)].mods) if (pl.stat == s) { add += pl.add; mul = mul * pl.mul; }
+            for (auto& pl : rules_->mech.items[size_t(it)].mods) if (pl.stat == s) { add += pl.add; mul = mul * pl.mul; }
         }
     if (s == Stat::Speed) if (auto* fm = w.tryGet<Formation>(e)) {   // a marching formation keeps the pace of its slowest member
         auto* ord = w.tryGet<Orders>(e);
-        const Real own = rules_.types[w.get<Unit>(e).type].speed;
+        const Real own = rules_->types[w.get<Unit>(e).type].speed;
         if (ord && !ord->queue.empty() && (ord->queue.front().type == OrderType::Move || ord->queue.front().type == OrderType::AttackMove) && own > Real{})
             for (auto& [g, sp] : w.resource<GameState>()->mech.groupSpeed) if (g == fm->group && sp < own) mul = mul * (sp / own);
     }
     if (auto* v = w.tryGet<Veteran>(e); v && v->level > 1) {
-        const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
-        const VeterancyTable& tab = mt.veterancy == 1 ? mt.vetTable : rules_.mech.vet;
+        const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
+        const VeterancyTable& tab = mt.veterancy == 1 ? mt.vetTable : rules_->mech.vet;
         for (auto& pl : tab.perLevel)
             if (pl.stat == s) { add += pl.add * (v->level - 1); for (int k = 1; k < v->level; ++k) mul = mul * pl.mul; }
     }
@@ -353,9 +353,9 @@ void GameCore::mechStatMod(Simulation& sim, Entity e, Stat s, Real& add, Real& m
 
 Real GameCore::mechDamageTaken(Simulation& sim, Entity e, Entity source) const {
     World& w = sim.world();
-    Real mul = w.has<Retreating>(e) ? rules_.mech.retreatDamageTaken : kOne;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
-    const MechRules& M = rules_.mech;
+    Real mul = w.has<Retreating>(e) ? rules_->mech.retreatDamageTaken : kOne;
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
+    const MechRules& M = rules_->mech;
     // cover: the cell's level, or a structure that gives cover next to it
     if (!M.coverLevels.empty() && !t.structure && (!M.coverTags || (t.tags & M.coverTags))) {
         const GameState& gs = *w.resource<GameState>();
@@ -365,15 +365,15 @@ Real GameCore::mechDamageTaken(Simulation& sim, Entity e, Entity source) const {
         if (gs.grid.inside(x, y) && size_t(gs.grid.index(x, y)) < gs.mech.cover.size()) lv = gs.mech.cover[size_t(gs.grid.index(x, y))];
         gs.hash.query(p, Real::fromInt(2), [&](Entity s) {
             if (!w.has<Unit>(s)) return;
-            const UnitType& st = rules_.types[w.get<Unit>(s).type];
+            const UnitType& st = rules_->types[w.get<Unit>(s).type];
             if (st.mech.givesCover > lv && dist2D(w.get<Transform>(s).pos, p) <= Real::fromRatio(st.footprintW + 3, 2)) lv = st.mech.givesCover;
         });
         if (lv > 0 && size_t(lv) < M.coverLevels.size()) mul = mul * M.coverLevels[size_t(lv)];
     }
     // a charging attacker hits harder on the first blow (stage 4)
-    if (rules_.mech.charge && w.alive(source))
+    if (rules_->mech.charge && w.alive(source))
         if (auto* sm = w.tryGet<Morale>(source); sm && sm->chargeTick == sim.tick() && sm->chargeTick != 0)
-            mul = mul * rules_.types[w.get<Unit>(source).type].mech.chargeBonus;
+            mul = mul * rules_->types[w.get<Unit>(source).type].mech.chargeBonus;
     // directional armor: hits from the side / rear (by the target's facing)
     if (t.mech.arcs && w.alive(source) && w.has<Transform>(source)) {
         Vec3 d = flat(w.get<Transform>(source).pos - w.get<Transform>(e).pos);
@@ -398,7 +398,7 @@ void GameCore::sysMech(Simulation& sim) {
     std::vector<Entity> addStance, dropRetreat;
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& tr) {
         if (u.hp <= Real{}) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         auto* st = w.tryGet<Stance>(e);
         if (!st && t.mech.stanceSet && !t.structure) { addStance.push_back(e); return; }
         auto* ord = w.tryGet<Orders>(e);
@@ -418,24 +418,24 @@ void GameCore::sysMech(Simulation& sim) {
     });
     for (Entity e : addStance) {
         Stance s;
-        s.mode = uint8_t(rules_.types[w.get<Unit>(e).type].mech.stance);
+        s.mode = uint8_t(rules_->types[w.get<Unit>(e).type].mech.stance);
         s.home = w.get<Transform>(e).pos;
         s.homeSet = true;
         w.add<Stance>(e, s);
     }
     for (Entity e : dropRetreat) w.remove<Retreating>(e);
 
-    if (!rules_.mech.transports) return;
+    if (!rules_->mech.transports) return;
     struct Job { Entity carrier; };
     std::vector<Entity> unloadNow;
     const Real dt = sim.dt();
     w.each<Transport, Unit, Transform>([&](Entity c, Transport& tp, Unit& u, Transform& tr) {
         tp.cargo.erase(std::remove_if(tp.cargo.begin(), tp.cargo.end(), [&](Entity p) { return !w.alive(p) || !w.has<Unit>(p); }), tp.cargo.end());
-        const TransportDef& d = rules_.types[u.type].mech.transport;
+        const TransportDef& d = rules_->types[u.type].mech.transport;
         int used = 0;
         for (Entity p : tp.cargo) {
             Unit& pu = w.get<Unit>(p);
-            used += rules_.types[pu.type].mech.cargoSize;
+            used += rules_->types[pu.type].mech.cargoSize;
             Transform& pt = w.get<Transform>(p);
             pt.prevPos = pt.pos;
             pt.pos = tr.pos;

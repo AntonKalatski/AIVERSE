@@ -1,0 +1,59 @@
+{
+  "id": "2026-12-15-agents-pulse-replay",
+  "date": "2026-12-15",
+  "system": "agents",
+  "author": "core",
+  "status": "done",
+  "branch": "codex/pulse-5-investigations",
+  "commit": "aee60945ea",
+  "title": "PULSE 5.0.0. Повторяем задержку на карте проекта",
+  "titleEn": "PULSE 5.0.0. Replaying a slow frame on the project map",
+  "summary": "В Studio можно выбрать точку на сохранённой карте и перейти к самому долгому кадру в этой области. Агент сверяет проект и карту с записью, ищет исходники и повторяет тот же участок.",
+  "summaryEn": "Select a point on a saved map in Studio to inspect the longest frame in that area. The agent checks the project and map against the recording, looks up the source and repeats the route.",
+  "body": [
+    "Мы пролетели над картой по четырём полосам и записали 1 200 кадров. Самым долгим оказался кадр №192 в четвёртой полосе. Он занял 9,33 мс. Это дольше бюджета для 120 кадров в секунду и укладывается в бюджет для 60.",
+    "Из этих 9,33 мс между вызовами клиента прошло 7,81 мс. У 34 кадров из той же области с тем же направлением взгляда, уложившихся в бюджет, медиана составила 6,97 мс. Самая долгая из четырёх измеренных систем ECS заняла 0,03 мс. С этих данных стоит начать проверку паузы между вызовами.",
+    "При четырёх повторах пролёта длительность выбранного кадра оказалась то выше, то ниже порога. В отдельном опыте мы воспроизвели запись матча вместе с камерой. PULSE сверил последовательность тиков и событий. Так можно проверить предполагаемое исправление на второй сборке.",
+    "Для сбоев у PULSE есть фоновое сохранение последних кадров. Мы принудительно остановили тестовый клиент и прочитали 120 кадров с замерами Metal из последней контрольной точки.",
+    "В HTML5-игре PULSE сохранил по 16 кадров при первом и повторном открытии карты. На локальном сервере CI первый кадр появился через 6,62 с, при повторном входе через 3,37 с. Браузер взял WASM и данные игры из кэша. Запись оставалась во вкладке до чтения анализатором."
+  ],
+  "bodyEn": [
+    "We flew four lanes across the map and recorded 1,200 frames. The longest was frame 192 on the fourth lane. At 9.33 ms it exceeded the 120 FPS budget and stayed within the 60 FPS budget.",
+    "The interval between client callbacks accounted for 7.81 ms. Across 34 frames within budget at the same location and heading, the median gap was 6.97 ms. The longest of four measured ECS systems took 0.03 ms. The callback gap is worth investigating first.",
+    "The selected frame fell on both sides of the threshold during four more flights. In a separate experiment, we replayed a recorded match together with the camera. PULSE checked the sequence of ticks and events. This lets an agent test a proposed fix in a second build.",
+    "For interruptions, PULSE can write a recent frame window in the background. We forced the test client to quit and recovered 120 frames with Metal timings from the last checkpoint.",
+    "PULSE captured 16 gameplay frames on each of two visits to an HTML5 map. On the local CI server the first map frame appeared after 6.62 s on the first visit and 3.37 s on the second. The browser reused cached WASM and game data. Each trace stayed in the tab until the test read it for analysis."
+  ],
+  "verified": "На Mac проверили привязку записи к карте, переход от кадра к четырём регистрациям ECS в коде и повторы на одной сборке. Панель в Chromium получила результаты анализа записей игры через локальный тестовый канал. На iPhone в отдельном тесте вне экрана все 24 замера Metal совпали с контрольными. Время отрисовки игры на телефоне не измеряли.",
+  "verifiedEn": "On Mac we checked map identity, traced the frame to four ECS registrations and repeated runs on the same build. The Studio panel in Chromium received analysis of actual game captures through a local test transport. On an iPhone, all 24 offscreen Metal samples matched the independent observer. The test did not measure gameplay performance on the phone.",
+  "limits": "PULSE — инструмент Studio. На кадрах показан редактор с локальными записями игры. Во время записи на машине шла сборка. Карта показывает позицию камеры. Для привязки нужна сохранённая плоская карта. Причину отдельной паузы нужно проверять повторно.",
+  "limitsEn": "PULSE is a Studio tool. The screenshots show the editor with local game captures. A build was running during capture. The map shows camera positions and needs a matching saved planar map. Establishing a cause requires repeatable measurements.",
+  "links": [
+    {
+      "title": "PULSE 5.0.0",
+      "href": "https://github.com/chromealex/AIVERSE/blob/codex/pulse-5-investigations/docs/pulse.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-replay/01.png",
+      "caption": "Кольца отмечают позиции камеры в пяти ячейках. Полная запись включает 451 кадр, из них 300 относятся к движению камеры",
+      "captionEn": "Rings mark camera positions in five cells. The capture includes 451 frames, 300 of them in motion"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-replay/02.png",
+      "caption": "Кадр №192. В ячейке размером 8 единиц нашлись 34 кадра с тем же направлением взгляда, уложившиеся в бюджет",
+      "captionEn": "Frame 192. The eight-unit cell contains 34 frames within budget at the same heading"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-replay/03.png",
+      "caption": "Кадр №63. По метке Lua агент нашёл строку 37 в victory.lua",
+      "captionEn": "Frame 63. The Lua label led the agent to line 37 of victory.lua"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-replay/04.png",
+      "caption": "В трёх из четырёх повторов кадр №192 вышел за пределы 8,33 мс",
+      "captionEn": "Frame 192 took more than 8.33 ms on three of four repeats"
+    }
+  ]
+}

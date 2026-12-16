@@ -67,7 +67,7 @@ int main() {
     auto& core = static_cast<game::GameCore&>(b->module());
     const int t = core.rules().findType("newbie");
     check(t == int(core.rules().types.size()) - 1, "new type is last");
-    for (const auto& p : core.state(*b).players)
+    for (const auto& p : game::sideEconomies(b->world()))
         check(p.typeCount.empty() || p.typeCount.size() == core.rules().types.size(), "per-type arrays padded");
     // Spawn the new type as a recorded live edit and keep stepping.
     if (b->liveEditCanSpawn()) {
@@ -77,7 +77,7 @@ int main() {
         b->applyLiveEdit(e, &made);
         check(made != kNullEntity, "new type spawned");
         for (int i = 0; i < 300; ++i) b->step();
-        check(made == kNullEntity || core.state(*b).players[1].typeCountAll.size() == core.rules().types.size(), "counts sized");
+        check(made == kNullEntity || game::sideEconomy(b->world(), 1).typeCountAll.size() == core.rules().types.size(), "counts sized");
     } else check(false, "GameCore spawns live edits");
     // The old match keeps running unchanged next to the extended one (no shared state).
     for (int i = 0; i < 300; ++i) a->step();

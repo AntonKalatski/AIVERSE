@@ -1,0 +1,17 @@
+FUR 256x256, 1024 tufts, build 66 ms, GLB 1145760 bytes
+PC bear 97330 surface triangles, additional 140700/35154/0, 476364 vertices
+Bear 36030 surface triangles, additional 24213/6048/0, GLB 11621032 bytes
+FUR checks passed: 18496
+1/4 Test #429: modeling_fur_mcp .................   Passed    1.50 sec
+2/4 Test #411: modeling_mesh_ops ................   Passed    4.14 sec
+3/4 Test #464: compute_twin_catalog .............   Passed    0.87 sec
+4/4 Test #417: modeling_fur .....................   Passed    8.66 sec
+100% tests passed, 0 tests failed out of 4
+PASS: all selected test stages
+781: FUR GPU 69632 texels, max absolute error 3.31998e-05
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Validated 330 skills, 25 intents and isolated library mappings
+0 error(s), 0 warning(s)
+compute_twin_catalog: OK, 173 algorithms (55 bit-exact, 54 tolerance/conservative, 64 exempt), 39 support headers
+236 entries, 0 errors

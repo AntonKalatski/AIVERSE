@@ -15,6 +15,7 @@ constexpr double kNoGainSettle = 70.0; // allow delayed gains (reported up to 65
 constexpr float kMeaningfulGain = 0.05f;
 constexpr float kWorkloadChange = 0.15f;
 constexpr float kRecoveryHeadroom = 0.10f;
+constexpr double kLongFrameSeconds = 1.0; // window time of one frame in a sustained run of long (clamped) frames
 constexpr int kSustainedWindows = 3;   // one 2 s window is a noisy sample on a vsync-bound display; 3 in a row is not
 } // namespace
 
@@ -109,12 +110,17 @@ bool QualityGovernor::stepUp(bool measuredNoGain) {
 bool QualityGovernor::update(double dt) {
     if (disabled_ || locked_ || dt <= 0) return false;
     const float ms = float(dt * 1000.0) + fakeMs_;
-    if (++frames_ <= kWarmupFrames) return false;
     // an isolated long frame is loading / a pause; a run of them is a device that is simply too slow
     // >=: the platform frame clock clamps dt to 0.25 s, so in the client a longer frame arrives as exactly 250 ms
     const bool longFrame = ms >= 250.0f;
     longRun_ = longFrame ? longRun_ + 1 : 0;
+    // A sustained run of long frames ends the warmup, and each of its frames counts as kLongFrameSeconds of the
+    // windows and the cooldown: a device that takes seconds per frame (software GL, a weak GPU under a heavy scene)
+    // used to need ~46 frames, minutes of wall time, before its first step down.
+    const bool sustainedLong = longFrame && longRun_ >= 3;
+    if (++frames_ <= kWarmupFrames && !sustainedLong) return false;
     if (longFrame && longRun_ < 3) return false;
+    if (sustainedLong) dt = std::max(dt, kLongFrameSeconds);
     if (!longFrame) bestMs_ = std::min(bestMs_, std::max(ms, 6.0f));
     // relative: slower than this device was at its best; absolute: under the minimum frame rate on any device (a
     // device that is slow from its first frame has a slow best frame, so the relative bound alone never fires there)

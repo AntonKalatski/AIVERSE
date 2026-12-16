@@ -40,6 +40,25 @@
             </div>
         </div>
 
+        <div>
+            <h2>{{ 'menu.accessibility' | tr(lang) }}</h2>
+            <div class="choice">
+                <span class="dim" id="menu-reader">{{ 'pause.screen_reader' | tr(lang) }} </span>
+                <button class="small" aria-describedby="menu-reader" data-class-active="screenReader == 0" data-event-click="screenReader = 0">{{ 'pause.off' | tr(lang) }}</button>
+                <button class="small" aria-describedby="menu-reader" data-class-active="screenReader == 1" data-event-click="screenReader = 1">{{ 'pause.on' | tr(lang) }}</button>
+            </div>
+            <div class="choice" data-if="screenReader == 1">
+                <span class="dim" id="menu-reader-voice">{{ 'menu.reader_voice' | tr(lang) }} </span>
+                <button class="small" aria-describedby="menu-reader-voice" data-class-active="screenReaderVoice == 1" data-event-click="screenReaderVoice = 1">{{ 'menu.voice_system' | tr(lang) }}</button>
+                <button class="small" aria-describedby="menu-reader-voice" data-class-active="screenReaderVoice == 0" data-event-click="screenReaderVoice = 0">{{ 'menu.voice_engine' | tr(lang) }}</button>
+            </div>
+            <div class="choice" data-if="screenReader == 1">
+                <span class="dim" id="menu-reader-hover">{{ 'menu.reader_hover' | tr(lang) }} </span>
+                <button class="small" aria-describedby="menu-reader-hover" data-class-active="screenReaderHover == 0" data-event-click="screenReaderHover = 0">{{ 'pause.off' | tr(lang) }}</button>
+                <button class="small" aria-describedby="menu-reader-hover" data-class-active="screenReaderHover == 1" data-event-click="screenReaderHover = 1">{{ 'pause.on' | tr(lang) }}</button>
+            </div>
+        </div>
+
         <button class="map" data-event-click="quit()">{{ 'pause.quit' | tr(lang) }}</button>
         <p class="dim footer">{{platformInfo}}</p>
     </div>

@@ -1,5 +1,5 @@
 #pragma once
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/core/Archive.h"
 #include "engine/sim/ProjectileProgram.h"
 namespace aiverse::actor {

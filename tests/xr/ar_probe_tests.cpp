@@ -77,6 +77,38 @@ int main() {
     CHECK(retry.started() && w->tries == 3);
     CHECK(log3.size() >= 2 && log3[1] == "AR probe: backend=waiting started");   // the repeated reason is not logged twice
 
+    // X8f: fov and depth in the summary (a recorded session with fov, a backend with a depth map).
+    struct WithDepth final : ax::ArBackend {
+        ax::ArRecordedBackend inner;
+        bool askedDepth = false;
+        explicit WithDepth(const std::string& j) : inner(j) {}
+        const char* name() const override { return "depth"; }
+        bool start(const ax::ArSessionConfig& c) override { askedDepth = c.depth; return inner.start(c); }
+        void stop() override { inner.stop(); }
+        bool poll(double t, ax::ArFrame& out) override { return inner.poll(t, out); }
+        std::uint64_t createAnchor(const aiverse::lib::gameplay::enhanced::XrPose& p, std::uint64_t pl) override { return inner.createAnchor(p, pl); }
+        void destroyAnchor(std::uint64_t id) override { inner.destroyAnchor(id); }
+        bool images(ax::ArCameraImage* camera, ax::ArDepthImage* d) override {
+            if (camera || !d) return false;   // depth only
+            d->width = 2; d->height = 2; d->metres = {0, 1.25f, 0.8f, 3.0f};
+            return true;
+        }
+    };
+    ax::ArRecorder rec2;
+    f.time = 0;
+    f.fov = {-0.5f, 0.5f, -0.75f, 0.75f, true};
+    rec2.add(f);
+    auto depthBackend = std::make_unique<WithDepth>(rec2.json());
+    WithDepth* db = depthBackend.get();
+    std::vector<std::string> log4;
+    ax::ArProbe withDepth(std::move(depthBackend), [&](const std::string& l) { log4.push_back(l); });
+    CHECK(withDepth.started() && db->askedDepth);
+    withDepth.frame(0.1);
+    const std::string sum4 = withDepth.summary();
+    CHECK(sum4.find("fov=(-0.50,0.50,-0.75,0.75)") != std::string::npos);
+    CHECK(sum4.find("depth=2x2 known=75% nearest=0.80 m") != std::string::npos);
+    CHECK(probe.summary().find("depth=none") != std::string::npos);
+
     std::cout << "AR probe passed\n";
     return 0;
 }

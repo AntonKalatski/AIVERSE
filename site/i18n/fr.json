@@ -1,4 +1,8 @@
 {
+  "themeLabel": "Thème",
+  "themeSystem": "Selon le système",
+  "themeLight": "Clair",
+  "themeDark": "Sombre",
   "group_featured": "À la une",
   "group_world": "Monde et physique",
   "group_simulation": "Jeu et IA",

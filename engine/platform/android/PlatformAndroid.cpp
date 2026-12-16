@@ -1,10 +1,12 @@
 // Android: NativeActivity (android_native_app_glue) + EGL + OpenGL ES 3.
 // Content is packed into the APK under assets/content and read through AAssetManager.
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../../pack/ProtectedKey.h"
 #include "GpuExit.h"
 #include "../Plugins.h"
 #include "../GraphicsSettings.h"
+#include "../SystemSpeech.h"
 #include "../../gfx/Gfx.h"
 #include "../../gfx/GpuTier.h"
 #if defined(AIVERSE_WITH_VULKAN)
@@ -492,6 +494,48 @@ jstring toJString(JNIEnv* env, const std::string& s) {
 }
 } // namespace
 
+// ---- system text-to-speech for the screen reader (SystemSpeech.h, VOCE S5c): AiverseActivity -> SystemSpeech.java
+namespace {
+bool callActivityBool(const char* name, const char* sig, const std::string* text, const std::string* lang, bool flag) {
+    if (!g_app || !g_app->activity || !g_app->activity->clazz) return false;
+    JNIEnv* env = gameThreadEnv();
+    if (!env) return false;
+    jobject act = g_app->activity->clazz;
+    jclass cls = env->GetObjectClass(act);
+    jmethodID m = cls ? env->GetMethodID(cls, name, sig) : nullptr;
+    bool out = false;
+    if (m && !env->ExceptionCheck()) {
+        if (text) {
+            jstring jt = toJString(env, *text), jl = toJString(env, lang ? *lang : std::string());
+            out = env->CallBooleanMethod(act, m, jt, jl, jboolean(flag)) == JNI_TRUE;
+            env->DeleteLocalRef(jt);
+            env->DeleteLocalRef(jl);
+        } else {
+            out = env->CallBooleanMethod(act, m) == JNI_TRUE;
+        }
+    }
+    if (env->ExceptionCheck()) { env->ExceptionClear(); out = false; }   // an older activity without the methods
+    if (cls) env->DeleteLocalRef(cls);
+    return out;
+}
+} // namespace
+bool systemSpeechAvailable() { return callActivityBool("ttsAvailable", "()Z", nullptr, nullptr, false); }
+bool systemSpeak(const std::string& text, const std::string& lang, bool interrupt) {
+    if (text.empty()) return false;
+    return callActivityBool("ttsSpeak", "(Ljava/lang/String;Ljava/lang/String;Z)Z", &text, &lang, interrupt);
+}
+void systemSpeechStop() {
+    if (!g_app || !g_app->activity || !g_app->activity->clazz) return;
+    JNIEnv* env = gameThreadEnv();
+    if (!env) return;
+    jobject act = g_app->activity->clazz;
+    jclass cls = env->GetObjectClass(act);
+    if (jmethodID m = cls ? env->GetMethodID(cls, "ttsStop", "()V") : nullptr) env->CallVoidMethod(act, m);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (cls) env->DeleteLocalRef(cls);
+}
+bool systemScreenReaderActive() { return callActivityBool("screenReaderActive", "()Z", nullptr, nullptr, false); }
+
 // ---- native plugins: Java classes registered in the manifest (AiverseActivity / AiversePlugin.java)
 namespace {
 struct AndroidPluginBackend : plugins::detail::Backend {
@@ -750,14 +794,14 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
         }
         const double frameStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         double dt = g_clock.tick(frameStart);
-        g_device->beginFrame(S.fbW, S.fbH);
+        aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { g_device->beginFrame(S.fbW, S.fbH); });
         if (g_vulkan && !g_device->gpuHealthy()) { loopExitReason = "Vulkan beginFrame unhealthy"; break; }
         if (S.cb.frame) S.cb.frame(*g_device, dt);
-        g_device->endFrame();
+        aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { g_device->endFrame(); });
         // Lost devices submit no work. Do not report empty frames as FPS.
         if (g_vulkan && !g_device->gpuHealthy()) { loopExitReason = "Vulkan endFrame unhealthy"; break; }
         if (S.cb.afterFrame) S.cb.afterFrame(*g_device);
-        if (!g_vulkan) eglSwapBuffers(g_dpy, g_surf);
+        if (!g_vulkan) aiverse::pulse::timed(aiverse::pulse::Phase::Present, [&] { eglSwapBuffers(g_dpy, g_surf); });
         const double frameEnd = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         if (g_perf.frame(frameStart, (frameEnd - frameStart) * 1000.0)) {
             loopExitReason = "benchmark frame limit"; S.quit = true;

@@ -716,7 +716,7 @@ ctest --test-dir build/terraweave-editor-test --output-on-failure \
 Linux/GCC, fix any API or CMake linkage issues; verify a real editor
 can generate, Undo, save and reload with a scene screenshot.
 Then connect opt-in runtime forest preview using the already-present
-`ArborForestAdapter` and reuse `engine/world/AsyncChunkStream.h`
+`ArborForestAdapter` and reuse `engine/mechanics/world/AsyncChunkStream.h`
 rather than introducing a duplicate chunk job scheduler. For each
 later phase update this handoff including exact tests and commits.
 

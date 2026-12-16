@@ -23,7 +23,7 @@ manager, genre-specific renderer or new simulation world.
   `engine/render/CameraRenderPipeline.h`. Retain separate per-camera temporal
   state and declare dependencies. Do not sample the same target being written.
 - Update simulation and animation once. Capture a successfully prepared visual
-  epoch and replay it using `engine/render/CameraModelSnapshot.h`. Never call a
+  epoch and replay it using `engine/view/CameraModelSnapshot.h`. Never call a
   stateful draw/update again for each secondary view. Prepare all participating
   owners before publication; failure must preserve last-good state.
 - Mesh metadata ownership is distinct from GPU ownership. Retain buffers,

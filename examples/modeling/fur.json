@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "materials": [
+    {"id":"honey","color":[0.97,0.58,0.26],"roughness":0.92},
+    {"id":"cream","color":[1,0.76,0.48],"roughness":0.85},
+    {"id":"coffee","color":[0.055,0.022,0.014],"roughness":0.42},
+    {"id":"white","color":[1,1,1]}
+  ],
+  "nodes": [
+    {"id":"head","material":"honey","geometry":{"kind":"lathe","segments":40,"profile":{"type":"catmullRom","samples":4,"points":[[0,-0.43],[0.35,-0.34],[0.51,-0.06],[0.42,0.25],[0.21,0.41],[0,0.45]]}},
+     "fur":{"size":256,"columns":92,"rows":25,"flow":"-u","repeat":2,"seed":5,"density":0.9,"comb":0.28,"tufts":768,"length":0.024,"radius":0.003}},
+    {"id":"earL","material":"honey","geometry":{"kind":"lathe","segments":20,"profile":{"type":"catmullRom","samples":2,"points":[[0,-0.43],[0.35,-0.34],[0.51,-0.06],[0.42,0.25],[0.21,0.41],[0,0.45]]}},"translation":[-0.37,0.32,0],"scale":[0.36,0.4,0.24],
+     "fur":{"size":256,"columns":92,"rows":25,"flow":"-u","repeat":2,"seed":5,"density":0.9,"comb":0.28,"tufts":128,"length":0.034,"radius":0.005}},
+    {"id":"earR","material":"honey","geometry":{"kind":"ref","node":"earL"},"translation":[0.37,0.32,0],"scale":[0.36,0.4,0.24],
+     "fur":{"size":256,"columns":92,"rows":25,"flow":"-u","repeat":2,"seed":5,"density":0.9,"comb":0.28,"tufts":128,"length":0.034,"radius":0.005}},
+    {"id":"innerL","material":"cream","geometry":{"kind":"ref","node":"earL"},"translation":[-0.37,0.32,0.07],"scale":[0.235,0.27,0.13]},
+    {"id":"innerR","material":"cream","geometry":{"kind":"ref","node":"earL"},"translation":[0.37,0.32,0.07],"scale":[0.235,0.27,0.13]},
+    {"id":"muzzle","material":"cream","geometry":{"kind":"ref","node":"earL"},"translation":[0,-0.115,0.468],"scale":[0.39,0.32,0.22]},
+    {"id":"nose","material":"coffee","geometry":{"kind":"ref","node":"earL"},"translation":[0,-0.06,0.573],"scale":[0.152,0.115,0.09]},
+    {"id":"eyeL","material":"coffee","geometry":{"kind":"ref","node":"earL"},"translation":[-0.192,0.066,0.45],"scale":[0.088,0.123,0.08]},
+    {"id":"eyeR","material":"coffee","geometry":{"kind":"ref","node":"earL"},"translation":[0.192,0.066,0.45],"scale":[0.088,0.123,0.08]},
+    {"id":"glintL","material":"white","geometry":{"kind":"sphere","radius":0.012,"segments":10,"rings":6},"translation":[-0.205,0.086,0.484]},
+    {"id":"glintR","material":"white","geometry":{"kind":"sphere","radius":0.012,"segments":10,"rings":6},"translation":[0.179,0.086,0.484]}
+  ]
+}

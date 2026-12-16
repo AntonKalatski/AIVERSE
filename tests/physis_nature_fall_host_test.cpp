@@ -171,10 +171,8 @@ static std::unique_ptr<Simulation> make(bool cow) {
 static std::uint64_t saveRollbackAndCow(bool cow) {
     auto sim=make(cow);
     auto& w=sim->world();
-    const Entity tree = w.resourceConst<host::NatureFallHostState>()
-            ->bindings.empty() ? kNullEntity :
-        Entity::fromPacked(w.resourceConst<host::NatureFallHostState>()
-            ->bindings.front().entityPacked);
+    Entity tree = kNullEntity;
+    w.eachExistingConst<host::NatureFallPlant>([&](Entity e, const host::NatureFallPlant&) { if (!tree.valid()) tree = e; });
     require(tree.valid() && w.alive(tree),"native root entity missing");
     const auto e=pending(w,tree,7);
     require(host::stageNatureFall(w,e,fallRecord(e,{7,44})) ==

@@ -191,7 +191,7 @@ replaced by merely registering the library.
 Existing reusable building blocks:
 `engine/sim/ProjectileData.h` (projectile programs),
 `engine/mechanics/Weapons.h` (trajectory, recoil, spread),
-`engine/world/SpatialWorld.h` (a collision adapter). Extract adapters
+`engine/mechanics/world/SpatialWorld.h` (a collision adapter). Extract adapters
 incrementally; do not pretend that existing `fps::Module::shoot` and
 `GameCore` combat implementations are already one system.
 

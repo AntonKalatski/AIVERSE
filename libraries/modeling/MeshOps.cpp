@@ -6,7 +6,9 @@
 // code, shared with AutoLOD / STRATA and the light baker), and weld / solidify rims / selection extrude are topology construction (control code, linear
 // in the input).
 #include <aiverselib/modeling/MeshOps.h>
-#include <aiverselib/modeling/Modeling.h>
+#include "FurBuild.h"
+#include <aiverselib/modeling/Fur.h>
+#include <aiverselib/modeling/Generators.h>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -358,4 +360,320 @@ bool meshOperation(Mesh& m, const Json& op, const std::atomic<bool>* cancel) {
     return false;
 }
 
+} // namespace aiverse::modeling
+
+namespace aiverse::modeling {
+// GPU-TWIN: exempt — bounded one-time connectivity and attributes for the
+// curved tuft. Indexed tips reuse its nine slots and never enter the lower LODs.
+static void appendFurLock(Mesh& mesh, float3 root, float3 tip, float3 n, float3 across,
+                          float2 uv, uint32_t pigment, float width, float bend,
+                          float wave, float tint, float loft, bool splitTips, float stagger) {
+    const auto growth = tip-root;
+    const auto middle = root+growth*.46f+n*bend+across*(.21f*width*wave);
+    const auto foot = root-n*(bend*.85f);
+    const auto slope = normalize(growth);
+    const auto tangent = slope-n*dot(slope,n);
+    const auto peak = std::max({pigment&255u,(pigment>>8)&255u,(pigment>>16)&255u,1u});
+    const auto point = [&](float3 center, float dx, float dy, float gain) {
+        ModelVertex vertex{};
+        vertex.pos = center+across*(.5f*width*dx);
+        vertex.uv = {uv.x+.012f*dx,uv.y+.095f*dy};
+        vertex.nrm = normalize(n+across*(dx*.066f)+tangent*(.087f*dy-.035f));
+        vertex.color = 0xff000000u;
+        const float weight = std::min(255.f/float(peak),gain*tint);
+        for (int c : {0,8,16})
+            vertex.color |= uint32_t(float((pigment>>c)&255u)*weight+.5f)<<c;
+        return vertex;
+    };
+    const auto a0 = point(foot,-1,0,.78f);
+    const auto a1 = point(foot, 1,0,.78f);
+    if (splitTips) {
+        // Four shared points across the arch feed three tapered ends. Vary
+        // their heights and lengths without introducing holes in the stem.
+        const auto start = uint32_t(mesh.vertices.size());
+        const float lean = .18f*wave;
+        const auto fork = [&](float t, float dx, float height, float shade) {
+            return point(root + growth*t + n*(bend*height), dx+lean, t, shade+.12f*loft);
+        };
+        mesh.vertices.insert(mesh.vertices.end(), {
+            a0, a1,
+            point(middle,-.84f,.46f,.95f), point(middle+n*(.28f*bend),-.31f,.46f,1.01f),
+            point(middle+n*(.32f*bend),.24f,.46f,1.03f), point(middle,.81f,.46f,.97f),
+            fork(.74f+.22f*stagger,-.64f,.45f+.33f*stagger,1.09f),
+            fork(1.f,.04f,1.16f,1.17f),
+            fork(.95f-.19f*stagger,.61f,.88f-.42f*stagger,1.11f)
+        });
+        const auto emit = [&](uint32_t i, uint32_t j, uint32_t k) {
+            const auto& v = mesh.vertices;
+            const auto p = v[start+i].pos;
+            if (dot(cross(v[start+j].pos-p,v[start+k].pos-p),n)<0) std::swap(j,k);
+            mesh.indices.insert(mesh.indices.end(), {start+i,start+j,start+k});
+        };
+        emit(0,1,3);
+        emit(0,3,2);
+        emit(1,4,3);
+        emit(1,5,4);
+        for (uint32_t i=0; i<3; ++i) emit(2+i,3+i,6+i);
+        return;
+    }
+    const auto b0 = point(middle,-.51f,.46f,.98f);
+    const auto b1 = point(middle, .51f,.46f,1.02f);
+    const auto end = point(tip,0,1,1.12f+.21f*loft);
+    const auto faceOut = [&](const ModelVertex& p,const ModelVertex& q,const ModelVertex& r) {
+        const auto idx = uint32_t(mesh.vertices.size());
+        mesh.vertices.insert(mesh.vertices.end(),{p,q,r});
+        if (dot(cross(q.pos-p.pos,r.pos-p.pos),n)<0)
+            mesh.indices.insert(mesh.indices.end(),{idx,idx+2,idx+1});
+        else
+            mesh.indices.insert(mesh.indices.end(),{idx,idx+1,idx+2});
+    };
+    faceOut(a0,a1,b0);
+    faceOut(a1,b1,b0);
+    faceOut(b0,b1,end);
+}
+
+// GPU-TWIN: exempt — bounded root selection, blade grouping, guard placement, UV layout and connectivity are one-time topology setup.
+// The three-sided taper uses the existing modeling.generator_mesh tube kernel.
+uint32_t appendFurTufts(Mesh& mesh, const Json& spec) {
+    const uint32_t count = uint32_t(integerIn(spec["tufts"], 384, 0, 2048, "fur.tufts must be an integer in [0,2048]"));
+    const float h = number(spec["length"], .035f, "fur.length");
+    const float radius = number(spec["radius"], .003f, "fur.radius");
+    require(h >= .0001f && h <= 1 && radius >= .00001f && radius <= h * .5f, "fur requires length 0.0001..1 m and radius 0.00001..length/2");
+    const uint32_t seed = uint32_t(spec.getInt("seed", 7));
+    const float comb = number(spec["comb"], .35f, "fur.comb");
+    const auto flow = spec.getStr("flow", "v");
+    require((!spec.has("flow") || spec["flow"].isString()) && (flow == "v" || flow == "-v" || flow == "u" || flow == "-u"),
+            "fur.flow must be u, -u, v or -v");
+    const float taper = number(spec["taper"], 0, "fur.taper");
+    const float lay = number(spec["lay"], .65f, "fur.lay");
+    require(std::abs(taper) <= .95f && lay >= 0 && lay <= 3, "fur requires taper -0.95..0.95 and lay 0..3");
+    float first = INFINITY, last = -INFINITY;
+    const float repeat = number(spec["repeat"], 1, "fur.repeat");
+    require(repeat >= .125f && repeat <= 32, "fur.repeat must be in [0.125,32]");
+    const float along = number(spec["along"], repeat, "fur.along");
+    require(along >= .125f && along <= 32, "fur.along must be in [0.125,32]");
+    for (auto& vertex : mesh.vertices) {
+        const float u = vertex.uv.x, v = vertex.uv.y;
+        vertex.uv = flow == "u" ? float2{-v,u} : flow == "-u" ? float2{v,-u} :
+                    flow == "-v" ? float2{-u,-v} : float2{u,v};
+        vertex.uv.x *= repeat;
+        vertex.uv.y *= along;
+        first = std::min(first, vertex.uv.y);
+        last = std::max(last, vertex.uv.y);
+    }
+    const float lockWidth = number(spec["lockWidth"], 0, "fur.lockWidth");
+    require(lockWidth >= 0 && lockWidth <= h, "fur.lockWidth must be in [0,length]");
+    require(!spec.has("splitTips") || spec["splitTips"].type() == Json::Type::Bool, "fur.splitTips must be boolean");
+    const bool splitTips = spec.getBool("splitTips");
+    const float guard = number(spec["guard"], 0, "fur.guard");
+    require(guard >= 0 && guard <= 1, "fur.guard must be in [0,1]");
+    const float clump = number(spec["clump"], 0, "fur.clump");
+    require(clump >= 0 && clump <= 1, "fur.clump must be in [0,1]");
+    const float softness = number(spec["softness"], 0, "fur.softness");
+    require(softness >= 0 && softness <= 1, "fur.softness must be in [0,1]");
+    const float fade = number(spec["fade"], 0, "fur.fade");
+    require(fade >= -1 && fade <= 1, "fur.fade must be in [-1,1]");
+    const auto progress = [&](float y) {
+        return std::clamp((y-first)/std::max(last-first, 1.e-6f), 0.f, 1.f);
+    };
+    const auto shade = [&](float y, uint32_t color) {
+        if (fade == 0) return color;
+        const float t = fade < 0 ? 1-progress(y) : progress(y);
+        const float m = 1-std::abs(fade)*t*t*(3-2*t);
+        uint32_t result = color & 0xff000000u;
+        for (int k : {0, 8, 16}) result |= uint32_t(m*float((color >> k)&255)+.5f) << k;
+        return result;
+    };
+    if (fade != 0)
+        for (auto& vertex : mesh.vertices) vertex.color = shade(vertex.uv.y, vertex.color);
+    const auto selected = selectTriangles(mesh, spec["select"]);
+    if (!count) return 0;
+    const bool split = spec.getStr("style", "short") != "short";
+    // Give each blade a finite texture footprint. A near-constant UV on
+    // subpixel geometry otherwise picks a single high-contrast texel while
+    // the surface below it already samples a filtered mip level.
+    const float soft = split ? softness : 0.f;
+    const bool grouped = split && clump > 0;
+    const float halfWidthUV = .0006f + soft * .008f;
+    const float lengthUV = .006f + soft * .064f;
+    const float rootNormalWeight = split ? .22f * (1.f-soft) : .5f;
+    const uint32_t rootShade = split ? 204u + uint32_t(46.f * soft + .5f) : 176u;
+    const uint32_t vertexBudget = (split ? 9 : 4) * count;
+    const uint32_t forks = split && splitTips && lockWidth > 0 ? (count - count/4 + 1)/2 : 0;
+    const uint32_t indexBudget = 9*count + 12*forks;
+    require(mesh.vertices.size() + vertexBudget <= 500000 && mesh.indices.size() + indexBudget <= 1500000, "fur exceeds the geometry budget");
+    std::vector<double> area;
+    area.reserve(selected.size());
+    double total = 0;
+    for (size_t i = 0; i < selected.size(); ++i) {
+        if (selected[i]) {
+            const auto a = mesh.vertices[mesh.indices[i*3]].pos;
+            const auto b = mesh.vertices[mesh.indices[i*3+1]].pos;
+            const auto c = mesh.vertices[mesh.indices[i*3+2]].pos;
+            const float twiceArea = length(cross(b-a, c-a));
+            if (twiceArea > 1e-10f) total += twiceArea;
+        }
+        area.push_back(total);
+    }
+    require(total > 0 && std::isfinite(total), "fur selection needs a nondegenerate face");
+    mesh.vertices.reserve(mesh.vertices.size() + vertexBudget);
+    mesh.indices.reserve(mesh.indices.size() + indexBudget);
+    // A scrambled radical inverse keeps each prefix well distributed when the budget drops.
+    const double phase = double(bake_detail::hash(seed)) / 4294967296.;
+    // Distribute the three long-coat faces independently. A shared
+    // base left distinct spikes and three dark lines at the same root.
+    const uint32_t roots = split ? 3*count : count;
+    for (uint32_t i = 0; i < roots; ++i) {
+        const double sample = std::fmod(double(bakeRadicalInverse(i)) + phase, 1.);
+        const auto face = size_t(std::upper_bound(area.begin(), area.end(), std::min(sample * total, std::nextafter(total, 0.))) - area.begin());
+        const auto& a = mesh.vertices[mesh.indices[face*3]];
+        const auto& b = mesh.vertices[mesh.indices[face*3+1]];
+        const auto& c = mesh.vertices[mesh.indices[face*3+2]];
+        const auto random = [&](uint32_t lane) {
+            return float(bake_detail::hash((i * 4u + lane) ^ bake_detail::hash(seed)) >> 8) / 16777216.f;
+        };
+        const float r = std::sqrt(random(0)), x = 1-r, y = r * random(1), z = r-y;
+        const auto root = a.pos*x + b.pos*y + c.pos*z;
+        const float2 uv{a.uv.x*x + b.uv.x*y + c.uv.x*z, a.uv.y*x + b.uv.y*y + c.uv.y*z};
+        // A tuft inherits the painted root, even where material tint
+        // varies within one face. Vertex colors already include fade.
+        uint32_t pigment = 0xff000000u;
+        for (int k : {0, 8, 16}) {
+            const float channel = float((a.color>>k)&255)*x + float((b.color>>k)&255)*y + float((c.color>>k)&255)*z;
+            pigment |= uint32_t(channel+.5f) << k;
+        }
+        const auto faceNormal = normalize(cross(b.pos-a.pos, c.pos-a.pos));
+        auto n = normalize(a.nrm*x + b.nrm*y + c.nrm*z);
+        if (dot(n, faceNormal) < .5f) n = faceNormal;
+        float3 u, v;
+        gen_detail::frame(n, u, v);
+        const auto du = b.pos-a.pos, dv = c.pos-a.pos;
+        const float det = (b.uv.x-a.uv.x)*(c.uv.y-a.uv.y) - (b.uv.y-a.uv.y)*(c.uv.x-a.uv.x);
+        if (std::abs(det) > 1e-8f) {
+            const auto tangent = (du*(c.uv.y-a.uv.y) - dv*(b.uv.y-a.uv.y)) * (det < 0 ? -1.f : 1.f);
+            if (length(cross(n,tangent)) > 1e-8f) {
+                u = normalize(tangent - n*dot(n,tangent));
+                v = cross(n,u) * (det < 0 ? -1.f : 1.f);
+            }
+        }
+        // The signed gradient spans the entire unwrapped node, independent of tile repeat.
+        const float span = progress(uv.y);
+        const float scale = 1 - std::abs(taper)*(taper < 0 ? span : 1-span);
+        const float tx = uv.x - std::floor(uv.x), ty = uv.y - std::floor(uv.y);
+        const float wave = split ? furNoise(tx, ty, 7, 5, seed+7) : 0;
+        const float lean = split ? lay*scale*(.59f + .66f*random(2) + .36f*wave) : lay*scale;
+        float side = split ? .78f*(random(1)-random(2)) + .61f*wave : .5f*(random(2)-.5f);
+        float ridge = 0;
+        if (grouped) {
+            // Bend a periodic set of locks across the growth axis. Tips lean
+            // toward the nearest centre, with a little independent scatter.
+            // Sample by root UV so each LOD prefix keeps the same locks.
+            const float warped = tx + .024f*wave;
+            const float cx = warped - std::floor(warped);
+            const float guide = furNoise(cx, ty, 22, 6, seed+23);
+            const float across = (cx + .008f*guide)*22.f;
+            const float lane = across - std::floor(across) - .5f;
+            ridge = clump*(.72f*guide + .28f*(1.f-4.f*std::abs(lane)));
+            side += clump*(1.02f*wave - .79f*side - 1.4f*lane);
+        }
+        // Stable guard hairs among the long blades. Keep the same roots at each
+        // LOD and tilt a subset out of the undercoat, without adding faces.
+        const float rank = split && guard > 0 ? random(3) : 0.f;
+        const float loft = guard*rank*rank;
+        const auto axis = normalize(n*(1.f + .55f*loft) + v*lean + u*(comb*.35f + side));
+        const float fraction = split ? .5f + .52f*random(3) + .15f*wave : .6f + .6f*random(3);
+        const auto tip = root + axis*(h*scale*fraction*(1.f+.185f*ridge+.12f*loft));
+        // Keep the entire mid LOD prefix. Beyond it, alternate bent locks
+        // with fine hairs, following the texture's V direction even on skew UVs.
+        if (split && lockWidth > 0 && i%3 == 0 && i/3 >= count/4 && (i/3-count/4)%2 == 0) {
+            const float reach = length(tip-root);
+            auto alongV = v;
+            if (std::abs(det)>1e-8f) {
+                auto guide = (dv*(b.uv.x-a.uv.x)-du*(c.uv.x-a.uv.x))*(det<0 ? -1.f : 1.f);
+                guide = guide-n*dot(guide,n);
+                if (length(guide)>1e-8f) alongV = normalize(guide);
+            }
+            const auto direction = normalize(alongV*.74f+v*.26f+u*(comb*.10f+side*.21f));
+            const auto across = cross(direction,n)*(det<0 ? -1.f : 1.f);
+            const float lift = dot(axis,n)*(splitTips ? .59f+.24f*random(1) : .29f+.15f*random(1));
+            const float run = length(axis-n*dot(axis,n));
+            const auto lockTip = root+(direction*run+n*lift)*reach;
+            const float width = lockWidth*scale*(.64f+.54f*random(0));
+            const float bend = (.036f+.043f*random(2))*reach;
+            const float tint = 1.f+.19f*ridge+.13f*(random(1)-.5f);
+            appendFurLock(mesh,root,lockTip,n,across,uv,pigment,width,bend,wave,tint,loft,splitTips,random(2));
+            i+=2;
+            continue;
+        }
+        const GenTube tube{root.x,root.y,root.z,tip.x,tip.y,tip.z,radius*scale,0};
+        const auto base = uint32_t(mesh.vertices.size());
+        for (uint32_t k = 0; k < (split ? 3u : 4u); ++k) {
+            const bool end = k == (split ? 2u : 3u);
+            const auto q = genTubeVertex(tube, end ? 4 : split ? (k+i)%3 : k, 3);
+            ModelVertex vertex{};
+            vertex.pos = q.p;
+            vertex.nrm = end ? n : normalize(n + q.n*rootNormalWeight);
+            vertex.uv = uv;
+            if (split) {
+                vertex.uv.y += end ? lengthUV : 0;
+                vertex.uv.x += end ? 0 : (k==0 ? -halfWidthUV : halfWidthUV);
+            }
+            vertex.color = pigment;
+            if (grouped) {
+                const float tint = (end ? 1.f+.046f*clump : (rootShade/255.f)*(1.f-.12f*clump)) + .145f*ridge;
+                vertex.color = 0xff000000u;
+                for (int c : {0,8,16})
+                    vertex.color |= uint32_t(std::clamp(float((pigment>>c)&255u)*tint+.5f, 0.f, 255.f)) << c;
+            } else if (!end) {
+                vertex.color = 0xff000000u;
+                for (int c : {0,8,16})
+                    vertex.color |= ((((pigment>>c)&255u)*rootShade+127u)/255u) << c;
+            }
+            if (split && guard > 0) {
+                // Scale all channels together so bright tips retain their hue.
+                const auto rgb = vertex.color;
+                const auto peak = std::max({rgb&255u, (rgb>>8)&255u, (rgb>>16)&255u, 1u});
+                const float weight = end ? std::min(255.f/peak, 1.f + loft*(.8f+.4f*ridge))
+                                         : 1.f-.43f*guard;
+                uint32_t color = 0xff000000u;
+                for (int c : {0,8,16}) {
+                    const float value = float((rgb>>c)&255u);
+                    color |= uint32_t(std::min(255.f, value*weight+.5f)) << c;
+                }
+                vertex.color = color;
+            }
+            mesh.vertices.push_back(vertex);
+        }
+        if (split) {
+            // Keep each thin face oriented towards the exterior. Winding
+            // determines which side gets the interpolated surface normal.
+            const auto& p = mesh.vertices[base].pos;
+            const auto faceDir = cross(mesh.vertices[base+1].pos-p, tip-p);
+            mesh.indices.insert(mesh.indices.end(), {base, base+1, base+2});
+            if (dot(faceDir,n) < 0)
+                std::swap(mesh.indices[mesh.indices.size()-2],mesh.indices.back());
+        } else {
+            for (uint32_t k = 0; k < 3; ++k)
+                mesh.indices.insert(mesh.indices.end(), {base+k, base+(k+1)%3, base+3});
+        }
+    }
+    return count;
+}
+
+// The native mesh and both lower levels share one immutable vertex/index prefix.
+void addFurLods(Model& model, uint32_t tufts, uint32_t verticesPerTuft, uint32_t surfaceIndices) {
+    const auto owner = model.meshes.size() - 1;
+    for (uint32_t levelIndex = tufts < 4 ? 1u : 0u; levelIndex < 2; ++levelIndex) {
+        const uint32_t keep = levelIndex == 0 ? tufts / 4 : 0;
+        MeshDef level;
+        level.name = model.meshes[owner].name + (keep ? "_fur_mid" : "_fur_base");
+        auto p = model.meshes[owner].primitives.front();
+        p.vertexCount -= (tufts - keep) * verticesPerTuft;
+        // Only the prefix has a fixed three triangles per tuft.
+        p.indexCount = surfaceIndices + keep * 9;
+        level.primitives.push_back(p);
+        model.meshes[owner].lods.push_back({int(model.meshes.size()), keep ? 320.f : 112.f, {}});
+        model.meshes.push_back(std::move(level));
+    }
+}
 } // namespace aiverse::modeling

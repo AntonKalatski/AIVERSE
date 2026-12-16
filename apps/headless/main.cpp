@@ -120,8 +120,8 @@ static void dumpTypes(Simulation& sim) {
         for (auto& [k, v] : n) std::printf(" %s=%d", k.c_str(), v);
         std::printf("\n    income:");
         for (size_t r = 0; r < m->rules().resources.size(); ++r)
-            std::printf(" %s=%.2f/s", m->rules().resources[r].id.c_str(), m->state(sim).players[p.slot].income[r].toDouble());
-        std::printf("  supply %d/%d", int(m->state(sim).players[p.slot].supplyUsed.toInt()), int(m->state(sim).players[p.slot].supplyCap.toInt()));
+            std::printf(" %s=%.2f/s", m->rules().resources[r].id.c_str(), sideEconomy(sim.world(), p.slot).income[r].toDouble());
+        std::printf("  supply %d/%d", int(sideEconomy(sim.world(), p.slot).supplyUsed.toInt()), int(sideEconomy(sim.world(), p.slot).supplyCap.toInt()));
         if (!m->state(sim).grid.foundation.empty()) {
             int paved = 0;
             for (auto f : m->state(sim).grid.foundation) if (f == p.slot) ++paved;
@@ -142,7 +142,6 @@ static void dumpTypes(Simulation& sim) {
 static void status(Simulation& sim) {
     auto* m = dynamic_cast<game::GameCore*>(&sim.module());
     if (m->systems()) return;   // host systems (voxel) run without the grid state
-    auto& gs = m->state(sim);
     std::printf("  t=%4us", sim.tick() / sim.tickRate());
     for (auto& p : sim.players()) {
         int units = 0, structs = 0;
@@ -155,7 +154,7 @@ static void status(Simulation& sim) {
         std::printf(" | %-5s u=%3d s=%2d", p.name.c_str(), units, structs);
         if (garrison) std::printf(" g=%3d", garrison);
         for (size_t r = 0; r < m->rules().resources.size(); ++r)
-            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), (long long)gs.players[p.slot].stock[r].toInt());
+            std::printf(" %s=%lld", m->rules().resources[r].id.c_str(), (long long)sideEconomy(sim.world(), p.slot).stock[r].toInt());
         if (!p.alive) std::printf(" (out)");
     }
     std::printf("\n");
@@ -709,22 +708,22 @@ static int play(const Args& a) {
     std::printf("Events: spawned=%d died=%d attacks=%d trained=%d built=%d gathered=%d captured=%d\n",
                 ev[game::kEvSpawned], ev[game::kEvDied], ev[game::kEvAttack], ev[game::kEvTrainDone], ev[game::kEvBuildDone],
                 ev[game::kEvGathered], ev[game::kEvCaptured]);
-    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && rm->raid() && rm->raid()->active())   // extraction raids
-        if (auto* rs = rm->raid()->store(sim))
-            for (size_t i = 0; i < rs->players.size(); ++i)
-                std::printf("Raid receipt: %s\n", rs->receipts[i].empty() ? rm->raid()->receiptJson(sim, rs->players[i]).c_str() : rs->receipts[i].c_str());
-    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && rm->progression() && rm->progression()->active())   // in-match progression
-        if (auto* ps = rm->progression()->store(sim))
+    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && game::raidActive(sim.world()))   // extraction raids
+        if (game::raidStore(sim))
+            for (const auto& p : game::sidesWith<game::RaidPlayer>(static_cast<const World&>(sim.world())))
+                std::printf("Raid receipt: %s\n", p.receipt.empty() ? game::raidReceiptJson(sim, *rm, p).c_str() : p.receipt.c_str());
+    if (auto* rm = dynamic_cast<game::GameCore*>(&sim.module()); rm && game::progressionConfig(sim.world()))   // in-match progression
+        if (auto* ps = game::progressionStore(sim))
             for (auto& [player, p] : ps->perks.players) {
                 std::string perks;
                 for (auto& o : p.mods) {
-                    auto d = rm->progression()->rules().defs.perks.find(o.perk);
-                    perks += (perks.empty() ? "" : ",") + (d != rm->progression()->rules().defs.perks.end() && !d->second.key.empty() ? d->second.key : std::to_string(o.perk));
+                    auto d = game::progressionRules(sim.world())->defs.perks.find(o.perk);
+                    perks += (perks.empty() ? "" : ",") + (d != game::progressionRules(sim.world())->defs.perks.end() && !d->second.key.empty() ? d->second.key : std::to_string(o.perk));
                 }
                 uint32_t recruits = 0;
                 for (auto [slot, n] : p.recruits) if (slot > 0) recruits += n;
                 std::printf("Progression: player=%lld level=%u xp=%lld kills=%lld perks=[%s] recruits=%u orbs=%zu\n", (long long)player, p.level, (long long)p.xp,
-                            (long long)(size_t(player) < ps->kills.size() ? ps->kills[size_t(player)] : 0), perks.c_str(), recruits, ps->pickups.orbs.size());
+                            (long long)(size_t(player) < game::sideCount<game::SideProgression>(sim.world()) ? game::sideOf<game::SideProgression>(static_cast<const World&>(sim.world()), size_t(player)).kills : 0), perks.c_str(), recruits, ps->pickups.orbs.size());
             }
     if (a.dump) dumpTypes(sim);
     if (a.profile) printProfile(sim);

@@ -6,19 +6,91 @@
     "branch": "https://github.com/chromealex/AIVERSE/tree/builds"
   },
   "next": {
-    "version": "4.2.0",
-    "summary": "Главное в 4.2.0: полная разрушаемость SHATTER, видео в движке и запись геймплея в MP4.",
-    "summaryEn": "Headlines of 4.2.0: full destructibility with SHATTER, video in the engine and gameplay recording to MP4.",
+    "version": "5.0.0",
+    "summary": "Главное в 5.0.0: строгий ECS во всём движке и стабильный API игр, Lua и плагинов.",
+    "summaryEn": "Headlines of 5.0.0: strict ECS across the engine and a stable API for games, Lua and plugins.",
     "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases). Optional summary/summaryEn show on the release page; versions after it go into \"later\"."
   },
-  "later": [
-    {
-      "version": "5.0.0",
-      "summary": "Главное в 5.0.0: строгий ECS во всём движке и стабильный API игр, Lua и плагинов.",
-      "summaryEn": "Headlines of 5.0.0: strict ECS across the engine and a stable API for games, Lua and plugins."
-    }
-  ],
+  "later": [],
   "releases": [
+    {
+      "version": "4.2.0",
+      "tag": "v4.2.0",
+      "date": "2026-12-15",
+      "commit": "545f42b40",
+      "title": "Разрушаемость, жидкости, видео и сцены из сканов",
+      "titleEn": "Destruction, liquids, video and scenes from scans",
+      "summary": "SHATTER разрушает здания и предметы по нагрузке на опоры, LIQUA добавляет объёмные жидкости без границ, REEL показывает видео в мире и пишет геймплей в MP4. Мокап по обычному видео, нейросети на устройстве, синтез речи с губами и экранный диктор, XR и AR на телефонах, сцены из сканов на Gaussian splatting. Studio получила совместное редактирование и облачные сборки, игры — готовый онлайн-бэкенд с голосовым чатом и туман войны с памятью, веб — вычисления на WebGPU.",
+      "summaryEn": "SHATTER breaks buildings and props by the load on their supports, LIQUA adds unbounded volumetric liquids, and REEL plays video in the world and records gameplay to MP4. Mocap from ordinary video, on-device neural networks, speech synthesis with lip sync and a screen reader, XR and phone AR, and scenes from scans with Gaussian splatting. Studio gains collaborative editing and cloud builds, games a ready online backend with voice chat and fog of war with memory, and the web compute on WebGPU.",
+      "highlights": [
+        {
+          "title": "SHATTER: полная разрушаемость",
+          "titleEn": "SHATTER: full destructibility",
+          "text": "Осколки по Вороному в месте попадания, нагрузка на опоры: колонна держит свой пролёт, а не всё здание. Обломки с вращением, GPU-двойники всех шагов, MCP, skill и демо здания с машиной.",
+          "textEn": "Voronoi shards at the hit and load on supports: a column holds its own bay, not the whole building. Spinning debris, GPU twins of every step, MCP, a skill and a building-and-car demo."
+        },
+        {
+          "title": "LIQUA: объёмные жидкости",
+          "titleEn": "LIQUA: volumetric liquids",
+          "text": "Вода, лава и грязь на частицах PBF с GPU-шагом, рельефом и стенами. Пространство без границ, частицы только у камеры, дальше меш NEREID. Веб-демо с бассейнами.",
+          "textEn": "Water, lava and mud as PBF particles with a GPU step, terrain and walls. Unbounded space, particles only near the camera and the NEREID mesh beyond. A web demo with pools."
+        },
+        {
+          "title": "REEL: видео и запись клипов",
+          "titleEn": "REEL: video and clip recording",
+          "text": "Видеотекстуры и экраны в мире, ролики на весь экран с пропуском, платформенные декодеры и камера. Запись геймплея в MP4 одной кнопкой и мгновенный повтор последних секунд.",
+          "textEn": "Video textures and in-world screens, skippable full-screen cutscenes, platform decoders and the camera. One-button gameplay recording to MP4 and an instant replay of the last seconds."
+        },
+        {
+          "title": "Мокап по обычному видео",
+          "titleEn": "Mocap from ordinary video",
+          "text": "Позы тела, лица и пальцев из ролика на любой гуманоидный риг: оценщики RTMPose и MediaPipe, подъём в 3D, чистка и окно в Studio. Включён по умолчанию.",
+          "textEn": "Body, face and finger poses from a clip onto any humanoid rig: RTMPose and MediaPipe estimators, lifting to 3D, cleanup and a Studio window. On by default."
+        },
+        {
+          "title": "Нейросети, речь и доступность",
+          "titleEn": "Neural networks, speech and accessibility",
+          "text": "SYNAPSE запускает ONNX-модели на устройстве с GPU-двойниками. VOCE озвучивает персонажей с синхронными губами, экранный диктор читает интерфейс незрячим игрокам.",
+          "textEn": "SYNAPSE runs ONNX models on the device with GPU twins. VOCE voices characters with synced lips, and a screen reader reads the UI to blind players."
+        },
+        {
+          "title": "XR и AR на телефонах",
+          "titleEn": "XR and phone AR",
+          "text": "Контроллеры и руки через InputFlow, риг, захват и бросок, телепорт, интерфейс в мире. AR на ARKit, ARCore и WebXR: плоскости, камера на фоне и перекрытие по глубине.",
+          "textEn": "Controllers and hands through InputFlow, the rig, grab and throw, teleport and in-world UI. AR on ARKit, ARCore and WebXR: planes, the camera background and depth occlusion."
+        },
+        {
+          "title": "Сцены из сканов",
+          "titleEn": "Scenes from scans",
+          "text": "Gaussian splatting: импорт .ply, .splat и .spz, свой формат .aspl, сортировка и отрисовка на GPU, LOD по чанкам, прокси для коллизий и свет из скана.",
+          "textEn": "Gaussian splatting: .ply, .splat and .spz import, the own .aspl format, GPU sort and drawing, chunk LOD, a collision proxy and light from the scan."
+        },
+        {
+          "title": "Studio и онлайн",
+          "titleEn": "Studio and online",
+          "text": "Совместное редактирование в Studio, облачные сборки на GitHub Actions вашего репозитория, проверки UI Studio в фоне. Готовый онлайн-бэкенд: аккаунты, облачные сохранения, таблицы, подбор игроков и голосовой чат.",
+          "textEn": "Collaborative editing in Studio, cloud builds on your own repository's GitHub Actions, and Studio UI checks in the background. A ready online backend: accounts, cloud saves, leaderboards, matchmaking and voice chat."
+        },
+        {
+          "title": "Мир и веб",
+          "titleEn": "World and web",
+          "text": "Туман войны с памятью, шестью стилями и 3D-туманом, физическое небо других планет, сезонный снег и лёд на рельефе. В вебе GI, тени и отсечение считаются на WebGPU, C++ модули подгружаются в Debug-сборку.",
+          "textEn": "Fog of war with memory, six looks and 3D fog, a physical sky for other planets, and seasonal snow and ice on terrain. On the web, GI, shadows and culling run on WebGPU, and C++ modules load into a Debug build."
+        },
+        {
+          "title": "Известные ограничения",
+          "titleEn": "Known limitations",
+          "text": "XR-шлемы (OpenXR) не проверены на железе; ARCore Depth и WebGPU в Firefox и Android Chrome не проверены. Safari 18 работает на WebGL2-фолбэке (WebGPU там по умолчанию с Safari 26). Живая камера мокапа экспериментальная. REEL и Studio проверены на Mac, Linux и в вебе; Windows и Android ещё нет.",
+          "textEn": "XR headsets (OpenXR) are untested on hardware; ARCore Depth and WebGPU in Firefox and Android Chrome are untested. Safari 18 runs on the WebGL2 fallback (WebGPU is on by default from Safari 26). The live mocap camera is experimental. REEL and Studio are checked on Mac, Linux and the web; Windows and Android not yet."
+        },
+        {
+          "title": "Что проверить при обновлении",
+          "titleEn": "What to check when updating",
+          "text": "Мокап по видео включён по умолчанию (AIVERSE_VIDEO_MOCAP=OFF убирает его). Новые версии сохранений: формат сохранения 16 (память тумана войны) и 17 (асинхронный ORCA), компонент liqua.volume версии 3; старые сохранения читаются.",
+          "textEn": "Video mocap is on by default (AIVERSE_VIDEO_MOCAP=OFF removes it). New save versions: save format 16 (fog-of-war memory) and 17 (async ORCA), and the liqua.volume component at version 3; older saves still load."
+        }
+      ]
+    },
     {
       "version": "4.1.0",
       "tag": "v4.1.0",

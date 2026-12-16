@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """REEL stage V2 end to end in the real game client: run demos/video-screen in AiverseGame twice (frame 150 and
 330), check that both in-world screens show a moving picture (their regions change between the captures) and that
-the clip's sound reaches the mix (AIVERSE_AUDIO_CAPTURE). Needs a display (e.g. Xvfb) and a Vulkan driver.
+the clip's sound reaches the mix (AIVERSE_AUDIO_CAPTURE). Stage V5: the same clip as a full-screen intro
+(AIVERSE_INTRO, 4:3 window: black bars above and below the 16:9 picture) and the menu once it has ended. Needs a display (e.g. Xvfb) and a Vulkan driver.
 
 Usage: video_demo_frames.py <AiverseGame> [--gfx vulkan] [--out DIR]"""
 import argparse
@@ -64,16 +65,20 @@ def region_change(a, b, x0, y0, x1, y1):
     return s / n
 
 
-def run(frames, tmp, capture=None):
-    env = dict(os.environ, AIVERSE_AUDIO="null", AIVERSE_SCREENSHOT=str(tmp / f"f{frames}.ppm"),
-               AIVERSE_EXIT_AFTER_FRAMES=str(frames))
+def run(frames, tmp, capture=None, intro=False):
+    shot = tmp / (f"intro{frames}.ppm" if intro else f"f{frames}.ppm")
+    env = dict(os.environ, AIVERSE_AUDIO="null", AIVERSE_SCREENSHOT=str(shot), AIVERSE_EXIT_AFTER_FRAMES=str(frames))
     for k in ("HTTPS_PROXY", "https_proxy"):
         env.pop(k, None)
     if capture:
         env["AIVERSE_AUDIO_CAPTURE"] = str(capture)
-    subprocess.run([a.game, "--project", str(root / "demos" / "video-screen"), "--map", "0", "--size", "960x540",
-                    "--gfx", a.gfx], env=env, check=True, timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return ppm(tmp / f"f{frames}.ppm")
+    args = ["--map", "0", "--size", "960x540"]
+    if intro:   # the demo's clip as the intro, on the start screen, in a 4:3 window
+        env.update(AIVERSE_INTRO="videos/reel-demo.mov", AIVERSE_SPLASH="off")
+        args = ["--size", "640x480"]
+    subprocess.run([a.game, "--project", str(root / "demos" / "video-screen"), *args, "--gfx", a.gfx], env=env, check=True,
+                   timeout=900, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return ppm(shot)
 
 
 fails = []
@@ -97,10 +102,20 @@ with tempfile.TemporaryDirectory() as t:
     print(f"  mix rms {rms:.0f}")
     if rms < 100:
         fails.append("the clip's sound is missing from the mix")
+    # Full-screen intro (4 s clip): at frame 60 bars (black) above and below a bright picture; at frame 360 the menu.
+    intro, menu = run(60, tmp, intro=True), run(360, tmp, intro=True)
+    bar, picture = region_mean(intro, 0, 0, 1, 0.1), region_mean(intro, 0.1, 0.3, 0.9, 0.7)
+    print(f"  intro: bar {bar:.1f}, picture {picture:.1f}; after it the start screen {region_mean(menu, 0, 0, 1, 0.1):.1f} at the top")
+    if bar > 2:
+        fails.append("intro: no black bars (the 16:9 picture should be letterboxed in 4:3)")
+    if picture < 60:
+        fails.append("intro: no picture in the middle")
+    if region_change(intro, menu, 0, 0, 1, 1) < 5:
+        fails.append("intro: still on screen after the clip ended")
     if a.out:
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
-        for f in ("f150.ppm", "f330.ppm"):
+        for f in ("f150.ppm", "f330.ppm", "intro60.ppm", "intro360.ppm"):
             (out / f).write_bytes((tmp / f).read_bytes())
 if fails:
     for f in fails:

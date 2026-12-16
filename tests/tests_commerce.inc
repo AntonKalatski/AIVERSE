@@ -22,7 +22,6 @@ std::string commerceMap(const char* premises) {
 }
 const char* kPremises = R"([{"id":"kiosk_a","kind":"shop","at":[5,5],"price":5000,"rentWeek":350,"traffic":1.5},
                             {"id":"office_b","kind":"office","at":[9,5],"price":2900,"rentWeek":200}])";
-game::Commerce& com(Simulation& sim) { return *mod(sim).commerce(); }
 void deal(Simulation& sim, uint8_t p, game::CommerceOp op, int premise, int64_t value = 0) {
     Command c; c.player = p; c.type = game::kCmdCommerce; c.param = game::commercePack(op, premise, value); sim.submit(c);
     for (int i = 0; i < 4; ++i) sim.step();
@@ -33,11 +32,11 @@ void runToTick(Simulation& sim, uint32_t tick) { while (sim.tick() < tick) sim.s
 
 TEST(commerce_rules_parse_and_errors) {
     std::vector<std::string> res = {"cash"};
-    auto r = game::Commerce::parse(Json::parse(R"({"currency":"cash","dayMinutes":24,"businesses":{"b":{},"a":{"kinds":["shop"]}}})"), res, 20);
+    auto r = game::parseCommerce(Json::parse(R"({"currency":"cash","dayMinutes":24,"businesses":{"b":{},"a":{"kinds":["shop"]}}})"), res, 20);
     CHECK(r.enabled && r.currency == 0 && r.dayTicks == 24 * 60 * 20 && r.businesses.size() == 2 && r.businesses[0].id == "a");
-    CHECK(!game::Commerce::parse(Json(), res, 20).enabled);
+    CHECK(!game::parseCommerce(Json(), res, 20).enabled);
     auto fails = [&](const char* json, const char* what) {
-        try { game::Commerce::parse(Json::parse(json), res, 20); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
+        try { game::parseCommerce(Json::parse(json), res, 20); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
         return false;
     };
     CHECK(fails(R"({"currency":"gold"})", "name a resource"));
@@ -56,67 +55,65 @@ TEST(commerce_rules_parse_and_errors) {
 
 TEST(commerce_rent_open_earn_borrow_buy) {
     auto sim = makeSimJson(kCommerceRules, commerceMap(kPremises));
-    auto& c = com(*sim);
-    auto* st = c.store(*sim);
+    auto* st = game::commerceStore(*sim);
     using Op = game::CommerceOp;
-    const int kiosk = c.findBusiness("kiosk");
-    CHECK(c.active() && st && st->premises.size() == 2 && c.findPremise(*sim, "office_b") == 1 && kiosk >= 0);
-    CHECK(c.cash(*sim, 1) == Real::fromInt(1000));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Open, 0, kiosk)) == "not yours");
+    const int kiosk = game::commerceBusiness(sim->world(), "kiosk");
+    CHECK((game::commerceRules(sim->world()) != nullptr) && st && st->premises.size() == 2 && game::commercePremise(*sim, "office_b") == 1 && kiosk >= 0);
+    CHECK(game::commerceCash(*sim, 1) == Real::fromInt(1000));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Open, 0, kiosk)) == "not yours");
     deal(*sim, 1, Op::Rent, 0);
-    CHECK(st->premises[0].tenant == 1 && c.cash(*sim, 1) == Real::fromInt(650));
-    CHECK(std::string(c.refusal(*sim, 2, Op::Rent, 0, 0)) == "taken");
-    deal(*sim, 1, Op::Open, 1, c.findBusiness("agency"));                        // not his office: ignored
-    CHECK(st->premises[1].business == -1 && c.cash(*sim, 1) == Real::fromInt(650));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Open, 0, c.findBusiness("agency"))) == "does not fit here");
+    CHECK(st->premises[0].tenant == 1 && game::commerceCash(*sim, 1) == Real::fromInt(650));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 2, Op::Rent, 0, 0)) == "taken");
+    deal(*sim, 1, Op::Open, 1, game::commerceBusiness(sim->world(), "agency"));                        // not his office: ignored
+    CHECK(st->premises[1].business == -1 && game::commerceCash(*sim, 1) == Real::fromInt(650));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Open, 0, game::commerceBusiness(sim->world(), "agency"))) == "does not fit here");
     deal(*sim, 1, Op::Open, 0, kiosk);
-    CHECK(st->premises[0].business == kiosk && c.cash(*sim, 1) == Real::fromInt(50));
+    CHECK(st->premises[0].business == kiosk && game::commerceCash(*sim, 1) == Real::fromInt(50));
     // the first day: 200 * 1.5 - 80
     runToTick(*sim, 61);
-    CHECK(c.cash(*sim, 1) == Real::fromInt(270) && st->premises[0].lastNet == Real::fromInt(220) && st->accounts[1].dayNet == Real::fromInt(220));
+    CHECK(game::commerceCash(*sim, 1) == Real::fromInt(270) && st->premises[0].lastNet == Real::fromInt(220) && st->accounts[1].dayNet == Real::fromInt(220));
     // the bank: up to the unsecured limit
-    CHECK(std::string(c.refusal(*sim, 1, Op::Buy, 1, 0)) == "not enough money");
-    CHECK(c.creditLimit(*sim, 1) == Real::fromInt(2000));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Buy, 1, 0)) == "not enough money");
+    CHECK(game::commerceCreditLimit(*sim, 1) == Real::fromInt(2000));
     deal(*sim, 1, Op::Borrow, 0, 2000);
-    CHECK(st->accounts[1].debt == Real::fromInt(2000) && c.cash(*sim, 1) == Real::fromInt(2270));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Borrow, 0, 1)) == "over the credit limit");
+    CHECK(st->accounts[1].debt == Real::fromInt(2000) && game::commerceCash(*sim, 1) == Real::fromInt(2270));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Borrow, 0, 1)) == "over the credit limit");
     // the end of the week: seven days of income, then rent, then interest and a tenth of the loan
     runToTick(*sim, 421);
-    CHECK(about(c.cash(*sim, 1), 50 + 7 * 220 + 2000 - 350 - 240) && about(st->accounts[1].debt, 1800));
+    CHECK(about(game::commerceCash(*sim, 1), 50 + 7 * 220 + 2000 - 350 - 240) && about(st->accounts[1].debt, 1800));
     CHECK(st->accounts[1].lastRent == Real::fromInt(350) && about(st->accounts[1].lastLoanPayment, 240) && st->accounts[1].missed == 0);
     CHECK(st->accounts[1].lastWeekNet == Real::fromInt(7 * 220) && st->premises[0].total == Real::fromInt(7 * 220));
     // buying the office raises the limit; with more debt on it the bank does not let it go
     deal(*sim, 1, Op::Buy, 1);
-    CHECK(st->premises[1].owner == 1 && about(c.cash(*sim, 1), 100) && c.creditLimit(*sim, 1) == Real::fromInt(3450));
-    CHECK(c.refusal(*sim, 1, Op::Sell, 1, 0) == nullptr);
+    CHECK(st->premises[1].owner == 1 && about(game::commerceCash(*sim, 1), 100) && game::commerceCreditLimit(*sim, 1) == Real::fromInt(3450));
+    CHECK(game::commerceRefusal(*sim, mod(*sim), 1, Op::Sell, 1, 0) == nullptr);
     deal(*sim, 1, Op::Borrow, 0, 1500);
-    CHECK(about(st->accounts[1].debt, 3300) && std::string(c.refusal(*sim, 1, Op::Sell, 1, 0)) == "pledged to the bank");
+    CHECK(about(st->accounts[1].debt, 3300) && std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Sell, 1, 0)) == "pledged to the bank");
     deal(*sim, 1, Op::Repay, 0, 1500);
     CHECK(about(st->accounts[1].debt, 1800));
     // a tenant who buys keeps his business; leaving a lease closes it
-    CHECK(std::string(c.refusal(*sim, 1, Op::Leave, 1, 0)) == "not your lease");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Leave, 1, 0)) == "not your lease");
     // saves: a copy continues identically
     std::string save = sim->serialize(), err;
     auto copy = makeSimJson(kCommerceRules, commerceMap(kPremises));
     CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum());
     run(*sim, 25.0); run(*copy, 25.0);
-    CHECK(copy->checksum() == sim->checksum() && com(*copy).cash(*copy, 1) == c.cash(*sim, 1));
+    CHECK(copy->checksum() == sim->checksum() && game::commerceCash(*copy, 1) == game::commerceCash(*sim, 1));
     deal(*sim, 1, Op::Leave, 0);
     CHECK(st->premises[0].tenant == 0 && st->premises[0].business == -1 && copy->checksum() != sim->checksum());
     // selling pays 80 %
-    const Real before = c.cash(*sim, 1);
+    const Real before = game::commerceCash(*sim, 1);
     deal(*sim, 1, Op::Sell, 1);
-    CHECK(st->premises[1].owner == 0 && about(c.cash(*sim, 1) - before, 2320));
+    CHECK(st->premises[1].owner == 0 && about(game::commerceCash(*sim, 1) - before, 2320));
 }
 
 TEST(commerce_eviction_and_foreclosure) {
     using Op = game::CommerceOp;
     auto sim = makeSimJson(kCommerceRules, commerceMap(R"([{"id":"kiosk_a","kind":"shop","at":[5,5],"price":5000,"rentWeek":350,"business":"kiosk"},
         {"id":"own","kind":"office","at":[9,5],"price":1000,"owner":1,"business":"agency"}])"));
-    auto& c = com(*sim);
-    auto* st = c.store(*sim);
-    Real& cash = mod(*sim).state(*sim).players[1].stock[0];
-    CHECK(st->premises[1].owner == 1 && st->premises[0].business >= 0 && c.creditLimit(*sim, 1) == Real::fromInt(2500));
+    auto* st = game::commerceStore(*sim);
+    Real& cash = sideEconomy(sim->world(), 1).stock[0];
+    CHECK(st->premises[1].owner == 1 && st->premises[0].business >= 0 && game::commerceCreditLimit(*sim, 1) == Real::fromInt(2500));
     deal(*sim, 1, Op::Rent, 0);
     deal(*sim, 1, Op::Borrow, 0, 2500);
     // day 1: the kiosk brings 120, the agency loses 50
@@ -166,9 +163,9 @@ TEST(commerce_lua_table_and_games_without_it) {
     for (int i = 0; i < 5; ++i) sim->step();
     for (auto& e : mod(*sim).scripts()->log()) if (e.error) std::printf("  log: %s\n", e.text.c_str());
     CHECK(mod(*sim).scripts()->errorCount() == 0);
-    CHECK(com(*sim).store(*sim)->accounts[1].debt == Real::fromInt(500) && com(*sim).store(*sim)->premises[0].business >= 0);
+    CHECK(game::commerceStore(*sim)->accounts[1].debt == Real::fromInt(500) && game::commerceStore(*sim)->premises[0].business >= 0);
     auto plain = makeSimJson(kDrivingRules, directControlMap(kDriveStart));
-    CHECK(mod(*plain).commerce() && !mod(*plain).commerce()->active() && !mod(*plain).commerce()->store(*plain));
+    CHECK(!game::commerceRules(plain->world()) && !game::commerceStore(*plain));
 }
 
 TEST(commerce_staff_manager_customers_and_purchases) {
@@ -184,30 +181,29 @@ TEST(commerce_staff_manager_customers_and_purchases) {
     auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     sim->setup(rules, Json::parse(commerceMap(R"([{"id":"s","kind":"shop","at":[5,5],"price":4000,"rentWeek":0,"owner":1,"business":"store"},
         {"id":"cars","kind":"dealer","at":[9,5],"price":1,"public":true},{"id":"guns","kind":"gunshop","at":[12,5],"price":1,"public":true}])")));
-    auto& c = com(*sim);
-    auto* st = c.store(*sim);
-    Real& cash = mod(*sim).state(*sim).players[1].stock[0];
+    auto* st = game::commerceStore(*sim);
+    Real& cash = sideEconomy(sim->world(), 1).stock[0];
     game::Premise& shop = st->premises[0];
     // nobody works there and nobody looks after it: nothing comes in
-    CHECK(c.expectedToday(shop) == Real{} && !c.visit(*sim, 0));
+    CHECK(game::commerceExpectedToday(sim->world(), shop) == Real{} && !game::commerceVisit(*sim, mod(*sim), 0));
     deal(*sim, 1, Op::Hire, 0);
-    CHECK(shop.staff == 1 && c.expectedToday(shop) == Real::fromInt(100));          // half the staff, half the supervision
+    CHECK(shop.staff == 1 && game::commerceExpectedToday(sim->world(), shop) == Real::fromInt(100));          // half the staff, half the supervision
     deal(*sim, 1, Op::Hire, 0);
     deal(*sim, 1, Op::Hire, 0);                                                       // fully staffed: ignored
-    CHECK(shop.staff == 2 && std::string(c.refusal(*sim, 1, Op::Hire, 0, 0)) == "fully staffed");
+    CHECK(shop.staff == 2 && std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Hire, 0, 0)) == "fully staffed");
     deal(*sim, 1, Op::Manager, 0);
-    CHECK(shop.manager && c.expectedToday(shop) == Real::fromInt(400));
+    CHECK(shop.manager && game::commerceExpectedToday(sim->world(), shop) == Real::fromInt(400));
     shop.attendance = Real::fromRatio(1, 2);                                         // the staff was there half of the hours
-    CHECK(c.expectedToday(shop) == Real::fromInt(200));
+    CHECK(game::commerceExpectedToday(sim->world(), shop) == Real::fromInt(200));
     shop.attendance = Real::fromInt(1);
     // walk-in customers pay at once; the day's total stays the same
     cash = Real{};
-    CHECK(c.visit(*sim, 0) && c.visit(*sim, 0) && cash == Real::fromInt(50) && shop.served == Real::fromInt(50));
+    CHECK(game::commerceVisit(*sim, mod(*sim), 0) && game::commerceVisit(*sim, mod(*sim), 0) && cash == Real::fromInt(50) && shop.served == Real::fromInt(50));
     runToTick(*sim, 61);
     CHECK(cash == Real::fromInt(400) && shop.lastNet == Real::fromInt(400) && shop.served == Real{});
     // a very busy day brings up to half more, then the door is shut
     int n = 0;
-    while (c.visit(*sim, 0)) ++n;
+    while (game::commerceVisit(*sim, mod(*sim), 0)) ++n;
     CHECK(n == 24);
     runToTick(*sim, 121);
     CHECK(cash == Real::fromInt(400 + 600));
@@ -218,15 +214,15 @@ TEST(commerce_staff_manager_customers_and_purchases) {
     deal(*sim, 1, Op::Manager, 0);
     CHECK(shop.staff == 1 && !shop.manager);
     // the city's dealer and gun shop: not for sale, but they sell
-    CHECK(std::string(c.refusal(*sim, 1, Op::Buy, 1, 0)) == "not for sale" && std::string(c.refusal(*sim, 1, Op::Rent, 2, 0)) == "not for sale");
-    CHECK(std::string(c.refusal(*sim, 1, Op::Purchase, 0, c.findOffer("van"))) == "not sold here");
-    CHECK(std::string(c.refusal(*sim, 1, Op::Purchase, 2, c.findOffer("pistol"))) == "no weapons in this game");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Buy, 1, 0)) == "not for sale" && std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Rent, 2, 0)) == "not for sale");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Purchase, 0, game::commerceOffer(sim->world(), "van"))) == "not sold here");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Purchase, 2, game::commerceOffer(sim->world(), "pistol"))) == "no weapons in this game");
     const Real before = cash;
     const int vans = countType(*sim, "van", 0);
-    deal(*sim, 1, Op::Purchase, 1, c.findOffer("van"));
+    deal(*sim, 1, Op::Purchase, 1, game::commerceOffer(sim->world(), "van"));
     CHECK(cash == before - Real::fromInt(700) && countType(*sim, "van", 0) == vans + 1 && st->accounts[1].cars.size() == 1);
     // saved with staff, a car and customers served
-    c.visit(*sim, 0);
+    game::commerceVisit(*sim, mod(*sim), 0);
     std::string save = sim->serialize(), err;
     auto copy = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     copy->setup(rules, Json::parse(commerceMap(R"([{"id":"s","kind":"shop","at":[5,5],"price":4000,"rentWeek":0,"owner":1,"business":"store"},
@@ -240,24 +236,23 @@ TEST(commerce_home_stash_is_private_and_survives) {
     using Op = game::CommerceOp;
     auto sim = makeSimJson(kCommerceRules, commerceMap(R"([{"id":"home","kind":"flat","at":[5,5],"price":800,"rentWeek":100},
         {"id":"shop","kind":"shop","at":[9,5],"price":500,"rentWeek":50}])"));
-    auto& c = com(*sim);
-    auto* st = c.store(*sim);
-    CHECK(std::string(c.refusal(*sim, 1, Op::Stash, 0, 100)) == "not your home");
+    auto* st = game::commerceStore(*sim);
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Stash, 0, 100)) == "not your home");
     deal(*sim, 1, Op::Rent, 0);
     deal(*sim, 1, Op::Rent, 1);
-    CHECK(std::string(c.refusal(*sim, 1, Op::Stash, 1, 100)) == "no stash here");
-    CHECK(std::string(c.refusal(*sim, 2, Op::Unstash, 0, 100)) == "not your home");
-    CHECK(std::string(c.refusal(*sim, 1, Op::StashWeapons, 0, 0)) == "no weapons in this game");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Stash, 1, 100)) == "no stash here");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 2, Op::Unstash, 0, 100)) == "not your home");
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::StashWeapons, 0, 0)) == "no weapons in this game");
     deal(*sim, 1, Op::Stash, 0, 600);
-    CHECK(st->premises[0].stashCash == Real::fromInt(600) && c.cash(*sim, 1) == Real::fromInt(1000 - 150 - 600));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Leave, 0, 0)) == "empty the stash first");
+    CHECK(st->premises[0].stashCash == Real::fromInt(600) && game::commerceCash(*sim, 1) == Real::fromInt(1000 - 150 - 600));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Leave, 0, 0)) == "empty the stash first");
     deal(*sim, 2, Op::Unstash, 0, 600);                                   // somebody else: ignored
     deal(*sim, 1, Op::Unstash, 0, 100);
-    CHECK(st->premises[0].stashCash == Real::fromInt(500) && c.cash(*sim, 1) == Real::fromInt(350));
+    CHECK(st->premises[0].stashCash == Real::fromInt(500) && game::commerceCash(*sim, 1) == Real::fromInt(350));
     // thrown out for the rent: the stashed money comes back to the pocket
-    mod(*sim).state(*sim).players[1].stock[0] = Real{};
+    sideEconomy(sim->world(), 1).stock[0] = Real{};
     runToTick(*sim, 421);
-    CHECK(st->premises[0].tenant == 0 && st->premises[0].stashCash == Real{} && c.cash(*sim, 1) == Real::fromInt(450));   // and the shop rent is paid from it
+    CHECK(st->premises[0].tenant == 0 && st->premises[0].stashCash == Real{} && game::commerceCash(*sim, 1) == Real::fromInt(450));   // and the shop rent is paid from it
 }
 
 TEST(commerce_accounts_outlive_the_seat) {
@@ -271,47 +266,45 @@ TEST(commerce_accounts_outlive_the_seat) {
     SimConfig cfg;
     auto make = [&] { auto s = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>()); s->setup(rules, Json::parse(map)); return s; };
     auto sim = make();
-    auto& c = com(*sim);
-    auto* st = c.store(*sim);
-    CHECK(c.account(*sim, 1) && c.account(*sim, 1)->id == 1 && c.account(*sim, 1)->slot == 1 && !c.account(*sim, 0));
+    auto* st = game::commerceStore(*sim);
+    CHECK(game::commerceAccount(*sim, 1) && game::commerceAccount(*sim, 1)->id == 1 && game::commerceAccount(*sim, 1)->slot == 1 && !game::commerceAccount(*sim, 0));
     deal(*sim, 1, Op::Buy, 1);                                 // 1000 - 400
     deal(*sim, 1, Op::Rent, 0);                                // - 70
-    deal(*sim, 1, Op::Open, 0, c.findBusiness("kiosk"));       // - 600 with what is left? no: 530 < 600, refused
-    CHECK(st->premises[1].owner == 1 && st->premises[0].tenant == 1 && st->premises[0].business == -1 && c.cash(*sim, 1) == Real::fromInt(530));
+    deal(*sim, 1, Op::Open, 0, game::commerceBusiness(sim->world(), "kiosk"));       // - 600 with what is left? no: 530 < 600, refused
+    CHECK(st->premises[1].owner == 1 && st->premises[0].tenant == 1 && st->premises[0].business == -1 && game::commerceCash(*sim, 1) == Real::fromInt(530));
     // the player leaves: his seat is empty, the account keeps what it owns and the money
-    c.unbind(*sim, 1);
-    CHECK(!c.account(*sim, 1) && c.cash(*sim, 1) == Real{} && st->premises[1].owner == 1 && st->accounts[1].wallet == Real::fromInt(530));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Sell, 1, 0)) == "no such player" && c.slotOf(*sim, st->premises[1].owner) == 0);
+    game::commerceUnbind(*sim, 1);
+    CHECK(!game::commerceAccount(*sim, 1) && game::commerceCash(*sim, 1) == Real{} && st->premises[1].owner == 1 && st->accounts[1].wallet == Real::fromInt(530));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Sell, 1, 0)) == "no such player" && game::commerceSlotOf(*sim, st->premises[1].owner) == 0);
     // somebody else takes the seat: a new account, he cannot touch the first one's things
-    CHECK(c.bind(*sim, 1, 777) && c.account(*sim, 1)->id == 777 && c.cash(*sim, 1) == Real{} && !c.bind(*sim, 2, 777) && !c.bind(*sim, 1, 0));
-    CHECK(std::string(c.refusal(*sim, 1, Op::Sell, 1, 0)) == "not yours" && std::string(c.refusal(*sim, 1, Op::Rent, 0, 0)) == "taken");
-    CHECK(c.accountById(*sim, 1) && c.accountById(*sim, 1)->slot == 0 && !c.accountById(*sim, 12345));
+    CHECK(game::commerceBind(*sim, 1, 777) && game::commerceAccount(*sim, 1)->id == 777 && game::commerceCash(*sim, 1) == Real{} && !game::commerceBind(*sim, 2, 777) && !game::commerceBind(*sim, 1, 0));
+    CHECK(std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Sell, 1, 0)) == "not yours" && std::string(game::commerceRefusal(*sim, mod(*sim), 1, Op::Rent, 0, 0)) == "taken");
+    CHECK(game::commerceAccountById(*sim, 1) && game::commerceAccountById(*sim, 1)->slot == 0 && !game::commerceAccountById(*sim, 12345));
     // saved with one account away: the copy is the same
     std::string save = sim->serialize(), err;
     auto copy = make();
-    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && com(*copy).account(*copy, 1)->id == 777);
+    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && game::commerceAccount(*copy, 1)->id == 777);
     // the first one comes back to another seat with his wallet
-    CHECK(c.bind(*sim, 2, 1) && c.cash(*sim, 2) == Real::fromInt(530) && st->accounts[1].wallet == Real{});
-    CHECK(c.refusal(*sim, 2, Op::Sell, 1, 0) == nullptr && c.slotOf(*sim, st->premises[1].owner) == 2);
+    CHECK(game::commerceBind(*sim, 2, 1) && game::commerceCash(*sim, 2) == Real::fromInt(530) && st->accounts[1].wallet == Real{});
+    CHECK(game::commerceRefusal(*sim, mod(*sim), 2, Op::Sell, 1, 0) == nullptr && game::commerceSlotOf(*sim, st->premises[1].owner) == 2);
     // away for three days: sold out to the city, the money waits for him
-    c.unbind(*sim, 2);
+    game::commerceUnbind(*sim, 2);
     runToTick(*sim, 2 * 60 + 5);
     CHECK(st->premises[1].owner == 1 && st->premises[0].tenant == 1);
     runToTick(*sim, 3 * 60 + 5);
     CHECK(st->premises[1].owner == 0 && st->premises[0].tenant == 0 && about(st->accounts[1].wallet, 530 + 320));
-    CHECK(c.bind(*sim, 2, 1) && about(c.cash(*sim, 2), 850));
+    CHECK(game::commerceBind(*sim, 2, 1) && about(game::commerceCash(*sim, 2), 850));
     // sold out on request, with a debt: the bank is paid first
     deal(*sim, 2, Op::Buy, 1);
     deal(*sim, 2, Op::Borrow, 0, 300);
-    CHECK(about(c.cash(*sim, 2), 750) && c.sellOut(*sim, 1) && !c.sellOut(*sim, 999));
-    CHECK(st->premises[1].owner == 0 && c.account(*sim, 2)->debt == Real{} && about(c.cash(*sim, 2), 750 + 320 - 300));
+    CHECK(about(game::commerceCash(*sim, 2), 750) && game::commerceSellOut(*sim, mod(*sim), 1) && !game::commerceSellOut(*sim, mod(*sim), 999));
+    CHECK(st->premises[1].owner == 0 && game::commerceAccount(*sim, 2)->debt == Real{} && about(game::commerceCash(*sim, 2), 750 + 320 - 300));
 
     // a server's game: nobody owns a seat until an account is bound
     com2.set("accounts", Json::string("external"));
     rules.set("commerce", com2);
     auto srv = make();
-    auto& sc = com(*srv);
-    CHECK(!sc.account(*srv, 1) && std::string(sc.refusal(*srv, 1, Op::Rent, 0, 0)) == "no such player");
-    CHECK(sc.bind(*srv, 1, 5001) && sc.account(*srv, 1)->id == 5001 && sc.cash(*srv, 1) == Real{});   // a new account starts with an empty wallet
-    CHECK(std::string(sc.refusal(*srv, 1, Op::Rent, 0, 0)) == "not enough money");
+    CHECK(!game::commerceAccount(*srv, 1) && std::string(game::commerceRefusal(*srv, mod(*srv), 1, Op::Rent, 0, 0)) == "no such player");
+    CHECK(game::commerceBind(*srv, 1, 5001) && game::commerceAccount(*srv, 1)->id == 5001 && game::commerceCash(*srv, 1) == Real{});   // a new account starts with an empty wallet
+    CHECK(std::string(game::commerceRefusal(*srv, mod(*srv), 1, Op::Rent, 0, 0)) == "not enough money");
 }

@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
     CHECK_EQ_STR(transcribe("молок+о", Lang::Ru), "m ah l a k 'o");
     CHECK_EQ_STR(transcribe("молоко", Lang::Ru), "m ah l a k 'o");            // dictionary stress
     CHECK_EQ_STR(transcribe("хлеб", Lang::Ru), "x l 'e p");                    // final devoicing
+    CHECK(!transcribe("auto", Lang::En).empty() && !transcribe("data", Lang::En).empty());   // rules looked past the word end (threw)
     CHECK_EQ_STR(transcribe("его", Lang::Ru), "j ih v 'o");                    // г -> в, iotated е
     CHECK_EQ_STR(transcribe("ёлка", Lang::Ru), "j 'o l k ah");                 // ё always stressed
     CHECK_EQ_STR(transcribe("сделать", Lang::Ru), "z d 'e l ah t");            // voicing before д; ть final

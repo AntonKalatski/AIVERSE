@@ -1,5 +1,5 @@
-#include "engine/physis/PhysisAdminEndpoint.h"
-#include "engine/physis/PhysisRemoteClient.h"
+#include "engine/net/physis/PhysisAdminEndpoint.h"
+#include "engine/net/physis/PhysisRemoteClient.h"
 #include "engine/net/Conn.h"
 #include <cstdio>
 #include <filesystem>

@@ -5,7 +5,7 @@
 // TerrainPatchDirtyRegion. Publish the scene with GiGeometryScene::publish into
 // GiMainGpuBridge or GiMainCpuBridge.
 #pragma once
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/TerraWeaveSnowRefinement.h"
 #include "engine/render/GiGeometryScene.h"
 #include "engine/render/GiWorldDirtyAccumulator.h"

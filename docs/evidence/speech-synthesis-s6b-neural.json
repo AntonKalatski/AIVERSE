@@ -1,0 +1,11 @@
+{
+  "sha": "1d4f1b23b9f048f2e4f34fc34145efd9cda9b960",
+  "argv": [
+    "env",
+    "AIVERSE_PIPER_MODEL=voices/ru-irinia-medium.onnx",
+    "$BUILD_ROOT/aiverse_speech_neural_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s6b-neural.log.txt",
+  "sha256": "d19578de3e49a73ac217051f7435312a31844f9d79f83deaa841fe126d091a87"
+}

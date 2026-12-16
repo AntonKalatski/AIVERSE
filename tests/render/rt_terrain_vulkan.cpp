@@ -9,7 +9,7 @@
 //      heard of RT (same binary, two runs).
 #include "engine/gfx/vulkan/Vulkan.h"
 #include "engine/data/Json.h"
-#include "engine/game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/render/Prisma.h"
 #include "engine/render/PrismaData.h"
 #include "engine/render/Renderer3D.h"

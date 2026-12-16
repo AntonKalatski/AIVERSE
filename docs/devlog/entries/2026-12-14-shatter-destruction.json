@@ -1,0 +1,55 @@
+{
+  "id": "2026-12-14-shatter-destruction",
+  "date": "2026-12-14",
+  "system": "physics",
+  "title": "SHATTER: полная разрушаемость, от удара до неровных обломков на земле",
+  "summary": "Система разрушения SHATTER собрана целиком: урон, нагрузка по связям, разлом в точке попадания прямо в игре, потеря опоры и обломки, которые вращаются, сталкиваются и ложатся плашмя. Демо от первого лица: игрок стреляет по восьмиэтажному дому, и дом рушится на машину.",
+  "body": [
+    "Любой разрушаемый объект в движке теперь проходит один путь. Урон приходит точечным ударом, взрывом по площади, от погоды и огня PHYSIS или из старых систем зданий и ломаемых предметов (для них есть переходники). Затем считается, какой вес несёт каждая связь между кусками: если опору выбили, нагрузка уходит в обход, а перегруженная связь рвётся. Кусок без заранее нарезанных частей раскалывается прямо в игре на ячейки Вороного; разлом зависит только от события удара, поэтому у всех игроков он одинаковый. Каждый осколок получает точную выпуклую форму, а свежие сколы отдельные грани с UV, чтобы их можно было покрасить другим материалом.",
+    "Обломки в детерминированном режиме больше не падают коробками: они вращаются, ударяются о землю, друг о друга и об уцелевшие куски и ложатся грудой. Всё это целочисленная арифметика, поэтому на CPU и на GPU (Vulkan, GLES, Metal из одного текста ядра) результат совпадает бит в бит, как и у нагрузки, урона и разлома. В lockstep удары идут командами; для игры с сервером есть снимки состояния и разница между ними. Объект можно нарезать и проверить в Моделировании: MCP-операции destruction_bake, destruction_inspect, destruction_preview и раздел «Разрушение» в Studio.",
+    "В демо ничего не нарезано заранее: целый дом рисуется сплошной геометрией генератора без швов. Каждый выстрел это луч из камеры; где он попал, кусок стены трескается на ячейки Вороного, которые сгущаются вокруг точки попадания. Повреждения копятся: следующие попадания крошат мелкие осколки, связи теряют опору, нагрузка уходит на соседние панели, они перегружаются, и дом складывается. Для обрушений добавлены настройки обломков: хрупкий режим (каждая панель падает отдельным телом), разлёт и вращение при отрыве и опрокидывание (упавшая плита ложится на широкую грань, а не стоит на ребре; GPU-двойник совпадает бит в бит)."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты destruction_core, load, debris (с хрупким режимом, разлётом и опрокидыванием), split (с разломом в точке попадания), shards, adapters, net, box3d, destruction_bake, destruction_demo и destruction_building_demo; GPU-двойники нагрузки, обломков (вращение, столкновения, опрокидывание) и разлома на Vulkan (lavapipe) и GLES (llvmpipe) совпали с CPU бит в бит. Кадры сняты из демо aiverse_shatter_building_demo через CPU-рендер с камеры от первого лица.",
+  "limits": "Столкновения в детерминированном режиме упрощённые: по габаритным коробкам, без крутящего момента (опрокидывание его заменяет), лёгшие обломки не просыпаются; летящее тело само не раскалывается при ударе. Стрельба и правило «обломок давит то, на что упал» пока живут в демо. Полную физику даёт Box3D во float-режиме. Metal, Windows и Mac ещё не запускались.",
+  "branch": "claude/project-thread-d75g8s",
+  "commit": "",
+  "author": "physics",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-shatter-destruction/tower-collapse-first-person.mp4",
+      "caption": "От первого лица: выстрелы по машине и первому этажу, трещины расходятся от точек попадания, повреждения копятся, дом из генератора Моделирования складывается, обломки давят машину и ложатся плашмя",
+      "captionEn": "First person: shots at the car and the ground floor, cracks spread from the hit points, damage accumulates, the house from the Modeling generator folds, the debris crushes the car and settles flat"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-shatter-destruction/tower-collapse-first-person.jpg",
+      "caption": "Целый дом без швов; трещины у точек попадания; обрушение; груда обломков",
+      "captionEn": "The intact house with no seams; cracks at the hit points; the collapse; the rubble pile"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-shatter-destruction/stone-gate-collapse.mp4",
+      "caption": "Ворота из 38 неровных кусков (нарезка Моделирования). Два взрыва у основания правой колонны: куски раскалываются на осколки, осколки вылетают, колонна и перемычка рушатся, обломки кувыркаются и ложатся грудой",
+      "captionEn": "A gate of 38 irregular pieces (cut in Modeling). Two blasts at the foot of the right pillar: pieces split into shards, the shards blow out, the pillar and the lintel come down, the debris tumbles and piles up"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-shatter-destruction/stone-gate-collapse.jpg",
+      "caption": "Целые ворота, осколки и обрушение, кувыркающиеся куски, груда обломков; светлые грани это свежие сколы",
+      "captionEn": "The intact gate, shards and collapse, tumbling pieces, the rubble pile; light faces are fresh break surfaces"
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование: разрушаемые объекты",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/modeling.md"
+    }
+  ],
+  "titleEn": "SHATTER: full destructibility, from the hit to irregular debris on the ground",
+  "summaryEn": "The SHATTER destruction system is complete: damage, load through the bonds, runtime fracture at the hit point, loss of support, and debris that spins, collides and settles flat. First-person demo: the player shoots an eight-storey house until it collapses onto a car.",
+  "bodyEn": [
+    "Every destructible object in the engine now follows one path. Damage comes from a direct hit, an area blast, PHYSIS weather and fire, or the older building and breakable systems (through adapters). Then each bond between pieces gets the weight it carries: when a support is knocked out the load goes around it, and an overloaded bond snaps. A piece with no pre-cut parts splits at runtime into Voronoi cells; the split depends only on the hit event, so every player gets the same one. Each shard gets its exact convex shape, and fresh break surfaces are separate faces with UVs so they can take their own material.",
+    "Debris in deterministic mode no longer drops as boxes: it spins, hits the ground, other debris and the pieces still standing, and settles into a pile. It is all integer arithmetic, so the CPU and the GPU (Vulkan, GLES and Metal from one kernel text) agree bit for bit, as they do for load, damage and the split. In lockstep hits travel as commands; server games get state views and diffs between them. Objects are cut and checked in Modeling: MCP ops destruction_bake, destruction_inspect, destruction_preview and the Destruction section in Studio.",
+    "Nothing in the demo is pre-cut: the intact house is drawn as the generator's solid geometry with no seams. Every shot is a ray from the camera; where it lands, the wall piece cracks into Voronoi cells that crowd around the impact. Damage accumulates: further hits crumble the small shards, bonds lose their support, the load moves to the neighbouring panels, they overload and the house folds. New debris settings for collapses: brittle mode (every panel falls as its own body), scatter and spin at detach, and toppling (a fallen slab lies down on its broad face instead of standing on its edge; the GPU twin matches bit for bit)."
+  ],
+  "verifiedEn": "Linux: destruction_core, load, debris (with brittle mode, scatter and toppling), split (with fracture at the hit point), shards, adapters, net, box3d, destruction_bake, destruction_demo and destruction_building_demo tests; the load, debris (rotation, contacts, toppling) and split GPU twins matched the CPU bit for bit on Vulkan (lavapipe) and GLES (llvmpipe). Frames come from the aiverse_shatter_building_demo demo through the CPU renderer with a first-person camera.",
+  "limitsEn": "Deterministic contacts are simplified: box against box, no torque (toppling stands in for it), settled debris never wakes up; a flying body does not split on impact. Shooting and the rule that falling debris crushes what it lands on live in the demo for now. Full physics is Box3D in float mode. Metal, Windows and Mac have not run yet."
+}

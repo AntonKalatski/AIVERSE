@@ -38,7 +38,7 @@ int rAlive(lua_State* L, Vm& vm) { auto* p = vm.sim->player(uint8_t(intArg(L, 1)
 // Marks a player defeated with the standard event (value = reason, default 0 eliminated).
 int rDefeat(lua_State* L, Vm& vm) {
     auto* p = vm.sim->player(uint8_t(intArg(L, 1)));
-    if (!p || !vm.module->defeatAllowed(*vm.sim, p->slot)) return 0;   // native modules may keep a player in the match (kHookDefeat)
+    if (!p || !vm.module->defeatAllowed(*vm.sim, p->slot)) return 0;   // game code may keep a side in the match (DefeatGuard)
     p->alive = false;
     vm.sim->emit({kEvPlayerDefeated, p->slot, kNullEntity, kNullEntity, intArg(L, 2), {}});
     return 0;
@@ -625,34 +625,30 @@ int rVar(lua_State* L, Vm& vm) {
     return 1;
 }
 int rAddVar(lua_State* L, Vm& vm) { Real& x = vm.module->state(*vm.sim).trig.vars[lua_tostring(L, 1) ? lua_tostring(L, 1) : ""]; x += fxArg(L, 2); return 0; }
-int rPlayerSlots(lua_State* L, Vm& vm) { lua_pushinteger(L, lua_Integer(vm.module->state(*vm.sim).players.size())); return 1; }
+int rPlayerSlots(lua_State* L, Vm& vm) { lua_pushinteger(L, lua_Integer(sideEconomySlots(vm.sim->world()))); return 1; }
 int rStock(lua_State* L, Vm& vm) {   // (player, res [, set]): raw stock (no caps)
-    auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1)), r = size_t(intArg(L, 2));
-    if (p >= gs.players.size() || r >= gs.players[p].stock.size()) { pushFx(L, Real{}); return 1; }
-    if (!lua_isnone(L, 3)) gs.players[p].stock[r] = fxArg(L, 3);
-    pushFx(L, gs.players[p].stock[r]);
+    if (p >= sideEconomySlots(vm.sim->world()) || r >= sideEconomy(vm.sim->world(), p).stock.size()) { pushFx(L, Real{}); return 1; }
+    if (!lua_isnone(L, 3)) sideEconomy(vm.sim->world(), p).stock[r] = fxArg(L, 3);
+    pushFx(L, sideEconomy(vm.sim->world(), p).stock[r]);
     return 1;
 }
 int rAddResource(lua_State* L, Vm& vm) { vm.module->addResource(*vm.sim, uint8_t(intArg(L, 1)), uint16_t(intArg(L, 2)), fxArg(L, 3)); return 0; }
 int rResearched(lua_State* L, Vm& vm) {
-    auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1)), t = size_t(intArg(L, 2));
-    lua_pushboolean(L, p < gs.players.size() && t < gs.players[p].researched.size() && gs.players[p].researched[t]);
+    lua_pushboolean(L, p < sideEconomySlots(vm.sim->world()) && t < sideEconomy(vm.sim->world(), p).researched.size() && sideEconomy(vm.sim->world(), p).researched[t]);
     return 1;
 }
 int rResearch(lua_State* L, Vm& vm) {
-    auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1)), t = size_t(intArg(L, 2));
-    if (p >= gs.players.size()) return 0;
-    gs.players[p].researched[t] = 1;
+    if (p >= sideEconomySlots(vm.sim->world())) return 0;
+    sideEconomy(vm.sim->world(), p).researched[t] = 1;
     vm.module->recomputeMods(*vm.sim, uint8_t(p));
     return 0;
 }
 int rTypeDisabled(lua_State* L, Vm& vm) {
-    auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1)), t = size_t(intArg(L, 2));
-    if (p < gs.players.size() && t < gs.players[p].typeDisabled.size()) gs.players[p].typeDisabled[t] = lua_toboolean(L, 3);
+    if (p < sideEconomySlots(vm.sim->world()) && t < sideEconomy(vm.sim->world(), p).typeDisabled.size()) sideEconomy(vm.sim->world(), p).typeDisabled[t] = lua_toboolean(L, 3);
     return 0;
 }
 int rHp(lua_State* L, Vm& vm) {   // (e [, set])
@@ -739,9 +735,8 @@ int rCastPlayerAbility(lua_State* L, Vm& vm) {
 }
 // bot trigger actions
 int rResetCooldowns(lua_State* L, Vm& vm) {   // (player): every player ability ready now
-    auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1));
-    if (p < gs.playerAbilities.size()) for (auto& st : gs.playerAbilities[p]) st.readyAt = std::min(st.readyAt, vm.sim->tick());
+    if (p < game::sideCount<game::SideAbilities>(vm.sim->world())) for (auto& st : game::sideOf<game::SideAbilities>(vm.sim->world(), p).list) st.readyAt = std::min(st.readyAt, vm.sim->tick());
     return 0;
 }
 int rSetProduction(lua_State* L, Vm& vm) {    // (e, coefficient): replaces the trigger's production buff
@@ -799,11 +794,11 @@ int rTypeCost(lua_State* L, Vm& vm) {
     return 1;
 }
 int rAutoBuilt(lua_State* L, Vm& vm) {
-    auto& v = vm.module->state(*vm.sim).autoBuilt;
+    World& w = vm.sim->world();
     const size_t p = size_t(intArg(L, 1));
-    if (p >= v.size()) { lua_pushinteger(L, 0); return 1; }
-    if (!lua_isnone(L, 2)) v[p] = int(intArg(L, 2));
-    lua_pushinteger(L, v[p]);
+    if (p >= sideCount<SideAutoBuilt>(w)) { lua_pushinteger(L, 0); return 1; }
+    if (!lua_isnone(L, 2)) sideOf<SideAutoBuilt>(w, p).count = int(intArg(L, 2));
+    lua_pushinteger(L, sideOf<SideAutoBuilt>(w, p).count);
     return 1;
 }
 int rCanTrain(lua_State* L, Vm& vm) { lua_pushboolean(L, vm.module->canTrain(*vm.sim, uint8_t(intArg(L, 1)), uint16_t(intArg(L, 2)))); return 1; }

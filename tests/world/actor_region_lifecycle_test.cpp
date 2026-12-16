@@ -1,7 +1,7 @@
 // W1.8: real ActorHost, no-genre, post-tick region ownership reconciliation.
 #include "engine/actor/ActorModule.h"
 #include "engine/game/GameCore.h"
-#include "engine/world/RegionEntityLedger.h"
+#include "engine/mechanics/world/RegionEntityLedger.h"
 #include "tests/AlwaysCheck.h"
 #include <array>
 #include <cstdint>

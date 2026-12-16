@@ -10,10 +10,7 @@ namespace aiverse::game {
 namespace script {
 namespace {
 
-Prompts* promptsOf(Vm& vm) {
-    Prompts* p = vm.module ? vm.module->prompts() : nullptr;
-    return p && p->active() && vm.sim && p->store(*vm.sim) ? p : nullptr;
-}
+bool promptsOn(Vm& vm) { return vm.sim && promptStore(*vm.sim); }   // the PromptStore resource (ECS-only E3.1)
 bool strings(lua_State* L, int idx, std::vector<std::string>& out) {
     if (lua_isnoneornil(L, idx)) return true;
     if (!lua_istable(L, idx)) return false;
@@ -28,7 +25,7 @@ bool strings(lua_State* L, int idx, std::vector<std::string>& out) {
 }
 // prompt.show(player, id, title, {lines}, {options}) -> shown
 int pShow(lua_State* L, Vm& vm) {
-    Prompts* p = promptsOf(vm);
+    const bool p = promptsOn(vm);
     int64_t s;
     if (!p) return fail(vm, "the game has no prompts (rules \"prompts\": true)");
     if (!argInt(L, vm, 1, s, "player")) return -1;
@@ -36,22 +33,22 @@ int pShow(lua_State* L, Vm& vm) {
     pr.id = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
     pr.title = lua_type(L, 3) == LUA_TSTRING ? lua_tostring(L, 3) : "";
     if (!strings(L, 4, pr.lines) || !strings(L, 5, pr.options)) return fail(vm, "prompt.show: lines and options are lists of strings");
-    lua_pushboolean(L, p->show(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255)), std::move(pr)));
+    lua_pushboolean(L, showPrompt(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255)), std::move(pr)));
     return 1;
 }
 int pClose(lua_State* L, Vm& vm) {
-    Prompts* p = promptsOf(vm);
+    const bool p = promptsOn(vm);
     int64_t s;
     if (!argInt(L, vm, 1, s, "player")) return -1;
-    if (p) p->close(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255)));
+    if (p) closePrompt(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255)));
     return 0;
 }
 // prompt.get(player) -> nil | {id, title, lines, options}
 int pGet(lua_State* L, Vm& vm) {
-    Prompts* p = promptsOf(vm);
+    const bool p = promptsOn(vm);
     int64_t s;
     if (!argInt(L, vm, 1, s, "player")) return -1;
-    const Prompt* pr = p ? p->of(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255))) : nullptr;
+    const Prompt* pr = p ? promptOf(*vm.sim, uint8_t(std::clamp<int64_t>(s, 0, 255))) : nullptr;
     if (!pr) { lua_pushnil(L); return 1; }
     lua_newtable(L);
     lua_pushstring(L, pr->id.c_str()); lua_setfield(L, -2, "id");

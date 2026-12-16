@@ -75,7 +75,7 @@ Studio vai para `Builds/android/<Name>`. O empacotador remove sozinho as antigas
 
 O mesmo existe no editor: o menu **Build**. Os projetos de iOS e Android gerados são autônomos (as fontes da engine e o
 conteúdo são copiados para dentro) e podem ser repassados. Para iOS num aparelho: abra o projeto no Xcode e escolha um time em
-Signing (ou `--team <TeamID>`, ou `"appleTeamId"` no game.json).
+Signing (ou `--team <TeamID>`, ou `"appleTeamId"` no game.json). Com uma equipe, `--install` compila o app assinado para o aparelho, o instala e abre no iPhone conectado ou pareado por Wi-Fi (`xcrun devicectl`).
 
 Identificador, nome, versão, orientação e ícone (`icon.png`, 1024×1024; gerado se faltar) ficam no `game.json`.
 

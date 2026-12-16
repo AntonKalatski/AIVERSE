@@ -34,7 +34,7 @@
 #include "aiverselib/world/EvolvePlanetForestRetirement.h"
 #include "aiverselib/world/PlanetArborCollision.h"
 #include "engine/world/PlanetPhysicalDelivery.h"
-#include "engine/game/PlanetTerrainWater.h"
+#include "engine/world/PlanetTerrainWater.h"
 #include "engine/game/PlanetSeaVolume.h"
 #include "engine/game/PlanetSeaGrid.h"
 #include "aiverselib/world/NereidPlanetBankErosion.h"
@@ -91,9 +91,8 @@ static std::unique_ptr<Simulation> make(const Json& map,bool enable){
     return sim;
 }
 static Entity placed(const Simulation& sim,std::size_t i){
-    auto& game=static_cast<const g::GameCore&>(sim.module());
-    AIVERSE_TEST_CHECK(game.mapPlaced().size()>i);
-    return game.mapPlaced()[i];
+    AIVERSE_TEST_CHECK(g::mapPlaced(sim.world()).size()>i);
+    return g::mapPlaced(sim.world())[i];
 }
 static void checkPlanetCharacterGravityFrame(){
     game::Surface surface;game::BodyDef body;body.id="terra";body.radius=Real::fromInt(64);body.faceSize=8;
@@ -1863,6 +1862,9 @@ static void checkGameCorePlanetTerrainPersistence(){
     // Main used v11 for nondefault seats on unedited maps.
     SimSnapshot seats;
     sim->saveState(seats);
+    // Seats travel inside the World; SimSnapshot::players is an override applied on load (ECS-only E1.1).
+    AIVERSE_TEST_CHECK(seats.players.empty());
+    seats.players=sim->players().toVector();
     AIVERSE_TEST_CHECK(!seats.players.empty());
     auto& seat=seats.players.front();
     seat.controller=seat.controller==SeatController::Computer?SeatController::Human:SeatController::Computer;

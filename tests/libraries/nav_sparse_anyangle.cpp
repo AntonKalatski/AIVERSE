@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cstdio>
 #include <string>
+#include <string_view>
 
 using namespace aiverse;
 using namespace aiverse::nav;
@@ -319,12 +320,22 @@ void bigSparse() {
 }
 } // namespace
 
-int main() {
-    lineEquivalence();
-    searches();
-    links();
-    budgetAndPull();
-    bigSparse();
+int main(int argc, char** argv) {
+    constexpr struct { std::string_view name; void (*run)(); } groups[] = {
+        {"lines", lineEquivalence}, {"searches", searches}, {"links", links},
+        {"budget", budgetAndPull}, {"big", bigSparse},
+    };
+    bool ran = false;
+    for (const auto& group : groups) {
+        if (argc == 1 || (argc == 2 && group.name == argv[1])) {
+            group.run();
+            ran = true;
+        }
+    }
+    if (!ran) {
+        std::fprintf(stderr, "Expected no arguments or one group: lines, searches, links, budget, big\n");
+        return 2;
+    }
     if (failures) { std::printf("nav sparse any-angle: %d failures\n", failures); return 1; }
     std::printf("nav sparse any-angle PASS\n");
     return 0;

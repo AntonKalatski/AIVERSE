@@ -119,9 +119,50 @@ int main() {
             check(el->GetLocalProperty(Rml::PropertyId::Opacity)==nullptr,"removing the style attribute drops its properties");
         }
     }
+    // RmlUi 6.3: a style attribute can also set custom properties and var() shorthands; a new one drops those too
+    if(auto* vd=ui.context()->LoadDocumentFromMemory(
+           R"(<rml><head><style>#v{display:block;width:var(--w,10px);height:10px;}</style></head><body><div id="v"/></body></rml>)","style-vars")){
+        vd->Show(); auto* v=vd->GetElementById("v");
+        v->SetAttribute("style","--w: 40px; margin: var(--m, 4px);"); ui.update();
+        const bool set=v->GetBox().GetSize().x==40 && v->GetBox().GetEdge(Rml::BoxArea::Margin,Rml::BoxEdge::Left)==4;
+        v->SetAttribute("style","opacity: 1;"); ui.update();
+        check(set && v->GetBox().GetSize().x==10 && v->GetBox().GetEdge(Rml::BoxArea::Margin,Rml::BoxEdge::Left)==0,
+              "style attribute drops custom properties and var() shorthands it no longer lists");
+        vd->Close(); ui.update();
+    } else check(false,"style-vars document");
     check(testScreenReader(ui)==0,"screen reader");
     ui.setViewport(800,600,1); ui.update();
     check(testTouchScroll(ui)==0,"touch scrolling");
+    // X6c: further layers (several in-world panels): own context, size, documents and input on the first layer's RmlUi.
+    {
+        aiverse::ui::UiLayer panel;
+        check(panel.init(dev,nullptr,read),"second layer");
+        check(panel.context() && panel.context()!=ui.context(),"second layer has its own context");
+        auto pm=panel.context()->CreateDataModel("game");
+        int panelClicks=0;
+        pm.BindEventCallback("act",[&](Rml::DataModelHandle,Rml::Event&,const Rml::VariantList&){++panelClicks;});
+        auto* pdoc=panel.loadDocument("hud.rml");
+        check(pdoc && pdoc->GetElementById("action"),"second layer loads documents through the shared files");
+        panel.setViewport(512,256,1); panel.update();
+        check(panel.context()->GetDimensions()==Rml::Vector2i(512,256) && ui.context()->GetDimensions()==Rml::Vector2i(800,600),"layers keep their own sizes");
+        const int before=clicks;
+        panel.context()->ProcessMouseMove(20,20,0); panel.context()->ProcessMouseButtonDown(0,0); panel.context()->ProcessMouseButtonUp(0,0);
+        check(panelClicks==1 && clicks==before,"input goes to the layer it is given to");
+        panel.render(); check(dev.viewport.w==512 && dev.viewport.h==256,"second layer renders at its size");
+        ui.update(); ui.render(); check(dev.viewport.w==800 && dev.viewport.h==600,"first layer still renders");
+        aiverse::ui::UiLayer third;
+        check(third.init(dev,nullptr,read) && third.context()!=panel.context(),"third layer");
+        third.shutdown();
+        check(panel.context() && panel.context()->GetNumDocuments()>=1,"shutting a further layer down leaves the others");
+        // The first layer shuts RmlUi down: a further layer still alive becomes inert, and its shutdown is safe.
+        aiverse::ui::UiLayer late;
+        check(late.init(dev,nullptr,read),"late layer");
+        ui.shutdown();
+        check(!late.context() && !panel.context(),"further layers are inert after the first layer's shutdown");
+        late.update(); late.render(); late.shutdown(); panel.shutdown();
+        check(dev.alive==0,"UI texture cleanup with several layers");
+        check(ui.init(dev,nullptr,read),"first layer again after several layers");
+    }
     ui.shutdown(); check(dev.alive==0,"UI texture cleanup");
     check(ui.init(dev,nullptr,read),"reinitialize for another play session");
     ui.shutdown(); check(dev.alive==0,"second session texture cleanup");

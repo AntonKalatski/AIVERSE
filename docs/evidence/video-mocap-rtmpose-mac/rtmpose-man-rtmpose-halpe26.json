@@ -1,0 +1,97 @@
+{
+  "label": "man",
+  "preset": "rtmpose-halpe26",
+  "model": "end2end.onnx",
+  "estimate": {
+    "people": 356,
+    "pictures": 356
+  },
+  "capture": {
+    "space": "image",
+    "frames": 356,
+    "fps": 29.970032,
+    "image": [
+      1920,
+      1080
+    ],
+    "coverage": {
+      "pelvis": 1,
+      "neck": 1,
+      "head": 1,
+      "leftHip": 1,
+      "leftKnee": 1,
+      "leftAnkle": 1,
+      "leftHeel": 1,
+      "leftToe": 1,
+      "rightHip": 1,
+      "rightKnee": 1,
+      "rightAnkle": 1,
+      "rightHeel": 1,
+      "rightToe": 1,
+      "leftShoulder": 1,
+      "leftElbow": 1,
+      "leftWrist": 0.983146,
+      "rightShoulder": 1,
+      "rightElbow": 1,
+      "rightWrist": 1,
+      "nose": 1,
+      "leftEye": 1,
+      "rightEye": 1,
+      "leftEar": 1,
+      "rightEar": 1
+    }
+  },
+  "process": {
+    "clean": {
+      "rejected": 53,
+      "filled": 59,
+      "missing": 0,
+      "jitterBefore": 8.036278,
+      "jitterAfter": 3.554804
+    },
+    "lift": {
+      "focalPixels": 1037.330322,
+      "meanDepth": 1.985975,
+      "mirrored": false
+    },
+    "feet": {
+      "groundOk": true,
+      "groundNormal": [
+        -0.03773,
+        0.986535,
+        -0.159139
+      ],
+      "hipCentred": false,
+      "contactSegments": 5,
+      "slideBefore": 0.507814,
+      "slideAfter": 0,
+      "penetration": 0,
+      "lockKept": true
+    }
+  },
+  "contacts": {
+    "left": 15,
+    "right": 4
+  },
+  "compare": {
+    "reference": "man_ref.json",
+    "framesCompared": 356,
+    "meanPx": 11.8,
+    "medianPx": 10.11,
+    "pck@0.2torso": 0.9894,
+    "perJointMeanPx": {
+      "leftHip": 13.4,
+      "rightHip": 11.6,
+      "leftKnee": 13.7,
+      "rightKnee": 12.7,
+      "leftAnkle": 13.6,
+      "rightAnkle": 11.0,
+      "leftShoulder": 10.8,
+      "rightShoulder": 7.1,
+      "leftElbow": 9.2,
+      "rightElbow": 9.0,
+      "leftWrist": 19.8,
+      "rightWrist": 9.7
+    }
+  }
+}

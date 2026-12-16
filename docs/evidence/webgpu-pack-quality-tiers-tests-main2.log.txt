@@ -1,0 +1,8 @@
+[ OK ] lighting_quality_governor
+[ OK ] lighting_quality_governor_no_gain_and_recovery_hysteresis
+[ OK ] lighting_quality_governor_absolute_materials
+[ OK ] lighting_quality_governor_resolution
+[ OK ] lighting_quality_governor_sun_vsm_budget
+[ OK ] lighting_quality_governor_pack_ladder
+
+230 checks, 0 failed

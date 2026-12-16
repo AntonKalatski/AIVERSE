@@ -265,6 +265,13 @@ const std::vector<Desc>& descs() {
             .f("deck", x.deck).f("autopilot", x.autopilot).ticks("doorUntil", x.doorUntil)
             .f("pitch", x.controller.pitch).f("roll", x.controller.roll).f("heave", lib::mechanics::vehicleBody(x.controller).heave)),   // body pose (suspension, flight)
         AIVERSE_C(vehicles::VehicleOccupant, "За рулём", j.f("vehicle", x.vehicle).f("pos", x.position).f("yaw", x.yaw).f("speed", x.speed).f("deck", x.deck)),
+        // gameplay data written by game code (ECS-only E4.2, engine/game/Components.h)
+        AIVERSE_C(SpeedModifier, "Модификатор скорости", j.f("add", x.add).f("mul", x.mul)),
+        AIVERSE_C(SendGate, "Запрет отправки", j.f("refuseIncoming", x.refuseIncoming != 0).f("refuseOutgoing", x.refuseOutgoing != 0)),
+        AIVERSE_C(DamageTaken, "Получаемый урон", j.f("mul", x.mul)),
+        AIVERSE_C(DefeatGuard, "Защита от поражения", j.f("on", x.on != 0)),
+        AIVERSE_C(GarrisonGrowthMod, "Рост гарнизона", j.f("rate", x.rate).f("cap", x.cap)),
+        AIVERSE_C(UpgradeModifier, "Улучшения", j.f("cost", x.cost).f("time", x.time).f("type", x.replaceType).f("refuse", x.refuse != 0)),
     };
     return d;
 }
@@ -598,6 +605,9 @@ void readWorld(Simulation& sim, GameCore& mod, const WorldConfig& cfg, const std
     size_t n = 0;
     for (uint32_t k = 0; k < st.alive.size(); ++k) {
         if (!st.alive[k]) continue;
+        // Player seats and the neutral side are entities too (PlayerInfo / PlayerEconomy); the tree lists sides under
+        // players, not as world objects.
+        if (w.has<PlayerInfo>(Entity{k, st.gens[k]}) || w.has<game::PlayerEconomy>(Entity{k, st.gens[k]})) continue;
         if (n == out.rows.size()) out.rows.emplace_back();
         WorldRow& r = out.rows[n];
         fillRow(sim, mod, cfg, gs, Entity{k, st.gens[k]}, r, opt);

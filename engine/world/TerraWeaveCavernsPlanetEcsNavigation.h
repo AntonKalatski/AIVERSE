@@ -2,7 +2,7 @@
 // Deterministic planetary ECS navigation adapter. Native GPU/physics epochs
 // are deliberately absent from persistent route state and solver selection.
 #include "engine/world/TerraWeaveCavernsPlanetNavigation.h"
-#include "engine/nav/CaveEcsSteering.h"
+#include "CaveEcsSteering.h"
 #include "engine/world/TerraWeaveCavernsGraphSolvers.h"
 
 namespace aiverse::terraweave::caverns {

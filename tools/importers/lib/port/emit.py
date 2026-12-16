@@ -209,7 +209,7 @@ def emit(model, out, scale=1, mapping=None, mode='auto'):
     if is2d: manifest['camera'] = dict(projection='ortho',pitch=90,yaw=0,rotate=False)
     if material_report.get('packaging'): manifest['packaging'] = material_report.pop('packaging')
     writer.json('game.json',manifest)
-    writer.json(ident(model['name'])+'.aiverse',dict(format=1,name=model['name'],manifest='game.json'))
+    writer.json(ident(model['name'])+'.aiverse',dict(format=5,name=model['name'],manifest='game.json'))
     # VFX runs into a staging folder so repeat imports cannot overwrite edited effects/textures.
     if model['engine']=='unity':
         importer = Path(__file__).resolve().parents[2]/'unity_vfx/import.py'

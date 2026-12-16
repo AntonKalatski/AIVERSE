@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-15-release-packages-4-2-0",
+  "date": "2026-12-15",
+  "system": "build",
+  "title": "Релиз 4.2.0 по тегу",
+  "summary": "Тег v4.2.0 собрал и опубликовал релиз: движок для Windows, Linux и macOS (universal), сэмпл Iron and Gold для iOS Simulator и web. Android-сэмпл упал на двух ошибках сборки; обе исправлены в main, APK и AAB собраны на Маке из кода тега с исправлениями.",
+  "body": [
+    "Перед тегом полный Mac gate на релизном коммите прошёл зелёным: быстрый набор тестов, проверки SHATTER, Metal-двойники и сборка Studio. Аппаратные проверки, для которых нет устройств (XR-шлем, ARCore Depth, WebGPU в Firefox и Android Chrome, Windows и Android для REEL), перечислены в заметках к релизу как известные ограничения.",
+    "Android-сборка на v4.2.0 упала дважды. В шаблоне AndroidManifest.xml с этапа AR для телефонов в XML-комментарии стояло «--», и Gradle отказывался разбирать манифест (исправлено в 0a9d123ee). Затем видеоэнкодер REEL вызывал AMediaCodec_getInputFormat из API 28 при minSdk 26 и не линковался: теперь функция ищется во время работы, на API 26–27 кадр передаётся плотно упакованным (f369ac6cef)."
+  ],
+  "status": "done",
+  "verified": "Mac gate r453 на 5d29655ded зелёный. release.yml 49591992330 на v4.2.0: info, engine-linux, engine-windows, engine-macos, ios и web успешны, GitHub-релиз опубликован с пятью пакетами. Android-сэмпл с 0a9d123ee и f369ac6cef собран на Маке (NDK 27, minSdk 26, arm64) без ошибок линковки, проверка путей чистая.",
+  "limits": "Android APK и AAB 4.2.0 подписаны отладочным ключом и добавляются в релиз отдельно, с Мака.",
+  "branch": "claude/project-thread-y726n4",
+  "commit": "5d29655ded",
+  "author": "build",
+  "media": [],
+  "links": [
+    {
+      "title": "GitHub release v4.2.0",
+      "href": "https://github.com/chromealex/AIVERSE/releases/tag/v4.2.0"
+    }
+  ],
+  "titleEn": "Release 4.2.0 from a tag",
+  "summaryEn": "The v4.2.0 tag built and published the release: the engine for Windows, Linux and macOS (universal) and the Iron and Gold sample for the iOS Simulator and the web. The Android sample hit two build errors; both are fixed in main, and the APK and AAB were built on the Mac from the tag's code with the fixes.",
+  "bodyEn": [
+    "Before the tag, the full Mac gate on the release commit passed: the quick test suite, the SHATTER checks, the Metal twins and the Studio build. Hardware checks we have no devices for (an XR headset, ARCore Depth, WebGPU in Firefox and Android Chrome, Windows and Android for REEL) are listed in the release notes as known limitations.",
+    "The Android build on v4.2.0 failed twice. Since the phone-AR stage the AndroidManifest.xml template had \"--\" inside an XML comment, and Gradle refused to parse the manifest (fixed in 0a9d123ee). Then the REEL video encoder called AMediaCodec_getInputFormat from API 28 with minSdk 26 and did not link: the function is now looked up at run time, and on API 26-27 the picture is passed packed (f369ac6cef)."
+  ],
+  "verifiedEn": "Mac gate r453 on 5d29655ded green. release.yml run 49591992330 on v4.2.0: info, engine-linux, engine-windows, engine-macos, ios and web succeeded, and the GitHub release was published with five packages. The Android sample with 0a9d123ee and f369ac6cef built on the Mac (NDK 27, minSdk 26, arm64) without link errors, path scan clean.",
+  "limitsEn": "The 4.2.0 Android APK and AAB are signed with the debug key and are added to the release separately, from the Mac."
+}

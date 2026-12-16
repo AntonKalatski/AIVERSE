@@ -6,8 +6,9 @@
 // a game without the block has no Environment state and keeps its checksums and saves.
 // State: the EnvState world resource (rollback copies it, saves append it, hashState hashes it).
 // Determinism: Fixed math only, sim.rng() in a fixed order, units visited in ECS order.
-// Game-specific actors on top of it (bosses, scripted directors) are native modules: they read def() / state().
+// Game-specific actors on top of it (bosses, scripted directors) are native modules: they read environmentDef(w) / envState(sim).
 #pragma once
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -100,7 +101,11 @@ enum EnvEventKind : int64_t {
 
 // ---------------------------------------------------------------- state
 struct EnvAuto { Real timer{}; bool late = false; struct Moving { Entity area = kNullEntity; Real dist{}; }; std::vector<Moving> moving; };
-struct EnvUnit { uint32_t gen = 0; Real blizzard = Real::fromInt(1), resist = Real::fromInt(1); bool init = false; };
+// Blizzard health of a mobile ground unit, a component on the unit (ECS-only E2.3; it dies with the unit).
+struct EnvBlizzard { Real blizzard = Real::fromInt(1), resist = Real::fromInt(1); };
+
+// Per side (ECS-only E1.5): cells visible after the last vision pass (fog without memory), on the seat entities.
+struct SideFogSeen { std::vector<int32_t> cells; };
 
 struct EnvState {
     // weather
@@ -110,43 +115,29 @@ struct EnvState {
     // wind
     Vec3 windForce{}; Real windBlow{}, windIdle{}; int windDir = 0, windVisual = -1;
     std::vector<EnvAuto> autos;           // per spline with a skill
-    std::vector<EnvUnit> units;           // per entity index: blizzard health
     std::vector<uint64_t> weatherKilled;  // units the weather killed this tick (lightning, blizzard); cleared every tick
-    std::vector<std::vector<int32_t>> fogSeen;   // per player: cells visible after the last vision pass (fog without memory)
 };
 
 // ---------------------------------------------------------------- runtime
-class Environment {
-public:
-    bool active() const { return def_.active; }
-    const EnvDef& def() const { return def_; }
-    // setup after setupMap (map entities exist); rules / map "environment" blocks
-    void setup(Simulation& sim, GameHost& m, const Json& rules, const Json& map);
-    void tick(Simulation& sim);              // the "environment" system (before death)
-    void fogTick(Simulation& sim);           // after vision: fog without explored memory, start reveal
-    bool hasFog() const { return !def_.fog.memory || def_.fog.startTime > Real{}; }
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    EnvState* state(Simulation& sim) const;
+// Environment rules (rules / map "environment" blocks). Set only when the environment is active; read-only after
+// setup (shared so world snapshots copy a pointer). Mutable state: the EnvState resource.
+struct EnvironmentConfig { std::shared_ptr<const EnvDef> def; };
+const EnvironmentConfig* environmentConfig(const World& w);   // null: the game has no environment
+const EnvDef* environmentDef(const World& w);
+inline bool envHasFog(const EnvDef& d) { return !d.fog.memory || d.fog.startTime > Real{}; }
 
-    void speed(Simulation& sim, Entity e, Real& add, Real& mul) const;   // wind, puddles, zones, blizzard, trample (GameHost::stat)
-    Real windMultiplier(Simulation& sim, Vec3 dir) const;                 // distance per second the wind adds along `dir`
-    bool killedByWeather(Simulation& sim, Entity e) const;                 // this tick (death hooks: such units leave nothing)
-    // casts a player ability at a point for `player` (0: neutral) without its cost; `areas` collects the areas it starts
-    void cast(Simulation& sim, uint8_t player, int skill, Vec3 point, Entity target = kNullEntity, std::vector<Entity>* areas = nullptr);
+// setup after setupMap (map entities exist)
+void setupEnvironment(Simulation& sim, GameHost& m, const Json& rules, const Json& map);
+void tickEnvironment(Simulation& sim, GameHost& m);       // the "environment" system (before death)
+void tickEnvironmentFog(Simulation& sim, GameHost& m);    // after vision: fog without explored memory, start reveal
+void hashEnvironment(Simulation& sim, Hasher& h);
+void ioEnvironment(Simulation& sim, Archive& a);
+EnvState* envState(Simulation& sim);
 
-private:
-    void weather(Simulation& sim, EnvState& st);
-    void wind(Simulation& sim, EnvState& st);
-    void trample(Simulation& sim, EnvState& st);
-    void units(Simulation& sim, EnvState& st);
-    void autos(Simulation& sim, EnvState& st);
-    Real range(Simulation& sim, Real lo, Real hi) const;           // uniform [lo, hi] from sim.rng()
-    void kill(Simulation& sim, EnvState& st, Entity e, bool weather);
-    std::vector<Entity> units_(Simulation& sim) const;               // live mobile ground units in ECS order
-
-    GameHost* m_ = nullptr;
-    EnvDef def_;
-};
+void envSpeed(Simulation& sim, const GameHost& m, Entity e, Real& add, Real& mul);   // wind, puddles, zones, blizzard, trample (GameHost::stat)
+Real envWindMultiplier(Simulation& sim, Vec3 dir);                  // distance per second the wind adds along `dir`
+bool envKilledByWeather(Simulation& sim, Entity e);                   // this tick (death hooks: such units leave nothing)
+// casts a player ability at a point for `player` (0: neutral) without its cost; `areas` collects the areas it starts
+void envCast(Simulation& sim, GameHost& m, uint8_t player, int skill, Vec3 point, Entity target = kNullEntity, std::vector<Entity>* areas = nullptr);
 
 } // namespace aiverse::game

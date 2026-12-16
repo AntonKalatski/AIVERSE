@@ -64,7 +64,7 @@ private:
     render::splat::SplatRenderer renderer_;
     gfx::Device* device_ = nullptr;
     bool initFailed_ = false;
-    bool auditReported_ = false;
+    [[maybe_unused]] bool auditReported_ = false;  // read only by the debug access audit (NDEBUG builds skip it)
     std::unordered_map<std::string, Asset> assets_;
 };
 

@@ -113,6 +113,9 @@ Headless SwiftShader gotcha: with Chromium's default compositor, presenting a We
 every later `mapAsync` fail ("A valid external Instance reference no longer exists"), and screenshots of
 the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Chromium with
 `--use-gl=angle --use-angle=vulkan --disable-features=SkiaGraphite`, which fixes both.
+On Windows the same flags leave `requestAdapter()` null, and Playwright's Chromium has no `dxil.dll` for
+Dawn's D3D12 backend. `smoke.mjs` and `record_misses.mjs` take their flags from `tools/webgpu/chrome_flags.mjs`:
+ANGLE on Vulkan elsewhere, ANGLE on D3D11 with FXC (`--disable-dawn-features=use_dxc`) on Windows.
 
 ## W2 result, part 1 (2026-12-13): drawing
 
@@ -178,8 +181,10 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
   went from 4.13 MB (930 KB gzip) to 1.84 MB (580 KB gzip): 107 programs, 86 modules. `WgslPack` still reads
   format 1; CTest `webgpu_wgsl_pack` covers both.
 - **A file next to index.html, not inside index.data.** `shaders.wgslpack` is fetched only when the page asks
-  for WebGPU, in parallel with the adapter/device request (`emscripten_async_wget_data`), so WebGL2 visits
-  download nothing extra and fast startup is unchanged. CMake `AIVERSE_WEBGPU_PACK` copies it into the game's
+  for WebGPU, in parallel with the adapter/device request (`emscripten_async_wget2_data`), so WebGL2 visits
+  download nothing extra and fast startup is unchanged. When the page gives up on WebGPU (no adapter, a declined
+  adapter, a failed device request) it aborts that download before falling back to WebGL2
+  (`tests/web/webgpu_pack_abort.mjs`). CMake `AIVERSE_WEBGPU_PACK` copies it into the game's
   build directory; `aiversebuild` web output and `tools/web/stage_static.py` carry it. A pack preloaded at
   `/shaders.wgslpack` (the smoke app) still wins.
 - **Never draw with missing programs.** No pack, an empty or malformed pack: the device request ends with
@@ -408,7 +413,9 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
 - **Project setting.** game.json `"graphics": {"web": "webgpu" | "webgl2"}` (no web key = auto) and the pack at
   `<project>/webgpu/shaders.wgslpack`. `tools/aiversebuild/WebGraphics.h` turns both into the web build's CMake
   variables: auto + pack -> `AIVERSE_WEBGPU=ON` + `AIVERSE_WEBGPU_PACK` (WebGPU by default), no pack -> WebGL2
-  only, webgl2 -> no WebGPU code. aiversebuild prints the choice ("Web graphics: ...").
+  only, webgl2 -> no WebGPU code. aiversebuild prints the choice ("Web graphics: ..."). The pack is not game
+  content: aiversebuild leaves the root `webgpu/shaders.wgslpack` out of content.rpak and out of the loose
+  `--no-pack` content folder of desktop and mobile builds (CTest `aiversebuild_content_skips_wgslpack`).
 - **MCP.** Editor op `web_graphics` (`{}` reports mode, pack presence and size; `{mode}` saves, a string
   `graphics` becomes per-platform entries so desktop/Android keep their backend; `expectedManifest` guard).
   Test `tools/mcp/test_web_graphics_stdio.py`.
@@ -463,6 +470,27 @@ vendor/architecture/description names a Qualcomm Adreno of generation 6 or older
   measured slower and keep WebGPU.
 - `?gfx=webgpu` or game.json `"graphics": {"web": "webgpu"}` skips the policy. The console says
   "WebGPU adapter ... declined: Adreno 6xx or older ...".
+
+## Quality ladder in the pack (2026-12-14)
+
+- **Problem.** On a OnePlus Nord 2 (Mali-G77 MC9, Chrome 158, Android 13) with a `MOBILE=1` pack the match
+  started on WebGPU, but at ~13.9 s the adaptive quality governor took its first step down and the page logged
+  "WGSL pack misses a program (stale pack); reloading on WebGL2". The recorder runs in headless desktop
+  Chromium, where frames are fast and the governor never steps down, so the programs of the lower shadow /
+  light / material tiers were never recorded. With the governor kept from stepping, the same phone stayed on
+  WebGPU (48.1 fps against 36.9 on WebGL2).
+- **Fix.** `record_pack.sh` records every query (and with `MOBILE=1` every device) a second time with
+  `&adaptive-fake-ms=40`: the client sets `AIVERSE_ADAPTIVE_FAKE_MS` from it, every frame counts as slow, and
+  the real governor walks its whole ladder down from the start tier, one rung at a time. These ladder runs last
+  150 s. The URL switch is the web form of the existing testing variable; players never pass it.
+- **Guard.** `aiverse_tests` case `lighting_quality_governor_pack_ladder` reads `ladder_load_ms` and
+  `ladder_seconds` from the script and checks that, from every start tier the client can pass, the governor
+  reaches the floor (shadows low, lights low, materials low) within the run minus 60 s of loading. A new rung
+  or slower stepping that no longer fits fails the test.
+- **Limits.** The recorder walks down from the tiers the headless page starts with (desktop, and phone
+  emulation with `MOBILE=1`). A device that starts at a combination off that path, or a player who picks tiers
+  in the pause menu, can still reach programs the pack lacks; the page then reloads on WebGL2 as before (W5).
+  That reload stays: the game client cannot re-initialise in place.
 
 ## Stages
 

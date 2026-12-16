@@ -1,0 +1,59 @@
+{
+  "id": "2026-12-14-liqua-look",
+  "date": "2026-12-14",
+  "system": "physics",
+  "status": "done",
+  "title": "LIQUA: реалистичная вода, лава с коркой и ровная поверхность без зерна",
+  "titleEn": "LIQUA: realistic water, crusted lava and a smooth surface without grain",
+  "summary": "Поверхность жидкости больше не рябит и не собрана из шариков: вода преломляет то, что за ней, бликует и темнеет с глубиной, у стекла она ровная, а лава покрыта тёмной коркой с сеткой светящихся трещин.",
+  "summaryEn": "The liquid surface no longer ripples or looks built from balls: water refracts what is behind it, catches highlights and darkens with depth, it meets the glass flat, and lava wears a dark crust with a network of glowing cracks.",
+  "body": [
+    "Зерно и полосы на поверхности давала точность глубины в половинных float: нормали теперь считаются по более широкому шагу, а сглаживание узким диапазоном убирает бугры от отдельных частиц, не сливая передний слой с задним.",
+    "Вода преломляет кадр сцены за ней (рендерер отдаёт непрозрачный кадр по запросу requestOpaqueCapture), поглощает свет по закону Бугера–Ламберта, отражает небо по Френелю и даёт резкие блики. Толщина учитывает перекрытие сфер, поэтому вода не чернеет на глубине.",
+    "Поверхность обрезается границами объёма: у стенок и дна контейнера жидкость стоит ровной гранью, а не выпирает шарами сквозь стекло. Лава получила корку из плит в мировых координатах со светящимися трещинами, ширина которых растёт с температурой; грязь — мягкую неоднородность цвета."
+  ],
+  "bodyEn": [
+    "The grain and bands came from half-float depth precision: normals now use a wider step, and a narrow-range filter removes the bumps of single particles without merging the front layer into the back.",
+    "Water refracts the scene behind it (the renderer hands over its opaque frame on requestOpaqueCapture), absorbs light by Beer-Lambert, reflects the sky by Fresnel and shows sharp highlights. Thickness accounts for overlapping spheres, so deep water no longer turns black.",
+    "The surface is cut to the volume's bounds: at a container's walls and floor the liquid stands as a flat face instead of bulging through the glass in balls. Lava has a crust of world-space plates with glowing cracks that widen with temperature; mud has a soft colour variation."
+  ],
+  "verified": "Linux, Vulkan (lavapipe) и GLES (llvmpipe): тесты liqua_* и compute_gpu 11 из 11. Кадры — AiverseGame на демо liqua-pools, Vulkan, крупный план и общий вид. Mac (Metal): liqua_render_metal и compute_gpu_metal прошли на 826a2a04.",
+  "verifiedEn": "Linux, Vulkan (lavapipe) and GLES (llvmpipe): liqua_* and compute_gpu tests 11 of 11. Frames: AiverseGame on the liqua-pools demo, Vulkan, close-ups and overview. Mac (Metal): liqua_render_metal and compute_gpu_metal passed on 826a2a04.",
+  "limits": "Силуэт отдельных капель в воздухе по-прежнему круглый: это размер частиц демо.",
+  "limitsEn": "Single droplets in the air still have round outlines: that is the demo's particle size.",
+  "branch": "claude/project-thread-tf8bqe",
+  "commit": "826a2a04",
+  "author": "liqua",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-look/overview.jpg",
+      "caption": "Вода, грязь и лава в стеклянных контейнерах",
+      "captionEn": "Water, mud and lava in glass containers"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-look/water-before-after.jpg",
+      "caption": "Вода: было и стало",
+      "captionEn": "Water: before and after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-look/lava-before-after.jpg",
+      "caption": "Лава: было и стало",
+      "captionEn": "Lava: before and after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-liqua-look/mud.jpg",
+      "caption": "Грязь у стекла",
+      "captionEn": "Mud against the glass"
+    }
+  ],
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/liqua-pools/?map=0"
+    },
+    {
+      "title": "LIQUA guide",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/liqua.md"
+    }
+  ]
+}

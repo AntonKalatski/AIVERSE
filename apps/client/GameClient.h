@@ -86,6 +86,7 @@
 #include "ClientInputRouting.h"
 #include "ScreenReaderInput.h"
 #include "ClientClip.h"
+#include "ClientCutscene.h"
 #include "ClientVoice.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/compute/ComputeRuntime.h"
@@ -103,7 +104,7 @@ namespace aiverse::terraweave { class HorizonFrameTimingBridge; }
 namespace aiverse::view { class ModelPreview; }
 namespace aiverse::game { class GameView; struct GameScene; struct SceneObject; class Portrait; class RegionSwipe;
     class EntityActionControls; struct OverlayPing; }
-namespace aiverse::client { class ClientFx; class Minimap; }
+namespace aiverse::client { class ClientFx; class Minimap; class ClientPulse; }
 namespace aiverse::online { class OnlineHost; }
 namespace aiverse::video { class VideoSystem; }
 namespace aiverse::client { class ClientSplats; }
@@ -144,6 +145,7 @@ public:
     bool mapLoading() const { return mapLoading_; }
     static float initWeight(int step);   // share of the loading progress bar
     void frame(gfx::Device& dev, double dt);
+    void pulseAfterFrame() noexcept;
     // Runtime CPU/GPU selection of compute algorithms (engine/compute/ComputeRuntime.h); null until the first match.
     compute::ComputeRuntime* computeRuntime() const { return computeRuntime_.get(); }
     // Presentation-only native API. Invoke on the graphics owner thread;
@@ -173,6 +175,7 @@ public:
     void event(const platform::Event& e);
     bool canShutdown() const noexcept;
     void shutdown();
+    bool autostartPulseReplay(const std::filesystem::path& path, size_t map);
     void autostart(size_t i, std::optional<uint8_t> localSeat={}) { startMatch(i,Json(),nullptr,false,localSeat); }
     void forceLanguage(std::string tag) { forcedLanguage_ = std::move(tag); }
     void spectate() { spectator_ = true; }
@@ -392,6 +395,7 @@ private:
     bool startMatch(size_t idx, const Json& initialVars = Json(), const MatchFile* file = nullptr, bool playback = false, std::optional<uint8_t> localSeat = {});
     bool writeMatchFile(const std::string& slot, bool replay);
     bool openMatchFile(const std::string& slot, bool replay);
+    bool startMatchFile(MatchFile& file, bool replay, std::optional<size_t> expectedMap = {});
     std::vector<std::string> matchFileList(bool replay) const;
     Json matchSetup_;
     uint64_t matchContentHash_ = 0;
@@ -415,6 +419,7 @@ private:
     size_t backgroundRemaining_ = 0;
     void beginMapLoading();
     void frameMapLoading(gfx::Device& dev, double dt);
+    void pulseStreaming(size_t pendingVariants);
     bool mapLoading_ = false, mapJustLoaded_ = false, loadingPrimed_ = false;
     bool startupReported_ = false;
     std::chrono::steady_clock::time_point startupStarted_ = std::chrono::steady_clock::now();
@@ -547,6 +552,14 @@ private:
                       const std::vector<std::string>& actions);   // true: consumed
     void directControlFrame(double dt);    // input -> kCmdDirectControl / kCmdDirectControlAbility
     void directControlCamera(double dt);   // after the scene is built (interpolated hero position)
+    // ECS view camera (game.json "lens": {"screen": true}, cameras.json): a camera entity with an output to the
+    // screen drives the main view through its rig (e.g. Shoulder + CameraShoulderComponent = third-person view).
+    // The client binds a rig without a target to the local hero. ClientViewCamera.cpp.
+    struct ViewCameraState;
+    std::shared_ptr<ViewCameraState> viewCamera_;
+    void viewCameraLoad();
+    bool viewCameraFrame(double dt);   // true: cam_ comes from the ECS camera this frame
+    void viewCameraLook(float dx, float dy);   // InputFlow camera orbit (pixels) for the camera rig
     void directControlDraw();              // screen canvas: sticks and buttons
     void directControlPresent(double dt, float alpha);   // after sceneFromSim: local hero prediction + rollback smoothing
     bool directControlPaused() const;      // single player: the escape preview pauses the match (rules directControl.escape.pause)
@@ -567,7 +580,7 @@ private:
     void commerceTop(std::vector<UiItem>& top);
     bool comMenu_ = false;
     float tdClock_ = 0;                                  // seconds of top-down frames (aim-assist taps, lock marker)
-    std::vector<game::DirectControl::AimCandidate> tdTargets_; // aim assist: what the hero could shoot this frame
+    std::vector<game::DirectControlAimCandidate> tdTargets_; // aim assist: what the hero could shoot this frame
     void drawToolPreview();
     // localization (presentation only: rules_ is the display copy, the sim loads its own rules)
     void applyLanguage(const std::string& tag, bool save);
@@ -712,6 +725,7 @@ private:
     bool showPortrait_ = false, portraitFailed_ = false, portraitBlank_ = false;
     void renderSelectionPortrait();
     ClientServices services_;
+    std::unique_ptr<ClientPulse> pulse_;  // presentation-only, local opt-in diagnostic session
     ClientTelemetry telemetry_;           // opt-in device telemetry (ClientTelemetry.cpp, docs/device-telemetry.md)
     ClientGamepad gamepad_;               // pad cursor / pan / zoom / bindings (ClientGamepad.cpp)
     bool padInjecting_ = false;
@@ -741,6 +755,7 @@ private:
     void runViewScripts(float dt);
     audio::AudioEngine audio_;
     GameAudio sound_;
+    size_t speechWarned_ = 0;   // speech warnings already printed
     game::AudioScriptSound scriptSoundImpl_{audio_};   // the Lua `sound` table of view scripts and the UI Lua
     game::ScriptSound* scriptSound_ = nullptr;          // set once the audio engine is up
     std::vector<Entity> heardSelection_;  // selection when the last select sound played
@@ -788,6 +803,7 @@ private:
     void computeFrame(gfx::Device& dev, double cpuFrameMs);   // GameClient.cpp: attach to the match, re-decide paths
     std::unique_ptr<Simulation> sim_;
     std::unique_ptr<net::NetClient> net_;     // after sim_: destroyed first, so it never outlives the sim it drives
+    ClientCutscene cutscene_;                 // full-screen intro / cutscene videos, Video.Skip (ClientCutscene.h)
     ClientClip clip_;                         // one-button clip recording (ClientClip.h); stops before audio_ goes
     ClientVoice voice_;                       // after net_: destroyed first (its session talks through net_); ClientVoice.h
     struct CityLink;                          // a persistent city on a server (ClientCity.cpp, docs/city-server.md)
@@ -812,6 +828,8 @@ private:
     void setupScreenReader();            // narrator -> VOCE, saved setting, UI language
     void setScreenReader(bool on, bool save);
     int screenReader_ = 0, boundScreenReader_ = 0;   // pause menu "Screen reader" row (0 / 1)
+    int screenReaderVoice_ = 1, boundScreenReaderVoice_ = 1, screenReaderHover_ = 1, boundScreenReaderHover_ = 1;   // main menu Accessibility
+    void saveScreenReader();
     ClientInputRouting inputShortcuts_;  // presentation-only semantic Actions -> validated Commands
     std::vector<Entity> selection_;
     std::array<std::vector<Entity>, 10> groups_;

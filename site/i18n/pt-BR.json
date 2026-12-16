@@ -1,4 +1,8 @@
 {
+  "themeLabel": "Tema",
+  "themeSystem": "Usar tema do sistema",
+  "themeLight": "Claro",
+  "themeDark": "Escuro",
   "group_featured": "Sistemas em destaque",
   "group_world": "Mundo e física",
   "group_simulation": "Mecânicas e IA",

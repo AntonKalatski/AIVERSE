@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "online-reply-int-no-throw",
+  "owner": "network",
+  "changed_paths": [
+    "engine/net/online/Online.h",
+    "engine/net/online/Online.cpp",
+    "engine/net/online/OnlineLua.cpp",
+    "tests/online/online_client_tests.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Integer fields of online server replies are read with replyInt (Online.h), which returns the default when Json::integer() refuses the number (an exponent such as 1e2, or a literal outside int64) instead of throwing out of OnlineClient::pump(). pushJson in OnlineLua.cpp pushes an out-of-range integer literal as a Lua float. Valid replies read exactly as before.",
+      "evidence": [
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One inline helper next to Reply in the existing online client header, used at every reply integer read in Online.cpp and OnlineLua.cpp. No new owner, no catch-all in pump().",
+      "evidence": [
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Adds online::replyInt(const Json&, const char* key, int64_t def) to Online.h; existing declarations are unchanged.",
+      "evidence": [
+        "engine/net/online/Online.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: the change adds a try block around a few integer reads per server reply, outside any per-frame hot path.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Built and run on Windows (MSVC, Release). Linux CI (gcc): ctest online_backend passed; macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The online client runs in the game client, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_online_tests --unit gains oddReplyNumbers(): matchmaking poll, party, save load and Lua save list replies with 1e2 / 1E1 / 99999999999999999999 through a fake Transport. A local Windows MSVC Release run fails on the unfixed code (exceptions out of pump(), matchmaking polling stops) and passes with the fix (output in the handoff); no recorded test report under docs/evidence yet, Linux CI (gcc) online_backend passed.",
+      "evidence": [
+        "tests/online/online_client_tests.cpp",
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, test evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The reply-integer rule is documented next to replyInt in Online.h and in the handoff.",
+      "evidence": [
+        "engine/net/online/Online.h",
+        "docs/agent-handoffs/online-reply-int-no-throw-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction hardens reply parsing without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

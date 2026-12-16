@@ -379,6 +379,30 @@ thread per (profile ring, contour vertex) computes `point (1 - t) + target t` an
 Font decoding, SVG parsing, curve flattening, nesting and ear clipping are exempt (`modeling.outline_triangulate`:
 sequential per contour, once per authoring edit).
 
+FUR undercoat (`modeling.fur`, Tolerance) uses `Fur.h` and `GpuFur.h`. Each texel resolves
+four subpixel samples of tapered fibers in a periodic grid. Sum optical depths, weight pigment
+and slopes by depth, then composite with coverage 1 − exp(−depth) before averaging. Periodic
+noise bends groups of hairs and modulates pigmentation. For long styles, optional
+occlusion samples the same warped lock field along four directions at two distances.
+The steeper positive rise divided by distance sets each horizon. Its squared sine
+estimates the fraction of cosine-weighted sky lost in the sector. The two across-growth
+directions each carry weight 0.34 and the along-growth pair each carry 0.16.
+Density and occlusion strength scale the loss and opposing differences bend the
+tangent-space normal toward open sectors. Coverage stays unchanged. This is a local
+height approximation with baked colour attenuation. It does not trace dynamic hair.
+The shared compute source targets
+Metal and GLSL backends. Compare each component with the CPU reference at max absolute error
+0.002. The document authoring path uses the parallel CPU implementation. A device host can
+dispatch the GPU version. GPU-TWIN: exempt — bounded root selection, UV layout and index
+prefixes in MeshOps.cpp are import-time topology construction. Grouped tips reuse
+the periodic noise function when choosing direction, length and colour per root.
+Guard hairs reuse the existing seeded length rank for one-time blade placement
+and vertex colour packing. This topology setup adds no runtime pass or texture.
+Tuft geometry reuses the existing generator tube kernel. GPU-TWIN: exempt — undercoat
+exposure is a transfer curve in the one-time 8-bit colour pack in TextureBake.cpp.
+The CPU/GPU contract and tolerance apply to the unencoded linear sample. The asset
+fixture checks the encoded maps, cache separation, monotonicity and neutral defaults.
+
 Generator element meshing (`modeling.generator_mesh`, Tolerance): `GpuGenerators.h` meshes `boxes`, `skeleton` and
 `foliage` element lists one thread per vertex with the formulas of `genBoxVertex` / `genTubeVertex` / `genCardVertex`
 (`Generators.h`); positions within 1e-4 + 1e-4 |p| m, normals and UVs within 1e-3. The generator layout
@@ -500,7 +524,9 @@ output sample reads the control track (per-frame phase and linear F0, harmonic a
 hash is integer and identical, the harmonic phase is computed in cycles and wrapped per harmonic. Measured on lavapipe
 over seven presets: max error 5.3e-6, min PSNR 129 dB. The text front end (`audio.speech_text`) and the control track
 build (`audio.speech_controls`, one sequential pass per 2.9 ms frame) are exempt: control path, well under a millisecond
-per line. Fixture: `tests/render/compute_gpu_speech_fixture.h`.
+per line. Neural voices (`audio.speech_neural`, `engine/audio/speech/NeuralVoice.h`) are exempt too: the network runs
+on SYNAPSE, whose operators carry their own GPU twins (`neural.*`); the file only maps symbols to ids and durations to
+phone times. Fixture: `tests/render/compute_gpu_speech_fixture.h`.
 
 ## Audio generation
 

@@ -6,6 +6,179 @@ operations, and **Графика → Моделирование / Создани
 consume ordinary GLB models and the existing `view.animationGraph`. Authoring meshes,
 history, caches and background jobs never become simulation state.
 
+## FUR on a rigid model
+
+The two brown bear documents are static walking poses. Use `examples/modeling/fur-bear-pc.json`
+for PC LOD0 and `examples/modeling/fur-bear.json` for lighter exports. Both use a pair of 512²
+maps shared by all coat regions in each asset. The PC version bakes visibility between
+locks into colour and bends the normal toward open directions. The desktop mesh includes tapered eyelid rims, fine relief on the nose and individually shaped toes.
+The ears have separate closed shells with rolled rims and shorter hair.
+Each adds 2,976 surface triangles and 660 tufts. The 28 patches share the same two maps. In LOD0 the
+coat includes 16,727 split locks. Counting each separated end and each
+independent blade gives 144,660 tips. The straight control uses the same
+vertices, materials and maps with 144,660 coat triangles. The lighter document uses nine
+patches. Each coat has two native fallback levels per patch. They reduce the tips and retain the
+underlying mesh. The PC file does not switch to the mobile mesh at runtime.
+
+| Export | Surface triangles | Additional fur triangles from near to far |
+| --- | ---: | ---: |
+| BrownBearPC.glb | 118,592 | 211,568 / 36,144 / 0 |
+| BrownBear.glb | 36,030 | 24,213 / 6,048 / 0 |
+| BrownBearMobile.glb | 36,030 | 6,048 only |
+| BrownBearBase.glb | 36,030 | 0 |
+
+For a standalone mobile model use the smaller document, set each tuft count to floor(count/4)
+and node `lod` to false. The fixture writes all four GLBs when `AIVERSE_MODELING_DUMP_DIR`
+points to an existing output directory. Run `aiverse_modeling_texture_bake_tests --fur` and
+then use the following commands in that directory. The CPU bear fixture casts five rays from each
+lit vertex toward a broad key through the shared SPATIUM triangle BVH. Ambient and fill
+stay visible. The studio floor uses the full triangle set in both comparisons. The
+offline harness supplies bind-pose multipliers and an optional field of view through
+`HeadlessModelLook`. Default thumbnail lighting and camera settings are unchanged.
+The 3×3 CPU resolve and the runtime sun shadow filter are independent.
+
+```sh
+aiverse_modeling_fur_frame --check-shadow
+aiverse_modeling_fur_frame BrownBearPC.glb pc.png bear left full
+aiverse_modeling_fur_frame BrownBearPC.glb control.png bear left surface
+aiverse_modeling_fur_frame BrownBearPC.glb reverse.png bear right full
+aiverse_modeling_fur_frame BrownBearPC.glb portrait.png muzzle
+aiverse_modeling_fur_frame BrownBearMobile.glb mobile.png bear
+aiverse_modeling_fur_frame BrownBearBase.glb base.png bear
+```
+
+Use `surface` only with the bear exports that have a bare last LOD. It removes the
+blades only from the self-shadow query. `off` skips those queries. All three modes
+draw the same visible geometry. The test assumes a rigid asset with unique vertex
+ranges. It does not measure runtime performance.
+
+For a Metal comparison at 1280×720 run the following command and repeat with
+`AIVERSE_MACRO_SSAA` unset for the native baseline.
+
+```sh
+AIVERSE_MACRO_SSAA=4 aiverse_modelview BrownBearPC.glb --native --keep-ground --pitch 6 --yaw 0 --distance 3.98 --quality high --shadows high --detail-shadows --lod-report --lod-fade 0
+```
+
+For the other side add `--sun-dir -0.75,0.82,0.56`. The direction points toward
+the source. `--detail-shadows` fits the existing High 4096² sun map to one
+unanimated rigid model in ModelView, including receiver depth to the floor.
+Use positive sun elevation and a model-scale scene. The required depth padding
+must fit the 100 m renderer limit. The LOD report includes world texel size.
+This inspection setting does not change the default game or phone shadow budget.
+
+For the PC bear, repeat with `--yaw -34` to check the neck silhouette and
+`--yaw 25` for the muzzle from the front. Check both the shoulder hair direction
+and the shorter growth on the bridge. The shape of the raised shoulders stays
+in the underlying surface when the longer hairs drop out.
+
+The optional viewer preview requests PRISMA High HDR and 2×2 or 4×4 samples per
+pixel for the whole 3D scene. The HUD stays at output resolution. Check `RASTER_REPORT`
+for the actual rate and resolve. The raster budget (8192 per axis, 16777216 sites) can
+reduce the request to 2×2 or native. HDR can change the lighting compared with the
+default path. Use this mode for PC inspection and check frame time separately.
+
+Mesh geometry accepts optional `normals` (nonzero XYZ), `uvs` (UV) and `colors` (linear RGB
+in [0,1]). Supply one tuple per vertex. Duplicate vertices at UV cuts and retain matching
+normals. The muzzle and ears use painted color. The eyes, claws and nose use separate materials.
+
+Open `examples/modeling/fur.json` for a short coat or `examples/modeling/fur-ball.json` for long hair.
+In Studio Web choose Modeling → FUR, select a node and apply the coat. From MCP read `modeling_catalog.fur`
+and `modeling_get`, then use `modeling_edit` with the current `expectedRevision` and a `put` of the full
+node including `fur`. Undo and redo use the same document revisions. Remove the key to restore the
+original material. The native entry points are `modeling::build`, `furTexel` and `GpuFur::bake`.
+
+A small mobile starting point for the node field is
+
+```json
+{"fur":{"style":"natural","size":256,"columns":80,"rows":14,"seed":7,"flow":"-u",
+        "repeat":2,"along":3,"density":0.9,"variation":0.72,"comb":0.2,"relief":0,
+        "tufts":384,"length":0.03,"radius":0.0015,"lay":1.1,"taper":0.5}}
+```
+
+- Give the surface continuous UVs. Growth follows `u`, `-u`, `v` or `-v`. `repeat` scales across
+  growth and `along` scales along it (defaults to repeat, both 0.125–32). Match whole repeats across
+  seams. A lathe uses normalized profile length and distance around the axis in metres. Place UV
+  poles away from close views. Per-face box UVs restart the pattern on each face.
+- Choose `short`, `natural`, `spotted` or `wavy`. Larger `columns` gives finer fibers (8 to size/2).
+  More `rows` shortens them (2 to size/4). Density, tone variation and normal relief range from 0 to 1.
+  The seed is an integer from 0 to 1000000. Comb bends across growth from -1 to 1.
+- `length` is nominal length in local metres (0.0001–1, randomized per root). Radius is 0.00001 to
+  half the length. Lay controls the tangential component (0–3). A positive taper shortens and
+  straightens the start of the UV span, a negative taper the end (up to 95%). To grade a muzzle
+  into a mane, unwrap in that direction and use positive taper. Repeat changes preserve this gradient.
+- `fade` darkens the vertex pigment toward the end of growth for positive values and the start
+  for negative values (−1 to 1, default 0). Root pigment carries through to each tuft.
+- `softness` (0–1, default 0) broadens the blade UV footprint for mip filtering and
+  brings root normals and pigment closer to the tip. It applies to natural, wavy and
+  spotted tufts. The short style and undercoat are unchanged. Compare 0 and 0.9 in the
+  same light. Positions, triangle counts and the baked maps stay the same.
+- `clump` (0–1, default 0) pulls the tips of neighbouring long blades toward a
+  common centre. It also varies length and root-to-tip colour along each lock.
+  Try 0.8 on shoulders and 0.2 on legs. `short` ignores this setting. Growth uses
+  the repeated UVs, so fewer repeats across the surface produce wider groups.
+  The setting costs no extra triangles or texture tiles. It imitates dark roots
+  with vertex colour and does not compute dynamic hair shadows.
+- `guard` (0–1, default 0) raises longer blades above the undercoat and lifts
+  tip colour while darkening the bases. The same seeded length rank drives both
+  effects. Try 0.3 on the shoulder and a lower value near the eyes. Compare the
+  silhouette at native resolution to check for isolated bright hairs. This
+  control keeps the blade budget and shared maps. It has no effect on `short`
+  or a surface without tufts.
+- `lockWidth` (metres, 0 to `length`, default 0) adds bent locks to the full
+  long coat. Start near 0.004 for a coat 0.08 m long. It sets the nominal width
+  at the root before taper and seeded variation. The first quarter of tufts
+  stays unchanged. After that, by default every other tuft uses its three triangles
+  for a tapered strip with an arched middle, dark root and brighter tip.
+  The others keep their independent hairs. These locks follow increasing V
+  after the flow transform and use the surface frame when UVs collapse.
+  Check the silhouette under side light. Reduce width on ears and fine fur.
+  Zero and `short` preserve the original geometry. Changing only lock width
+  preserves baked maps, the middle LOD prefix and the final bare surface.
+  Wider strips may still increase pixel work. `GPU-TWIN: exempt` applies
+  to this bounded, one-time tuft connectivity and vertex setup in MeshOps.cpp.
+  The undercoat bake keeps its CPU and GPU paths.
+- `splitTips` (boolean, default false) changes each curved lock into an
+  arched base with three pointed ends of different lengths. In Studio Web
+  set a positive **LOD0 lock width** on a long coat, then enable **Three
+  tips per LOD0 lock**. Try `"length":0.12,"lockWidth":0.012,"splitTips":true`
+  for a shoulder and narrow the locks near the ears. A split lock shares
+  nine vertices across seven triangles. With N tufts, K = ceil((N − floor(N/4))/2)
+  locks add 4K triangles to the usual 3N at full detail. Mid and bare levels
+  retain the same indices and vertices when toggling this flag. The flag has
+  no effect on short fur or zero width. The GLB contains the generated mesh.
+  `GPU-TWIN: exempt` applies to this bounded one-time connectivity setup in
+  MeshOps.cpp. The bake and its GPU twin use the same maps as single ends.
+- `shadowDiffusion` (metres, 0–1, default 0) softens the received sun shadow
+  on medium and high shadow tiers. Start at 0.003 for a full-size coat. GLB
+  stores the radius in `extras.aiverseShadowDiffusion` on each affected material.
+  Patches with different radii retain shared maps and separate material factors.
+  Raised triangles cast shadows even at radius zero when shadow rendering is on.
+- `occlusion` (0–1, default 0) estimates light blocked by neighbouring locks in the
+  natural, wavy and spotted undercoat. Try 0.7 with `relief` near 0.2. Keep the
+  same value across patches to share tiles. Inspect a lit shoulder from two angles
+  and check the distant level without tufts. The darkening is baked into the colour.
+  The normal map responds to changing light when the renderer supports normal maps.
+  The approximation ignores individual blade intersections and other body parts.
+  The short style ignores this control.
+- `exposure` (−2 to 2 EV, default 0) adjusts the undercoat before sRGB encoding.
+  For linear tone t and gain g = 2^exposure the output is t g / (1 + (g − 1) t).
+  Black and white stay fixed. Keep this value consistent across patches to share
+  maps. Use vertex colours to localize light areas on a single tile.
+- `select` uses the face selection from mesh operations and limits only the 0–2048 protruding tufts.
+  The opaque coat covers the whole node. Use separate nodes to leave eyes and noses bare.
+  Skins, construction nodes, transmission, alpha and a simultaneous texture bake are unsupported.
+  Geometry references copy the surface before fur. A derived material keeps the tint and replaces
+  base and normal textures. No fur simulation, per-frame baking, shell passes or alpha blending.
+- The CPU authoring path filters subpixel coverage and color before sRGB encoding. Repeated settings
+  share a tile per document build. Sizes 64/128/256/512 have a combined limit of 1048576 texels.
+  A 256² RGBA8 tile occupies 256 KiB before mipmaps. Relief adds a second tile.
+- `modeling_build.fur` reports the extra triangles and texture index. Each tuft adds four (short) or nine (long coat) vertices
+  and three triangles (seven for a split lock) to the same primitive. With tufts the native LOD chain keeps a quarter at
+  320 projected pixels and only the undercoat at 112. Counts below four omit the middle step.
+  This replaces document decimation for that node. Set node `lod:false` to keep full detail.
+  Readers ignoring the AIVERSE GLB LOD extension see full detail. Compare `tufts:0` to the full
+  asset and profile fragment time on the target device. Opaque triangles can still overlap.
+
 ## Start through MCP
 
 ```json
@@ -489,6 +662,11 @@ and fixes what differs. Agent workflow: `skills/visuals/aiverse-modeling/referen
   `models/<name>.destruction.json`, a SHATTER destruction asset (`docs/agents/destruction.md`, engine loader
   `engine/destruction/Asset.h`): an intact root chunk with the pieces as children, per-piece bounds, health from
   volume, bond strength from shared area, bottom pieces anchored. Library: `destructionAsset`.
+- `destruction_inspect {name}` summarises that asset (levels, anchors, mass, warnings); `destruction_preview {name,
+  shots, ticks, debris, runtimeFracture}` runs it headless through the game's SHATTER tick (shots on a chunk id or an
+  area `{at, radius, amount}`) and reports every chunk's state, runtime split pieces, debris and a checksum. The asset
+  may carry an optional `runtimeFracture {pieces, grid, maxLevel, minSize, bondPerFace}` (leaf chunks split into
+  Voronoi pieces when they break).
 - Limits: booleans use the BSP CSG (convex operands up to ~250 faces, e.g. a sphere of 16×8 segments); fitting and
   fracture are authoring-time and rare, so they have no GPU twin. Library: `collisionShapes`, `physicsBodies`,
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls

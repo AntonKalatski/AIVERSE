@@ -41,7 +41,7 @@ Real bestRange(const UnitType& t) {
 } // namespace
 
 
-void ComputerPlayer::applyRulesConfig(GameCore& m) {
+void ComputerPlayer::applyRulesConfig(Simulation& sim, GameCore& m) {
     if (configured_) return;
     configured_ = true;
     const AIRules& a = m.rules().ai;
@@ -70,7 +70,7 @@ void ComputerPlayer::applyRulesConfig(GameCore& m) {
     if (a.escalateSeconds >= 0) cfg_.escalateSeconds = uint32_t(a.escalateSeconds);
     if (a.terrain >= 0) cfg_.terrain = a.terrain != 0;
     // map players[i].ai (immutable map data, re-applied identically after a load): preset, then the slot's own keys
-    if (const AIPlayerRules* s = m.aiPlayer(player_); s && s->set) {
+    if (const AIPlayerRules* s = aiPlayerRules(sim, player_); s && s->set) {
         if (!s->preset.empty()) applyAIPreset(cfg_, s->preset);
         const AIRules& k = s->knobs;
         if (k.workersPerBase >= 0) cfg_.workersPerBase = k.workersPerBase;
@@ -470,7 +470,7 @@ bool ComputerPlayer::planetOps(Simulation& sim, GameCore& m, std::vector<Entity>
     for (Entity e : idleArmy)
         if ((R.types[w.get<Unit>(e).type].layer & kLayerOrbit) && S->bodyAt(w.get<Transform>(e).pos) == hb && m.canTransit(sim, e, target)) fleet.push_back(e);
     const int need = std::min(cfg_.invasionSize + 2 * std::min(invasions_, 6) + (enemyStructs[size_t(hb)] > 0 ? 4 : 0), 30);
-    const bool maxed = m.state(sim).players[player_].supplyUsed * 10 >= m.state(sim).players[player_].supplyCap * 9 && m.state(sim).players[player_].supplyCap > Real{};
+    const bool maxed = sideEconomy(w, player_).supplyUsed * 10 >= sideEconomy(w, player_).supplyCap * 9 && sideEconomy(w, player_).supplyCap > Real{};
     if (int(fleet.size()) < need && !(maxed && fleet.size() >= 3)) return used;
     Command t; t.type = kCmdTransit; t.units = fleet; t.param = target; send(sim, t);
     for (Entity e : fleet) {
@@ -668,7 +668,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
 
     // ---- waves
     int needed = finishing ? 1 << 20 : defend ? 1 : std::min(cfg_.firstAttackArmy + wave_ * cfg_.armyGrowth, cfg_.maxAttackArmy + escalation_ * 4);
-    auto& eco = gs.players[player_];
+    auto& eco = sideEconomy(w, player_);
     const bool maxed = eco.supplyCap > Real{} && eco.supplyUsed * 10 >= eco.supplyCap * 9 && eco.supplyCap * 10 >= R.supplyCap * 8;
     if (maxed && !finishing) needed = std::min(needed, std::max(4, int(home.size()) * 3 / 4));
     // long stalemate: an army that stopped growing (upkeep eats the income) never reaches a growing wave size

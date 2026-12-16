@@ -51,6 +51,8 @@
 #include "Notices.h"
 #include "BridgeNetwork.h"
 #include "engine/platform/EngineDir.h"
+#include "engine/core/ApiVersion.h"
+#include "tools/migrate/ProjectMigrate.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -145,7 +147,7 @@ struct Options {
     unsigned jobs = std::max(2u, std::thread::hardware_concurrency());
     bool jobsGiven = false;        // --jobs on the command line: used as is, also for Android and the MSVC compiler cap
     bool installMissing = false;   // --install-missing: install what the target needs, then build
-    bool install = false;          // --install (Android): adb install -r + start; with --markup it also pairs (no code to type)
+    bool install = false;          // --install (Android: adb install -r + start; iOS with --team: devicectl install + start); with --markup it also pairs (no code to type)
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
     bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
     std::string numericMode;       // --numeric-mode deterministic|float; empty: game.json simulation.numericMode, else float
@@ -586,6 +588,7 @@ fs::path contentPack(Options& o) {
     rules.add("models/source/*"); // editor authoring source/history; games consume exported GLB
     rules.add("native/*"); // compiled game modules are source code, not runtime data (root only: "native/" would match any folder named native, e.g. models/native)
     rules.add("unpackers/"); // the game's own unpacker plugins are build tools, not content
+    rules.add(aiverse::build::kWebGpuPackPath); // WGSL pack: web builds ship it next to index.html, fetched only on WebGPU (root only)
     rules.add("mods/*"); // player mods the author tests with (docs/mods.md): installed by players into their user data folder, never shipped
     for (const char* d : {"Builds/", "Logs/", "logs/", "dist/", ".aiverse/", ".aiverse/"}) rules.add(d);   // project outputs and editor state
     rules.add("*.aiverse");   // the editor's project file (double-click target), not game content
@@ -750,9 +753,10 @@ void placeContent(Options& o, const fs::path& contentDir) {
         copyFile(contentPack(o), contentDir / "content.rpak");
     } else {
         copyDir(gameContent(o), contentDir);
+        std::error_code ec;
+        fs::remove(contentDir / aiverse::build::kWebGpuPackPath, ec);   // as in the pack
         if (!sceneClient(o)) {
             copyDir(o.engine / "engine" / "assets", contentDir / "engine");
-            std::error_code ec;
             if (!projectUsesEngineMaterials(o)) fs::remove_all(contentDir / "engine" / "materials", ec);   // as in the pack
             if (!projectUsesPhysisFx(o)) fs::remove_all(contentDir / "engine" / "fx" / "physis", ec);              // as in the pack
         }
@@ -1243,6 +1247,10 @@ void exportSources(const Options& o, const fs::path& dst) {
     // Desktop actor projects compile apps/actor/client.cpp into the game client (engine/actor/CMakeLists.txt).
     if (fs::exists(o.engine / "apps" / "actor")) copyDir(o.engine / "apps" / "actor", dst / "apps" / "actor");
     if(fs::exists(o.engine / "tools" / "metal")) copyDir(o.engine / "tools" / "metal", dst / "tools" / "metal"); // optional post-link shader compilation
+    // The root CMakeLists always adds aiverse_project_migrate (project format migrations, docs/api-versioning.md).
+    if (fs::exists(o.engine / "tools" / "migrate")) copyDir(o.engine / "tools" / "migrate", dst / "tools" / "migrate");
+    // Desktop exports also get aiverse_speech_say (root CMakeLists, editor-time voice line provider).
+    if (fs::exists(o.engine / "tools" / "speech" / "say.cpp")) copyFile(o.engine / "tools" / "speech" / "say.cpp", dst / "tools" / "speech" / "say.cpp");
     copyFile(o.engine / "CMakeLists.txt", dst / "CMakeLists.txt");
     copyFile(o.engine / "LICENSE", dst / "LICENSE");
     copyFile(tempDir(o) / "project-notices.txt", dst / "project-notices.txt");
@@ -1384,7 +1392,55 @@ void buildIOS(const Game& g, Options& o) {
         if (!fs::is_directory(products)) info("не нашёл " + products.filename().string() + ": содержимое .app не проверено");
         else if (!found) die(std::string("в .app для симулятора нет ") + need + " (" + products.filename().string() + ")");
     }
-    info("Симулятор: OK. Для устройства откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
+    // The device build runs only with --install: CI (game-build.yml, game-release.yml) passes --team without an
+    // Apple ID signed in to Xcode, where -allowProvisioningUpdates cannot fetch a profile.
+    if (o.team.empty() || !o.install) {
+        info("Симулятор: OK. На iPhone: aiversebuild ... --team <Apple Team ID> --install, или откройте проект в Xcode, выберите Team в Signing & Capabilities и запустите.");
+        return;
+    }
+    info("Симулятор: OK");
+    // Device build: automatic signing with the given team; Xcode fetches or creates the development profile
+    // (-allowProvisioningUpdates needs an Apple ID signed in under Xcode > Settings > Accounts once).
+    step("iOS: сборка для устройства (подпись, команда " + o.team + ")");
+    const fs::path devData = tempDir(o) / "build" / "ios-device-derived";
+    const std::string devArgs = " -configuration " + o.config + " -sdk iphoneos -destination 'generic/platform=iOS'"
+        " -derivedDataPath " + quote(devData) + " -allowProvisioningUpdates DEVELOPMENT_TEAM=" + o.team + " -quiet build";
+    if (xcodeTarget.rfind("-workspace", 0) == 0 && run("xcodebuild " + xcodeTarget + " -scheme Pods-aiverse_client" + devArgs) != 0)
+        die("сборка CocoaPods для устройства не прошла");
+    if (run("xcodebuild " + xcodeTarget + " -scheme aiverse_client" + devArgs) != 0)
+        die("сборка для устройства не прошла (в Xcode > Settings > Accounts нужен Apple ID этой команды)");
+    fs::path app;
+    {
+        std::error_code ec;
+        for (const fs::path& dir : {xc / (o.config + "-iphoneos"), devData / "Build" / "Products" / (o.config + "-iphoneos")})
+            for (const auto& e : fs::directory_iterator(dir, ec))
+                if (e.path().extension() == ".app") app = e.path();
+    }
+    if (app.empty()) die("не нашёл .app для устройства (" + o.config + "-iphoneos)");
+    info("Устройство: " + app.filename().string());
+    // devicectl (Xcode 15+): the first paired iOS device that is reachable now, by USB or the local network.
+    step("iOS: установка на подключённый iPhone");
+    const fs::path listFile = tempDir(o) / "build" / "ios-devices.json";
+    aiverse::build::tc::capture("xcrun devicectl list devices --json-output " + quote(listFile));
+    std::string device;
+    try {
+        const Json list = Json::parseFile(listFile.string());
+        for (auto& d : list["result"]["devices"].items()) {
+            if (d["hardwareProperties"].getStr("platform", "") != "iOS") continue;
+            const std::string tunnel = d["connectionProperties"].getStr("tunnelState", "");
+            const std::string pairing = d["connectionProperties"].getStr("pairingState", "");
+            if (pairing == "paired" && tunnel != "unavailable") { device = d.getStr("identifier", ""); break; }
+        }
+    } catch (const std::exception&) {}
+    if (device.empty()) die("нет доступного iPhone: подключите его кабелем (или сопрягите в Xcode > Devices) и включите режим разработчика");
+    mustRun("xcrun devicectl device install app --device " + device + " " + quote(app));
+    // Without --console devicectl returns at once; the AR probe log needs it (it streams until the app exits),
+    // so print the command instead of blocking the build.
+    if (run("xcrun devicectl device process launch --device " + device + " " + g.id) != 0)
+        info("Установлено, но не запущено: разблокируйте телефон и откройте " + g.name + " вручную");
+    else if (o.arProbe)
+        info("Лог AR-пробы (строки \"AR probe:\"): xcrun devicectl device process launch --console --terminate-existing --device " +
+             device + " " + g.id);
 }
 
 fs::path androidSdk() {
@@ -1798,9 +1854,12 @@ void usage() {
                  "                [--numeric-mode deterministic|float]  (simulation numbers; default game.json simulation.numericMode, else float)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
-                 "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself)\n"
+                 "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself;\n"
+                 "                              ios with --team: signed device build, devicectl install and start; without --install ios builds only the simulator)\n"
                  "                [--install-missing]  (install missing toolchains into ~/.aiverse/toolchains first)\n"
                  "                [--precompile-metal]  (macOS: offline Metal libraries + pipeline archive; Metal Toolchain, GUI)\n"
+                 "       aiversebuild --project <dir> --migrate [--dry-run] [--json]  (bring a 4.x project to format 5, docs/api-versioning.md)\n"
+                 "       aiversebuild --version [--json]  (engine version and API version)\n"
                  "       aiversebuild --check-toolchain <target> [--json]\n"
                  "       aiversebuild --install-toolchain <target|emsdk|cmake|jdk|android-sdk|android-ndk|android-cmake|gradle|xcode-clt>\n";
 }
@@ -1838,7 +1897,7 @@ int main(int argc, char** argv) {
     Options o;
     o.engine = aiverse::platform::resolveEngineDir(AIVERSE_SOURCE_DIR, argc > 0 ? argv[0] : nullptr);
     std::string checkTarget, installWhat;
-    bool json = false;
+    bool json = false, migrate = false, dryRun = false, version = false;
     if (const char* e = std::getenv("AIVERSE_PORTABLE_PATHS")) {
         const std::string v = e;
         o.portablePaths = v == "1" || v == "ON" || v == "on" || v == "true" || v == "TRUE" || v == "YES" || v == "yes";
@@ -1889,8 +1948,31 @@ int main(int argc, char** argv) {
         else if (a == "--check-toolchain") checkTarget = next();
         else if (a == "--install-toolchain") installWhat = next();
         else if (a == "--json") json = true;
+        else if (a == "--migrate") migrate = true;
+        else if (a == "--dry-run") dryRun = true;
+        else if (a == "--version") version = true;
         else if (a == "-h" || a == "--help") { usage(); return 0; }
         else { usage(); return 2; }
+    }
+    if (version) {   // build/api-version-policy: one API version for native ABI, Lua, MCP, plugins and projects
+        if (json) {
+            Json j = Json::object();
+            j.set("engine", Json::string(AIVERSE_ENGINE_VERSION));
+            j.set("apiVersion", Json::string(aiverse::kApiVersionString));
+            j.set("projectFormat", Json::number(int64_t(aiverse::migrate::currentProjectFormat())));
+            std::cout << j.dump(2) << std::endl;
+        } else {
+            std::cout << "AIVERSE " << AIVERSE_ENGINE_VERSION << " (API " << aiverse::kApiVersionString << ", project format "
+                      << aiverse::migrate::currentProjectFormat() << ")" << std::endl;
+        }
+        return 0;
+    }
+    if (migrate) {   // build/project-migrate-5: same library as the MCP operation project_migrate
+        if (o.project.empty()) { usage(); return 2; }
+        const aiverse::migrate::MigrationReport rep = aiverse::migrate::migrateProject(o.project, dryRun, AIVERSE_ENGINE_VERSION);
+        if (json) std::cout << rep.toJson().dump(2) << std::endl;
+        else std::cout << rep.text();
+        return rep.errors.empty() ? 0 : 1;
     }
     if (!checkTarget.empty()) {
         const aiverse::build::ToolEnv env = aiverse::build::ToolEnv::current();

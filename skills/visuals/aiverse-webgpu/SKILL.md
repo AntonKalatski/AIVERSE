@@ -32,6 +32,8 @@ actually compiles. After any shader change, record again.
 2. `MOBILE=1 tools/webgpu/record_pack.sh $WEB_BUILD $CORPUS $TINT $GLSL_TOOL [query ...]` (default queries: menu
    and `&map=0&spectate`; add queries that reach the project's other scenes). `MOBILE=1` also records as a phone:
    touch devices use the mobile tier, whose programs a desktop run never compiles (phones would fall back to WebGL2).
+   Each query is also recorded under `&adaptive-fake-ms=40`, so the quality governor walks its whole ladder and
+   the lower shadow / light / material tiers a slow phone steps down to are in the pack too.
 3. Check freshness before publishing:
    `node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS --play 1 --fail-on-miss 1 [--mobile 1] [--query ...]`
    (exit 1 while programs are missing; `settled: webgpu|webgl2` names the backend the page ended on).

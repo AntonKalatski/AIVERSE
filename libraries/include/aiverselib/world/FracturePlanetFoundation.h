@@ -3,7 +3,7 @@
 // with the authoritative terrain command; never infer supports from graphics.
 #pragma once
 #include "engine/world/FractureEcs.h"
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include "engine/world/MorphPhysisGravity.h"
 #include <optional>
 #include <span>

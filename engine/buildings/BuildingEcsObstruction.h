@@ -5,7 +5,7 @@
 // with the authoritative physics step.
 #include "engine/sim/CommonComponents.h"
 #include "engine/sim/Simulation.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <functional>
 #include <cstdint>
 

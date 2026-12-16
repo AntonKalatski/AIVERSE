@@ -5,29 +5,30 @@
 #include <stdexcept>
 
 namespace aiverse::game {
-DirectControlRules DirectControl::parse(const Json& j,const std::vector<std::string>&){
-    if(j.isObject())throw std::runtime_error("rules.topDown: direct-control is not in this build; add direct-control (or auto) to packaging.engineModules");
+DirectControlRules parseDirectControl(const Json& j, const std::vector<std::string>&) {
+    if (j.isObject()) throw std::runtime_error("rules.topDown: direct-control is not in this build; add direct-control (or auto) to packaging.engineModules");
     return {};
 }
-void DirectControl::setup(Simulation&,GameHost& m,const Json& rulesJson){m_=&m;rules_=parse(rulesJson["topDown"],{});}
-bool DirectControl::command(Simulation&,const Command& cmd){return cmd.type==kCmdDirectControl||cmd.type==kCmdDirectControlAbility;}
-void DirectControl::tick(Simulation&){}
-void DirectControl::hash(Simulation&,Hasher&) const{}
-void DirectControl::io(Simulation&,Archive&){}
-DirectControlStore* DirectControl::store(Simulation&) const{return nullptr;}
-Entity DirectControl::heroOf(Simulation&,uint8_t) const{return kNullEntity;}
-bool DirectControl::isHero(Simulation&,Entity) const{return false;}
-bool DirectControl::heroVelocity(Simulation&,Entity,Vec3&) const{return false;}
-bool DirectControl::botCommand(Simulation&,uint8_t,Command&){return false;}
-bool DirectControl::steerCommand(Simulation&,uint8_t,Vec3,Real,Command&,Real){return false;}
-Real DirectControl::botOrbRange(Simulation&,uint8_t) const{return rules_.bot.orbRange;}
-bool DirectControl::botPickupGoal(Simulation&,uint8_t,Vec3&,Real&) const{return false;}
-bool DirectControl::reachable(Simulation&,Entity,Vec3) const{return true;}
-std::vector<Entity> DirectControl::squadOf(Simulation&,uint8_t) const{return {};}
-bool DirectControl::isFollower(Simulation&,Entity) const{return false;}
-Real DirectControl::escapeBudget(Simulation&,uint8_t) const{return {};}
-bool DirectControl::escapeAllowed(Simulation&,uint8_t,Vec3,std::string* why) const{if(why)*why="escape is off";return false;}
-uint32_t DirectControl::escapeReadyAt(Simulation&,uint8_t) const{return 0;}
-Vec3 DirectControl::squadSlot(Simulation&,Vec3 centre,int32_t,int,int,Real) const{return centre;}
-std::vector<DirectControl::AimCandidate> DirectControl::aimCandidates(Simulation&,uint8_t,Real) const{return {};}
+const DirectControlRules* directControlRules(const World&) { return nullptr; }
+void setupDirectControl(Simulation& sim, GameHost&, const Json& rulesJson) { parseDirectControl(rulesJson["topDown"], {}); sim.world().eraseResource<DirectControlConfig>(); }
+bool directControlCommand(Simulation&, GameHost&, const Command& cmd) { return cmd.type == kCmdDirectControl || cmd.type == kCmdDirectControlAbility; }
+void tickDirectControl(Simulation&, GameHost&) {}
+void hashDirectControl(Simulation&, Hasher&) {}
+void ioDirectControl(Simulation&, Archive&) {}
+DirectControlStore* directControlStore(Simulation&) { return nullptr; }
+Entity directControlHeroOf(Simulation&, uint8_t) { return kNullEntity; }
+bool directControlIsHero(Simulation&, Entity) { return false; }
+bool directControlHeroVelocity(Simulation&, Entity, Vec3&) { return false; }
+bool directControlBotCommand(Simulation&, GameHost&, uint8_t, Command&) { return false; }
+bool directControlSteerCommand(Simulation&, GameHost&, uint8_t, Vec3, Real, Command&, Real) { return false; }
+Real directControlBotOrbRange(Simulation&, GameHost&, uint8_t) { return {}; }
+bool directControlBotPickupGoal(Simulation&, GameHost&, uint8_t, Vec3&, Real&) { return false; }
+bool directControlReachable(Simulation&, GameHost&, Entity, Vec3) { return true; }
+std::vector<Entity> directControlSquadOf(Simulation&, uint8_t) { return {}; }
+bool directControlIsFollower(Simulation&, Entity) { return false; }
+Real directControlEscapeBudget(Simulation&, GameHost&, uint8_t) { return {}; }
+bool directControlEscapeAllowed(Simulation&, GameHost&, uint8_t, Vec3, std::string* why) { if (why) *why = "escape is off"; return false; }
+uint32_t directControlEscapeReadyAt(Simulation&, uint8_t) { return 0; }
+Vec3 directControlSquadSlot(Simulation&, GameHost&, Vec3 centre, int32_t, int, int, Real) { return centre; }
+std::vector<DirectControlAimCandidate> directControlAimCandidates(Simulation&, GameHost&, uint8_t, Real) { return {}; }
 } // namespace aiverse::game

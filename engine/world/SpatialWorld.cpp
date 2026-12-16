@@ -1,4 +1,4 @@
-#include "SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include "engine/spatial/GridSegment.h"
 #include <algorithm>
 #include <atomic>

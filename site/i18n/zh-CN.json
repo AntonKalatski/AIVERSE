@@ -1,4 +1,8 @@
 {
+  "themeLabel": "主题",
+  "themeSystem": "跟随系统",
+  "themeLight": "浅色",
+  "themeDark": "深色",
   "group_featured": "核心系统",
   "group_world": "世界与物理",
   "group_simulation": "游戏逻辑与 AI",

@@ -8,7 +8,8 @@
 // GPU-TWIN: exempt — UV rasterization of target triangles into texels, welded source curvature, seam dilation and
 // 8-bit encoding are linear setup / post passes over the mesh or texel list (memory bound, no per-texel search);
 // the per-texel trace, occlusion and wear work runs in the twinned kernels.
-#include <aiverselib/modeling/Modeling.h>
+#include "FurBuild.h"
+#include <aiverselib/modeling/Fur.h>
 #include <aiverselib/modeling/TextureBake.h>
 #include <algorithm>
 #include <chrono>
@@ -480,4 +481,90 @@ Json applyTextureBakes(Model& m, const Json& doc, const std::map<std::string, Me
     return reports;
 }
 
+} // namespace aiverse::modeling
+
+namespace aiverse::modeling {
+int furMaterial(Model& model, int base, const Json& spec, FurBuild& state, const std::atomic<bool>* cancel) {
+    require(spec.isObject(), "fur must be an object");
+    for (const auto& [key, value] : spec.members()) {
+        require(key == "size" || key == "columns" || key == "rows" || key == "seed" || key == "density" ||
+                key == "comb" || key == "variation" || key == "relief" || key == "tufts" || key == "length" ||
+                key == "radius" || key == "flow" || key == "repeat" || key == "select" ||
+                key == "style" || key == "taper" || key == "lay" || key == "along" || key == "fade" ||
+                key == "softness" || key == "clump" || key == "exposure" || key == "guard" || key == "lockWidth" ||
+                key == "splitTips" || key == "occlusion" || key == "shadowDiffusion", "unknown fur field '" + key + "'");
+    }
+    auto integer = [&](const char* key, uint32_t fallback) {
+        const auto& v = spec[key];
+        if (!spec.has(key)) return fallback;
+        require(v.isNumber() && v.toDouble() >= 0 && v.toDouble() <= 1000000 && std::floor(v.toDouble()) == v.toDouble(),
+                std::string("fur.") + key + " must be an integer in [0,1000000]");
+        return uint32_t(v.toDouble());
+    };
+    FurTile t;
+    const auto style = spec.getStr("style", "short");
+    require((!spec.has("style") || spec["style"].isString()) &&
+            (style == "short" || style == "natural" || style == "spotted" || style == "wavy"), "invalid fur.style");
+    t.style = style == "short" ? 0 : style == "natural" ? 1 : style == "spotted" ? 2 : 3;
+    t.size = integer("size", t.size);
+    t.columns = integer("columns", std::min(t.size / 4, 96u));
+    t.rows = integer("rows", std::max(3u, t.columns * 3 / 16));
+    t.seed = integer("seed", t.seed);
+    t.density = unit(spec["density"], t.density, "fur.density");
+    t.comb = number(spec["comb"], t.comb, "fur.comb");
+    t.variation = unit(spec["variation"], t.variation, "fur.variation");
+    const float relief = unit(spec["relief"], .55f, "fur.relief");
+    t.occlusion = unit(spec["occlusion"], 0, "fur.occlusion");
+    const float exposure = number(spec["exposure"], 0, "fur.exposure");
+    require(exposure >= -2 && exposure <= 2, "fur.exposure must be in [-2,2]");
+    const float gain = std::exp2(exposure);
+    require(validFurTile(t), "fur requires size 64/128/256/512, columns 8..size/2, rows 2..size/4 and comb -1..1");
+    Material mt = model.materials.at(size_t(base));
+    require(mt.alpha == AlphaMode::Opaque && mt.thinTransmission == 0, "fur needs an opaque material");
+    // A receiver radius changes the material, never the shared baked tiles.
+    mt.shadowDiffusion = unit(spec["shadowDiffusion"], mt.shadowDiffusion, "fur.shadowDiffusion");
+    // Include nonzero exposure in the colour key. Clump and tuft budgets share the tile.
+    auto pattern = Json::object();
+    for (auto key : {"size", "columns", "rows", "seed", "density", "comb", "variation", "relief", "style"})
+        if (spec.has(key)) pattern.set(key, spec[key]);
+    if (t.occlusion != 0 && t.style > 0) pattern.set("occlusion", Json::number(double(t.occlusion)));
+    if (exposure != 0) pattern.set("exposure", Json::number(double(exposure)));
+    const std::string key = pattern.dump(-1);
+    auto found = state.tiles.find(key);
+    if (found == state.tiles.end()) {
+        const size_t count = size_t(t.size) * t.size;
+        state.texels += count;
+        require(state.texels <= 1048576, "fur tile budget exceeded (1 Mi texels)");
+        std::vector<uint8_t> color(count * 4, 255), normal(relief > 0 ? count * 4 : 0, 255);
+        parallel(count, cancel, [&](size_t i) {
+            const auto s = furTexel(t, uint32_t(i));
+            // GPU-TWIN: exempt — output encoding after the shared linear FUR resolve.
+            // Preserve black and white, rolling off highlights before sRGB quantization.
+            const float tone = s.tone * gain / (1.f + (gain-1.f)*s.tone);
+            color[i*4] = color[i*4+1] = color[i*4+2] = srgbByte(tone);
+            if (relief > 0) {
+                const auto n = normalize(float3{relief * s.slopeX, relief * s.slopeY, 1});
+                normal[i*4] = byte(.5f + .5f * n.x);
+                normal[i*4+1] = byte(.5f + .5f * n.y);
+                normal[i*4+2] = byte(.5f + .5f * n.z);
+            }
+        });
+        const auto label = "fur_" + std::to_string(state.tiles.size());
+        const int c = addImage(model, label + "_color", int(t.size), std::move(color));
+        const int n = relief > 0 ? addImage(model, label + "_normal", int(t.size), std::move(normal)) : -1;
+        model.images[size_t(c)].repeat = true;
+        if (n >= 0) model.images[size_t(n)].repeat = true;
+        found = state.tiles.emplace(key, std::make_pair(c, n)).first;
+    }
+    mt.baseTex = found->second.first;
+    mt.normalTex = found->second.second;
+    mt.normalScale = 1;
+    mt.vertexColors = true;
+    mt.name += ".fur" + std::to_string(mt.baseTex);
+    for (size_t i = 0; i < model.materials.size(); ++i)
+        if (model.materials[i].name == mt.name && model.materials[i].baseTex == mt.baseTex &&
+            model.materials[i].shadowDiffusion == mt.shadowDiffusion) return int(i);
+    model.materials.push_back(std::move(mt));
+    return int(model.materials.size()) - 1;
+}
 } // namespace aiverse::modeling

@@ -43,6 +43,7 @@ int findType(const GameCore& game, const std::string& id, bool required) {{
 
 class ArenaRules final : public NativeModule {{
 public:
+    ArenaRules() {{ tickAccess_ = nativeOpsAccess(NativeOps::Match); }}   // tick: events, setVar, declareVictory
     void setup(GameCore& game, Simulation&, NativeState& state, const Json& config) const override {{
         auto& v = state.values;
         v["player"] = config.getInt("player", 1);
@@ -103,6 +104,7 @@ std::unique_ptr<aiverse::game::NativeModule> {entry}() {{ return std::make_uniqu
 GOAL_CPP = NATIVE_HEADER + """
 class ResourceGoal final : public NativeModule {{
 public:
+    ResourceGoal() {{ tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Economy); }}   // tick: stock, declareVictory
     void setup(GameCore& game, Simulation& sim, NativeState& state, const Json& config) const override {{
         const std::string resource = config.getStr("resource", "gold");
         const int id = game.rules().findResource(resource);

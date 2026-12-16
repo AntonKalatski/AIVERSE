@@ -1,31 +1,3 @@
-/*
- * This source file is part of RmlUi, the HTML/CSS Interface Middleware
- *
- * For the latest information, see http://github.com/mikke89/RmlUi
- *
- * Copyright (c) 2008-2010 CodePoint Ltd, Shift Technology Ltd
- * Copyright (c) 2019-2023 The RmlUi Team, and contributors
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
- * THE SOFTWARE.
- *
- */
-
 #include "PluginRegistry.h"
 #include "../../Include/RmlUi/Core/Plugin.h"
 #include "ControlledLifetimeResource.h"
@@ -37,6 +9,7 @@ struct PluginVectors {
 	Vector<Plugin*> basic;
 	Vector<Plugin*> document;
 	Vector<Plugin*> element;
+	Vector<Plugin*> data_model;
 };
 
 static ControlledLifetimeResource<PluginVectors> plugin_vectors;
@@ -61,10 +34,17 @@ void PluginRegistry::RegisterPlugin(Plugin* plugin)
 		plugin_vectors->document.push_back(plugin);
 	if (event_classes & Plugin::EVT_ELEMENT)
 		plugin_vectors->element.push_back(plugin);
+	if (event_classes & Plugin::EVT_DATA_MODEL)
+		plugin_vectors->data_model.push_back(plugin);
 }
 
 void PluginRegistry::UnregisterPlugin(Plugin* plugin)
 {
+	// Safe to call after NotifyShutdown() (e.g. from a plugin destructor): the backing storage has been released
+	// and there is nothing left to unregister.
+	if (!plugin_vectors)
+		return;
+
 	auto erase_value = [](Vector<Plugin*>& container, Plugin* value) {
 		container.erase(std::remove(container.begin(), container.end(), value), container.end());
 	};
@@ -76,6 +56,8 @@ void PluginRegistry::UnregisterPlugin(Plugin* plugin)
 		erase_value(plugin_vectors->document, plugin);
 	if (event_classes & Plugin::EVT_ELEMENT)
 		erase_value(plugin_vectors->element, plugin);
+	if (event_classes & Plugin::EVT_DATA_MODEL)
+		erase_value(plugin_vectors->data_model, plugin);
 }
 
 void PluginRegistry::NotifyInitialise()
@@ -138,6 +120,18 @@ void PluginRegistry::NotifyElementDestroy(Element* element)
 {
 	for (Plugin* plugin : plugin_vectors->element)
 		plugin->OnElementDestroy(element);
+}
+
+void PluginRegistry::NotifyDataModelCreate(Context* context, const String& name)
+{
+	for (Plugin* plugin : plugin_vectors->data_model)
+		plugin->OnDataModelCreate(context, name);
+}
+
+void PluginRegistry::NotifyDataModelDestroy(Context* context, const String& name)
+{
+	for (Plugin* plugin : plugin_vectors->data_model)
+		plugin->OnDataModelDestroy(context, name);
 }
 
 } // namespace Rml

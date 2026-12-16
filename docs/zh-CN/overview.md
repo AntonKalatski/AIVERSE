@@ -70,7 +70,7 @@ open build/mac/AiverseGame.app                                # game
 放在 `Builds/android/<Name>`。旧的可见目录 `_build`、`_pack`、`_audio`、`_estimate` 会由打包工具自行清理。
 
 编辑器中也有同样的功能：**构建**菜单。生成的 iOS 和 Android 项目是自包含的（其中复制了引擎源码和内容），可以直接交给他人。在 iOS 真机上运行：
-用 Xcode 打开项目并在 Signing 中选择团队（或使用 `--team <TeamID>`，或在 game.json 中写 `"appleTeamId"`）。
+用 Xcode 打开项目并在 Signing 中选择团队（或使用 `--team <TeamID>`，或在 game.json 中写 `"appleTeamId"`）。指定团队并加 `--install` 时，会构建签名的真机应用，安装到已连接或通过 Wi-Fi 配对的 iPhone 上并启动（`xcrun devicectl`）。
 
 标识符、名称、版本、屏幕方向和图标（`icon.png`，1024×1024；缺失时自动生成）都在 `game.json` 中。
 

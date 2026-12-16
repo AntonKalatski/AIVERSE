@@ -8,9 +8,9 @@
 //     and shows that target on a quad through Renderer3D (borrowed texture, emissive so it reads unlit), with
 //     optional laser and cursor models.
 //
-// RmlUi keeps one global state, so a process has one UiLayer: XrPanelView renders it into ONE live panel (the game's
-// UI moves onto the panel in XR; there is no screen HUD in a headset). Several live panels need several RmlUi
-// contexts in UiLayer (follow-up, docs/agents/xr.md).
+// One XrPanelView per live panel, each with its own UiLayer (X6c: the first UiLayer initialises RmlUi, further ones
+// get their own context and renderer on it, sharing its fonts and files). Deliver the driver's events to every
+// view; each takes only its panel's.
 //
 // GPU-TWIN: exempt — presentation glue (render-target bookkeeping, a few matrices per frame); no bulk computation.
 

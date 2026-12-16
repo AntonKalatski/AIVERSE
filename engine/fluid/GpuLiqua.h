@@ -19,11 +19,13 @@ namespace aiverse::fluid {
 
 // Real constants in the uniform word array (index of the real, not of the word).
 enum GpuLiquaConst : uint32_t {
-    kLqInvD0 = 0, kLqKg, kLqInvWdq, kLqInvDt, kLqDt, kLqRelax, kLqUnused6, kLqTensileK,
+    kLqInvD0 = 0, kLqKg, kLqInvWdq, kLqInvDt, kLqDt, kLqRelax, kLqOpen, kLqTensileK,
     kLqGravity = 8, kLqLo = 11, kLqHi = 14, kLqSize = 17, kLqBoundary = 20, kLqSdfOrigin = 37, kLqSdfInvCell = 40,
     kLqRadius = 41, kLqAmbient = 42, kLqMaterials = 43, kLqMaterialReals = 10,
-    kLqConstCount = kLqMaterials + kLqMaterialReals * kLiquaMaxMaterials
+    kLqZone = kLqMaterials + kLqMaterialReals * kLiquaMaxMaterials,   // x z radius top bottom (kernel units)
+    kLqConstCount = kLqZone + 5
 };
+static_assert(kLqZone == 123);
 static_assert(kLqBoundary + kLiquaBoundarySamples + 1 == kLqSdfOrigin);
 static_assert(kLqConstCount * 2 <= 64 * 4);
 // Per-particle layouts (reals): state x y z vx vy vz temperature material; lam lambda ratio bgrad(3) cohesion phi;
@@ -54,7 +56,7 @@ inline GpuLiquaParams gpuLiquaParams(const BasicLiquaSolver<S>& s) {
     const auto& c = s.constants();
     const auto& p = s.params();
     std::vector<uint32_t> w;
-    for (S v : {c.invD0, c.kg, c.invWdq, c.invDt, p.dt, p.relaxation, S{}, p.tensileK,
+    for (S v : {c.invD0, c.kg, c.invWdq, c.invDt, p.dt, p.relaxation, p.open ? S::fromInt(1) : S{}, p.tensileK,
                 c.gravityDt.x, c.gravityDt.y, c.gravityDt.z, c.lo.x, c.lo.y, c.lo.z, c.hi.x, c.hi.y, c.hi.z,
                 c.size.x, c.size.y, c.size.z})
         compute::gpuRealAppend(w, v);
@@ -66,6 +68,7 @@ inline GpuLiquaParams gpuLiquaParams(const BasicLiquaSolver<S>& s) {
         for (S v : {m.viscosity, m.viscosityCold, m.hotTemp, m.coldTemp, m.cohesion, m.coolRate, m.diffusion, m.solidTemp,
                     m.yieldSpeed, m.solidifies ? S::fromInt(1) : S{}})
             compute::gpuRealAppend(w, v);
+    for (S v : {c.zoneX, c.zoneZ, c.zoneR, c.zoneTop, c.zoneBottom}) compute::gpuRealAppend(w, v);   // 123..127
     GpuLiquaParams g;
     g.info = {uint32_t(s.size()), p.maxNeighbors, uint32_t(s.bodies().size()), uint32_t(sdf.values.size())};
     g.sdf = {sdf.dims[0], sdf.dims[1], sdf.dims[2], sdf.values.empty() ? 0u : 1u};
@@ -243,18 +246,47 @@ bool lqBody(LQ_P LQ_S uint b,R3 k,OUT(RT) dist,OUT(R3) nrm){
 R3 lqCross(R3 a,R3 b){return mk3(rSub(rMul(a.y,b.z),rMul(a.z,b.y)),rSub(rMul(a.z,b.x),rMul(a.x,b.z)),rSub(rMul(a.x,b.y),rMul(a.y,b.x)));}
 void lqBoundaries(LQ_P LQ_S R3 k,INOUT(RT) phi,INOUT(R3) grad){
     RT one=rOne(),zero=rZero();
+    if(!rLt(zero,CR(6u))){   // container walls (an open volume has none: constant 6 = 1)
     lqAddBoundary(LQ_PA k.x,mk3(one,zero,zero),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(17u),k.x),mk3(rNeg(one),zero,zero),phi,grad);
     lqAddBoundary(LQ_PA k.y,mk3(zero,one,zero),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(18u),k.y),mk3(zero,rNeg(one),zero),phi,grad);
     lqAddBoundary(LQ_PA k.z,mk3(zero,zero,one),phi,grad);
     lqAddBoundary(LQ_PA rSub(CR(19u),k.z),mk3(zero,zero,rNeg(one)),phi,grad);
+    }else if(rLt(zero,CR(125u))){   // particle zone: floor and side below the surface (Liqua.h boundaries)
+        lqAddBoundary(LQ_PA rSub(k.y,CR(127u)),mk3(zero,one,zero),phi,grad);
+        if(rLt(k.y,CR(126u))){
+            RT dx=rSub(k.x,CR(123u)),dz=rSub(k.z,CR(124u));
+            RT r2=rAdd(rMul(dx,dx),rMul(dz,dz));
+            if(rLt(zero,r2)){
+                RT r=rSqrt(r2);
+                if(rLt(zero,r))lqAddBoundary(LQ_PA rSub(CR(125u),r),mk3(rNeg(rDiv(dx,r)),zero,rNeg(rDiv(dz,r))),phi,grad);
+            }
+        }
+    }
     RT d;R3 n;
     if(lqSdf(LQ_PA LQ_SA k,d,n))lqAddBoundary(LQ_PA d,n,phi,grad);
 }
 )S";
 inline constexpr char kBox[] = R"S(
     R3 lo=mk3(CR(11u),CR(12u),CR(13u)),hi=mk3(CR(14u),CR(15u),CR(16u));
+)S";
+// Particle zone: hard floor and side below the rim, after the box clamp (BasicLiquaSolver::clampBox). On q.
+inline constexpr char kZoneClamp[] = R"S(
+    if(rLt(rZero(),CR(125u))){
+        RT zb=rAdd(CR(127u),CR(41u));
+        if(rLt(q.y,zb))q.y=zb;
+        if(rLt(q.y,CR(126u))){
+            RT zdx=rSub(q.x,CR(123u)),zdz=rSub(q.z,CR(124u));
+            RT zr2=rAdd(rMul(zdx,zdx),rMul(zdz,zdz));
+            RT zlim=rSub(CR(125u),CR(41u));
+            if(rLt(rMul(zlim,zlim),zr2)){
+                RT zf=rDiv(zlim,rSqrt(zr2));
+                q.x=rAdd(CR(123u),rMul(zdx,zf));
+                q.z=rAdd(CR(124u),rMul(zdz,zf));
+            }
+        }
+    }
 )S";
 inline constexpr char kRow[] = R"S(
     uint stride=p.info.y+1u,base=i*stride,cnt=min(rows[base],p.info.y);
@@ -277,6 +309,8 @@ inline constexpr char kPredict2[] = R"S(
         R3 v=r3Add(LDV(state,i*8u+3u),mk3(CR(8u),CR(9u),CR(10u)));
         STV(state,i*8u+3u,v);
         q=lqClampBox(r3Add(x,r3Scale(v,CR(4u))),lo,hi);
+)S";
+inline constexpr char kPredict3[] = R"S(
     }
     ST3(pred,i,q);
     RT g=rInt(4096);
@@ -348,7 +382,10 @@ inline constexpr char kApply[] = R"S(
         }
         STR(contact,i*4u,cp.x);STR(contact,i*4u+1u,cp.y);STR(contact,i*4u+2u,cp.z);STR(contact,i*4u+3u,rInt(cb));
     }
-    ST3(pred,i,lqClampBox(q,lo,hi));
+    q=lqClampBox(q,lo,hi);
+)S";
+inline constexpr char kApply2[] = R"S(
+    ST3(pred,i,q);
 )S";
 inline constexpr char kVelocity[] = R"S(
     if(i>=p.info.x)return;
@@ -451,7 +488,7 @@ inline std::string source(Pass pass, bool metal, bool deterministic) {
     switch (pass) {
     case Pass::Predict:
         return spatial::gpuKernelSource(metal, {{"uint", "state", false}, {"uint", "pred", false}, {"ivec4", "points", false}},
-                                        params, decl, std::string(kBox) + kPredict + kFrozen + kPredict2);
+                                        params, decl, std::string(kBox) + kPredict + kFrozen + kPredict2 + kZoneClamp + kPredict3);
     case Pass::Lambda:
         return spatial::gpuKernelSource(metal, {{"uint", "pred"}, {"uint", "rows"}, {"uint", "lam", false}, {"uint", "sdf"}}, params,
                                         declSdf, std::string(kRow) + kLambda);
@@ -460,7 +497,7 @@ inline std::string source(Pass pass, bool metal, bool deterministic) {
                                         params, decl, std::string(kRow) + kDelta);
     case Pass::Apply:
         return spatial::gpuKernelSource(metal, {{"uint", "pred", false}, {"uint", "delta"}, {"uint", "sdf"}, {"uint", "contact", false}},
-                                        params, declSdf, std::string(kBox) + kApply);
+                                        params, declSdf, std::string(kBox) + kApply + kZoneClamp + kApply2);
     case Pass::Clear:
         return spatial::gpuKernelSource(metal, {{"uint", "contact", false}}, params, decl, kClear);
     case Pass::Bodies:

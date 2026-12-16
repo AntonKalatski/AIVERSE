@@ -21,7 +21,7 @@
     "demos/selection-voices/game.json",
     "demos/selection-voices/maps/voices.json",
     "demos/selection-voices/rules.json",
-    "engine/audio/GameAudio.cpp",
+    "engine/view/game/GameAudio.cpp",
     "engine/audio/GameAudio.h",
     "skills/ui/aiverse-audio/SKILL.md",
     "tests/tests.cpp"
@@ -37,7 +37,7 @@
       "status": "pass",
       "note": "Shared GameAudio sequential/cycle/window path and command reset exercised by three mixer regressions (119 checks) and actual native client PCM. Seven repeated clicks, Stop, and entity switch produced measured 440/440/660/880/440/440/660/440/440Hz output. Browser proof remains visual/input only.",
       "evidence": [
-        "engine/audio/GameAudio.cpp",
+        "engine/view/game/GameAudio.cpp",
         "docs/evidence/issues-audio-mixer-20261127.json",
         "docs/evidence/issues-selection-voices-native-20261127/result.json"
       ]
@@ -46,7 +46,7 @@
       "status": "pass",
       "note": "Sequence state stays in the existing local GameAudio owner. The client forwards explicit clicks, selection changes and orders; AudioEngine owns actual playback and receives the requested variant index. No simulation state or alternate mixer added.",
       "evidence": [
-        "engine/audio/GameAudio.cpp",
+        "engine/view/game/GameAudio.cpp",
         "engine/audio/GameAudio.h",
         "apps/client/GameClient.cpp",
         "apps/client/GameClient.h"
@@ -57,7 +57,7 @@
       "note": "Existing onSelectionClick, resetSelectionClicks and onCommand use AudioEngine PlayParams.variant. Actual mixer tests exercise order, cycle, entity switch, command reset, explicit reset and positive timeout.",
       "evidence": [
         "engine/audio/GameAudio.h",
-        "engine/audio/GameAudio.cpp",
+        "engine/view/game/GameAudio.cpp",
         "engine/audio/Audio.h"
       ]
     },
@@ -107,7 +107,7 @@
       "status": "not_applicable",
       "note": "This change extends scalar audio.json event-binding options. It introduces no authored graph, graph evaluator or node-editing workflow. Existing audio bank remains the data owner.",
       "evidence": [
-        "engine/audio/GameAudio.cpp"
+        "engine/view/game/GameAudio.cpp"
       ]
     },
     "performance": {
@@ -115,7 +115,7 @@
       "note": "Existing119-check audio scenario covers windowed/sequential clicks and actual mixer order/reset behavior. Three actual native Debug process repeats below1CPU-second and512MiB per complete scenario; recorded maxima0.59s/49,860,608bytes across all three suites. Source allocation/work bounds reviewed. Coarse whole-workload budget, not per-operation latency, p95 or full-game throughput.",
       "evidence": [
         "docs/evidence/issues-cpu-costs-20261127/result.json",
-        "engine/audio/GameAudio.cpp"
+        "engine/view/game/GameAudio.cpp"
       ]
     },
     "platforms": {
@@ -130,7 +130,7 @@
       "status": "pass",
       "note": "Reuses GameAudio and AudioEngine bank/variant selection; no new library, simulation dependency or platform-specific playback path.",
       "evidence": [
-        "engine/audio/GameAudio.cpp",
+        "engine/view/game/GameAudio.cpp",
         "engine/audio/AudioEngine.cpp"
       ]
     },

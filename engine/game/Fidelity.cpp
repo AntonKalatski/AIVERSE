@@ -45,17 +45,17 @@ void GameCore::spawnFidelity(Simulation& sim, Entity e, bool underConstruction) 
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     Unit& u = w.get<Unit>(e);
-    const UnitType& t = rules_.types[u.type];
+    const UnitType& t = rules_->types[u.type];
     const uint8_t owner = w.get<Owner>(e).player;
     if (t.trap >= 0) {
-        const TrapDef& d = rules_.traps[size_t(t.trap)];
+        const TrapDef& d = rules_->traps[size_t(t.trap)];
         w.add<TrapState>(e, TrapState{d.charges, sim.tick() + ticksFor(d.armTime, sim.tickRate())});
-        if (d.hidden && rules_.stTrapHidden >= 0) {
+        if (d.hidden && rules_->stTrapHidden >= 0) {
             EffectCtx ctx; ctx.owner = owner; ctx.caster = e; ctx.sourceType = u.type;
-            addStatus(sim, e, rules_.stTrapHidden, Real{}, ctx);
+            addStatus(sim, e, rules_->stTrapHidden, Real{}, ctx);
         }
     }
-    if (!rules_.foundation.enabled || gs.surface) return;   // flat maps only
+    if (!rules_->foundation.enabled || gs.surface) return;   // flat maps only
     if (g.foundation.size() != g.flags.size()) g.foundation.assign(g.flags.size(), 0);
     auto* f = w.tryGet<Footprint>(e);
     if (!f) return;
@@ -75,7 +75,7 @@ void GameCore::spawnFidelity(Simulation& sim, Entity e, bool underConstruction) 
     if (bare == 0) return;
     const Real share = Real::fromInt(bare) / Real::fromInt(std::max(1, f->w * f->h));
     w.add<Weathering>(e, Weathering{share});
-    if (!underConstruction) u.hp = fxMin(u.hp, bareCap(rules_.foundation, t.maxHp, share));
+    if (!underConstruction) u.hp = fxMin(u.hp, bareCap(rules_->foundation, t.maxHp, share));
 }
 
 void GameCore::builtFidelity(Simulation& sim, Entity e) {
@@ -83,9 +83,9 @@ void GameCore::builtFidelity(Simulation& sim, Entity e) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     Unit& u = w.get<Unit>(e);
-    const UnitType& t = rules_.types[u.type];
-    if (t.trap >= 0) if (auto* ts = w.tryGet<TrapState>(e)) ts->readyAt = sim.tick() + ticksFor(rules_.traps[size_t(t.trap)].armTime, sim.tickRate());
-    if (!rules_.foundation.enabled || gs.surface) return;
+    const UnitType& t = rules_->types[u.type];
+    if (t.trap >= 0) if (auto* ts = w.tryGet<TrapState>(e)) ts->readyAt = sim.tick() + ticksFor(rules_->traps[size_t(t.trap)].armTime, sim.tickRate());
+    if (!rules_->foundation.enabled || gs.surface) return;
     if (t.foundation) {
         auto* f = w.tryGet<Footprint>(e);
         const uint8_t owner = w.get<Owner>(e).player;
@@ -100,15 +100,15 @@ void GameCore::builtFidelity(Simulation& sim, Entity e) {
         sim.emit({kEvPaved, owner, e, kNullEntity, n, w.get<Transform>(e).pos});
         return;
     }
-    if (auto* wt = w.tryGet<Weathering>(e)) u.hp = fxMin(u.hp, bareCap(rules_.foundation, t.maxHp, wt->bare));
+    if (auto* wt = w.tryGet<Weathering>(e)) u.hp = fxMin(u.hp, bareCap(rules_->foundation, t.maxHp, wt->bare));
 }
 
 void GameCore::deathFidelity(Simulation& sim, Entity e) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    if (!rules_.foundation.enabled || !rules_.foundation.lostWithBuilding || g.foundation.size() != g.flags.size()) return;
-    const UnitType& t = rules_.types[w.get<Unit>(e).type];
+    if (!rules_->foundation.enabled || !rules_->foundation.lostWithBuilding || g.foundation.size() != g.flags.size()) return;
+    const UnitType& t = rules_->types[w.get<Unit>(e).type];
     auto* f = w.tryGet<Footprint>(e);
     if (!f || t.foundation || t.resourceNode >= 0) return;
     for (int y = f->y; y < f->y + f->h; ++y)
@@ -117,7 +117,7 @@ void GameCore::deathFidelity(Simulation& sim, Entity e) {
 }
 
 Real GameCore::spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type, int x0, int y0, Vec2 d, Vec2 away) {
-    const UnitType& t = rules_.types[type];
+    const UnitType& t = rules_->types[type];
     const MapGrid& g = state(sim).grid;
     if (t.trap >= 0) {
         // traps go to the front of the base (toward the enemy), not next to another own trap
@@ -129,7 +129,7 @@ Real GameCore::spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type,
         });
         return crowded ? s + Real::fromInt(8) : s;
     }
-    if (!rules_.foundation.enabled || g.foundation.size() != g.flags.size()) return Real{};
+    if (!rules_->foundation.enabled || g.foundation.size() != g.flags.size()) return Real{};
     const int bare = bareCells(sim, player, x0, y0, t.footprintW, t.footprintH);
     if (t.foundation) {
         if (bare == 0) return Real::fromInt(1 << 19);   // already paved
@@ -147,10 +147,9 @@ Real GameCore::spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type,
 // ================================================================= effects
 
 void GameCore::takePoint2(Simulation& sim, uint8_t player, int64_t param) {
-    GameState& gs = state(sim);
-    if (player >= gs.players.size() || !((param >> 48) & 1)) return;
+    if (player >= sideEconomySlots(sim.world()) || !((param >> 48) & 1)) return;
     const int64_t x = (param >> 16) & 0xFFFF, y = (param >> 32) & 0xFFFF;
-    gs.players[player].point2 = {Real::fromRatio(x, 16), Real{}, Real::fromRatio(y, 16)};
+    sideEconomy(sim.world(), player).point2 = {Real::fromRatio(x, 16), Real{}, Real::fromRatio(y, 16)};
 }
 
 int64_t GameCore::packPoint2(Vec3 p) {
@@ -164,7 +163,7 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
     if (e.kind == EffectKind::AddCharges) {
         for (Entity h : effectTargets(sim, e, ctx)) {
             auto* p = w.tryGet<Production>(h);
-            const UnitType& t = rules_.types[w.get<Unit>(h).type];
+            const UnitType& t = rules_->types[w.get<Unit>(h).type];
             if (!p || t.chargesMax <= 0) continue;
             const int cap = e.limit > 0 ? e.limit : t.chargesMax;
             p->charges = std::max(p->charges, std::min(cap, p->charges + int(e.amount.toInt())));
@@ -174,7 +173,7 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
     // TeleportGroup
     if (gs.surface) return;   // flat maps only
     const Vec3 casterPos = w.alive(ctx.caster) && w.has<Transform>(ctx.caster) ? flat(w.get<Transform>(ctx.caster).pos) : ctx.origin;
-    const Vec3 p2 = ctx.owner < gs.players.size() ? gs.players[ctx.owner].point2 : ctx.point;
+    const Vec3 p2 = ctx.owner < sideEconomySlots(w) ? sideEconomy(w, ctx.owner).point2 : ctx.point;
     auto endOf = [&](uint8_t k) { return k == 1 ? casterPos : k == 2 ? p2 : flat(ctx.point); };
     const Vec3 from = endOf(e.tpFrom), to = endOf(e.tpTo);
     EffectDef q = e;
@@ -184,7 +183,7 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
     c2.point = from;
     std::vector<Entity> who;
     for (Entity h : effectTargets(sim, q, c2))
-        if (w.has<Mobile>(h) && !rules_.types[w.get<Unit>(h).type].structure && !(w.get<Unit>(h).flags & (kUnitInHand | kUnitInTransit))) who.push_back(h);
+        if (w.has<Mobile>(h) && !rules_->types[w.get<Unit>(h).type].structure && !(w.get<Unit>(h).flags & (kUnitInHand | kUnitInTransit))) who.push_back(h);
     if (who.empty()) return;
     Vec3 centre{};
     for (Entity h : who) centre = centre + flat(w.get<Transform>(h).pos);
@@ -193,7 +192,7 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
     std::vector<std::pair<Entity, Vec3>> moved;
     for (Entity h : who) {
         Unit& hu = w.get<Unit>(h);
-        const UnitType& ht = rules_.types[hu.type];
+        const UnitType& ht = rules_->types[hu.type];
         if (e.killTags && (ht.tags & e.killTags)) { hu.hp = Real{}; hu.lastAttacker = 0; continue; }
         Transform& tr = w.get<Transform>(h);
         Vec3 off = flat(tr.pos) - centre;
@@ -224,15 +223,15 @@ void GameCore::effectFidelity(Simulation& sim, const EffectDef& e, EffectCtx& ct
 bool GameCore::pairTarget(Simulation& sim, uint8_t player, int payload, Vec3& from, Vec3& to) {
     World& w = sim.world();
     const EffectDef* tp = nullptr;
-    if (payload >= 0 && size_t(payload) < rules_.payloads.size())
-        for (auto& e : rules_.payloads[size_t(payload)]) if (e.kind == EffectKind::TeleportGroup && e.tpFrom == 0 && e.tpTo == 2) { tp = &e; break; }
+    if (payload >= 0 && size_t(payload) < rules_->payloads.size())
+        for (auto& e : rules_->payloads[size_t(payload)]) if (e.kind == EffectKind::TeleportGroup && e.tpFrom == 0 && e.tpTo == 2) { tp = &e; break; }
     if (!tp) return false;
     // the own group with most units the effect takes, not already near an enemy structure
     std::vector<std::pair<Entity, Vec3>> mine;
     w.each<Unit, Owner, Transform, Mobile>([&](Entity c, Unit& u, Owner& o, Transform& t, Mobile&) {
-        if (o.player != player || rules_.types[u.type].worker || rules_.types[u.type].weapons.empty()) return;
+        if (o.player != player || rules_->types[u.type].worker || rules_->types[u.type].weapons.empty()) return;
         if (!filterOk(sim, tp->filter, c, player, kNullEntity)) return;
-        if (tp->killTags && (rules_.types[u.type].tags & tp->killTags)) return;
+        if (tp->killTags && (rules_->types[u.type].tags & tp->killTags)) return;
         if (mine.size() < 150) mine.push_back({c, flat(t.pos)});
     });
     if (mine.empty()) return false;
@@ -246,7 +245,7 @@ bool GameCore::pairTarget(Simulation& sim, uint8_t player, int payload, Vec3& fr
     // the nearest enemy structure; land a few cells short of it, toward the group
     Real bd{}; bool found = false; Vec3 target{};
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-        const UnitType& ut = rules_.types[u.type];
+        const UnitType& ut = rules_->types[u.type];
         if (!ut.structure || ut.resourceNode >= 0 || o.player == 0 || o.player == kHostileNeutral || !hostile(sim, player, o.player) || u.hp <= Real{}) return;
         Real d = dist2D(t.pos, from);
         if (!found || d < bd) { bd = d; target = flat(t.pos); found = true; }
@@ -265,8 +264,8 @@ void GameCore::sysFidelity(Simulation& sim) {
     GameState& gs = state(sim);
     const uint32_t tick = sim.tick();
     // weathering: structures off their foundation lose hp down to the floor
-    if (rules_.foundation.enabled && tick % 10 == 0) {
-        const FoundationRules& fr = rules_.foundation;
+    if (rules_->foundation.enabled && tick % 10 == 0) {
+        const FoundationRules& fr = rules_->foundation;
         const Real step = sim.dt() * 10 / 60;   // minutes since the last pass
         w.each<Weathering, Unit>([&](Entity e, Weathering& wt, Unit& u) {
             if ((u.flags & kUnitUnderConstruction) || u.hp <= Real{} || wt.bare <= Real{}) return;
@@ -277,12 +276,12 @@ void GameCore::sysFidelity(Simulation& sim) {
         });
     }
     // traps: the first enemy within reach sets one off
-    if (!rules_.traps.empty() && tick % 2 == 0) {
+    if (!rules_->traps.empty() && tick % 2 == 0) {
         struct Fire { Entity trap, victim; };
         std::vector<Fire> fires;
         w.each<TrapState, Unit, Owner, Transform>([&](Entity e, TrapState& ts, Unit& u, Owner& o, Transform& tr) {
             if ((u.flags & kUnitUnderConstruction) || u.hp <= Real{} || tick < ts.readyAt) return;
-            const TrapDef& d = rules_.traps[size_t(rules_.types[u.type].trap)];
+            const TrapDef& d = rules_->traps[size_t(rules_->types[u.type].trap)];
             if (d.charges > 0 && ts.charges <= 0) return;
             Entity best; Real bd{};
             gs.hash.query(tr.pos, d.radius + kOne, [&](Entity c) {
@@ -296,7 +295,7 @@ void GameCore::sysFidelity(Simulation& sim) {
         for (auto& f : fires) {
             if (!w.alive(f.trap) || !w.alive(f.victim)) continue;
             Unit& u = w.get<Unit>(f.trap);
-            const TrapDef& d = rules_.traps[size_t(rules_.types[u.type].trap)];
+            const TrapDef& d = rules_->traps[size_t(rules_->types[u.type].trap)];
             TrapState& ts = w.get<TrapState>(f.trap);
             const uint8_t owner = w.get<Owner>(f.trap).player;
             const Vec3 vp = w.get<Transform>(f.victim).pos;
@@ -308,7 +307,7 @@ void GameCore::sysFidelity(Simulation& sim) {
             if (!w.alive(f.trap)) continue;
             ts.readyAt = tick + std::max<uint32_t>(1, ticksFor(d.rearm, sim.tickRate()));
             if (d.charges > 0) --ts.charges;
-            if (d.hidden && rules_.stTrapSeen >= 0 && d.revealFor > Real{}) addStatus(sim, f.trap, rules_.stTrapSeen, d.revealFor, ctx);
+            if (d.hidden && rules_->stTrapSeen >= 0 && d.revealFor > Real{}) addStatus(sim, f.trap, rules_->stTrapSeen, d.revealFor, ctx);
             if (d.charges > 0 && ts.charges <= 0 && d.removeWhenEmpty) { u.hp = Real{}; u.flags |= kUnitSilent; }
         }
     }
@@ -318,7 +317,7 @@ void GameCore::sysFidelity(Simulation& sim) {
     for (Entity e : due) {
         TeleportBack tb = w.get<TeleportBack>(e);
         w.remove<TeleportBack>(e);
-        const UnitType& ht = rules_.types[w.get<Unit>(e).type];
+        const UnitType& ht = rules_->types[w.get<Unit>(e).type];
         int cx, cy; gs.grid.cellXY(tb.home, cx, cy);
         Vec3 p = tb.home;
         if (!(ht.layer & kLayerAir) && (!gs.grid.passable(cx, cy, ht.layer) || gs.grid.blocked[size_t(gs.grid.index(cx, cy))])) {
@@ -344,7 +343,7 @@ void GameCore::hashFidelity(Simulation& sim, Hasher& h) {
         for (size_t i = 0; i < g.foundation.size(); ++i) if (g.foundation[i]) { acc = acc * 31u + uint32_t(i) * 7u + g.foundation[i]; ++n; }
         h.u32(n); h.u32(acc);
     }
-    for (auto& p : gs.players) h.v3(p.point2);
+    for (auto& p : sideEconomies(sim.world())) h.v3(p.point2);
     w.each<Weathering>([&](Entity e, Weathering& wt) { h.u64(e.packed()); h.fx(wt.bare); });
     w.each<TrapState>([&](Entity e, TrapState& ts) { h.u64(e.packed()); h.i32(ts.charges); h.u32(ts.readyAt); });
     w.each<TeleportBack>([&](Entity e, TeleportBack& tb) { h.u64(e.packed()); h.v3(tb.home); h.u32(tb.at); });

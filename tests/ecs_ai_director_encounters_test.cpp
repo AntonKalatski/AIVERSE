@@ -12,7 +12,7 @@ namespace {
 constexpr std::int64_t restEvent=8101,challengeEvent=8102;
 class DirectorModule final:public g::NativeModule {
 public:
-    void setup(g::GameCore& game,Simulation& sim,g::NativeState&,const Json&)const override {
+    void setup(g::GameCore&,Simulation& sim,g::NativeState&,const Json&)const override {
         registerAiAdaptiveComponents(sim);
         registerAiDispatchComponent(sim);
         auto& world=sim.world();
@@ -34,19 +34,18 @@ public:
         world.add<AiDirectorIntentComponent>(director);
         world.add<AiDispatchComponent>(director);
         addAiDirectorSystem(sim,"ai.director");
-        sim.addSystem("test.director.commit",[director,&game](Simulation& current){
-            auto* owner=game.encounters();
-            AIVERSE_TEST_CHECK(owner&&owner->active());
+        sim.addSystem("test.director.commit",[director](Simulation& current){
+            AIVERSE_TEST_CHECK(g::encounterConfig(current.world())!=nullptr);
             const auto permit=[&](const World&,Entity e,std::uint8_t player,std::uint64_t){
                 return e==director&&player==1;
             };
             const auto result=ai_waypoint_demo::dispatchDirectorToEncounter(
-                current,director,*owner,1,3,restEvent,challengeEvent,permit);
+                current,director,1,3,restEvent,challengeEvent,permit);
             if(current.tick()==0||current.tick()>=4)
                 AIVERSE_TEST_CHECK(result==AiDispatchStatus::Accepted);
             else AIVERSE_TEST_CHECK(result==AiDispatchStatus::Refused);
             AIVERSE_TEST_CHECK(ai_waypoint_demo::dispatchDirectorToEncounter(
-                current,director,*owner,1,3,restEvent,challengeEvent,permit)==AiDispatchStatus::Duplicate);
+                current,director,1,3,restEvent,challengeEvent,permit)==AiDispatchStatus::Duplicate);
         });
     }
 };
@@ -66,7 +65,6 @@ std::unique_ptr<Simulation> make(bool cow,bool enabled=true){
     if(cow)sim->world().enableCowSnapshots(true);
     return sim;
 }
-g::Encounters& owner(Simulation& sim){return *static_cast<g::GameCore&>(sim.module()).encounters();}
 unsigned events(const Simulation& sim,std::int64_t code){
     unsigned count=0;for(const auto& e:sim.events())if(e.type==g::kEvNative&&e.value==code)++count;
     return count;
@@ -74,12 +72,12 @@ unsigned events(const Simulation& sim,std::int64_t code){
 }
 int main(){
     auto sim=make(true),peer=make(false),legacy=make(false,false);
-    AIVERSE_TEST_CHECK(!owner(*legacy).requestWaveRest(*legacy,1,3)&&owner(*legacy).wavesAllowed(*legacy,1));
-    AIVERSE_TEST_CHECK(owner(*sim).wavesAllowed(*sim,1)&&!owner(*sim).requestWaveRest(*sim,0,3));
+    AIVERSE_TEST_CHECK(!g::encRequestWaveRest(*legacy,1,3)&&g::encWavesAllowed(*legacy,1));
+    AIVERSE_TEST_CHECK(g::encWavesAllowed(*sim,1)&&!g::encRequestWaveRest(*sim,0,3));
     sim->step();peer->step();
     AIVERSE_TEST_CHECK(sim->checksum()==peer->checksum()&&events(*sim,restEvent)==1);
-    AIVERSE_TEST_CHECK(!owner(*sim).wavesAllowed(*sim,1)&&owner(*sim).wavesAllowed(*sim,2));
-    AIVERSE_TEST_CHECK(!owner(*sim).waveChallengeAllowed(*sim,1)&&!owner(*sim).requestWaveRest(*sim,1,3));
+    AIVERSE_TEST_CHECK(!g::encWavesAllowed(*sim,1)&&g::encWavesAllowed(*sim,2));
+    AIVERSE_TEST_CHECK(!g::encWaveChallengeAllowed(*sim,1)&&!g::encRequestWaveRest(*sim,1,3));
     SimSnapshot snap;sim->saveState(snap);
     const auto bytes=sim->serialize();const auto digest=sim->checksum();
     AIVERSE_TEST_CHECK(!bytes.empty());
@@ -90,7 +88,7 @@ int main(){
             s.step();
             AIVERSE_TEST_CHECK(events(s,challengeEvent)==(i==4?1u:0u));
         }
-        AIVERSE_TEST_CHECK(owner(s).wavesAllowed(s,1));
+        AIVERSE_TEST_CHECK(g::encWavesAllowed(s,1));
         return s.checksum();
     };
     const auto expected=finish(*sim);

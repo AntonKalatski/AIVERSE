@@ -302,6 +302,12 @@ morale turn` (что означают `unit` / `other` / `value` для кажд
 | `game.player_abilities(p)` | карточки навыков игрока (rules `playerAbilities`, только чтение): `{id, index (0-based), owned, automatic (passive / timer), level, charges, cooldown, ready_in (seconds), usable, cost = {resource = n}}` для каждой способности |
 | `game.modes()` | снимок режимов матча только для чтения (docs/game-format.md § Match modes), nil без блока `modes`: `real_time`, `speed`, `time_left` (ограничение времени), `sudden_death` (0 до, 1 предпросмотр, 2 включена, 3 решено) + `sudden_death_at` + `sd_counter`, очки `koh[team]`, `points` (`{unit, kind = "domination" \| "koh", hold}`), `levels[resource][slot]` (ресурс `levels`: звёзды морали), `outcome[slot]` (0 играет, 1 выиграл, 2 проиграл, 3 ничья) |
 | `game.set_stat_base(h, stat, value \| nil)` | заменяет базовое значение характеристики типа (`maxHp speed armor sight range ...`) для этого юнита; исследования, уровни, баффы применяются поверх; `maxHp` сохраняет долю hp; nil восстанавливает |
+| `game.set_speed_modifier(h, add, mul \| nil)` | скорость юнита после встроенных модификаторов: `(speed + add) * mul`; nil снимает (компонент `SpeedModifier`) |
+| `game.set_send_gate(h, refuse_in, refuse_out)` | строение не принимает / не отправляет гарнизон (команды, эффекты, боты); оба false снимают (`SendGate`) |
+| `game.set_damage_taken(h, mul \| nil)` | урон по юниту умножается до брони; 0 — по нему не попадают; nil снимает (`DamageTaken`) |
+| `game.set_defeat_guard(player, on)` | режимы матча и `game.defeat` оставляют сторону в матче (`DefeatGuard` на месте игрока) |
+| `game.set_garrison_growth(h, rate \| nil[, cap])` | множитель роста гарнизона (вместо 1 у своих, 0 у нейтральных: нейтральные растут только с ним) и его максимум (`GarrisonGrowthMod`) |
+| `game.set_upgrade_modifier(h, {cost=, time=, type=, refuse=} \| nil)` | улучшения этого строения: множители цены и времени, другой тип того же вида или запрет (`UpgradeModifier`) |
 | `game.transform(h, type)` | юнит на месте становится другим типом (тот же хэндл, `game.data`, доля hp); юнит ↔ строение — отказ |
 | `game.add_status(h, "status" [, seconds [, caster]])`, `game.buff(h, stat, add, mul [, seconds])` | статусы из rules `"statuses"`; модификаторы характеристик |
 | `game.order(units, "move"\|"attack"\|"patrol"\|"stop"\|"hold", x, z \| target)` | через обычный путь команд |

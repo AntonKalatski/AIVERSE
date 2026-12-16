@@ -1,0 +1,11 @@
+{
+  "sha": "146d1db53109706b1522ad9aae256bd65334c162",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/layers/check_layers.py\npython3 tools/flags/runtime_flags.py\npython3 tools/compute/check_twin_catalog.py\n./run-tests.sh --quick --debug-info none --jobs 6 --ctest-jobs 4 --build-dir \"$B\" >\"$D/quick8.log\" 2>&1 || { grep -E \"tests passed,|^Total Test time|^ *[0-9]+ - [[:alnum:]_]+ \" \"$D/quick8.log\" || true; exit 1; }\ngrep -E \"tests passed,|^Total Test time|^PASS ctest|Test +#[0-9]+: (pulse_|export_configure|project_migrate|view_genre_boundary|engine_layers|library_snapshot_delta|world_streaming|ecs_native_persistence_test|library_voxel|i18n_text|speech_lua)\" \"$D/quick8.log\"\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-merged-mac.log.txt",
+  "sha256": "da2ae99fca2639fcc3a2f6c0bba48f05c655003c7e9bde121882ffef3bfc8ade"
+}

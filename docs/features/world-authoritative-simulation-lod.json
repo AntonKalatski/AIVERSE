@@ -8,7 +8,7 @@
     "docs/devlog/systems.json",
     "docs/region-entity-ledger.md",
     "engine/actor/ActorBots.cpp",
-    "engine/world/SimulationLod.h",
+    "engine/mechanics/world/SimulationLod.h",
     "skills/world/aiverse-region-lifecycle/SKILL.md",
     "tests/world/actor_region_lifecycle_test.cpp",
     "tests/world/world_persistence_mcp_test.py",
@@ -25,7 +25,7 @@
       "status": "pass",
       "note": "Reduce distances as the query visits observers.",
       "evidence": [
-        "engine/world/SimulationLod.h"
+        "engine/mechanics/world/SimulationLod.h"
       ]
     },
     "architecture": {
@@ -39,7 +39,7 @@
       "status": "pass",
       "note": "One incremental reduction per decision.",
       "evidence": [
-        "engine/world/SimulationLod.h"
+        "engine/mechanics/world/SimulationLod.h"
       ]
     },
     "skill": {
@@ -88,7 +88,7 @@
       "status": "pass",
       "note": "The accumulator stores only one distance and avoids per-character observer allocations.",
       "evidence": [
-        "engine/world/SimulationLod.h",
+        "engine/mechanics/world/SimulationLod.h",
         "engine/actor/ActorBots.cpp"
       ]
     },
@@ -103,7 +103,7 @@
       "status": "pass",
       "note": "No new package or toolchain dependencies.",
       "evidence": [
-        "engine/world/SimulationLod.h"
+        "engine/mechanics/world/SimulationLod.h"
       ]
     },
     "headless": {

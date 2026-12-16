@@ -18,6 +18,8 @@ bool livingUnit(Simulation& sim, Entity e) {
 
 class OutpostRules final : public NativeModule {
 public:
+    // tick: events, postMessage, setUnitOwner of a captured scout
+    OutpostRules() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Units | NativeOps::World); }
     void setup(GameCore&, Simulation&, NativeState& state, const Json&) const override { state.values["started"] = 0; }
     void tick(GameCore& game, Simulation& sim, NativeState& state) const override {
         if (!state.values.at("started")) {   // first tick (the Lua on_start)

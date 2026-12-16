@@ -2,7 +2,7 @@
 // sampling and presentation without pulling graphics types into the motor.
 #pragma once
 #include "engine/world/NereidEntityManifest.h"
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/nereid/NereidRiverGrade.h"
 #include "engine/world/nereid/NereidVortices.h"
 

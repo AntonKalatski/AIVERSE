@@ -1,0 +1,52 @@
+{
+  "id": "2026-12-15-liqua-edges-lava",
+  "date": "2026-12-15",
+  "system": "physics",
+  "status": "done",
+  "title": "LIQUA: гладкий контур жидкости и живая лава",
+  "titleEn": "LIQUA: a smooth liquid outline and living lava",
+  "summary": "Край жидкости больше не собран из полукругов частиц: контур строится по размытому покрытию. Горячая лава течёт светящимся расплавом, а корка с трещинами появляется только по мере остывания.",
+  "summaryEn": "The liquid's edge is no longer made of particle half-circles: the outline comes from blurred coverage. Hot lava flows as a glowing melt, and a cracked crust forms only as it cools.",
+  "body": [
+    "Проходы сглаживания теперь размывают не только глубину, но и покрытие экрана; контур проводится по линии 0,5 этого покрытия. Выступы отдельных сфер срезаются, промежутки между ними заполняются глубиной соседей, край сглаживается без ступенек.",
+    "Лава: свечение зависит от температуры. Горячий расплав светится сплошь с медленной неоднородностью; при остывании его затягивает тёмная корка из плит, а светятся только тонкие рваные трещины между ними. Температура сглаживается вместе с глубиной, поэтому на корке не видно отдельных частиц."
+  ],
+  "bodyEn": [
+    "The smoothing passes now blur the screen coverage as well as the depth; the outline is drawn at that coverage's 0.5 line. Single-sphere bumps are shaved, gaps between them are filled with their neighbours' depth, and the edge is smooth without steps.",
+    "Lava: the glow follows temperature. The hot melt glows throughout with a slow variation; as it cools a dark crust of plates closes over it and only thin broken cracks between them glow. Temperature is smoothed together with depth, so single particles do not show on the crust."
+  ],
+  "verified": "Linux, Vulkan (lavapipe) и GLES (llvmpipe): тесты liqua_* и compute_gpu 11 из 11. Кадры — AiverseGame на демо liqua-pools, Vulkan, крупный план; веб-сборка демо проверена в Chromium. Mac (Metal, M3 Ultra) на main ced2e345: liqua_render_metal и compute_gpu_metal пройдены.",
+  "verifiedEn": "Linux, Vulkan (lavapipe) and GLES (llvmpipe): liqua_* and compute_gpu tests 11 of 11. Frames: AiverseGame on the liqua-pools demo, Vulkan, close-ups; the demo's web build checked in Chromium. Mac (Metal, M3 Ultra) on main ced2e345: liqua_render_metal and compute_gpu_metal pass.",
+  "limits": "Капли, летящие перед основной массой, всё ещё видны отдельными каплями.",
+  "limitsEn": "Drops flying in front of the main body still show as separate drops.",
+  "branch": "claude/project-thread-tf8bqe",
+  "commit": "457dd22f",
+  "author": "liqua",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-liqua-edges-lava/water-before-after.jpg",
+      "caption": "Вода: край было и стало",
+      "captionEn": "Water: the edge before and after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-liqua-edges-lava/lava-before-after.jpg",
+      "caption": "Лава: было и стало",
+      "captionEn": "Lava: before and after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-liqua-edges-lava/mud-before-after.jpg",
+      "caption": "Грязь: было и стало",
+      "captionEn": "Mud: before and after"
+    }
+  ],
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/liqua-pools/?map=0"
+    },
+    {
+      "title": "LIQUA guide",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/liqua.md"
+    }
+  ]
+}

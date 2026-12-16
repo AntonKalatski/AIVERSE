@@ -1,0 +1,25 @@
+417: PC bear 112640 surface triangles, additional 205624/35154/0, 484024 vertices
+417: PC split locks 16231, extra tips 32462
+417: FUR checks passed: 227360
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Mobile GLB unchanged and desktop export repeatable
+COAT_SHADOW triangles=2 rays=30 blocked=5
+COAT_SHADOW triangles=1 rays=30 blocked=0
+COAT_SHADOW triangles=2 rays=30 blocked=0
+1/6 Test #191: render_cpu_textured_model ........   Passed    2.84 sec
+2/6 Test #464: compute_twin_catalog .............   Passed    1.25 sec
+3/6 Test #411: modeling_mesh_ops ................   Passed   13.29 sec
+4/6 Test  #63: gltf_shadow_diffusion ............   Passed    1.19 sec
+5/6 Test  #69: macro_screen .....................   Passed    0.39 sec
+6/6 Test #429: modeling_fur_mcp .................   Passed   14.94 sec
+100% tests passed, 0 tests failed out of 6
+PASS: all selected test stages
+781: FUR GPU 90112 texels, max absolute error 4.20362e-05
+The following tests passed:
+100% tests passed, 0 tests failed out of 1
+Near shoulder seam points 36 maximum texel gap 0.00374
+Near shoulder seam points 62 maximum texel gap 0.0
+236 entries, 0 errors
+Validated 330 skills, 25 intents and isolated library mappings
+Studio FUR count and visibility checks passed

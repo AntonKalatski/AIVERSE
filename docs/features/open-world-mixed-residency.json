@@ -3,8 +3,8 @@
   "id": "open-world-mixed-residency",
   "owner": "World region lifecycle",
   "changed_paths": [
-    "engine/world/RegionLifecycleRuntime.h",
-    "engine/world/VehicleRegionTransfer.h",
+    "engine/mechanics/world/RegionLifecycleRuntime.h",
+    "engine/mechanics/world/VehicleRegionTransfer.h",
     "tests/world/region_gamecore_integration_test.cpp",
     "tests/world/vehicle_region_group_test.cpp",
     "skills/world/aiverse-region-lifecycle/SKILL.md",
@@ -23,7 +23,7 @@
       "status": "pass",
       "note": "The queued transition waits for crossing links to be released.",
       "evidence": [
-        "engine/world/RegionLifecycleRuntime.h",
+        "engine/mechanics/world/RegionLifecycleRuntime.h",
         "tests/world/region_gamecore_integration_test.cpp"
       ]
     },
@@ -31,16 +31,16 @@
       "status": "pass",
       "note": "Authoritative ECS reads at the existing structural barrier. Seat identity resolution remains host-owned.",
       "evidence": [
-        "engine/world/RegionLifecycleRuntime.h",
-        "engine/world/VehicleRegionTransfer.h"
+        "engine/mechanics/world/RegionLifecycleRuntime.h",
+        "engine/mechanics/world/VehicleRegionTransfer.h"
       ]
     },
     "native_api": {
       "status": "pass",
       "note": "GuardedPolicy accepts native enumerators; VehicleRegionTransfer uses the host seat mapping.",
       "evidence": [
-        "engine/world/RegionLifecycleRuntime.h",
-        "engine/world/VehicleRegionTransfer.h",
+        "engine/mechanics/world/RegionLifecycleRuntime.h",
+        "engine/mechanics/world/VehicleRegionTransfer.h",
         "tests/world/region_gamecore_integration_test.cpp"
       ]
     },
@@ -96,8 +96,8 @@
       "status": "pass",
       "note": "Adds header-only predicates over existing ECS and vehicle owners. Target linkage unchanged.",
       "evidence": [
-        "engine/world/RegionLifecycleRuntime.h",
-        "engine/world/VehicleRegionTransfer.h"
+        "engine/mechanics/world/RegionLifecycleRuntime.h",
+        "engine/mechanics/world/VehicleRegionTransfer.h"
       ]
     },
     "headless": {

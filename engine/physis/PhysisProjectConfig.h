@@ -150,6 +150,11 @@ inline std::optional<InstallOptions> optionsFromMap(const Json& map) {
     }
     if (!config["workerThreads"].isNull())
         options.workerThreads = unsigned(integer(config, "workerThreads", 0, 16));
+    if (const Json& snowIce = config["snowIce"]; !snowIce.isNull()) {
+        if (!snowIce.isString() || (snowIce.str() != "external" && snowIce.str() != "physis"))
+            throw std::invalid_argument("PHYSIS snowIce must be \"physis\" or \"external\"");
+        options.externalSnowIce = snowIce.str() == "external";
+    }
     const auto& floodMode = config["floodMode"];
     if (!floodMode.isNull() && !floodMode.isString())
         throw std::invalid_argument("PHYSIS floodMode must be a string");

@@ -139,8 +139,8 @@ static void gridHostScene() {
     Simulation sim(cfg, std::make_unique<g::GameCore>());
     sim.setup(Json::parse(rules), Json::parse(flatMap(24, 12, R"({"type":"guy","owner":1,"pos":[4.5,4.5]},{"type":"sedan","owner":0,"pos":[8.5,6.5]})")));
     auto& core = static_cast<g::GameCore&>(sim.module());
-    g::Driving* drive = core.driving();
-    check(drive && drive->active(), "driving active");
+    const g::DrivingData* drive = g::drivingData(sim.world());
+    check(drive != nullptr, "driving active");
     Entity car, guy;
     sim.world().each<g::Unit, Transform>([&](Entity e, g::Unit& u, Transform&) {
         if (core.rules().types[u.type].id == "sedan") car = e;
@@ -149,7 +149,7 @@ static void gridHostScene() {
     check(car.valid() && guy.valid(), "car and hero placed");
     vehicles::VehicleDrive* d = vehicles::driveOf(sim.world(), car);
     check(d != nullptr, "the sedan is a vehicle");
-    const vehicles::VehicleType* type = drive->rules().type(d->type);
+    const vehicles::VehicleType* type = drive->rules.type(d->type);
     check(type && type->def.wheeled.suspension.enabled(), "suspension read from rules");
     // Test setup only: put the body in a dive with a roll (the simulation would get there by braking in a turn).
     auto b = lm::vehicleBody(d->controller);

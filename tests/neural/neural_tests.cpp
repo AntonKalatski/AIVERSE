@@ -267,10 +267,10 @@ void dynamicTest(const std::string& dir) {
     check(s.plansMade() == 2, "the third run reuses the first plan, plans made " + std::to_string(s.plansMade()));
 }
 
-// CPU fast path (convolution rows, worker pool) against the per-element reference loop: bit-identical outputs.
+// CPU fast paths (convolution rows and channel blocks, matrix rows, pointwise runs, worker pool) against the per-element reference loop: bit-identical outputs.
 void fastPathTest(const std::string& dir) {
     aiverse::WorkerPool pool(aiverse::WorkerPool::recommendedWorkers(3));   // none on WebAssembly
-    for (const char* name : {"cnn_pose", "conv1d_vocoder", "image_ops"}) {
+    for (const char* name : {"cnn_pose", "conv1d_vocoder", "image_ops", "attention_block", "reduce_pointwise", "stft_atan"}) {
         NeuralModel m;
         std::string error;
         check(loadOnnx(readFile(dir + "/" + name + ".onnx"), m, error), name + error);
@@ -292,11 +292,39 @@ void fastPathTest(const std::string& dir) {
                 check(std::memcmp(a.data() + io.slot, s.output(io.name).data(), io.count() * 4) == 0,
                       std::string(name) + ": fast path differs from the reference on " + io.name);
     }
-    std::printf("  fast CPU path       conv rows + %zu lanes bit-identical to the per-element reference\n", pool.lanes());
+    std::printf("  fast CPU path       conv / matmul / pointwise rows + %zu lanes bit-identical to the per-element reference\n", pool.lanes());
 }
 
 // RandomNormalLike / RandomUniformLike: counter-based, same numbers on every run for one seed, other numbers for
 // another seed, right moments.
+// STFT of a real signal: the DC and Nyquist imaginary parts are exactly 0 as in an FFT (Kokoro's phase, torch.angle,
+// tells +0 from a tiny negative number; sin(pi) in double is 1.2e-16 and once made the vocoder buzz at 4.8 kHz).
+void stftExactTest() {
+    NeuralModel m;
+    m.opset = 17;
+    m.inputs.push_back({"x", DType::Float, {2, 125}, {}});
+    TensorData step{"step", DType::Int64, {}, {}, {5}};
+    TensorData win{"win", DType::Float, {20}, {}, {}};
+    for (int i = 0; i < 20; ++i) win.floats.push_back(0.5f - 0.5f * std::cos(6.2831853f * float(i) / 20.f));
+    m.initializers = {step, win};
+    Node n;
+    n.opType = "STFT";
+    n.inputs = {"x", "step", "win"};
+    n.outputs = {"y"};
+    m.nodes = {n};
+    m.outputs.push_back({"y", DType::Float, {}, {}});
+    std::string error;
+    NeuralSession s;
+    check(s.create(m, SessionOptions{}, error), "stft exact: " + error);
+    auto in = s.input("x");
+    for (size_t i = 0; i < in.size(); ++i) in[i] = std::sin(float(i) * 0.37f) + 0.25f * std::cos(float(i) * 2.9f) + 0.1f;
+    s.run();
+    const auto y = s.output("y");   // [2, 22, 11, 2]
+    size_t bad = 0;
+    for (size_t f = 0; f < y.size() / 22; ++f) bad += (y[f * 22 + 1] != 0.f) + (y[f * 22 + 21] != 0.f);
+    check(y.size() == 2 * 22 * 22 && bad == 0, "stft exact: DC / Nyquist imaginary parts not exactly 0 (" + std::to_string(bad) + ")");
+}
+
 void randomTest() {
     auto make = [](const char* op) {
         NeuralModel m;
@@ -382,6 +410,7 @@ void profilerTest(const std::string& dir) {
 
 // --compare <model.onnx> <reference.ref>: one model against onnxruntime outputs written by
 // tools/neural/compare_with_onnxruntime.py (any model, also ones that are not in the repository, e.g. a speech voice).
+// AIVERSE_NEURAL_DUMP=<prefix> also writes each output as raw float32 to <prefix>.<n>.
 int compareMain(const std::string& modelPath, const std::string& refPath) {
     NeuralModel m;
     std::string error;
@@ -418,6 +447,13 @@ int compareMain(const std::string& modelPath, const std::string& refPath) {
         }
         const double snr = noise > 0 ? 10.0 * std::log10(sig / noise) : 999.0;
         std::printf("%s: %zu values, max err %.3e, SNR %.1f dB\n", t.name.c_str(), out.size(), worst, snr);
+        if (const char* dump = std::getenv("AIVERSE_NEURAL_DUMP")) {   // raw float32 of every output: <dump>.<index>
+            static int dumped = 0;
+            if (FILE* f = std::fopen((std::string(dump) + "." + std::to_string(dumped++)).c_str(), "wb")) {
+                std::fwrite(out.data(), sizeof(float), out.size(), f);
+                std::fclose(f);
+            }
+        }
         if (snr < 60.0) ++bad;
     }
     std::printf("%s\n", bad ? "COMPARE FAIL" : "COMPARE PASS");
@@ -429,11 +465,12 @@ int main(int argc, char** argv) {
     const std::string dir = argc > 1 ? argv[1] : "tests/neural/fixtures";
     readerTests();
     arenaReuseTest();
-    for (const char* f : {"mlp_policy", "cnn_pose", "conv1d_vocoder", "attention_block", "image_ops", "reduce_pointwise", "recurrent", "legacy_fp16", "scatter_scan"})
+    for (const char* f : {"mlp_policy", "cnn_pose", "conv1d_vocoder", "attention_block", "image_ops", "reduce_pointwise", "recurrent", "legacy_fp16", "scatter_scan", "stft_atan"})
         runFixture(dir, f);
     runFixture(dir, "cnn_pose", false);
     profilerTest(dir);
     randomTest();
+    stftExactTest();
     dynamicTest(dir);
     fastPathTest(dir);
     quantRoundTrip(dir);

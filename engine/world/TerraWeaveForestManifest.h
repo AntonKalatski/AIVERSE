@@ -2,7 +2,7 @@
 // Keeps game-specific JSON outside reusable TerraWeave generation/render code.
 #pragma once
 
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/TerraWeaveForestSpeciesManifest.h"
 #include "engine/world/TerraWeaveForestScene.h"
 #include "engine/render/TerraWeaveBotanicalForest.h"

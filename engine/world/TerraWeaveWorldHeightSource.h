@@ -4,7 +4,7 @@
 // Does not modify collision physics, navmesh, ECS or game state.
 #pragma once
 
-#include "engine/world/WorldAssets.h"
+#include "engine/mechanics/world/WorldAssets.h"
 #include "engine/world/TerraWeave.h"
 #include <algorithm>
 #include <cmath>

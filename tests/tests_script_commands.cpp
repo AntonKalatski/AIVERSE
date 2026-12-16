@@ -5,7 +5,7 @@
 #include "engine/view/VisibilityField.h"
 #include "engine/render/NativeMeshBatch.h"
 #include "engine/render/FramePublicationEpoch.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/render/OwnerPrepareCommit.h"
 #include "engine/ui/UiLua.h"
 #include "../engine/roads/RoadNet.h"
@@ -168,6 +168,7 @@ TEST(script_g1_view_send) {   // view.send encodes by name; the simulation runs 
 namespace {
 class NativeProbe final : public game::NativeModule {
 public:
+    NativeProbe() { tickAccess_ = game::nativeOpsAccess(game::NativeOps::None); }   // tick: own state and rng
     void setup(game::GameCore&, Simulation&, game::NativeState& s, const Json& cfg) const override {
         s.values["value"] = cfg.getInt("initial", 2);
         s.arrays["history"] = {7, 9};
@@ -4308,6 +4309,30 @@ TEST(selection_outline_mask_pipeline_preserves_scene_depth) {
     }
     CHECK(foundMask);
     renderer.shutdown();
+}
+
+TEST(view_hidden_unit_flag) {
+    // kUnitHidden: a game module keeps the unit in the world (its components, the checksum) but GameView leaves it out
+    // of the scene; clearing the flag shows it again, the state round-trips unchanged
+    Json rules = Json::parseFile(kSkirmish + "/rules.json"), map = Json::parseFile(kSkirmish + "/maps/valley.json");
+    Simulation sim(SimConfig{}, std::make_unique<game::GameCore>()); sim.setup(rules, map);
+    Entity unit;
+    sim.world().each<game::Unit>([&](Entity e, game::Unit&) { if (!unit.valid()) unit = e; });
+    CHECK(unit.valid());
+    auto drawn = [&] {
+        game::GameScene scene; game::sceneFromSim(sim, scene, 1, 0);
+        for (const auto& o : scene.objects) if (o.entity == unit) return true;
+        return false;
+    };
+    CHECK(drawn());
+    const auto shown = sim.checksum();
+    sim.world().get<game::Unit>(unit).flags |= game::kUnitHidden;
+    CHECK(!drawn());
+    CHECK(sim.world().alive(unit));
+    CHECK(sim.checksum() != shown);
+    sim.world().get<game::Unit>(unit).flags &= uint16_t(~game::kUnitHidden);
+    CHECK(drawn());
+    CHECK(sim.checksum() == shown);
 }
 
 TEST(view_entity_fx_renders_scaled_translucent) {

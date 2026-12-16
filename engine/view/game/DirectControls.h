@@ -69,6 +69,15 @@ struct DirectControlControlConfig {
     render::CameraFollowSettings camera;
     DirectControlAimAssistConfig assist;
     float padDeadzone = 0.15f;
+    // "stick": "world" (default): the move stick / keys point in world directions under the camera yaw;
+    // "screen": the sim gets the stick in screen axes (up = +z ... as if the camera yaw were 0), for games that read
+    // it as forward / turn (tank steering) while the camera turns with the hero (ECS view camera, lens.screen)
+    bool screenStick = false;
+    // "moduleActions": [{"action": "<InputFlow action>", "command": 32768..65535, "param": n}]: when the project action
+    // triggers (input/actions.json, e.g. in Units.DirectControl) the client sends that native module command with
+    // `param` (NativeModule::command). Keys of a game whose actions a native module implements.
+    struct ModuleAction { std::string action; uint16_t command = 0; int64_t param = 0; };
+    std::vector<ModuleAction> moduleActions;
 };
 
 // game.json "topDown" (absent: enabled = false). Ability ids resolve against `heroAbilities` (missing ids: -1).
@@ -130,7 +139,7 @@ struct DirectControlFrameInput {
     bool padFire = false, fireKey = false;
     bool mouseAim = false;           // cursor aim valid this frame (host: LMB held / always, cursor over the ground)
     float mouseDirX = 0, mouseDirZ = 0;   // world direction hero -> cursor ground point
-    // aim assist (config().assist): what the hero could shoot, world offsets hero -> target (DirectControl::aimCandidates)
+    // aim assist (config().assist): what the hero could shoot, world offsets hero -> target (directControlAimCandidates)
     struct Target { uint64_t id = 0; float dx = 0, dz = 0; };
     std::vector<Target> targets;
     float time = 0;                  // seconds, monotonic: taps on the aim stick

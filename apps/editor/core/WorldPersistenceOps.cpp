@@ -3,14 +3,14 @@
 #include <chrono>
 #include <thread>
 #include <map>
-#include "engine/actor/ActorPersistentSession.h"
+#include "engine/world/ActorPersistentSession.h"
 #include "engine/actor/Project.h"
 #include "engine/game/GameCore.h"
 #include "engine/net/authority/Session.h"
 #include "engine/platform/ContentReader.h"
 #include "engine/world/WorldPersistenceDiagnostics.h"
-#include "engine/world/SimulationLod.h"
-#include "engine/world/RegionResidencyConfig.h"
+#include "engine/mechanics/world/SimulationLod.h"
+#include "engine/mechanics/world/RegionResidencyConfig.h"
 #include <filesystem>
 #include <charconv>
 #include <fstream>

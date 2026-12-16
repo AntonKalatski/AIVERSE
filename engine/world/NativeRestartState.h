@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/sim/Simulation.h"
-#include "PersistentEntityReferences.h"
+#include "engine/mechanics/world/PersistentEntityReferences.h"
 
 namespace aiverse::world {
 // Durable restart data, separate from gameplay ECS resources and native

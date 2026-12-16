@@ -121,7 +121,7 @@ bool LiquaRenderer::ensureTargets(int w, int h) {
 
 void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
     u_.view = c.view; u_.proj = c.proj;
-    u_.cfg = {radius_, c.depthZeroToOne ? 1.f : 0.f, 1.f, float(kColumns)};
+    u_.cfg = {radius_, c.depthZeroToOne ? 1.f : 0.f, thicknessScale_, float(kColumns)};
     u_.cam = {1.f / c.proj.at(0, 0), 1.f / c.proj.at(1, 1), float(c.width), float(c.height)};
     // Depth reference: the nearest particle's view depth less one radius (never negative), so the half-float
     // targets store small values (sub-millimetre steps instead of centimetre bands at 10+ m).
@@ -131,7 +131,14 @@ void LiquaRenderer::fillUniforms(const LiquaCamera& c) {
         const float z = c.view.at(2, 0) * t.x + c.view.at(2, 1) * t.y + c.view.at(2, 2) * t.z + c.view.at(2, 3);
         nearest = std::min(nearest, -z);
     }
-    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, float(scale_), 0.f, 0.f};
+    const int clips = fadeCount_ ? std::min(clipCount_, 7) : clipCount_;
+    u_.ref = {count_ ? std::max(0.f, nearest - 2.f * radius_) : 0.f, float(scale_), float(clips), float(fadeCount_)};
+    for (int i = 0; i < fadeCount_; ++i)
+        u_.boxes[14 + i] = {fade_[size_t(i)].x, fade_[size_t(i)].z, fade_[size_t(i)].radius, fade_[size_t(i)].width};
+    for (int i = 0; i < clips; ++i) {
+        u_.boxes[i * 2] = {clip_[size_t(i)].lo.x, clip_[size_t(i)].lo.y, clip_[size_t(i)].lo.z, 0.f};
+        u_.boxes[i * 2 + 1] = {clip_[size_t(i)].hi.x, clip_[size_t(i)].hi.y, clip_[size_t(i)].hi.z, 0.f};
+    }
     const auto l = render::normalize(c.lightDir);
     const render::float3 v = render::normalize(render::float3{
         c.view.at(0, 0) * l.x + c.view.at(0, 1) * l.y + c.view.at(0, 2) * l.z,
@@ -171,9 +178,9 @@ bool LiquaRenderer::prepare(const LiquaCamera& camera) {
     d.drawIndexed(6, 0, 0, uint32_t(count_));
     d.endPass();
 
-    // Two rounds of horizontal + vertical bilateral smoothing (ping-pong; the result ends in surface_[0]): one
-    // separable round leaves the spheres' outlines visible as bumps once particles span only a few pixels.
-    for (int step = 0; step < 4; ++step) {
+    // Three rounds of horizontal + vertical narrow-range smoothing (ping-pong; the result ends in surface_[0]):
+    // fewer leave the particle spheres visible as bumps and grain on the surface.
+    for (int step = 0; step < 6; ++step) {
         const int axis = step & 1;
         pass.colorTarget = surface_[axis ^ 1];
         d.beginPass(pass); d.setViewport(vp);

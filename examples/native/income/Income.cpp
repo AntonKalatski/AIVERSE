@@ -5,6 +5,8 @@
 namespace {
 class Income final : public aiverse::game::NativeModule {
 public:
+    // tick: the seats and their stock (ECS-only rule: every tick declares what it reads and writes)
+    Income() { tickAccess_ = aiverse::game::nativeOpsAccess(aiverse::game::NativeOps::Match | aiverse::game::NativeOps::Economy); }
     void setup(aiverse::game::GameCore& game, aiverse::Simulation&, aiverse::game::NativeState& state,
                const aiverse::Json& config) const override {
         const auto resource = config.getStr("resource", "gold");
@@ -15,14 +17,12 @@ public:
         state.values["resource"] = id;
         state.values["amount"] = q16(amount);
     }
-    void tick(aiverse::game::GameCore& game, aiverse::Simulation& sim, aiverse::game::NativeState& state) const override {
+    void tick(aiverse::game::GameCore&, aiverse::Simulation& sim, aiverse::game::NativeState& state) const override {
         if (sim.tick() % sim.tickRate() != 0) return;
-        auto& players = game.state(sim).players;
         const size_t resource = size_t(state.values.at("resource"));
         const auto amount = aiverse::fromQ16(state.values.at("amount"));
-        for (const auto& player : sim.players()) {
-            if (player.alive && player.slot < players.size()) players[player.slot].stock[resource] += amount;
-        }
+        for (const auto& player : sim.players())
+            if (player.alive) aiverse::game::sideEconomy(sim.world(), player.slot).stock[resource] += amount;
     }
 };
 }

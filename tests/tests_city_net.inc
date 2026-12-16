@@ -69,7 +69,7 @@ TEST(city_server_tells_a_client_what_is_near) {
     rig.run(10);
     CHECK(a.ready() && b.ready() && a.slot() == 1 && b.slot() == 2 && a.tick() > 0 && a.tickRate() == rig.server.simulation().tickRate());
     Simulation& sim = rig.server.simulation();
-    const Entity heroA = rig.server.module().directControl()->heroOf(sim, 1), heroB = rig.server.module().directControl()->heroOf(sim, 2);
+    const Entity heroA = game::directControlHeroOf(sim, 1), heroB = game::directControlHeroOf(sim, 2);
     CHECK(a.hero() == heroA.index && b.hero() == heroB.index);
     // a sees himself, the mover and the dummy next to him; not the far hero and its dummy
     CHECK(a.entities().size() == 3 && a.entities().count(heroA.index) && !a.entities().count(heroB.index));
@@ -81,7 +81,7 @@ TEST(city_server_tells_a_client_what_is_near) {
     CHECK(standing >= 1);   // what stands was told once, reliably
     // he steers east: the server moves him, the client sees it; the command's player field is ignored
     game::direct_control::Input in;
-    in.moveAngle = game::DirectControl::angleOf(kEast); in.moveMag = 1000;
+    in.moveAngle = game::directControlAngleOf(kEast); in.moveMag = 1000;
     Command c = net::heroInputCommand(2, in);
     CHECK(a.submit(c));
     const uint64_t before = rig.server.stats().snapshotBytes;
@@ -124,37 +124,35 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(!rig.server.attach(2, net::makeLoopbackPair().first, "ann"));   // she is in already
         rig.run(25);
         CHECK(ann.ready() && ann.account().cash == q16(Real::fromInt(0)));   // an outside account starts empty
-        game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
-        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
+        sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(ann.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
-        CHECK(ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
+        CHECK(game::commerceStore(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
+        CHECK(ann.submit(cityDeal(Op::Open, 0, game::commerceBusiness(sim.world(), "kiosk"))));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].business >= 0 && ann.account().cash == q16(Real::fromInt(400)));
+        CHECK(game::commerceStore(sim)->premises[0].business >= 0 && ann.account().cash == q16(Real::fromInt(400)));
         clock = 2000;
         ann.close();
         rig.clients.clear();   // she leaves
         rig.run(3);
-        CHECK(rig.server.clients() == 0 && c.cash(sim, 1) == Real{} && c.store(sim)->premises[0].owner != 0);
+        CHECK(rig.server.clients() == 0 && game::commerceCash(sim, 1) == Real{} && game::commerceStore(sim)->premises[0].owner != 0);
         CHECK(store.data()["ann"]["account"]["commerce"].getInt("wallet") >= q16(Real::fromInt(400)) && !store.data()["ann"].getBool("online"));
         CHECK(store.absent(500).empty());
     }
     {   // the server starts again: her shop is hers before she comes, nobody else can buy it
         CityNetRig rig(o, &store);
-        game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
-        CHECK(c.store(sim)->premises[0].owner != 0 && c.store(sim)->premises[0].business == c.findBusiness("kiosk") && c.accountById(sim, cn::accountId("ann")));
+        CHECK(game::commerceStore(sim)->premises[0].owner != 0 && game::commerceStore(sim)->premises[0].business == game::commerceBusiness(sim.world(), "kiosk") && game::commerceAccountById(sim, cn::accountId("ann")));
         cn::Client& bob = rig.join(1, "bob");
         rig.run(25);
-        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
+        sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
         CHECK(bob.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(bob.account().cash == q16(Real::fromInt(1000)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 0);
+        CHECK(bob.account().cash == q16(Real::fromInt(1000)) && game::commerceSlotOf(sim, game::commerceStore(sim)->premises[0].owner) == 0);
         cn::Client& ann = rig.join(2, "ann");   // another seat: the account is the player, not the seat
         rig.run(25);
-        CHECK(ann.ready() && ann.account().cash >= q16(Real::fromInt(400)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 2);
+        CHECK(ann.ready() && ann.account().cash >= q16(Real::fromInt(400)) && game::commerceSlotOf(sim, game::commerceStore(sim)->premises[0].owner) == 2);
         CHECK(!rig.server.sellOut("ann") && !rig.server.sellOut("nobody"));   // she is here
         ann.close();
         rig.clients.pop_back();
@@ -163,7 +161,7 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(store.absent(604800) == std::vector<std::string>({"ann"}));
         const int64_t walletBefore = store.data()["ann"]["account"]["commerce"].getInt("wallet");
         CHECK(rig.server.sellOut("ann"));
-        CHECK(c.store(sim)->premises[0].owner == 0 && c.store(sim)->premises[0].business == -1);
+        CHECK(game::commerceStore(sim)->premises[0].owner == 0 && game::commerceStore(sim)->premises[0].business == -1);
         CHECK(std::llabs(store.data()["ann"]["account"]["commerce"].getInt("wallet") - walletBefore - q16(Real::fromInt(400))) < 700);   // 80% of 500 (0.8 is not exact)
         CHECK(store.data()["ann"]["account"]["commerce"]["premises"].size() == 0 && store.absent(604800).empty());
     }
@@ -208,12 +206,12 @@ TEST(city_mirror_shows_the_server_world_in_a_local_simulation) {
     Simulation local(cfg, std::make_unique<game::GameCore>());
     local.setup(cityNetRules(), cityNetMap());
     Simulation& server = rig.server.simulation();
-    const Entity heroS = rig.server.module().directControl()->heroOf(server, 1);
+    const Entity heroS = game::directControlHeroOf(server, 1);
     {
         cn::Mirror mirror(local, a);
         auto frames = [&](int ticks) { for (int i = 0; i < ticks; ++i) { rig.run(1); mirror.update(0.05); } };
         frames(50);
-        CHECK(mirror.hero().valid() && mirror.hero() == mod(local).directControl()->heroOf(local, 1) && mirror.shown() == 3);
+        CHECK(mirror.hero().valid() && mirror.hero() == game::directControlHeroOf(local, 1) && mirror.shown() == 3);
         // the far hero and its dummy are not told: they are not in the local world any more
         size_t units = 0;
         local.world().each<game::Unit, Transform>([&](Entity, game::Unit&, Transform&) { ++units; });
@@ -253,11 +251,9 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     o.clock = [&] { return clock; };
     CityNetRig rig(o, &store, true);
     Simulation& sim = rig.server.simulation();
-    game::DirectControl& td = *rig.server.module().directControl();
-    game::Commerce& c = *rig.server.module().commerce();
-    CHECK(rig.server.seats() == std::vector<uint8_t>({1, 2}) && !td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());   // nobody is in the city
+    CHECK(rig.server.seats() == std::vector<uint8_t>({1, 2}) && !game::directControlHeroOf(sim, 1).valid() && !game::directControlHeroOf(sim, 2).valid());   // nobody is in the city
     rig.run(30);
-    CHECK(!td.heroOf(sim, 1).valid());
+    CHECK(!game::directControlHeroOf(sim, 1).valid());
     // no ticket, a forged one, an expired one: no seat
     cn::Client& none = rig.knock("ann", {});
     cn::Client& forged = rig.knock("ann", cn::ticket(std::vector<uint8_t>(32, 8), "ann", 5000));
@@ -265,28 +261,28 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     cn::Client& late = rig.knock("ann", cn::ticket(o.key, "ann", 999));
     rig.run(10);
     CHECK(!none.ready() && !forged.ready() && !stolen.ready() && !late.ready() && rig.server.stats().rejected == 4 && rig.server.clients() == 0);
-    CHECK(!none.connected() && !td.heroOf(sim, 1).valid());
+    CHECK(!none.connected() && !game::directControlHeroOf(sim, 1).valid());
     rig.clients.clear();
     // a good one: a seat, and her hero walks in at the seat's place
     cn::Client& ann = rig.knock("ann", cn::ticket(o.key, "ann", 5000));
     rig.run(30);
-    CHECK(ann.ready() && ann.slot() == 1 && rig.server.clients() == 1 && td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());
-    CHECK(tdPos(sim, td.heroOf(sim, 1)).x == Real::fromRatio(9, 2) && ann.entities().count(ann.hero()) && ann.hero() == td.heroOf(sim, 1).index);
-    CHECK(c.account(sim, 1) && c.account(sim, 1)->id == cn::accountId("ann"));
+    CHECK(ann.ready() && ann.slot() == 1 && rig.server.clients() == 1 && game::directControlHeroOf(sim, 1).valid() && !game::directControlHeroOf(sim, 2).valid());
+    CHECK(tdPos(sim, game::directControlHeroOf(sim, 1)).x == Real::fromRatio(9, 2) && ann.entities().count(ann.hero()) && ann.hero() == game::directControlHeroOf(sim, 1).index);
+    CHECK(game::commerceAccount(sim, 1) && game::commerceAccount(sim, 1)->id == cn::accountId("ann"));
     cn::Client& bob = rig.knock("bob", cn::ticket(o.key, "bob", 5000));
     rig.run(30);
-    CHECK(bob.ready() && bob.slot() == 2 && td.heroOf(sim, 2).valid());
+    CHECK(bob.ready() && bob.slot() == 2 && game::directControlHeroOf(sim, 2).valid());
     // premises: she buys the kiosk and opens it; she sees it as hers with its books, he sees somebody else's
-    mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
-    CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
+    sideEconomy(sim.world(), 1).stock[0] = Real::fromInt(1000);
+    CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, game::commerceBusiness(sim.world(), "kiosk"))));
     rig.run(45);
-    CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == c.findBusiness("kiosk"));
-    CHECK(bob.premises().size() == 2 && bob.premises()[0].owner == 2 && bob.premises()[0].business == c.findBusiness("kiosk") && bob.premises()[1].owner == 0);
-    c.store(sim)->premises[0].total = Real::fromInt(77);
+    CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == game::commerceBusiness(sim.world(), "kiosk"));
+    CHECK(bob.premises().size() == 2 && bob.premises()[0].owner == 2 && bob.premises()[0].business == game::commerceBusiness(sim.world(), "kiosk") && bob.premises()[1].owner == 0);
+    game::commerceStore(sim)->premises[0].total = Real::fromInt(77);
     rig.run(25);
     CHECK(ann.premises()[0].total == q16(Real::fromInt(77)) && bob.premises()[0].total == 0);
     // events of the simulation: the one next to her reaches her, the one about him reaches him
-    const Entity heroA = td.heroOf(sim, 1);
+    const Entity heroA = game::directControlHeroOf(sim, 1);
     bool emit = true;
     sim.addSystem("test.emit", [&](Simulation& s) {
         if (!emit) return;
@@ -304,17 +300,17 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     CHECK(annNear == 1 && annHis == 0 && bobNear == 0 && bobHis == 1);
     // she walks east and leaves: her hero is gone from the city; she comes back where she left
     game::direct_control::Input in;
-    in.moveAngle = game::DirectControl::angleOf(kEast); in.moveMag = 1000;
+    in.moveAngle = game::directControlAngleOf(kEast); in.moveMag = 1000;
     CHECK(ann.submit(net::heroInputCommand(1, in)));
     rig.run(30);
-    const Real left = tdPos(sim, td.heroOf(sim, 1)).x;
+    const Real left = tdPos(sim, game::directControlHeroOf(sim, 1)).x;
     CHECK(left > Real::fromInt(8));
     ann.close();
     rig.run(30);
-    CHECK(rig.server.clients() == 1 && !td.heroOf(sim, 1).valid() && !sim.world().alive(heroA) && c.store(sim)->premises[0].owner != 0);
+    CHECK(rig.server.clients() == 1 && !game::directControlHeroOf(sim, 1).valid() && !sim.world().alive(heroA) && game::commerceStore(sim)->premises[0].owner != 0);
     cn::Client& again = rig.knock("ann", cn::ticket(o.key, "ann", 5000));
     rig.run(30);
-    CHECK(again.ready() && again.slot() == 1 && td.heroOf(sim, 1).valid() && fxAbs(tdPos(sim, td.heroOf(sim, 1)).x - left) < Real::fromInt(1));
+    CHECK(again.ready() && again.slot() == 1 && game::directControlHeroOf(sim, 1).valid() && fxAbs(tdPos(sim, game::directControlHeroOf(sim, 1)).x - left) < Real::fromInt(1));
     CHECK(again.premises().size() == 2 && again.premises()[0].owner == 1);
 }
 
@@ -336,12 +332,12 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         steer(local, a.slot(), kSouth);
         frames(8);   // 0.4 s: the command is barely there and back
         const Real shown = tdPos(local, mirror.hero()).z;
-        serverX = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
+        serverX = tdPos(server, game::directControlHeroOf(server, a.slot())).z;
         frames(6);   // he keeps pushing: where the server has him once the stick's last word arrived
-        serverLater = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
+        serverLater = tdPos(server, game::directControlHeroOf(server, a.slot())).z;
         steer(local, a.slot(), kSouth, 0);
         frames(40);
-        restGap = fxAbs(tdPos(local, mirror.hero()).z - tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z);
+        restGap = fxAbs(tdPos(local, mirror.hero()).z - tdPos(server, game::directControlHeroOf(server, a.slot())).z);
         return shown;
     };
     Real serverPlain, serverLead, laterPlain, laterLead, gapPlain, gapLead;
@@ -364,7 +360,7 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     auto frames = [&](int ticks) { for (int i = 0; i < ticks; ++i) { rig.run(1); mirror.update(0.05); } };
     frames(60);
     Simulation& server = rig.server.simulation();
-    const Entity heroS = rig.server.module().directControl()->heroOf(server, 1);
+    const Entity heroS = game::directControlHeroOf(server, 1);
     bool emit = true;
     server.addSystem("test.emit", [&](Simulation& s) { if (emit) { emit = false; SimEvent e; e.type = 903; e.a = heroS; e.pos = Vec3{Real::fromInt(5), Real{}, Real::fromInt(5)}; s.emit(e); } });
     frames(10);
@@ -392,15 +388,13 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         local.world().each<game::Projectile, Transform>([&](Entity, game::Projectile&, Transform&) { ++left; });
         CHECK(left == 0 && a.shots().empty());
     }
-    game::Commerce& cs = *rig.server.module().commerce();
-    game::Commerce& cl = *mod(local).commerce();
-    mod(server).state(server).players[1].stock[0] = Real::fromInt(1000);
+    game::sideEconomy(server.world(), 1).stock[0] = Real::fromInt(1000);
     local.submit(cityDeal(Op::Buy, 0));   // through the local simulation's sink
     frames(45);
-    CHECK(cs.store(server)->premises[0].owner != 0 && cl.account(local, 1) && cl.store(local)->premises[0].owner == cl.store(local)->slotRec[1]);
-    CHECK(cl.cash(local, 1) == Real::fromInt(500) && std::string(cl.refusal(local, 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
-    cs.store(server)->premises[1].owner = 65000 < cs.store(server)->accounts.size() ? 0 : uint16_t(cs.store(server)->accounts.size());   // somebody else (a record she is not)
-    cs.store(server)->accounts.emplace_back();
+    CHECK(game::commerceStore(server)->premises[0].owner != 0 && game::commerceAccount(local, 1) && game::commerceStore(local)->premises[0].owner == game::commerceStore(local)->slotRec[1]);
+    CHECK(game::commerceCash(local, 1) == Real::fromInt(500) && std::string(game::commerceRefusal(local, mod(local), 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
+    game::commerceStore(server)->premises[1].owner = 65000 < game::commerceStore(server)->accounts.size() ? 0 : uint16_t(game::commerceStore(server)->accounts.size());   // somebody else (a record she is not)
+    game::commerceStore(server)->accounts.emplace_back();
     frames(45);
-    CHECK(cl.store(local)->premises[1].owner != 0 && cl.store(local)->premises[1].owner != cl.store(local)->slotRec[1] && cl.slotOf(local, cl.store(local)->premises[1].owner) == 0);
+    CHECK(game::commerceStore(local)->premises[1].owner != 0 && game::commerceStore(local)->premises[1].owner != game::commerceStore(local)->slotRec[1] && game::commerceSlotOf(local, game::commerceStore(local)->premises[1].owner) == 0);
 }

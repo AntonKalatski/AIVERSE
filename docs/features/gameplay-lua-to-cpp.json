@@ -124,7 +124,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "GameCore::unitsOf/orderUnits/declareVictory/setVar/addBuff/transformUnit/setUnitOwner/postMessage; NativeModule::scriptCommand; scriptArgIndex.",
+      "note": "GameCore::unitsOf/orderUnits/declareVictory/setVar/addBuff/transformUnit/setUnitOwner/postMessage; NativeModule::scriptCommand; scriptArgIndex. 5.0 layer review. GameCore.h uses engine/nav/MapGrid.h. Native.h imports NativeState and NativeStore from engine/sim/NativeState.h with the original fields and namespace.",
       "evidence": [
         "engine/game/GameCore.h",
         "engine/game/Native.h",

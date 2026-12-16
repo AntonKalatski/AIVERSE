@@ -14,3 +14,4 @@ site-web-demos|python3|tests/site_web_demos.py|
 checksum-runner|python3|tests/checksums/runner_test.py|
 terra-tree-materials|python3|tests/vegetation/terra_tree_materials_test.py|
 arbor-moss|python3|tools/renderbench/verify_arbor_moss.py|
+pulse-ios-metal|python3|tests/pulse/ios_metal.py|

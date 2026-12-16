@@ -1,0 +1,11 @@
+{
+  "sha": "9234f08c2facc496b37239988142bbf678b8f12f",
+  "argv": [
+    "bash",
+    "-ec",
+    "\npython3 tools/layers/check_layers.py\npython3 tests/layers_subsystems_test.py\npython3 tools/flags/runtime_flags.py\npython3 tools/compute/check_twin_catalog.py\npython3 tools/ecs/check_ecs.py\npython3 tools/numeric/check_numeric_mode.py\npython3 tools/genre/check_registry.py\npython3 tools/skills/catalog.py check\npython3 tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/engine-layers-5-integration.log.txt",
+  "sha256": "12e6abe851f48321e55a9b2fcf00f8e0cba1970528a7625b7147dd4e51843ce9"
+}

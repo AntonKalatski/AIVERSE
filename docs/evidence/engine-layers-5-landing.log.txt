@@ -1,0 +1,27 @@
+All non-documentation inputs identical to the full Mac quick on 146d1db531
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 2.967s
+
+OK
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 293 files / 1476 Q16 bridge uses (q16/fromQ16/kQ16One))
+Validated 339 skills, 26 intents and isolated library mappings
+genre registry: 49 areas, {'core': 13, 'partial': 35, 'planned': 1}
+PASS ecs_only_engine: 364 known debt hit(s) in 143 files, none new
+runtime flags: 383 listed, 0 problems
+Site check passed
+1/9 Test #430: library_voxel ....................   Passed   19.25 sec
+2/9 Test  #62: speech_lua .......................   Passed    0.20 sec
+3/9 Test   #1: engine_layers ....................   Passed   19.67 sec
+4/9 Test #367: ecs_native_persistence_test ......   Passed    0.06 sec
+5/9 Test #976: world_streaming ..................   Passed    0.41 sec
+6/9 Test #173: view_genre_boundary ..............   Passed    0.28 sec
+7/9 Test #417: library_snapshot_delta ...........   Passed    0.18 sec
+8/9 Test  #45: i18n_text ........................   Passed    0.05 sec
+9/9 Test #200: pulse_client .....................   Passed    0.48 sec
+100% tests passed, 0 tests failed out of 9
+PASS ctest

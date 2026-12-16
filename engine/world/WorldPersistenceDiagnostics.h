@@ -1,6 +1,6 @@
 #pragma once
-#include "RegionEntityLedger.h"
-#include "PersistentEntityReferences.h"
+#include "engine/mechanics/world/RegionEntityLedger.h"
+#include "engine/mechanics/world/PersistentEntityReferences.h"
 #include "engine/data/Json.h"
 
 namespace aiverse::world {

@@ -1,0 +1,11 @@
+{
+  "sha": "f8a39d7db8fea0d2078417b4767f69e16c1f94a5",
+  "argv": [
+    "bash",
+    "-c",
+    "set -eo pipefail\npython3 -B tools/skills/catalog.py check\npython3 -B tools/layers/check_layers.py\npython3 -B tools/mcp/audit_registry.py \"$BUILD_ROOT/mac/aiversemcp\" --engine . --feature-manifest docs/features/pulse.json | tail -4\ncd \"$BUILD_ROOT/mac\"\nctest --no-tests=error -R \"^pulse_\" | grep -E \"Test +#|tests passed|Total Test time\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/pulse-5-platform.log.txt",
+  "sha256": "61fc976c69cdcbd57496499bb33daf09d5dd8d692bb9abac99793adce2d5f54b"
+}

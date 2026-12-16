@@ -13,8 +13,8 @@
 #include <vector>
 #include "../../data/Json.h"
 #include "../../render/Math3D.h"
-#include "../../game/MapGrid.h"
-#include "../../game/Surface.h"
+#include "engine/nav/MapGrid.h"
+#include "engine/spatial/Surface.h"
 
 namespace aiverse::game {
 

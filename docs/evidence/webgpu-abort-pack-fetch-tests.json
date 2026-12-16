@@ -1,0 +1,12 @@
+{
+  "sha": "e68d748e445a7537952989d66607423c50d004b5",
+  "argv": [
+    "node",
+    "tests/web/webgpu_pack_abort.mjs",
+    "--dir",
+    "build/pack-abort-web"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/webgpu-abort-pack-fetch-tests.log.txt",
+  "sha256": "e28c8f7ec9fcf55897e75761f89a621b3a45a6ba62ad9dc36b218fff5c371c80"
+}

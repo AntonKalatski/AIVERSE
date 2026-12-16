@@ -22,7 +22,7 @@ Mirror::Mirror(Simulation& local, Client& client) : sim_(local), client_(client)
             const direct_control::Input in = direct_control::unpack(c.param);
             double speed = 0;
             if (hero_.valid() && sim_.world().alive(hero_)) speed = mod(sim_).rules().types[sim_.world().get<game::Unit>(hero_).type].speed.toDouble();
-            const Vec3 dir = game::DirectControl::direction(in.moveAngle);
+            const Vec3 dir = game::directControlDirection(in.moveAngle);
             const double k = speed * double(in.moveMag) / 1000.0;
             sticks_.push_back({time_, dir.x.toDouble() * k, dir.z.toDouble() * k});
         }
@@ -61,7 +61,7 @@ void Mirror::placeHero(double seconds) {
     if (predict_ && !heroInside_) {
         // The way the server will go in that time: the velocity follows the stick as the hero's does (accel / decel).
         double accel = 0, decel = 0;
-        if (game::DirectControl* td = mod(sim_).directControl()) { accel = td->rules().accel.toDouble(); decel = td->rules().decel.toDouble(); }
+        if (const game::DirectControlRules* td = game::directControlRules(sim_.world())) { accel = td->accel.toDouble(); decel = td->decel.toDouble(); }
         size_t i = 0;
         double vx = 0, vz = 0;   // at the window's start: what the stick asked before it, taken as reached
         if (!sticks_.empty() && sticks_[0].at <= time_ - L) { vx = sticks_[0].vx; vz = sticks_[0].vz; }
@@ -119,12 +119,12 @@ void Mirror::showEvents() {
 // Who owns what, as the door menu reads it: this player, somebody else, nobody.
 void Mirror::showPremises() {
     premisesVersion_ = client_.premisesVersion();
-    game::Commerce* c = mod(sim_).commerce();
-    auto* st = c && c->active() ? c->store(sim_) : nullptr;
+    const game::CommerceRules* c = game::commerceRules(sim_.world());
+    auto* st = c ? game::commerceStore(sim_) : nullptr;
     if (!st || !bound_) return;
     const uint16_t me = bound_ < st->slotRec.size() ? st->slotRec[bound_] : uint16_t(0);
     if (!others_) {
-        c->importAccount(sim_, 2, Json::object());
+        game::commerceImportAccount(sim_, 2, Json::object());
         for (size_t i = 1; i < st->accounts.size(); ++i) if (st->accounts[i].id == 2) others_ = uint16_t(i);
     }
     const auto& told = client_.premises();
@@ -133,7 +133,7 @@ void Mirror::showPremises() {
         game::Premise& p = st->premises[i];
         p.owner = s.owner == 1 ? me : s.owner == 2 ? others_ : uint16_t(0);
         p.tenant = s.tenant == 1 ? me : s.tenant == 2 ? others_ : uint16_t(0);
-        p.business = s.business >= 0 && size_t(s.business) < c->rules().businesses.size() ? s.business : int16_t(-1);
+        p.business = s.business >= 0 && size_t(s.business) < c->businesses.size() ? s.business : int16_t(-1);
         p.staff = s.staff; p.manager = (s.flags & 1) != 0; p.visited = (s.flags & 2) != 0;
         p.attendance = fromQ16(int64_t(s.attendance) * kQ16One / 255);
         p.lastNet = fromQ16(s.lastNet); p.total = fromQ16(s.total); p.served = fromQ16(s.served); p.stashCash = fromQ16(s.stashCash);
@@ -226,13 +226,13 @@ void Mirror::apply() {
         heroKnown_ = true;
         heroInside_ = (it->second.state.flags & 2) != 0;
     } else heroKnown_ = false;
-    if (game::DirectControl* td = m.directControl(); td && td->active())
-        if (auto* ts = td->store(sim_); ts && client_.slot() < ts->pilots.size()) ts->pilots[client_.slot()].hero = hero_;
+    if (const game::DirectControlRules* td = game::directControlRules(sim_.world()); td)
+        if (auto* ts = game::directControlStore(sim_); ts && client_.slot() < game::sideCount<game::DirectControlPilot>(sim_.world())) game::sideOf<game::DirectControlPilot>(sim_.world(), client_.slot()).hero = hero_;
     // His money, as the UI reads it.
-    if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < m.state(sim_).players.size()) {
-        if (bound_ != client_.slot()) { c->bind(sim_, client_.slot(), 1); bound_ = client_.slot(); }
-        m.state(sim_).players[client_.slot()].stock[size_t(c->rules().currency)] = fromQ16(client_.account().cash);
-        if (auto* st = c->store(sim_); st && st->slotRec[bound_]) st->accounts[st->slotRec[bound_]].debt = fromQ16(client_.account().debt);
+    if (const game::CommerceRules* c = game::commerceRules(sim_.world()); c && client_.slot() < sideEconomySlots(w)) {
+        if (bound_ != client_.slot()) { game::commerceBind(sim_, client_.slot(), 1); bound_ = client_.slot(); }
+        sideEconomy(w, client_.slot()).stock[size_t(c->currency)] = fromQ16(client_.account().cash);
+        if (auto* st = game::commerceStore(sim_); st && st->slotRec[bound_]) st->accounts[st->slotRec[bound_]].debt = fromQ16(client_.account().debt);
     }
 }
 }

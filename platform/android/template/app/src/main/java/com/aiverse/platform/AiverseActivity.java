@@ -25,6 +25,7 @@ import android.view.DisplayCutout;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
@@ -129,7 +130,16 @@ public class AiverseActivity extends NativeActivity {
 
     @Override protected void onResume() { super.onResume(); for (AiversePlugin p : plugins.values()) p.onResume(); }
     @Override protected void onPause() { for (AiversePlugin p : plugins.values()) p.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { for (AiversePlugin p : plugins.values()) p.onDestroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { for (AiversePlugin p : plugins.values()) p.onDestroy(); SystemSpeech.shutdown(); super.onDestroy(); }
+
+    // Screen reader (engine/platform/SystemSpeech.h): called from the native game thread.
+    public boolean ttsAvailable() { return SystemSpeech.available(this); }
+    public boolean ttsSpeak(String text, String lang, boolean interrupt) { return SystemSpeech.speak(this, text, lang, interrupt); }
+    public void ttsStop() { SystemSpeech.stop(); }
+    public boolean screenReaderActive() {   // TalkBack and other touch-exploration readers
+        AccessibilityManager am = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return am != null && am.isEnabled() && am.isTouchExplorationEnabled();
+    }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);

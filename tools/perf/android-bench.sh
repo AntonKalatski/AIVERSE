@@ -25,9 +25,19 @@ if [ -z "$PROJECT" ]; then
   # sample games are template packages (b1c578d30); only a full build needs the files
   NAME=skirmish
   if [ $BUILD = 1 ]; then
-    PY="$(command -v python3 || command -v python)"
-    # fetch_templates.py prints only the folder on stdout (progress goes to stderr)
-    TPL="${AIVERSE_TEMPLATES_DIR:-$("$PY" "$ROOT/tools/pkg/fetch_templates.py")}"
+    TPL="${AIVERSE_TEMPLATES_DIR:-}"
+    if [ -z "$TPL" ]; then
+      # First Python 3 that runs: on Windows python3 is often missing or the Microsoft Store stub (exits 9009).
+      py3='import sys; sys.exit(sys.version_info[0] < 3)'
+      if [ -n "${PYTHON:-}" ] && "$PYTHON" -c "$py3" >/dev/null 2>&1; then PY=("$PYTHON")
+      elif python3 -c "$py3" >/dev/null 2>&1; then PY=(python3)
+      elif python -c "$py3" >/dev/null 2>&1; then PY=(python)
+      elif py -3 -c "$py3" >/dev/null 2>&1; then PY=(py -3)
+      else echo "android-bench.sh: no working Python 3 (tried \$PYTHON, python3, python, py -3); set PYTHON or AIVERSE_TEMPLATES_DIR" >&2; exit 1
+      fi
+      # fetch_templates.py prints only the folder on stdout (progress goes to stderr)
+      TPL="$("${PY[@]}" "$ROOT/tools/pkg/fetch_templates.py")"
+    fi
     PROJECT="$TPL/skirmish"
     [ -f "$PROJECT/game.json" ] || { echo "cannot install the template packages (no $PROJECT/game.json)"; exit 1; }
   fi

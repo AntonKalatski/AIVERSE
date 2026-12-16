@@ -1,0 +1,11 @@
+{
+  "sha": "3e5b87a012920aa0da9d413e5423d551ab970798",
+  "argv": [
+    "sh",
+    "-ec",
+    "\n\"$B/aiverse_modeling_texture_bake_tests\" --fur\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(modeling_fur|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog|macro_screen)$\" >\"$D/cpu-proof.log\" 2>&1\ngrep -E \"Test +#.*Passed|tests passed|PASS: all\" \"$D/cpu-proof.log\"\nctest --test-dir \"$R\" -R \"^compute_gpu_metal$\" -V >\"$D/metal-proof.log\" 2>&1\ngrep \"FUR GPU 90112\" \"$D/metal-proof.log\"\ngrep \"tests passed\" \"$D/metal-proof.log\"\npython3 -B tools/skills/catalog.py check\npython3 -B tools/skills/audit.py --strict\npython3 -B tools/compute/check_twin_catalog.py .\nAIVERSE_BACKGROUND=1 AIVERSE_MACRO_SSAA_GPU=1 \"$B/aiverse_prisma_compositor_metal\" >\"$D/v13/resolve-proof.log\" 2>&1\ngrep \"macro-raster.*PASS\" \"$D/v13/resolve-proof.log\"\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-muzzle-mac.log.txt",
+  "sha256": "2d57362ce4246f150ba24ee0b20281b428f068e9a44f2d1ea815260a85c00df7"
+}

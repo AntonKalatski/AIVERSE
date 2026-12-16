@@ -15,6 +15,7 @@ using namespace aiverse::game;
 
 class ResourceGoal final : public NativeModule {
 public:
+    ResourceGoal() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Economy); }   // tick: stock, declareVictory
     void setup(GameCore& game, Simulation& sim, NativeState& state, const Json& config) const override {
         const std::string resource = config.getStr("resource", "gold");
         const int id = game.rules().findResource(resource);
@@ -31,8 +32,7 @@ public:
         const uint32_t tick = sim.tick();
         if (tick == 0 || tick % uint32_t(v.at("period")) != 0) return;
         const auto player = uint8_t(v.at("player"));
-        const auto& players = game.state(sim).players;
-        if (player < players.size() && players[player].stock[size_t(v.at("resource"))] >= fromQ16(v.at("amount")))
+        if (player < game::sideEconomySlots(sim.world()) && game::sideEconomy(sim.world(), player).stock[size_t(v.at("resource"))] >= fromQ16(v.at("amount")))
             game.declareVictory(sim, player);
     }
 };

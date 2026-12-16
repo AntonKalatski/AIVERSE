@@ -359,7 +359,7 @@ TEST(orig_hero_skills_limit_free_first_and_revive) {
       }})";
     auto sim = makeSimJson(rules, flatMap(16, 16, R"(,"entities":[{"type":"hall","owner":1,"pos":[3,3]},{"type":"altar","owner":1,"pos":[8,3]},{"type":"hall","owner":2,"pos":[13,13]}])"));
     auto& m = mod(*sim);
-    auto& eco = m.state(*sim).players[1];
+    auto& eco = sideEconomy(sim->world(), 1);
     Entity altar = findType(*sim, "altar", 1);
     Command t; t.player = 1; t.type = game::kCmdTrain; t.units = {altar}; t.param = m.rules().findType("bm");
     sim->submit(t);
@@ -3095,7 +3095,7 @@ TEST(ai_map_player_presets) {   // map players[i].ai: per-slot preset + knobs (s
     auto [base, baseAi] = play(map, 2400);
     auto [rush, rushAi] = play(rushMap, 2400);
     auto [rush2, rush2Ai] = play(rushMap, 2400);
-    CHECK(mod(*rush).aiPlayer(1) && mod(*rush).aiPlayer(1)->preset == "rush" && !mod(*base).aiPlayer(1)->set);
+    CHECK(game::aiPlayerRules(*rush, 1) && game::aiPlayerRules(*rush, 1)->preset == "rush" && !game::aiPlayerRules(*base, 1)->set);
     CHECK(rush->checksum() == rush2->checksum());
     CHECK(rush->checksum() != base->checksum());
     std::string bytes; std::vector<std::string> botStates;

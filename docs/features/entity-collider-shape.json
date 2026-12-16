@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "id": "entity-collider-shape",
+  "owner": "gameplay",
+  "changed_paths": [
+    "engine/game/ColliderShape.h",
+    "tests/game/collider_shape.cpp",
+    "CMakeLists.txt",
+    "docs/native-modules.md",
+    "docs/agents/ecs.md",
+    "apps/client/ClientViewCamera.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "ECS component game::ColliderShape (circle / capsule with height and layer) for entities whose size varies per entity and that modules create at run time; gap helpers through the unit hash.",
+      "evidence": [
+        "engine/game/ColliderShape.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Data on entities, queried through GameState's unit hash; no second spatial structure, no solver. Map colliders (Colliders.h) and per-type move.radius are unchanged.",
+      "evidence": [
+        "engine/game/ColliderShape.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "ColliderShape, colliderGap, colliderReach, forEachColliderNear, nearestColliderGap, registerColliderShape. Presentation sweep: maxColliderReach, sweepColliders (used by the client's Shoulder camera boom).",
+      "evidence": [
+        "engine/game/ColliderShape.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "Native C++ component for module authors; documented in docs/native-modules.md.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "No authoring surface: modules attach it at run time.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No authoring surface: modules attach it at run time.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Shows in the native ECS component inspector only if a project registers an inspector entry.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "registerColliderShape: persistent component game.collider_shape v1; io round trip tested.",
+      "evidence": [
+        "tests/game/collider_shape.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "One hash query per call; no profile captured.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux host test; web build of the consumer project (camera pull-in visible in its smoke frames); others not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies.",
+      "evidence": [
+        "engine/game/ColliderShape.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Pure simulation data, no rendering.",
+      "evidence": [
+        "tests/game/collider_shape.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Consumer project chromealex/AIVERSE-Demo-Bear (forest entities).",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "collider_shape: circle and capsule gaps, turned capsule, reach, hash query with layers and shapeless units, nearest gap, save round trip. Sweep: stops at a trunk, free path, rising ground, starts inside a trunk, passes over a low stump, hits it lower down.",
+      "evidence": [
+        "tests/game/collider_shape.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/entity-collider-shape-initial.md; docs/agent-handoffs/entity-collider-shape-camera-sweep.md",
+      "evidence": [
+        "docs/agent-handoffs/entity-collider-shape-initial.md",
+        "docs/agent-handoffs/entity-collider-shape-camera-sweep.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/native-modules.md: Collision shapes of entities.",
+      "evidence": [
+        "docs/native-modules.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Not merged.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/entity-collider-shape-2026-12-14.json",
+    "docs/evidence/entity-collider-shape-camera-sweep-2026-12-14.json"
+  ]
+}

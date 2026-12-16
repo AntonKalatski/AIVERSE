@@ -14,7 +14,7 @@ The GitHub compare endpoints returned only 300 paths per direction, so read all 
 | apps/studio-native/StudioSession.cpp, tests/StudioSessionTests.cpp | WP typed component/area editing, one undo step; Studio project/asset/agent history and mixed batch conflict refusal; both fixture sets |
 | apps/studio-web/src/App.tsx, mock.ts, types.ts | WP diagnostics and picker/panel routes; Studio persistence/runtime/caverns/history/profiler routes; matching mock contract, not mock parity |
 | apps/editor/core/WorldInspect.cpp | Preserve WP ECS component fields and Studio inspector schemas/ownership |
-| engine/world/SimulationLod.h | Preserve scalar-distance policy and Studio cadence compatibility; one authority |
+| engine/mechanics/world/SimulationLod.h | Preserve scalar-distance policy and Studio cadence compatibility; one authority |
 | CMakeLists.txt, libraries/catalog.json, skills/catalog.json | Retain both target registrations; regenerate catalog from canonical source, not blind ours/theirs |
 
 ## Implemented compatibility

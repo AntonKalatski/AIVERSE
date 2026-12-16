@@ -1,0 +1,60 @@
+{
+  "id": "2026-12-14-reel-instant-replay",
+  "date": "2026-12-14",
+  "system": "lens",
+  "title": "Повтор последних секунд и ролики во весь экран",
+  "summary": "Игра на движке может держать в памяти последние секунды матча: F5 сохраняет их в файл уже после того, как что-то случилось. Видео теперь играет и во весь экран: заставка перед меню и ролики из Lua, которые игрок пропускает клавишей или касанием.",
+  "body": [
+    "Повтор включается в game.json ключом clips.replaySeconds (до 300 секунд). Кадры сжимаются тем же кодером, что и клипы F6, и лежат только в памяти; ключевой кадр идёт каждую секунду, поэтому повтор начинается не раньше чем на секунду до заказанной длины. F5 — действие InputFlow Clip.SaveReplay: файл replay_<дата>.mp4 появляется в папке клипов, в игре надпись «Повтор сохранён», а игра не останавливается ни на кадр. Звук в формате PCM режется точно по сэмплу, AAC — по ближайшему блоку.",
+    "Агенту: MCP clip_record с replay_seconds запускает настоящую игру, держит повтор и сохраняет его в заданную секунду. В окне Video в Studio появилось поле «Replay».",
+    "Ролик во весь экран — это сущность с VideoSource и новым компонентом VideoFullscreen: режим contain (с полосами) или cover (с обрезкой), можно ли пропустить. Ключ game.json intro показывает ролик перед меню, Lua game.playVideo запускает ролик в любой момент, по концу приходит событие video_ended. Пропуск — действие InputFlow Video.Skip: Escape, пробел, Enter, клик, касание или кнопка геймпада. Пока ролик на экране, ввод в игру не идёт; симуляция ролика не ждёт.",
+    "Демо demos/video-screen теперь начинается с заставки, а в матче держит 10 секунд повтора. Оно открывается в браузере: там клип по F6 и повтор по F5 сразу скачиваются файлом."
+  ],
+  "status": "in-progress",
+  "verified": "Linux x64 (Xvfb, Vulkan lavapipe): F5 в живой игре сохранил повтор 3,04 с (88 кадров), надпись появилась на экране. Тест video_clip: два сохранения подряд по 2,03 с, вспышка и щелчок совпадают в каждом. MCP clip_record с replay_seconds через настоящий клиент: 1,03 с, 31 кадр. Заставка: ролик 4:3 с полосами на 60-м кадре, Escape переводит в меню (тест video_demo_frames). Тест video_player: выбор ролика, пропуск, contain/cover и поворот. Веб-сборка демо в headless Chromium: заставка во весь экран, пропуск пробелом, экраны в матче; F5 скачал повтор 10,8 с (H.264 через WebCodecs, 61 кадр), F6 — клип 5,3 с, у обоих картинка и звук одной длины.",
+  "limits": "Повтор и ролики во весь экран проверены на Linux и в Chromium; на Mac, телефоне и Windows ещё не запускались. Повтор держит сжатые кадры в памяти: при 8 Мбит/с 30 секунд — около 30 МБ. Браузер даёт звук только после первого нажатия игрока; до него в клипе тишина.",
+  "branch": "claude/project-thread-y73jso",
+  "media": [
+    {
+      "src": "docs/evidence/reel-video/replay-f5-notice.png",
+      "caption": "F5 в матче: повтор сохранён, игра идёт дальше",
+      "captionEn": "F5 in a match: the replay is saved and the game carries on"
+    },
+    {
+      "src": "docs/evidence/reel-video/replay-f5-frames.png",
+      "caption": "Кадры сохранённого повтора: 4-я, 5-я и 7-я секунды матча",
+      "captionEn": "Pictures of the saved replay: seconds 4, 5 and 7 of the match"
+    },
+    {
+      "src": "docs/evidence/reel-video/intro-skip.png",
+      "caption": "Заставка 4:3 во весь экран с полосами и меню после Escape",
+      "captionEn": "A 4:3 intro full screen with bars, and the menu after Escape"
+    },
+    {
+      "src": "docs/evidence/reel-video/web-demo.png",
+      "caption": "Веб-демо в браузере: заставка, экраны с видео в матче и кадр повтора, скачанного по F5",
+      "captionEn": "The web demo in a browser: the intro, the video screens in a match and a picture of the replay downloaded with F5"
+    }
+  ],
+  "links": [
+    {
+      "title": "Видео в движке (REEL)",
+      "href": "docs/video.md"
+    },
+    {
+      "title": "Демо в браузере",
+      "href": "https://chromealex.github.io/AIVERSE/demos/video-screen/"
+    }
+  ],
+  "author": "core",
+  "titleEn": "Replay the last seconds, and full-screen videos",
+  "summaryEn": "A game on the engine can keep the last seconds of a match in memory: F5 saves them to a file after something has happened. Video now also plays full screen: an intro before the menu and videos from Lua that the player skips with a key or a tap.",
+  "bodyEn": [
+    "The replay is turned on with the game.json key clips.replaySeconds (up to 300 seconds). Pictures are compressed by the same encoder as F6 clips and kept in memory only; there is a keyframe every second, so a replay starts at most one second before the asked length. F5 is the InputFlow action Clip.SaveReplay: replay_<date>.mp4 appears in the clips folder, the game shows \"Replay saved\" and never stops for a frame. PCM sound is cut to the exact sample, AAC to the nearest block.",
+    "For agents: MCP clip_record with replay_seconds runs the real game, keeps a replay and saves it at the given second. The Studio Video window has a Replay field.",
+    "A full-screen video is an entity with VideoSource and the new VideoFullscreen component: contain (with bars) or cover (cropped), and whether it can be skipped. The game.json key intro plays a video before the menu, Lua game.playVideo plays one at any time, and the event video_ended follows. Skipping is the InputFlow action Video.Skip: Escape, Space, Enter, a click, a tap or a pad button. While the video shows, input does not reach the game; the simulation never waits for it.",
+    "The demos/video-screen demo now starts with an intro and keeps a 10 second replay in a match. It opens in a browser, where an F6 clip and an F5 replay download as files right away."
+  ],
+  "verifiedEn": "Linux x64 (Xvfb, Vulkan lavapipe): F5 in a live game saved a 3.04 s replay (88 pictures) and the notice appeared. Test video_clip: two saves in a row of 2.03 s each, flash and click line up in both. MCP clip_record with replay_seconds through the real client: 1.03 s, 31 pictures. Intro: a 4:3 video with bars at frame 60, Escape goes to the menu (test video_demo_frames). Test video_player: picking the video, skip, contain/cover and rotation. Web build of the demo in headless Chromium: full-screen intro, skip with Space, the screens in a match; F5 downloaded a 10.8 s replay (H.264 through WebCodecs, 61 pictures), F6 a 5.3 s clip, both with picture and sound of the same length.",
+  "limitsEn": "Replay and full-screen videos are checked on Linux and in Chromium; not yet run on a Mac, a phone or Windows. The replay keeps compressed pictures in memory: at 8 Mbit/s 30 seconds take about 30 MB. A browser gives sound only after the player's first click or key; until then the clip is silent."
+}

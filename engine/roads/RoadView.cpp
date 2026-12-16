@@ -2,7 +2,7 @@
 #include "RoadBridgeAdapter.h"
 #include "RoadKit.h"
 #include "engine/render/FailedModelUpload.h"
-#include "engine/view/TriangleFacing.h"
+#include "engine/render/TriangleFacing.h"
 #include "engine/platform/Platform.h"
 #include <algorithm>
 #include <climits>

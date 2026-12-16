@@ -14,7 +14,7 @@
 
 ## Пресеты
 
-`engine/render/CameraPresets.h` хранит именованные пресеты в JSON. Блок называет пресет и переопределяет любые ключи:
+`engine/data/CameraPresets.h` хранит именованные пресеты в JSON. Блок называет пресет и переопределяет любые ключи:
 
 ```json
 "camera": {"preset": "overhead-pixel"}

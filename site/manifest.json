@@ -326,10 +326,10 @@
       "viewer.js": "ee55f94f32a6820b662d4acfa838db628d9a3a7a122e28146f84792c015a7af1"
     },
     "xr-room": {
-      "index.data": "0c530c6c54c80626d93b3268444f8467f5eb7501b5daa3b1ef5d3d467e6a48c4",
-      "index.html": "6fc03f28379f0589c0ed86198cda36ab8e4c9921412877c54dda9dd26462417f",
-      "index.js": "7ccd7c5a38903fbce4c12e96d3179187e0bed3a71c684bd27963fc3fdb623c8c",
-      "index.wasm": "bc7c374274c251c6c71080553e7e5bfd1de060e72bedfb94fc7349590cbb4fab"
+      "index.data": "6f24464276b80fba1e6a0ed96b7e1ddc8d8277826a629c6eaf32616b648a4202",
+      "index.html": "242d741fe26c87744148e3c21d96898a5023cd3ff7f7505b61b1e421954d9137",
+      "index.js": "c5c1aaa114e7c71d8ec91bfe7fbcb84ca3fda634c37d069a6d8a7b4ad30767ca",
+      "index.wasm": "133c17cabdf8bceb4702afa98fd2e1840dea3fefb3397fe86f8952f0d84fe9c4"
     },
     "liqua-pools": {
       "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",
@@ -341,13 +341,49 @@
       "icons/icon-512.png": "8064f684d1cb4960fcde904cb32a094b3e51c823436dd501e932be92de3ed316",
       "icons/maskable-192.png": "82b2a0758aea6c7cb30fbaa33893316a1ace9d37caddc9f7be28942b23a2854e",
       "icons/maskable-512.png": "2270e405e6b058194fd92cfe34b36eeb2744a37f7f049e1eeab28907033629f6",
-      "index.data": "a4cb454644fdc1a3477908107db84c566457fb0df76fac46ea562c851bc2d297",
-      "index.html": "a225330e31eb5741afe26604a7d7dda6b5ec45cacc88f05b430472bcc35e55da",
-      "index.js": "65418b355c08a3822d155d068f12a3463e7965170f9d0a605a950eac93b4e339",
-      "index.wasm": "56ff5c2795eca93415c6366bbaa9ffa4f256f15497ec6029851a96a90bedafd6",
+      "index.data": "95a91dc0032912a0a014a0507f2ac7481392a5c3bd00c0e63ff2b0bf9a736363",
+      "index.html": "95a670370f14698d8e0ac0b6cccce037d2f864ed9f9ef5f80e92fa4cdc41fd65",
+      "index.js": "f286fb8edc2f564c02e239c11747f94d763fa63d2b1b1674c3461d9627b1966c",
+      "index.wasm": "c85f0461fea653c276807f2e45df774255ecbd6df372a050510817826f299a7b",
       "manifest.webmanifest": "9e4c1d737061e7f6390006e255a530e0c46703777d1161d805533a7750d01cbb",
-      "size-report.json": "a3d4200268719b8d86f51500a42778a8a336e39d1e4adb44c2e1de50e1fde714",
-      "size-report.txt": "8fc76a69183126414749d08bd0dfa8a7113e6d0493891cc28d6f2f4c770e4b36"
+      "size-report.json": "23560c5e866f30974e26303438ed03e17cff0ddac36f800d5ddc6dca2f0917e6",
+      "size-report.txt": "a5a5e68ac73ac600c9a9b4754cc69e7e292022aee71c594843175c6f8fc4ad3b"
+    },
+    "video-screen": {
+      "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",
+      "apple-touch-icon.png": "0a0dc87a6eb8e8e0d8451bc776ba5602b15ac5e59a73a75d6233ee40521a1700",
+      "branding-head.html": "c41c893c1db69ae7d9c04259d86eaff672e25ce03ca3f2cb2c690f52a356d845",
+      "favicon-32.png": "3af294b47b560ef72ab5456676e8897feb3ec03d12548384c34eba8dc30c4302",
+      "favicon.ico": "ce2410dc2b4d09ec9451b313b2ad8bc625a23751fce0f875003ac9ea44bbde68",
+      "icons/icon-192.png": "4be172452ba473a21db1455ebcf143b68690beda08c494f99f43f71f73b912fb",
+      "icons/icon-512.png": "8064f684d1cb4960fcde904cb32a094b3e51c823436dd501e932be92de3ed316",
+      "icons/maskable-192.png": "82b2a0758aea6c7cb30fbaa33893316a1ace9d37caddc9f7be28942b23a2854e",
+      "icons/maskable-512.png": "2270e405e6b058194fd92cfe34b36eeb2744a37f7f049e1eeab28907033629f6",
+      "index.data": "fcbfa6f870cb7298c02a5a58228b236c547d9e841c5bdbba5fc9b8d47216df55",
+      "index.html": "f8a2930fc5e3f6a991db5491501a1e4b780e57dc8711a8bb821c841b339679fe",
+      "index.js": "19594e99ed0b112c8bade8b6a8054d0153a43cf140e808814bfede59d63754ee",
+      "index.wasm": "688a486d22f585157131dba57b959b0700a6fe5544c451d5b28ed83649ae5aa1",
+      "manifest.webmanifest": "315db26861bc7bb44fc7ce14ee70b01a9b79f1439a34dc01c5e7eff2693104b1",
+      "size-report.json": "12a7ab81a0a7c12efdff7e1ad6bea41f7d4d0ab19ec8b663e18cf1bc995c157b",
+      "size-report.txt": "ff1d929d96a8b38b4dc4feccfda2ec3ae227fd16221f2f5d3c99fd9fcbb0537f"
+    },
+    "voce-speech": {
+      "THIRD_PARTY_NOTICES.txt": "702de1c151eee27569c86816eeceb64eecdb86635332ec13cb0f89e990dca72f",
+      "apple-touch-icon.png": "0a0dc87a6eb8e8e0d8451bc776ba5602b15ac5e59a73a75d6233ee40521a1700",
+      "branding-head.html": "c41c893c1db69ae7d9c04259d86eaff672e25ce03ca3f2cb2c690f52a356d845",
+      "favicon-32.png": "3af294b47b560ef72ab5456676e8897feb3ec03d12548384c34eba8dc30c4302",
+      "favicon.ico": "ce2410dc2b4d09ec9451b313b2ad8bc625a23751fce0f875003ac9ea44bbde68",
+      "icons/icon-192.png": "4be172452ba473a21db1455ebcf143b68690beda08c494f99f43f71f73b912fb",
+      "icons/icon-512.png": "8064f684d1cb4960fcde904cb32a094b3e51c823436dd501e932be92de3ed316",
+      "icons/maskable-192.png": "82b2a0758aea6c7cb30fbaa33893316a1ace9d37caddc9f7be28942b23a2854e",
+      "icons/maskable-512.png": "2270e405e6b058194fd92cfe34b36eeb2744a37f7f049e1eeab28907033629f6",
+      "index.data": "a0af28cb3731a264ef07e4b6bfa44e52b82b44cb7b86981f596cfe2f7d33fc26",
+      "index.html": "585b306f97a39399eb2a00a49d40acbb546d95561e22f8788b0b9ce630482019",
+      "index.js": "ad1330e885102e4d3e57305c731002a1a01a7c652f44278aff200769596cf3ee",
+      "index.wasm": "b92ab95cf99df2613a31a76238c621689a2496df6ec6ca25a2412939831ff0f1",
+      "manifest.webmanifest": "07de75ef304afb3d09daaa8a6ce013f990201325df5802a9c874a1fd8b7b2135",
+      "size-report.json": "c1013caed72ab61b6882b72e77f9e2e6e38dee4ccf5c5b25f7ec1fdf9f119fa9",
+      "size-report.txt": "87b911e0f44239fe1986dc39f591b26ef7a5f8c51a6ce02ee0f1eaf98f8a99cb"
     }
   }
 }

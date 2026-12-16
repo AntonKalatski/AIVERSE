@@ -1,0 +1,11 @@
+{
+  "sha": "866b41e676ff0d79712c5dffbabd2f0e658b0794",
+  "argv": [
+    "sh",
+    "-ec",
+    "\nmkdir -p \"$T/proof\"\nAIVERSE_MODELING_DUMP_DIR=\"$T/proof\" ctest --test-dir \"$B\" -R \"^modeling_fur$\" -V >\"$T/export-proof.log\" 2>&1\ngrep -E \"FUR checks passed|PC bear |tests passed\" \"$T/export-proof.log\"\ncmp \"$T/proof/BrownBearMobile.glb\" \"$D/v19/BrownBearMobile.glb\"\ncmp \"$T/proof/BrownBearPC.glb\" \"$T/Study104.glb\"\ncmp \"$T/proof/BrownBearPCStraight.glb\" \"$T/Straight104.glb\"\necho \"Mobile GLB unchanged and desktop export repeatable\"\n\"$B/aiverse_modeling_fur_frame\" --check-shadow\n./run-tests.sh --no-build --build-dir \"$B\" --filter \"^(render_cpu_textured_model|gltf_shadow_diffusion|modeling_fur_mcp|modeling_mesh_ops|compute_twin_catalog|macro_screen)$\" >\"$T/cpu-proof.log\" 2>&1\ngrep -E \"Test +#.*Passed|tests passed|PASS: all\" \"$T/cpu-proof.log\"\nctest --test-dir \"$R\" -R \"^compute_gpu_metal$\" -V >\"$T/metal-proof.log\" 2>&1\ngrep \"FUR GPU 90112\" \"$T/metal-proof.log\"\ngrep \"tests passed\" \"$T/metal-proof.log\"\npython3 -B - <<PY\nimport json\nfrom pathlib import Path\nsrc=json.loads(Path(\"examples/modeling/fur-bear-pc.json\").read_text())\npatches=[{}, {}, {}]\nfor n in src[\"nodes\"]:\n    for group, key in zip(patches,[\"ruff\",\"cheeks\",\"forelegNear\"]):\n        if not n[\"id\"].startswith(key): continue\n        f=n[\"fur\"]\n        g=n[\"geometry\"]\n        for p,(u,v) in zip(g[\"vertices\"],g[\"uvs\"]):\n            if p[0]<-.29:\n                group[tuple(p)]=(u*f[\"repeat\"],v*f[\"along\"])\nfor patch in patches[1:]:\n    shared=patch.keys() & patches[0].keys()\n    assert len(shared)==(36 if patch is patches[1] else 62)\n    err=max(abs(v-u-round(v-u))*512 for p in shared for u,v in zip(patches[0][p],patch[p]))\n    print(\"Near shoulder seam points\",len(shared),\"maximum texel gap\",round(err,5))\n    assert err<.01\nPY\npython3 -B tools/site/build.py check\n"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-fur-muzzle-locks-mac.log.txt",
+  "sha256": "179212281132372c7a5aed56c99641a628684a1e760a484f0fa49f6745fd0030"
+}

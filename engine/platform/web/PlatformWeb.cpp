@@ -1,5 +1,6 @@
 // Web (Emscripten): canvas + WebGL2 (GLES3 backend). Content is preloaded into the virtual FS at /content.
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../Plugins.h"
 #include "../../gfx/Gfx.h"
 #include "../../gfx/GpuTier.h"
@@ -507,9 +508,9 @@ void frame(void*) {
     double cssW = 0, cssH = 0;
     emscripten_get_element_css_size(kCanvas, &cssW, &cssH);
     if (int(cssW) != int(S.winW) || int(cssH) != int(S.winH)) onResize(0, nullptr, nullptr);
-    g_device->beginFrame(S.fbW, S.fbH);
+    aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { g_device->beginFrame(S.fbW, S.fbH); });
     if (S.cb.frame) S.cb.frame(*g_device, dt);
-    g_device->endFrame();
+    aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { g_device->endFrame(); });
 #if defined(AIVERSE_WEBGL_CONTEXT_ACCEPTANCE)
     ++g_testRenderedFrames;
 #endif
@@ -576,7 +577,10 @@ bool createWebGLContext() {
     EmscriptenWebGLContextAttributes a;
     emscripten_webgl_init_context_attributes(&a);
     a.majorVersion = 2; a.minorVersion = 0;
-    a.depth = EM_TRUE; a.antialias = EM_TRUE; a.alpha = EM_FALSE;
+    // Single-sample backbuffer, as on native platforms and the WebGPU canvas: with an active PRISMA the scene
+    // is drawn offscreen and only the final composite reaches the canvas, so a 4x MSAA canvas smoothed no
+    // 3D edge and cost GPU time on GPU-bound devices (PowerVR GE8320, Apple A16 on WebGL2).
+    a.depth = EM_TRUE; a.antialias = EM_FALSE; a.alpha = EM_FALSE;
     g_ctx = emscripten_webgl_create_context(kCanvas, &a);
     if (g_ctx <= 0) { emscripten_log(EM_LOG_ERROR, "WebGL2 is not available"); return false; }
     emscripten_webgl_make_context_current(g_ctx);

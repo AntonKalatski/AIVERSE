@@ -1,0 +1,69 @@
+{
+  "id": "2026-12-15-agents-pulse-studio",
+  "date": "2026-12-15",
+  "system": "agents",
+  "title": "PULSE в Studio. От карты к медленному кадру",
+  "summary": "Панель PULSE связывает карту с разбором кадра. Можно выбрать высоту, направление взгляда и событие, а затем сравнить задержку с обычными кадрами на том же участке.",
+  "body": [
+    "За один пролёт камера пересекла десять ячеек. При цели в 60 кадров в секунду только один кадр вышел за бюджет. Он занял 24,64 мс. По карте можно сразу перейти к нему и посмотреть соседние замеры.",
+    "Из этих 24,64 мс на участок между концом замера в клиенте и началом следующего кадра пришлось 21,03 мс. Для 77 обычных кадров в той же ячейке и направлении медиана составила 6,90 мс. Это повод проверить, что происходило между вызовами клиента.",
+    "В соседней вкладке можно сравнить две записи. Если открытый файл изменится, панель попросит обновить данные, чтобы не смешать результаты разных пролётов.",
+    "На шкале времени этот скачок виден в интервале от кадра №325 до №327. Из него можно открыть самый медленный кадр. В другой записи мы проверили, помогает ли отключение постобработки. Изменение времени кадра в обеих парах оказалось меньше разброса между повторами с одинаковой настройкой.",
+    "Ещё два обхода охватили по четыре полосы карты. Из 2 400 кадров только один вышел за пределы 16,67 мс. В третьей полосе камера смотрела на точку X = 32,1, Z = 28,375. Кадр №228 на том же такте игры занял 8,44 мс в первом проходе и 28,35 мс во втором. Во втором проходе 26,83 мс прошло от завершения кадра до следующего вызова клиента."
+  ],
+  "status": "done",
+  "verified": "В Chromium проверили выбор ячейки, переход к кадру со шкалы времени, сравнение записей и просмотр отчётов. Тестовый канал передал в панель Studio результаты анализа реальных записей игры на Mac с Metal.",
+  "limits": "Карта показывает до 20 групп. Пустая ячейка может быть вне выборки. Во время обхода на Mac шла сборка. После сборки два повторных обхода не показали превышений за 2 400 кадров. Кадр №228 занял 8,61 и 8,46 мс. По единственному скачку нельзя установить причину паузы.",
+  "branch": "feature/aiv20261215_pulse",
+  "commit": "0ee2c24be5",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/01.png",
+      "caption": "Ячейка с кадром №325 выделена на карте пролёта",
+      "captionEn": "The flight map highlights the cell containing frame 325"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/02.png",
+      "caption": "Кадр №325 и сравнение с 77 кадрами, уложившимися в бюджет",
+      "captionEn": "Frame 325 compared with 77 frames within budget"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/03.png",
+      "caption": "Шкала времени выделяет один скачок среди 361 кадра",
+      "captionEn": "The timeline highlights one spike across 361 frames"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/04.png",
+      "caption": "Четыре прохода с постобработкой и без неё. Внизу виден разброс повторов",
+      "captionEn": "Four runs with post-processing on and off, with repeat variations below"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/05.png",
+      "caption": "Повторный обход карты. Кадр №228 на третьей полосе превысил бюджет на 11,68 мс",
+      "captionEn": "On the second survey, frame 228 on the third lane exceeded the budget by 11.68 ms"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-15-agents-pulse-studio/06.png",
+      "caption": "Кадр №228 в полной записи. Здесь 451 кадр с остановкой камеры, в отчёте только 300 кадров движения",
+      "captionEn": "Frame 228 in the full recording. It includes 451 frames with the stationary tail. The survey counts only the 300 moving frames"
+    }
+  ],
+  "links": [
+    {
+      "title": "PULSE",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/pulse.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "PULSE in Studio. From a map cell to a single frame",
+  "summaryEn": "The PULSE panel links the map to a frame breakdown. Choose a height and heading, inspect events and compare the delay with typical frames from that area.",
+  "bodyEn": [
+    "The camera crossed ten cells in one flight. At a target of 60 frames per second, just one frame went over budget. It took 24.64 ms. Selecting the highlighted area leads directly to that frame and comparable measurements.",
+    "Of those 24.64 ms, 21.03 ms elapsed between the end of the measured client work and the start of the next frame. The median for 77 frames within budget at the same location and heading was 6.90 ms. This points to the interval between client calls as the next place to investigate.",
+    "A separate tab compares two recordings. If the file changes, the panel asks for a refresh to keep results from different flights apart.",
+    "The timeline places the spike in frames 325–327. Select the interval to open its slowest frame. In a separate experiment, we turned post-processing off. In both pairs, the change in frame time was smaller than the variation between runs with the same setting.",
+    "Two more surveys covered four lanes each. Only one of 2,400 frames exceeded 16.67 ms. In lane three the camera targeted X = 32.1, Z = 28.375. At the same game tick, frame 228 took 8.44 ms on the first survey and 28.35 ms on the second. On the second survey, 26.83 ms elapsed between finishing the frame and the next client callback."
+  ],
+  "verifiedEn": "In Chromium we checked cell selection, opening frames from the timeline, comparing captures and reading reports. A test transport delivered the analyzer’s results from actual Mac Metal game captures to the Studio panel.",
+  "limitsEn": "The map shows up to 20 groups. Empty cells may be outside the selection. A build was running on the Mac during the survey. After the build, two more surveys stayed within budget across 2,400 frames. Frame 228 took 8.61 and 8.46 ms. One spike is insufficient to identify the cause."
+}

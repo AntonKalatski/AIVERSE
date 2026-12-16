@@ -21,29 +21,29 @@ Real flankMult(World& w, const MechRules& M, Entity target, Entity source) {
 } // namespace
 
 Real GameCore::moraleMaxOf(uint16_t type) const {
-    const Real v = rules_.types[type].mech.moraleMax;
-    return v > Real{} ? v : rules_.mech.moraleMax;
+    const Real v = rules_->types[type].mech.moraleMax;
+    return v > Real{} ? v : rules_->mech.moraleMax;
 }
 
 void GameCore::mechMoraleHit(Simulation& sim, Entity target, Entity source, Real dmg) {
     World& w = sim.world();
     auto* mo = w.tryGet<Morale>(target);
     if (!mo || !mo->init) return;
-    const MechRules& M = rules_.mech;
+    const MechRules& M = rules_->mech;
     const Real maxHp = stat(sim, target, Stat::MaxHp);
     Real loss = maxHp > Real{} ? dmg * M.hitLoss / maxHp : Real{};
     loss = loss * flankMult(w, M, target, source);
     if (auto* sm = w.tryGet<Morale>(source); sm && sm->chargeTick == sim.tick() && w.has<Unit>(source))
-        loss += rules_.types[w.get<Unit>(source).type].mech.chargeShock;
+        loss += rules_->types[w.get<Unit>(source).type].mech.chargeShock;
     mo->value = fxMax(Real{}, mo->value - loss);
 }
 
 void GameCore::mechMoraleDeath(Simulation& sim, Entity victim) {
     World& w = sim.world();
-    const MechRules& M = rules_.mech;
+    const MechRules& M = rules_->mech;
     if (!M.morale || !w.has<Unit>(victim)) return;
     const uint8_t owner = w.get<Owner>(victim).player;
-    const UnitType& vt = rules_.types[w.get<Unit>(victim).type];
+    const UnitType& vt = rules_->types[w.get<Unit>(victim).type];
     const bool general = M.generalTags && (vt.tags & M.generalTags);
     const Real r = general ? M.generalRadius * 2 : M.allyRadius;
     const Real loss = general ? M.generalDeath : M.allyDeath;
@@ -63,7 +63,7 @@ bool GameCore::mechBattleFire(Simulation& sim, Entity e) {
     if (!mo) return true;
     if (mo->state == uint8_t(MoraleMode::Routing)) return false;
     mo->lastFire = sim.tick();
-    const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+    const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
     if (mt.chargeBonus > Real{} && mo->run >= mt.chargeRun &&
         (mo->lastCharge == 0 || sim.tick() >= mo->lastCharge + uint32_t((mt.chargeCooldown * int64_t(sim.tickRate())).floorInt()))) {
         mo->chargeTick = mo->lastCharge = sim.tick();
@@ -75,7 +75,7 @@ bool GameCore::mechBattleFire(Simulation& sim, Entity e) {
 void GameCore::mechBattleStat(Simulation& sim, Entity e, Stat s, Real& mul) const {
     const auto* mo = sim.world().tryGet<Morale>(e);
     if (!mo) return;
-    const MechRules& M = rules_.mech;
+    const MechRules& M = rules_->mech;
     if (s == Stat::Speed) {
         if (mo->state == uint8_t(MoraleMode::Routing)) mul = mul * M.routSpeed;
         if (mo->outOfSupply) mul = mul * M.supplySpeed;
@@ -96,7 +96,7 @@ bool GameCore::mechRouting(Simulation& sim, Entity e) const {
 }
 
 void GameCore::mechTickBattle(Simulation& sim) {
-    const MechRules& M = rules_.mech;
+    const MechRules& M = rules_->mech;
     if (!M.battle()) return;
     World& w = sim.world();
     GameState& gs = state(sim);
@@ -113,12 +113,12 @@ void GameCore::mechTickBattle(Simulation& sim) {
     const bool supplyTick = M.supply && tick % 20 == 0;
     if (supplyTick)
         w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-            const Real r = rules_.types[u.type].mech.supplyRadius;
+            const Real r = rules_->types[u.type].mech.supplyRadius;
             if (r > Real{} && u.hp > Real{} && !(u.flags & kUnitUnderConstruction)) depots.push_back({o.player, {t.pos, r}});
         });
     w.each<Unit, Mobile, Transform>([&](Entity e, Unit& u, Mobile& m, Transform& tr) {
         if (u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
-        const UnitType& t = rules_.types[u.type];
+        const UnitType& t = rules_->types[u.type];
         auto* mo = w.tryGet<Morale>(e);
         if (!mo) { if (!t.structure && (!tags || (t.tags & tags))) add.push_back(e); return; }
         const uint8_t owner = w.get<Owner>(e).player;
@@ -153,7 +153,7 @@ void GameCore::mechTickBattle(Simulation& sim) {
             if (c == e || !w.has<Unit>(c) || w.get<Unit>(c).hp <= Real{}) return;
             const Real d = dist2D(w.get<Transform>(c).pos, tr.pos);
             const uint8_t co = w.get<Owner>(c).player;
-            const UnitType& ct = rules_.types[w.get<Unit>(c).type];
+            const UnitType& ct = rules_->types[w.get<Unit>(c).type];
             if (co == owner && M.generalTags && (ct.tags & M.generalTags) && d <= M.generalRadius) general = true;
             if (d <= sight && !ct.weapons.empty() && hostile(sim, owner, co) && (!enemy.valid() || d < ed)) { enemy = c; ed = d; }
         });

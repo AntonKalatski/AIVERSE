@@ -22,8 +22,9 @@ struct NatureFallPlantId {
     constexpr auto operator<=>(const NatureFallPlantId&) const = default;
 };
 
-struct NatureFallBinding {
-    std::uint64_t entityPacked = 0;
+// The stable TerraWeave plant a rooted-plant entity stands for: a component on that entity (ECS-only E2.4;
+// formerly a sorted binding vector in NatureFallHostState). It leaves with the entity.
+struct NatureFallPlant {
     NatureFallPlantId plant{};
 };
 
@@ -46,15 +47,28 @@ struct NatureFallHostState {
     static constexpr std::size_t kMaxBindings = 8192;
     static constexpr std::size_t kMaxRecords = 32768;
     std::uint64_t revision = 0;
-    std::vector<NatureFallBinding> bindings; // sorted by entityPacked
     std::vector<NatureFallRecord> records;  // sorted by (entity,tick,key)
 };
 
 inline void io(Archive& a, NatureFallPlantId& value) {
     a(value.speciesId, value.plantKey);
 }
-inline void io(Archive& a, NatureFallBinding& value) {
-    a(value.entityPacked, value.plant);
+inline void io(Archive& a, NatureFallPlant& value) {
+    a(value.plant);
+}
+inline const NatureFallPlantId* natureFallPlantOf(const World& world, Entity entity) {
+    const auto* bound = world.tryGetConst<NatureFallPlant>(entity);
+    return bound ? &bound->plant : nullptr;
+}
+// Load check: each component names a real plant and no plant is bound to two entities.
+inline bool natureFallPlantsValid(const World& world, std::string& why) {
+    std::set<NatureFallPlantId> seen;
+    bool ok = true;
+    world.eachExistingConst<NatureFallPlant>([&](Entity, const NatureFallPlant& b) {
+        if (!b.plant.speciesId || !b.plant.plantKey || !seen.insert(b.plant).second) ok = false;
+    });
+    if (!ok) why = "nature fall: empty or duplicate rooted plant binding";
+    return ok && seen.size() <= NatureFallHostState::kMaxBindings;
 }
 inline void io(Archive& a, NatureFallRecord& value) {
     a(value.entityPacked, value.climateTick, value.eventKey, value.plant,
@@ -84,13 +98,6 @@ inline bool natureFallRecordLess(const NatureFallRecord& a,
 // register this before the persistent ECS registry is sealed in setup().
 inline void io(Archive& a, NatureFallHostState& value) {
     a(value.revision);
-    std::uint32_t binds = a.count(value.bindings.size(), 20);
-    if (binds > NatureFallHostState::kMaxBindings) { a.fail(); return; }
-    if (!a.writing()) value.bindings.resize(binds);
-    for (auto& item : value.bindings) {
-        if (!a.ok()) return;
-        a(item);
-    }
     std::uint32_t count = a.count(value.records.size(), 76);
     if (count > NatureFallHostState::kMaxRecords) { a.fail(); return; }
     if (!a.writing()) value.records.resize(count);
@@ -99,22 +106,6 @@ inline void io(Archive& a, NatureFallHostState& value) {
         a(item);
     }
     if (!a.writing() && a.ok()) {
-        for (std::size_t i = 0; i < value.bindings.size(); ++i) {
-            const auto& b = value.bindings[i];
-            if (b.entityPacked == kNullEntity.packed() ||
-                !b.plant.speciesId || !b.plant.plantKey ||
-                (i && value.bindings[i-1].entityPacked >= b.entityPacked)) {
-                a.fail(); return;
-            }
-        }
-        // Reject aliasing the same rooted plant to multiple ECS entities.
-        // Corrupt imported state must never allow duplicate physical bodies.
-        std::set<NatureFallPlantId> seenPlants;
-        for (const auto& binding : value.bindings) {
-            if (!seenPlants.insert(binding.plant).second) {
-                a.fail(); return;
-            }
-        }
         std::set<NatureFallPlantId> activePlants;
         for (std::size_t i = 0; i < value.records.size(); ++i) {
             const auto& item = value.records[i];
@@ -129,8 +120,13 @@ inline void io(Archive& a, NatureFallHostState& value) {
 }
 
 inline void installNatureFallHost(Simulation& sim) {
+    // v2: the plant bindings moved out of the resource into NatureFallPlant components (ECS-only E2.4).
     sim.registerPersistentResource<NatureFallHostState>(
-        "world.physis_nature_fall", 1);
+        "world.physis_nature_fall", 2);
+    sim.registerPersistentComponent<NatureFallPlant>(
+        "world.physis_nature_fall_plant", 1);
+    // Corrupt imported state must never alias one rooted plant to several entities (duplicate physical bodies).
+    sim.addPersistentLoadValidator("world.physis_nature_fall_plant", natureFallPlantsValid);
     if (!sim.world().resourceConst<NatureFallHostState>())
         sim.world().setResource<NatureFallHostState>(NatureFallHostState{});
 }
@@ -143,29 +139,16 @@ inline bool bindNatureFallPlant(World& world, Entity entity,
         return false;
     const auto* original = world.resourceConst<NatureFallHostState>();
     if (!original) throw std::logic_error("nature fall host not installed");
-    const auto packed = entity.packed();
-    const auto it = std::lower_bound(original->bindings.begin(),
-        original->bindings.end(), packed,
-        [](const NatureFallBinding& a, std::uint64_t id) {
-            return a.entityPacked < id;
-        });
-    if (it != original->bindings.end() && it->entityPacked == packed)
-        return it->plant == plant;
-    if (original->bindings.size() >= NatureFallHostState::kMaxBindings)
+    if (const auto* bound = natureFallPlantOf(world, entity))
+        return *bound == plant;
+    bool taken = false;
+    world.eachExistingConst<NatureFallPlant>([&](Entity, const NatureFallPlant& b) { taken = taken || b.plant == plant; });
+    if (taken || world.countExisting<NatureFallPlant>() >= NatureFallHostState::kMaxBindings)
         return false;
-    for (const auto& b : original->bindings)
-        if (b.plant == plant) return false;
-    auto updated = *original; // staged before touching World
-    auto insertAt = std::lower_bound(updated.bindings.begin(),
-        updated.bindings.end(), packed,
-        [](const NatureFallBinding& a, std::uint64_t id) {
-            return a.entityPacked < id;
-        });
-    updated.bindings.insert(insertAt, NatureFallBinding{packed, plant});
-    if (updated.revision == UINT64_MAX)
+    if (original->revision == UINT64_MAX)
         throw std::overflow_error("nature fall host revision overflow");
-    ++updated.revision;
-    world.setResource<NatureFallHostState>(std::move(updated));
+    world.add<NatureFallPlant>(entity, NatureFallPlant{plant});
+    ++world.resource<NatureFallHostState>()->revision;
     return true;
 }
 
@@ -175,24 +158,16 @@ inline bool bindNatureFallPlant(World& world, Entity entity,
 inline bool unbindNatureFallPlant(World& world, Entity entity) {
     const auto* original = world.resourceConst<NatureFallHostState>();
     if (!original) throw std::logic_error("nature fall host not installed");
-    const auto packed = entity.packed();
-    const auto it = std::lower_bound(original->bindings.begin(),
-        original->bindings.end(), packed,
-        [](const NatureFallBinding& a, std::uint64_t id) {
-            return a.entityPacked < id;
-        });
-    if (it == original->bindings.end() || it->entityPacked != packed)
+    if (!natureFallPlantOf(world, entity))
         return false;
+    const auto packed = entity.packed();
     for (const auto& event : original->records)
         if (event.entityPacked == packed && event.active)
             return false;
-    auto updated = *original;
-    updated.bindings.erase(updated.bindings.begin() +
-        std::ptrdiff_t(it - original->bindings.begin()));
-    if (updated.revision == UINT64_MAX)
+    if (original->revision == UINT64_MAX)
         throw std::overflow_error("nature fall host revision overflow");
-    ++updated.revision;
-    world.setResource<NatureFallHostState>(std::move(updated));
+    world.remove<NatureFallPlant>(entity);
+    ++world.resource<NatureFallHostState>()->revision;
     return true;
 }
 
@@ -217,14 +192,8 @@ inline physis::NatureFractureDisposition stageNatureFall(
         box->eventKey != source.eventKey ||
         box->climateTick != source.climateTick)
         return NatureFractureDisposition::Retry;
-    const auto binding = std::lower_bound(state->bindings.begin(),
-        state->bindings.end(), source.entity.packed(),
-        [](const NatureFallBinding& b, std::uint64_t key) {
-            return b.entityPacked < key;
-        });
-    if (binding == state->bindings.end() ||
-        binding->entityPacked != source.entity.packed() ||
-        binding->plant != record.plant)
+    const auto* binding = natureFallPlantOf(world, source.entity);
+    if (!binding || *binding != record.plant)
         return NatureFractureDisposition::Retry;
 
     const auto it = std::lower_bound(state->records.begin(),

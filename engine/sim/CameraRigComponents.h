@@ -36,6 +36,24 @@ struct CameraFollowComponent {
     Real minX=0_fx, minZ=0_fx, maxX=0_fx, maxZ=0_fx, margin=0_fx;
     constexpr bool operator==(const CameraFollowComponent&) const = default;
 };
+// Optional modifiers of the Shoulder rig mode (third-person view, the shared boom of
+// engine/gameplay/ThirdPersonCamera.h): when present, the boom uses these instead of the rig's defaults. The rig keeps
+// offset.x = shoulder (sign = side), offset.y = pivot height above the target, distance, pitch. headingResponse > 0
+// turns on heading follow: the camera trails the target's heading and the host's look input (InputFlow camera orbit)
+// swings an orbit that eases back after recenterAfter seconds. Angles in degrees, distances in metres, rates in 1/s.
+// Scene JSON: "shoulder": {...} next to "rig".
+struct CameraShoulderComponent {
+    Real minDistance=Real::fromRatio(3,5), probeRadius=Real::fromRatio(1,4);
+    Real minPitch=-60_fx, maxPitch=70_fx, pitch=10_fx;               // pitch: starting angle, positive looks down
+    Real pullInResponse=40_fx, pushOutResponse=4_fx, angleResponse=18_fx;
+    Real headingResponse=0_fx;                                        // 0 = free look (view angles drive the boom)
+    Real recenterAfter=Real::fromRatio(5,2), recenterResponse=2_fx;
+    bool returnWhileMoving=false;                                     // the orbit returns only while the target moves
+    Real orbitSensitivity=Real::fromRatio(1,4);                       // degrees of orbit per pixel of look input (x)
+    Real pitchSensitivity=0_fx;                                       // degrees of pitch per pixel (y; 0 = fixed)
+    Real fov=0_fx;                                                    // degrees, 0 = keep the camera's
+    constexpr bool operator==(const CameraShoulderComponent&) const = default;
+};
 enum class CameraRailInterpolation : uint8_t { Linear, CatmullRom };
 enum class CameraRailEase : uint8_t { None, InOut };
 struct CameraRailComponent {

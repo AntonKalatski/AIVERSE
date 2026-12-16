@@ -18,9 +18,9 @@ const char* kCareerMap = R"(,"entities":[{"type":"dummy","owner":1,"pos":[3,3]},
 } // namespace
 
 TEST(career_ladders_perks_commands_and_saves) {
-    CHECK(!game::Career::parse(Json()).enabled);
+    CHECK(!game::parseCareers(Json()).enabled);
     auto fails = [&](const char* json, const char* what) {
-        try { game::Career::parse(Json::parse(json)); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
+        try { game::parseCareers(Json::parse(json)); } catch (const std::exception& e) { return std::string(e.what()).find(what) != std::string::npos; }
         return false;
     };
     CHECK(fails(R"({"a": {"ranks": []}})", "first rank starts at 0"));
@@ -28,36 +28,34 @@ TEST(career_ladders_perks_commands_and_saves) {
     CHECK(fails(R"({"a": {"ranks": [{"points": 0}]}})", "needs a name"));
 
     auto sim = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
-    auto& c = *mod(*sim).career();
-    const int gang = c.find("gang"), police = c.find("police");
-    CHECK(c.active() && gang == 0 && police == 1 && c.find("fire") == -1);
-    CHECK(c.rank(*sim, 1, police) == -1 && c.add(*sim, 1, police, Real::fromInt(20)) == 0);   // not on it: nothing counts
+    const int gang = game::careerIndex(sim->world(), "gang"), police = game::careerIndex(sim->world(), "police");
+    CHECK(game::careerRules(sim->world()) && gang == 0 && police == 1 && game::careerIndex(sim->world(), "fire") == -1);
+    CHECK(game::careerRank(sim->world(), 1, police) == -1 && game::careerAdd(sim->world(), 1, police, Real::fromInt(20)) == 0);   // not on it: nothing counts
     auto order = [&](game::CareerOp op, int career) {
         Command cmd; cmd.player = 1; cmd.type = game::kCmdCareer; cmd.param = game::careerPack(op, career); sim->submit(cmd);
         for (int i = 0; i < 4; ++i) sim->step();
     };
     order(game::CareerOp::Join, gang);                    // by invitation only: the command is ignored
-    CHECK(c.rank(*sim, 1, gang) == -1);
+    CHECK(game::careerRank(sim->world(), 1, gang) == -1);
     order(game::CareerOp::Join, police);
-    CHECK(c.rank(*sim, 1, police) == 0 && !c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Real::fromInt(12)) == 1 && c.rank(*sim, 1, police) == 1 && c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Real::fromInt(60)) == 1 && c.hasPerk(*sim, 1, "records") && c.hasPerk(*sim, 1, "siren"));
-    CHECK(c.add(*sim, 1, police, Real::fromInt(-70)) == -2 && c.rank(*sim, 1, police) == 0 && !c.hasPerk(*sim, 1, "siren") && c.progress(*sim, 1, police)->points == Real::fromInt(2));
+    CHECK(game::careerRank(sim->world(), 1, police) == 0 && !game::careerHasPerk(sim->world(), 1, "siren"));
+    CHECK(game::careerAdd(sim->world(), 1, police, Real::fromInt(12)) == 1 && game::careerRank(sim->world(), 1, police) == 1 && game::careerHasPerk(sim->world(), 1, "siren"));
+    CHECK(game::careerAdd(sim->world(), 1, police, Real::fromInt(60)) == 1 && game::careerHasPerk(sim->world(), 1, "records") && game::careerHasPerk(sim->world(), 1, "siren"));
+    CHECK(game::careerAdd(sim->world(), 1, police, Real::fromInt(-70)) == -2 && game::careerRank(sim->world(), 1, police) == 0 && !game::careerHasPerk(sim->world(), 1, "siren") && game::careerProgress(sim->world(), 1, police)->points == Real::fromInt(2));
     // both at once: a policeman in a gang
-    CHECK(c.join(*sim, 1, gang) && !c.join(*sim, 1, gang) && c.add(*sim, 1, gang, Real::fromInt(5)) == 1);
-    CHECK(c.hasPerk(*sim, 1, "hotwire") && !c.hasPerk(*sim, 2, "hotwire") && c.rank(*sim, 1, police) == 0);
+    CHECK(game::careerJoin(sim->world(), 1, gang) && !game::careerJoin(sim->world(), 1, gang) && game::careerAdd(sim->world(), 1, gang, Real::fromInt(5)) == 1);
+    CHECK(game::careerHasPerk(sim->world(), 1, "hotwire") && !game::careerHasPerk(sim->world(), 2, "hotwire") && game::careerRank(sim->world(), 1, police) == 0);
     std::string save = sim->serialize(), err;
     auto copy = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
     CHECK(copy->checksum() != sim->checksum() && copy->deserialize(save, &err) && copy->checksum() == sim->checksum());
-    CHECK(mod(*copy).career()->hasPerk(*copy, 1, "hotwire"));
+    CHECK(game::careerHasPerk(copy->world(), 1, "hotwire"));
     order(game::CareerOp::Leave, police);
-    CHECK(c.rank(*sim, 1, police) == -1 && c.rank(*sim, 1, gang) == 1);
+    CHECK(game::careerRank(sim->world(), 1, police) == -1 && game::careerRank(sim->world(), 1, gang) == 1);
     // a fine: the pocket first, the rest is owed to the bank
-    auto& com = *mod(*sim).commerce();
-    com.fine(*sim, 1, Real::fromInt(60));
-    CHECK(com.cash(*sim, 1) == Real::fromInt(40) && com.store(*sim)->accounts[1].debt == Real{});
-    com.fine(*sim, 1, Real::fromInt(100));
-    CHECK(com.cash(*sim, 1) == Real{} && com.store(*sim)->accounts[1].debt == Real::fromInt(60));
+    game::commerceFine(*sim, mod(*sim), 1, Real::fromInt(60));
+    CHECK(game::commerceCash(*sim, 1) == Real::fromInt(40) && game::commerceStore(*sim)->accounts[1].debt == Real{});
+    game::commerceFine(*sim, mod(*sim), 1, Real::fromInt(100));
+    CHECK(game::commerceCash(*sim, 1) == Real{} && game::commerceStore(*sim)->accounts[1].debt == Real::fromInt(60));
 }
 
 TEST(career_lua_table) {
@@ -83,7 +81,7 @@ TEST(career_lua_table) {
     sim->setup(rules, Json::parse(flatMap(32, 16, kCareerMap)));
     for (int i = 0; i < 5; ++i) sim->step();
     for (auto& e : mod(*sim).scripts()->log()) if (e.error) std::printf("  log: %s\n", e.text.c_str());
-    CHECK(mod(*sim).scripts()->errorCount() == 0 && mod(*sim).career()->rank(*sim, 1, mod(*sim).career()->find("police")) == 1);
+    CHECK(mod(*sim).scripts()->errorCount() == 0 && game::careerRank(sim->world(), 1, game::careerIndex(sim->world(), "police")) == 1);
 }
 
 TEST(prompts_show_pick_and_interact) {
@@ -109,50 +107,48 @@ TEST(prompts_show_pick_and_interact) {
     SimConfig cfg;
     auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     sim->setup(rules, Json::parse(flatMap(32, 16, kCareerMap)));
-    auto& pr = *mod(*sim).prompts();
     auto send = [&](uint8_t player, int64_t param) {
         Command c; c.player = player; c.type = game::kCmdPrompt; c.param = param; sim->submit(c);
         for (int i = 0; i < 4; ++i) sim->step();
     };
     for (int i = 0; i < 3; ++i) sim->step();
-    CHECK(pr.active() && !pr.of(*sim, 1));
+    CHECK(game::promptStore(*sim) && !game::promptOf(*sim, 1));
     send(1, 0);                                   // nothing open: ignored
-    CHECK(!pr.of(*sim, 1));
+    CHECK(!game::promptOf(*sim, 1));
     send(1, game::kPromptInteract);
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "hello" && pr.of(*sim, 1)->options.size() == 2 && !pr.of(*sim, 2));
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "hello" && game::promptOf(*sim, 1)->options.size() == 2 && !game::promptOf(*sim, 2));
     // native modules see the key and the answers of the tick they came in
-    CHECK(pr.store(*sim)->picks.size() == 1 && pr.store(*sim)->picks[0].player == 1 && pr.store(*sim)->picks[0].option == 0 && pr.picks(*sim).empty());
+    CHECK(game::promptStore(*sim)->picks.size() == 1 && game::promptStore(*sim)->picks[0].player == 1 && game::promptStore(*sim)->picks[0].option == 0 && game::promptPicks(*sim).empty());
     send(1, 5);                                   // no such option: stays open
     send(2, 0);                                   // somebody else's prompt: ignored
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "hello");
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "hello");
     std::string save = sim->serialize(), err;
     auto copy = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
     copy->setup(rules, Json::parse(flatMap(32, 16, kCareerMap)));
-    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && mod(*copy).prompts()->of(*copy, 1));
+    CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum() && game::promptOf(*copy, 1));
     send(1, 0);                                   // "Ask about work": the script opens the next one
-    CHECK(pr.store(*sim)->picks.size() == 1 && pr.store(*sim)->picks[0].id == "hello" && pr.store(*sim)->picks[0].option == 1);
-    CHECK(pr.of(*sim, 1) && pr.of(*sim, 1)->id == "work" && pr.of(*sim, 1)->lines[0] == "They hire at the docks.");
+    CHECK(game::promptStore(*sim)->picks.size() == 1 && game::promptStore(*sim)->picks[0].id == "hello" && game::promptStore(*sim)->picks[0].option == 1);
+    CHECK(game::promptOf(*sim, 1) && game::promptOf(*sim, 1)->id == "work" && game::promptOf(*sim, 1)->lines[0] == "They hire at the docks.");
     send(1, 0);
-    CHECK(!pr.of(*sim, 1));
+    CHECK(!game::promptOf(*sim, 1));
     for (auto& e : mod(*sim).scripts()->log()) if (e.error) std::printf("  log: %s\n", e.text.c_str());
     CHECK(mod(*sim).scripts()->errorCount() == 0);
     auto plain = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
-    CHECK(!mod(*plain).prompts()->active() && !mod(*plain).prompts()->store(*plain));
+    CHECK(!game::promptStore(*plain));
 }
 
 TEST(career_saved_with_the_account) {
     auto sim = makeSimJson(kCareerRules, flatMap(32, 16, kCareerMap));
-    auto& c = *mod(*sim).career();
-    const int gang = c.find("gang"), police = c.find("police");
-    c.join(*sim, 1, police);
-    c.add(*sim, 1, police, Real::fromRatio(25, 2));
-    const Json kept = c.save(*sim, 1);
+    const int gang = game::careerIndex(sim->world(), "gang"), police = game::careerIndex(sim->world(), "police");
+    game::careerJoin(sim->world(), 1, police);
+    game::careerAdd(sim->world(), 1, police, Real::fromRatio(25, 2));
+    const Json kept = game::careerSave(sim->world(), 1);
     CHECK(kept.isObject() && kept.has("police") && !kept.has("gang"));
-    c.clear(*sim, 1);
-    CHECK(c.rank(*sim, 1, police) == -1 && c.save(*sim, 1).size() == 0);
-    c.join(*sim, 2, gang);
-    c.load(*sim, 2, kept);                                    // another seat: what it had is replaced
-    CHECK(c.rank(*sim, 2, gang) == -1 && c.rank(*sim, 2, police) == 1 && c.progress(*sim, 2, police)->points == Real::fromRatio(25, 2));
-    c.load(*sim, 2, Json::parse(R"({"nobody_knows_this": 5, "gang": 327680})"));
-    CHECK(c.rank(*sim, 2, police) == -1 && c.rank(*sim, 2, gang) == 1);
+    game::careerClear(sim->world(), 1);
+    CHECK(game::careerRank(sim->world(), 1, police) == -1 && game::careerSave(sim->world(), 1).size() == 0);
+    game::careerJoin(sim->world(), 2, gang);
+    game::careerLoad(sim->world(), 2, kept);                                    // another seat: what it had is replaced
+    CHECK(game::careerRank(sim->world(), 2, gang) == -1 && game::careerRank(sim->world(), 2, police) == 1 && game::careerProgress(sim->world(), 2, police)->points == Real::fromRatio(25, 2));
+    game::careerLoad(sim->world(), 2, Json::parse(R"({"nobody_knows_this": 5, "gang": 327680})"));
+    CHECK(game::careerRank(sim->world(), 2, police) == -1 && game::careerRank(sim->world(), 2, gang) == 1);
 }

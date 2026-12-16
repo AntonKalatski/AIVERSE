@@ -6,7 +6,7 @@
 #include "engine/actor/ActorModule.h"
 #include "engine/game/GameCore.h"
 #include "engine/pack/Sha256.h"
-#include "engine/world/RegionLifecycleRuntime.h"
+#include "engine/mechanics/world/RegionLifecycleRuntime.h"
 #include "tests/AlwaysCheck.h"
 #include <algorithm>
 #include <atomic>

@@ -1,0 +1,47 @@
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+PASS terrain shader factories: 270 variants
+Stage 23 and shipped lighting native pairs and Web GLSL comparison matched byte for byte.
+runtime flags: 362 listed, 0 problems
+layers: OK
+1/6 Test #417: modeling_mesh_ops ................   Passed    8.08 sec
+2/6 Test #423: modeling_fur .....................   Passed   19.40 sec
+3/6 Test #436: modeling_fur_mcp .................   Passed    2.13 sec
+4/6 Test #460: compute_profile ..................   Passed    0.06 sec
+5/6 Test #461: compute_policy ...................   Passed    0.07 sec
+6/6 Test #471: compute_twin_catalog .............   Passed    0.73 sec
+100% tests passed, 0 tests failed out of 6
+COAT_SHADOW triangles=2 rays=30 blocked=5
+COAT_SHADOW triangles=1 rays=30 blocked=0
+COAT_SHADOW triangles=2 rays=30 blocked=0
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "pass", "id": "modeling-fur", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["modeling_build", "modeling_catalog", "modeling_create", "modeling_edit", "modeling_export", "modeling_get", "modeling_redo", "modeling_undo"]}
+Validated 332 skills, 25 intents and isolated library mappings
+0 error(s), 0 warning(s)
+compute_twin_catalog: OK, 178 algorithms (55 bit-exact, 56 tolerance/conservative, 67 exempt), 39 support headers
+256 entries, 0 errors
+Ran 77 tests in 0.146s
+OK (skipped=1)
+Studio web passed 504 skipped 5
+1/5 Test #777: nav_sparse_anyangle_lines ........   Passed    2.88 sec
+2/5 Test #779: nav_sparse_anyangle_budget .......   Passed    5.38 sec
+3/5 Test #776: nav_sparse_anyangle ..............   Passed   27.68 sec
+4/5 Test #778: nav_sparse_anyangle_links ........   Passed   38.29 sec
+5/5 Test #780: nav_sparse_anyangle_big ..........   Passed  223.58 sec
+searches: 300 queries x 3 representations identical, 300 reached; shorter than 26-neighbour A*: Theta* 296, Lazy 295; line tests Theta* 337912, Lazy 28741
+links: 304 routes reachability == A* with links, 146 link steps, teleport kept
+budget: 154 partial paths; string pulling: 120 A* paths (120 shortened)
+big Theta* around the slab: 4 vertices, cost 1031, 15976 expanded, 220574 line tests: 1954.5 ms skipping, 5128.5 ms plain
+big Theta* straight shot (1000 crossings): 18912 expanded, 343585 line tests, 21924.5 ms skipping, 66096.2 ms plain
+nav sparse any-angle PASS
+Mac WKWebView ModelingWorkbench via studio.op
+native
+created
+preview
+updated split tips, switched nodes
+undo redo reopen
+PASS

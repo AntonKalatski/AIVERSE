@@ -29,6 +29,7 @@ struct LiquaVolume {
     uint32_t substeps = 2;        // solver substeps per simulation tick (params.dt each)
     bool enabled = true;
     uint64_t steps = 0;           // substeps run so far
+    uint64_t lost = 0;            // open volumes: particles removed for leaving the limit (v2)
 };
 
 inline constexpr uint8_t kLiquaLookAuto = 255; // no preset recorded: the view guesses from the material
@@ -131,6 +132,7 @@ inline void stepVolumes(World& world, const LiquaSubstep& substep = {}) {
         world.eachExisting<LiquaDrainLink>([&](Entity, LiquaDrainLink& d) {
             if (d.volume == ve && d.enabled) d.removed += vol.solver.drainBox(d.lo, d.hi);
         });
+        vol.lost += vol.solver.removeOutsideLimit();   // open volumes: what fell off the world
     });
 }
 
@@ -139,15 +141,24 @@ inline void io(Archive& a, BasicLiquaMaterial<Real>& m) {
     a(m.viscosity, m.viscosityCold, m.hotTemp, m.coldTemp, m.cohesion, m.coolRate, m.diffusion, m.solidTemp,
       m.yieldSpeed, m.solidifies);
 }
-inline void io(Archive& a, LiquaParams& p) {
+inline void ioLiquaParamsV1(Archive& a, LiquaParams& p) {
     a(p.h, p.spacing, p.dt, p.gravity, p.boxLo, p.boxHi, p.iterations, p.relaxation, p.tensileK, p.tensileDq,
       p.particleRadius, p.maxNeighbors, p.density, p.ambientTemp);
     for (auto& m : p.materials) io(a, m);
 }
+inline void ioLiquaParamsV2(Archive& a, LiquaParams& p) {   // v2: open bounds and their limit
+    ioLiquaParamsV1(a, p);
+    a(p.open, p.limitLo, p.limitHi);
+}
+inline void io(Archive& a, LiquaParams& p) {   // v3: the particle zone (LiquaZone.h)
+    ioLiquaParamsV2(a, p);
+    a(p.zone, p.zoneX, p.zoneZ, p.zoneRadius, p.zoneTop, p.zoneBottom);
+}
 inline void io(Archive& a, BasicLiquaSdf<Real>& g) {
     a(g.dims[0], g.dims[1], g.dims[2], g.origin, g.cell, g.values);
 }
-inline void io(Archive& a, LiquaVolume& v) {
+template <int Version = 3>
+inline void ioLiquaVolume(Archive& a, LiquaVolume& v) {
     LiquaParams params = v.solver.params();
     BasicLiquaSdf<Real> sdf;
     std::vector<Vec3> x, vel;
@@ -166,12 +177,20 @@ inline void io(Archive& a, LiquaVolume& v) {
         }
         x = v.solver.positions(); vel = v.solver.velocities(); mat = v.solver.materials(); temp = v.solver.temperatures();
     }
-    a(configured, params, sdf, x, vel, mat, temp, v.substeps, v.enabled, v.steps);
+    a(configured);
+    if constexpr (Version == 1) ioLiquaParamsV1(a, params);
+    else if constexpr (Version == 2) ioLiquaParamsV2(a, params);
+    else io(a, params);
+    a(sdf, x, vel, mat, temp, v.substeps, v.enabled, v.steps);
+    if constexpr (Version >= 2) a(v.lost);
     if (a.writing() || !a.ok()) return;
     v.solver = {};
     if (!configured) return;
     if (!v.solver.configure(params) || !v.solver.setSdf(sdf) || !v.solver.setState(x, vel, mat, temp)) a.fail();
 }
+inline void io(Archive& a, LiquaVolume& v) { ioLiquaVolume<3>(a, v); }
+inline void ioLiquaVolumeV1(Archive& a, LiquaVolume& v) { ioLiquaVolume<1>(a, v); }
+inline void ioLiquaVolumeV2(Archive& a, LiquaVolume& v) { ioLiquaVolume<2>(a, v); }
 inline void io(Archive& a, BasicLiquaEmitter<Real>& e) {
     a(e.position, e.velocity, e.radius, e.material, e.temperature, e.enabled, e.travel);
 }

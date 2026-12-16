@@ -1,0 +1,68 @@
+{
+  "voices": {
+    "neural_ru": {
+      "command": [
+        "aiverse_speech_say",
+        "--model",
+        "voices/kokoro-ru.onnx",
+        "--style",
+        "voices/sveta.bin",
+        "--lang",
+        "ru",
+        "--preset",
+        "female",
+        "--out",
+        "{out}"
+      ],
+      "stdin": "{markup}"
+    },
+    "neural_en": {
+      "command": [
+        "aiverse_speech_say",
+        "--model",
+        "voices/kokoro-en.onnx",
+        "--style",
+        "voices/af_heart.bin",
+        "--lang",
+        "en",
+        "--preset",
+        "female",
+        "--out",
+        "{out}"
+      ],
+      "stdin": "{markup}"
+    },
+    "neural_ru_m": {
+      "command": [
+        "aiverse_speech_say",
+        "--model",
+        "voices/kokoro-ru-dima.onnx",
+        "--style",
+        "voices/dima.bin",
+        "--lang",
+        "ru",
+        "--preset",
+        "male",
+        "--out",
+        "{out}"
+      ],
+      "stdin": "{markup}"
+    },
+    "neural_en_m": {
+      "command": [
+        "aiverse_speech_say",
+        "--model",
+        "voices/kokoro-en.onnx",
+        "--style",
+        "voices/am_michael.bin",
+        "--lang",
+        "en",
+        "--preset",
+        "male",
+        "--out",
+        "{out}"
+      ],
+      "stdin": "{markup}"
+    }
+  }
+}

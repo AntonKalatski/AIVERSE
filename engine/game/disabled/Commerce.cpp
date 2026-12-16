@@ -14,38 +14,39 @@ namespace {
 }
 } // namespace
 
-CommerceRules Commerce::parse(const Json& j, const std::vector<std::string>&, uint32_t, const std::vector<std::string>&) {
+CommerceRules parseCommerce(const Json& j, const std::vector<std::string>&, uint32_t, const std::vector<std::string>&) {
     if (j.isObject()) missingModule();
     return {};
 }
-void Commerce::setup(Simulation&, GameHost& m, const Json& rulesJson, const Json&) {
-    m_ = &m;
+void setupCommerce(Simulation&, GameHost&, const Json& rulesJson, const Json&) {   // nothing is set: commerceRules() stays null
     if (rulesJson["commerce"].isObject()) missingModule();
 }
-bool Commerce::command(Simulation&, const Command&) { return false; }
-void Commerce::tick(Simulation&) {}
-void Commerce::hash(Simulation&, Hasher&) const {}
-void Commerce::io(Simulation&, Archive&) {}
-CommerceStore* Commerce::store(Simulation&) const { return nullptr; }
-const char* Commerce::refusal(Simulation&, uint8_t, CommerceOp, int, int64_t) const { return "commerce is not part of this build"; }
-bool Commerce::act(Simulation&, uint8_t, CommerceOp, int, int64_t) { return false; }
-void Commerce::fine(Simulation&, uint8_t, Real) {}
-Real Commerce::cash(Simulation&, uint8_t) const { return {}; }
-bool Commerce::bind(Simulation&, uint8_t, uint64_t) { return false; }
-void Commerce::unbind(Simulation&, uint8_t) {}
-bool Commerce::sellOut(Simulation&, uint64_t) { return false; }
-const CommerceAccount* Commerce::account(Simulation&, uint8_t) const { return nullptr; }
-const CommerceAccount* Commerce::accountById(Simulation&, uint64_t) const { return nullptr; }
-Json Commerce::exportAccount(Simulation&, uint64_t) const { return Json(); }
-bool Commerce::importAccount(Simulation&, uint64_t, const Json&) { return false; }
-uint8_t Commerce::slotOf(Simulation&, uint16_t) const { return 0; }
-Real Commerce::creditLimit(Simulation&, uint8_t) const { return {}; }
-int Commerce::findPremise(Simulation&, const std::string&) const { return -1; }
-int Commerce::findBusiness(const std::string&) const { return -1; }
-int Commerce::findOffer(const std::string&) const { return -1; }
-bool Commerce::visit(Simulation&, int) { return false; }
-Real Commerce::expectedToday(const Premise&) const { return {}; }
-uint32_t Commerce::day(const Simulation&) const { return 0; }
+const CommerceRules* commerceRules(const World&) { return nullptr; }
+CommerceStore* commerceStore(Simulation&) { return nullptr; }
+const CommerceStore* commerceStore(const World&) { return nullptr; }
+bool commerceCommand(Simulation&, GameHost&, const Command&) { return false; }
+void tickCommerce(Simulation&, GameHost&) {}
+void hashCommerce(Simulation&, Hasher&) {}
+void ioCommerce(Simulation&, Archive&) {}
+const char* commerceRefusal(Simulation&, GameHost&, uint8_t, CommerceOp, int, int64_t) { return "commerce is not part of this build"; }
+bool commerceAct(Simulation&, GameHost&, uint8_t, CommerceOp, int, int64_t) { return false; }
+void commerceFine(Simulation&, GameHost&, uint8_t, Real) {}
+Real commerceCash(Simulation&, uint8_t) { return {}; }
+bool commerceBind(Simulation&, uint8_t, uint64_t) { return false; }
+void commerceUnbind(Simulation&, uint8_t) {}
+bool commerceSellOut(Simulation&, GameHost&, uint64_t) { return false; }
+const CommerceAccount* commerceAccount(Simulation&, uint8_t) { return nullptr; }
+const CommerceAccount* commerceAccountById(Simulation&, uint64_t) { return nullptr; }
+Json commerceExportAccount(Simulation&, uint64_t) { return Json(); }
+bool commerceImportAccount(Simulation&, uint64_t, const Json&) { return false; }
+uint8_t commerceSlotOf(Simulation&, uint16_t) { return 0; }
+Real commerceCreditLimit(Simulation&, uint8_t) { return {}; }
+int commercePremise(Simulation&, const std::string&) { return -1; }
+int commerceBusiness(const World&, const std::string&) { return -1; }
+int commerceOffer(const World&, const std::string&) { return -1; }
+bool commerceVisit(Simulation&, GameHost&, int) { return false; }
+Real commerceExpectedToday(const World&, const Premise&) { return {}; }
+uint32_t commerceDay(const Simulation&) { return 0; }
 
 namespace script {
 namespace {

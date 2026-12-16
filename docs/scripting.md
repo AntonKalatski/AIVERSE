@@ -302,6 +302,12 @@ Actions (simulation scripts only):
 | `game.player_abilities(p)` | the player's skill cards (rules `playerAbilities`, read-only): `{id, index (0-based), owned, automatic (passive / timer), level, charges, cooldown, ready_in (seconds), usable, cost = {resource = n}}` per ability |
 | `game.modes()` | read-only snapshot of the match modes (docs/game-format.md § Match modes), nil without a `modes` block: `real_time`, `speed`, `time_left` (time limit), `sudden_death` (0 before, 1 preview, 2 on, 3 decided) + `sudden_death_at` + `sd_counter`, `koh[team]` scores, `points` (`{unit, kind = "domination" \| "koh", hold}`), `levels[resource][slot]` (resource `levels`: morale stars), `outcome[slot]` (0 playing, 1 won, 2 lost, 3 draw) |
 | `game.set_stat_base(h, stat, value \| nil)` | replaces the type's base value of a stat (`maxHp speed armor sight range ...`) for this unit; techs, levels, buffs apply on top; `maxHp` keeps the hp fraction; nil restores |
+| `game.set_speed_modifier(h, add, mul \| nil)` | Speed of this unit after the built-in modifiers: `(speed + add) * mul`; nil clears (component `SpeedModifier`) |
+| `game.set_send_gate(h, refuse_in, refuse_out)` | this structure refuses garrison sends to it / from it (commands, effects, bots); both false clears (`SendGate`) |
+| `game.set_damage_taken(h, mul \| nil)` | damage this unit takes is multiplied before mitigation; 0: it is not hit at all; nil clears (`DamageTaken`) |
+| `game.set_defeat_guard(player, on)` | match modes and `game.defeat` keep this side in the match (`DefeatGuard` on the seat) |
+| `game.set_garrison_growth(h, rate \| nil[, cap])` | growth factor of this garrison (replaces 1 for owned, 0 for neutral: neutral garrisons grow only with it) and its maximum (`GarrisonGrowthMod`) |
+| `game.set_upgrade_modifier(h, {cost=, time=, type=, refuse=} \| nil)` | upgrade orders of this structure: cost / time factors, another target type of the same kind, or refused (`UpgradeModifier`) |
 | `game.transform(h, type)` | the unit becomes another type in place (same handle, `game.data`, hp fraction); unit ↔ structure is refused |
 | `game.add_status(h, "status" [, seconds [, caster]])`, `game.buff(h, stat, add, mul [, seconds])` | statuses of rules `"statuses"`; stat modifiers |
 | `game.order(units, "move"\|"attack"\|"patrol"\|"stop"\|"hold", x, z \| target)` | through the normal command path |
@@ -525,6 +531,7 @@ the battle. Presentation only, never part of the simulation.
 | `sound.caption(handle)` → before, word, after \| nil | the line split around the word being spoken, for karaoke subtitles (all of the line in `before` between words and after the end) |
 | `sound.speaker(id)` → handle \| nil, queued | the line a speaking character (`speaker` in `say`: one line at a time, the next ones queued by `priority`; `interrupt` cuts in) says now, for its lips |
 | `sound.silence(id [, fade])` | the character stops talking and drops its queued lines |
+| `sound.prepare(text, {voice, seed, speaker})` → ready | renders a line of a `"neural"` voice ahead (the next dialogue lines) so the later `sound.say` with the same voice / seed / speaker starts at once; true when it can already play (any other voice: always). A `say` of a neural line that is not rendered yet returns nil and plays when ready (a speaker's line counts in `queued`) |
 | `sound.captions()` → `{{speaker, label, text, before, word, after, time, seconds}, ...}` | subtitles: every speaker line playing now, oldest first, split around the spoken word |
 | `sound.available()`, `sound.trace(text)` | a mixer runs; `trace` prints `audio\| text` on stdout when `AIVERSE_AUDIO_LOG=1` (tools compare a game's sound decisions) |
 
@@ -851,7 +858,7 @@ explicit source, while normal entity commands and game handlers remain authorita
 
 Use `view.entity_fx(entity, {hit_flash = 0})` to suppress the model hit highlight for one entity. The multiplier defaults to 1 and uses the existing entity_fx timing and easing.
 
-Match view handlers may register `ui.on("keydown", function(e) ... end)`. The payload has the platform key name (e.g. `F9`, `Enter` or `Num1`) and boolean `shift`, `ctrl`, `alt`, `super`. Return true to consume the press. Text fields retain keyboard input and an existing back handler takes precedence for Escape. Rules command hotkeys also accept these key names.
+Match view handlers may register `ui.on("keydown", function(e) ... end)`. The payload has the platform key name (e.g. `F9`, `Enter` or `Num1`), boolean `shift`, `ctrl`, `alt`, `super` and `screen` (`"playing"`, or `"paused"`: keys reach the handler while the match is paused too, so a panel that pauses the game can close on its own key). Return true to consume the press. Text fields retain keyboard input and an existing back handler takes precedence for Escape. Rules command hotkeys also accept these key names.
 
 For a positional loop use `local h = sound.play("machinery", {x=12, z=5, y=1, loop=true})`. Move it with `sound.set(h, {x=13,z=5,y=1})`; stop it with `sound.stop(h, 0.2)`. Coordinates are world units, and omitted y defaults to zero.
 

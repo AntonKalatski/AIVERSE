@@ -704,7 +704,7 @@ CTest physis_live_edit написан и зарегистрирован в CMake
 (надёжный UDP, WebSocket или loopback). Это НЕ обычный InputFrame игрока
 и не обход сетевой авторизации AIVERSE.
 
-Файлы протокола времени выполнения: engine/physis/PhysisRemoteProtocol.h,
+Файлы протокола времени выполнения: engine/net/physis/PhysisRemoteProtocol.h,
 PhysisRemoteServer.h и PhysisRemoteClient.h. Клиент использует уникальные
 ID экземпляра/запроса, ограниченные повторы, Query перед повторной отправкой при переподключении
 и явные квитанции Unknown/Queued/Applied/Rejected/Conflict/Denied.
@@ -758,7 +758,7 @@ RuntimeFieldRegistry / FieldCommandHost, параллельно введённы
 одновременно.
 
 Новые обобщённые файлы движка:
-- engine/physis/PhysisRemoteJournal.h: FileJournal хранит ограниченный
+- engine/net/physis/PhysisRemoteJournal.h: FileJournal хранит ограниченный
   снимок с контрольной суммой кэша запросов/квитанций сервера в приватном каталоге,
   принадлежащем оператору. Записи включают доверенного принципала,
   экземпляр клиента и ID запроса, точные исходные байты правки, типизированные редактируемые
@@ -767,12 +767,12 @@ RuntimeFieldRegistry / FieldCommandHost, параллельно введённы
   fsync записи, атомарное переименование/замена и синхронизация каталога POSIX. Неверная
   контрольная сумма или отсутствие прав отклоняют запуск, а не молча
   отбрасывают историю. Путём журнала может владеть только ОДИН серверный процесс.
-- engine/physis/PhysisAdminAuth.h: версионированное рукопожатие challenge/proof для администратора
+- engine/net/physis/PhysisAdminAuth.h: версионированное рукопожатие challenge/proof для администратора
   с новым случайным nonce и ключевым BLAKE2b. Общий секрет не
   передаётся. Строка принципала привязана к доказательству, проверяется через предоставленный хостом
   поиск ключа, затем через серверный ACL и зарезервированный тип команды PHYSIS.
   Переданные клиентом player=0 / токены экземпляра никогда не дают прав.
-- engine/physis/PhysisAdminEndpoint.h: LoopbackAdminEndpoint владеет
+- engine/net/physis/PhysisAdminEndpoint.h: LoopbackAdminEndpoint владеет
   настоящим net::WsListener, слушающим ТОЛЬКО 127.0.0.1, и допускает
   аутентифицированные соединения к ServerGateway этапа 25. Он требует
   ненулевого зарезервированного хостом ID команды PHYSIS, обратных вызовов ACL и приватного

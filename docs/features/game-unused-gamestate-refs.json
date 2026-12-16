@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "id": "game-unused-gamestate-refs",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/game",
+    "engine/view/game/GameView.cpp",
+    "apps/client/ClientActions.cpp",
+    "apps/client/ClientGamepadHost.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/headless/main.cpp",
+    "games/bunker-wars/native/bw-ai/BwAISkills.cpp",
+    "tests/tests.cpp",
+    "tests/tests_view.cpp",
+    "tests/tests_modes.inc",
+    "tests/tests_skillobjects.inc",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "69 local GameState references (gs = state(sim) or world.resource<GameState>()) that no statement reads any more after the side-component migration (E1.2, E1.3) are removed. Clang reports them as -Wunused-variable, which -Werror turns into build errors in engine/game, the editor core, the client, headless, bunker-wars and the game tests.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Deletions only; no new code, owner or API. Continues the ECS-only migration: these systems no longer touch the GameState resource.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No public API changes.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "World::resource<GameState>() is no longer called where its result was unused: those systems no longer note GameState in the access audit and no longer force a copy-on-write copy of it. Simulation state and results are unchanged.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux CI x64 clang and x64 gcc (full build, -Werror): builds, aiverse_tests and nine ECS tests pass; Windows, macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "apps/headless/main.cpp loses one unused local; behaviour unchanged.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "The build is the test (clang -Werror). aiverse_tests and the ECS guarded, wave, replay and parallel tests pass on the change in Linux CI with clang and gcc (10/10 each).",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, build evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The reason is recorded in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/game-unused-gamestate-refs-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction removes unused locals without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -33,30 +33,27 @@ struct PromptPick {
     int32_t option = 0;
 };
 
+// Per-side open prompt: a component on the seat entities (ECS-only E1.4), see sideOf<SidePrompt>().
+struct SidePrompt {
+    Prompt prompt;
+};
 struct PromptStore {
-    std::vector<Prompt> players;   // by slot
     std::vector<PromptPick> picks; // of the tick they carry
 };
 
 constexpr int64_t kPromptInteract = -1;
 
-class Prompts {
-public:
-    bool active() const { return enabled_; }
-    void setup(Simulation& sim, GameHost& m, const Json& rulesJson);
-    bool command(Simulation& sim, const Command& cmd);   // true: kCmdPrompt handled
-    void hash(Simulation& sim, Hasher& h) const;
-    void io(Simulation& sim, Archive& a);
-    PromptStore* store(Simulation& sim) const;
-    const Prompt* of(Simulation& sim, uint8_t player) const;   // the open prompt, or null
-    std::vector<PromptPick> picks(Simulation& sim) const;      // this tick's answers and interact presses (for native modules)
-    // simulation code only
-    bool show(Simulation& sim, uint8_t player, Prompt p);      // false: bad player, empty id, no options, too long
-    void close(Simulation& sim, uint8_t player);
-
-private:
-    GameHost* m_ = nullptr;
-    bool enabled_ = false;
-};
+// Prompts as data and systems (ECS-only E3.1; formerly the Prompts host object): the PromptStore resource exists
+// only in games with rules "prompts", the open prompts are SidePrompt components on the seats.
+void setupPrompts(Simulation& sim, const Json& rulesJson);
+PromptStore* promptStore(Simulation& sim);                 // null: the game has no prompts
+bool promptCommand(Simulation& sim, GameHost& m, const Command& cmd);   // true: kCmdPrompt handled
+void hashPrompts(Simulation& sim, Hasher& h);
+void ioPrompts(Simulation& sim, Archive& a);
+const Prompt* promptOf(Simulation& sim, uint8_t player);   // the open prompt, or null
+std::vector<PromptPick> promptPicks(Simulation& sim);       // this tick's answers and interact presses (for native modules)
+// simulation code only
+bool showPrompt(Simulation& sim, uint8_t player, Prompt p); // false: bad player, empty id, no options, too long
+void closePrompt(Simulation& sim, uint8_t player);
 
 } // namespace aiverse::game

@@ -281,6 +281,32 @@ def main():
     length_regulator('dyn_len_a', f32(1, 6, lo=0.2, hi=3.0), f32(1, 4, 6))
     length_regulator('dyn_len_b', f32(1, 6, lo=1.2, hi=4.0), f32(1, 4, 6, lo=-0.3, hi=1.0))
 
+    # 12. iSTFTNet front of Kokoro-style vocoders: onesided STFT with a Hann window (frame 20, hop 5) of a run-time
+    #     signal, magnitude and a phase-like Atan of imag / (|real| + 1); a constant Cast to bool folded at plan time (two folded
+    #     steps inside one node).
+    sig = f32(2, 125)
+    win = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(20) / 20)).astype(np.float32)
+    save('stft_atan', [
+        N('STFT', ['sig', 'hop', 'win', 'flen'], ['spec'], onesided=1),
+        N('Gather', ['spec', 'i0'], ['re'], axis=3),
+        N('Gather', ['spec', 'i1'], ['im'], axis=3),
+        N('Mul', ['re', 're'], ['re2']),
+        N('Mul', ['im', 'im'], ['im2']),
+        N('Add', ['re2', 'im2'], ['pw']),
+        N('Sqrt', ['pw'], ['mag']),
+        N('Abs', ['re'], ['re_a']),
+        N('Add', ['re_a', 'eps'], ['re_e']),
+        N('Div', ['im', 're_e'], ['ratio']),
+        N('Atan', ['ratio'], ['phase']),
+        N('Cast', ['cmask'], ['cbool'], to=TensorProto.BOOL),
+        N('Cast', ['cbool'], ['cmaskf'], to=TensorProto.FLOAT),
+        N('Mul', ['phase', 'cmaskf'], ['phase_m'])],
+        {'sig': sig}, ['spec', 'mag', 'phase_m'],
+        [init('hop', np.array(5, np.int64)), init('win', win), init('flen', np.array(20, np.int64)),
+         init('i0', np.array(0, np.int64)), init('i1', np.array(1, np.int64)), init('eps', np.array(1.0, np.float32)),
+         init('cmask', np.array([0.0, 2.0, -1.0, 0.0, 3.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0], np.float32))],
+        opset=17)
+
 
 if __name__ == '__main__':
     sys.exit(main())

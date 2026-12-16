@@ -19,7 +19,7 @@
 #include "GameState.h"
 #include "GameHost.h"
 #include "AIControllers.h"
-#include "MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "Colliders.h"
 #include "Triggers.h"
 #include "Script.h"
@@ -59,14 +59,55 @@ struct VisionCache;   // Vision.cpp
 struct MatchOutcome { int result = 0; uint32_t tick = 0; std::vector<uint8_t> blob; };
 
 class Progression;   // Progression.h (rules "progression")
+// Authored triggers and areas of the match (read-only after setup): world resource TriggersConfig. GameCore keeps a
+// pointer to the same object for its Lua bridge; systems read triggerSet(world).
+struct TriggersConfig { std::shared_ptr<const TriggerSet> set; };
+const TriggerSet& triggerSet(const World& w);
+// Match modes of this match (read-only after setup, Modes.cpp): world resource ModesConfig, read with modesRules(world).
+struct ModesConfig { std::shared_ptr<const ModesRules> rules; };
+const ModesRules& modesRules(const World& w);
+// Map players[i].ai by seat slot (immutable map data): world resource, never hashed or saved (setup rebuilds it).
+struct AIPlayersConfig { std::vector<AIPlayerRules> bySlot; };
+const AIPlayerRules* aiPlayerRules(const Simulation& sim, uint8_t slot);
+// Derived vision cache of the vision system (Vision.cpp): world resource, never hashed or saved.
+struct VisionScratch { std::shared_ptr<VisionCache> cache; };
+// Working buffers of the GameCore systems: the world resource CoreScratch (derived, never hashed or saved).
+struct CoreScratch {
+    struct SlotClaim { uint64_t target = 0; int slot = 0; uint64_t claimer = 0; };
+    struct DeathSpawn { uint16_t type; uint8_t owner; Vec3 pos; int count; };
+    struct AreaDeath { Entity area; Vec3 pos; };
+    std::vector<SlotClaim> slotClaims;     // rebuilt every tick from Combat slots (sysOrders)
+    std::vector<DeathSpawn> deathSpawns;   // filled and emptied inside sysDeath (infection)
+    std::vector<AreaDeath> areaDeaths;     // filled and emptied inside sysDeath (onDeath areas: souls)
+    std::vector<uint16_t> gatherCount;     // per tick: workers harvesting at each node (by entity index)
+    uint32_t gatherCountTick = UINT32_MAX;
+};
+inline CoreScratch& coreScratch(World& w) {
+    if (CoreScratch* s = w.resource<CoreScratch>()) return *s;
+    return w.setResource<CoreScratch>(CoreScratch{});
+}
+
+// Entity spawned for each map "entities" item of the last setup (kNullEntity for static colliders): the world
+// resource MapPlacement. Editor tooling (Studio "Keep play changes") and native modules map authored indices to
+// entities with it; not part of the simulation state or its checksum (never hashed or saved).
+// rules.json of the match (read-only after setup): the world resource RulesConfig; GameCore keeps the same object.
+struct RulesConfig { std::shared_ptr<const Rules> rules; };
+inline const Rules* gameRules(const World& w) {
+    const RulesConfig* c = w.resourceConst<RulesConfig>();
+    return c ? c->rules.get() : nullptr;
+}
+struct MapPlacement { std::vector<Entity> placed; };
+inline const std::vector<Entity>& mapPlaced(const World& w) {
+    static const std::vector<Entity> kNone;
+    const MapPlacement* p = w.resourceConst<MapPlacement>();
+    return p ? p->placed : kNone;
+}
+
 class GameCore final : public GameModule, public GameHost {
 public:
     GameCore();
     explicit GameCore(std::vector<NativeDefinition> nativeDefinitions);
     const std::vector<NativeDefinition>& nativeDefinitions() const { return nativeDefinitions_; }
-    // Entity spawned for each map "entities" item of the last setup (kNullEntity for static colliders). Editor
-    // tooling only (Studio "Keep play changes"); not part of the simulation state or its checksum.
-    const std::vector<Entity>& mapPlaced() const { return mapPlaced_; }
     ~GameCore() override;
     // Runtime CPU/GPU choice for the module's compute algorithms (engine/compute/ComputePolicy.h): the host owns the
     // profiler, the policy and a dedicated compute device (never the window's render device). Today the ORCA solve of
@@ -114,31 +155,16 @@ public:
     void environmentDamage(Simulation& sim, Entity target, Real amount, Entity source) override;
     Real environmentWaterDepth(Simulation& sim, Real x, Real z) override;
     // ---- match modes (Modes.cpp): the effective modes of this match (rules + matchMode preset + map)
-    const ModesRules& modes() const { return modes_; }
+    const ModesRules& modes() const { return *modes_; }
     bool modeZone(Simulation& sim, uint8_t player, ModeRect& out) const;   // battle-royal zone of a player (false: none)
     int64_t matchStat(Simulation& sim, uint8_t player, MatchStat key) const;
     int modeLevel(Simulation& sim, uint8_t player, int16_t res) const;     // level index of a resource with levels (-1)
     Real modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const;
 
-    const Rules& rules() const override { return rules_; }
+    const Rules& rules() const override { return *rules_; }
     // map players[i].ai of slot p (preset / knobs for ComputerPlayer), nullptr when out of range
-    const AIPlayerRules* aiPlayer(uint8_t p) const { return p < aiPlayers_.size() ? &aiPlayers_[p] : nullptr; }
-    const TriggerSet& triggers() const { return triggers_; }
+    const TriggerSet& triggers() const { return *triggers_; }
     ScriptEngine* scripts() const override { return script_.get(); }   // the Lua VM (standard library + game scripts)
-    GridFields* gridFields() const override { return fields_.get(); }  // grid fields (GridFields.h); null before setup
-    Raid* raid() const override { return raid_.get(); }                // extraction raids (Raid.h); inactive without rules "raid"
-    Prompts* prompts() const override { return prompts_.get(); }        // script choice menus (Prompts.h); null before setup
-    Sensors* sensors() const override { return sensors_ && sensors_->active() ? sensors_.get() : nullptr; }      // radar / sonar / jammers (Sensors.h)
-    FieldOps* fieldOps() const override { return fieldOps_ && fieldOps_->active() ? fieldOps_.get() : nullptr; }  // repair, reclaim, stockpiles... (FieldOps.h)
-    Career* career() const override { return career_.get(); }           // career ladders and perks (Career.h); null before setup
-    Commerce* commerce() const override { return commerce_.get(); }     // premises, businesses, the bank (Commerce.h); null before setup
-    Arsenal* arsenal() const override { return arsenal_.get(); }        // the hero's weapons, ammo, crates, money (Arsenal.h); null before setup
-    Traffic* traffic() const override { return traffic_.get(); }        // city traffic: AI cars, signals, pedestrians (Traffic.h); null before setup
-    Driving* driving() const override { return driving_.get(); }        // vehicles the hero drives (Driving.h); null before setup
-    DirectControl* directControl() const override { return directControl_.get(); }        // directly controlled heroes (DirectControl.h); null before setup
-    Progression* progression() const override { return progression_.get(); }   // in-match progression (Progression.h); inactive without rules "progression"
-    Encounters* encounters() const override { return encounters_.get(); }   // boss encounters (Encounters.h); null before setup
-    Environment* environment() const override { return env_ && env_->active() ? env_.get() : nullptr; }   // map environment (Environment.h); null without one
     const NativeModules& native() const { return native_; }
     NativeModules& native() { return native_; }   // LivePatch Stage 35: offerCode (desktop Debug hot reload)   // native modules of this game (hooks: docs/native-modules.md)
     // The map the simulation was set up from when the map had a "generate" block (nullptr otherwise):
@@ -163,9 +189,8 @@ public:
     // AIVERSE_VISION=ref does the same, AIVERSE_VISION=check runs both and aborts on a difference).
     void setVisionReference(bool on);
     bool hostile(Simulation& sim, uint8_t a, uint8_t b) const override;
-    // Authored routes (map "routes"): true when the map has them. Then units are sent only between
+    // Authored routes (map "routes", routesData(w).defs non-empty). Then units are sent only between
     // garrisons with an open route (canSend); routeLength = length of line 0, -1 when there is none.
-    bool routesAuthored() const { return !routeDefs_.empty(); }
     bool canSend(Simulation& sim, Entity from, Entity to) const;
     Real routeLength(Simulation& sim, Entity from, Entity to) const;
     Real routeAiLength(Simulation& sim, Entity from, Entity to) const;   // slowdown zones count longer; -1: none
@@ -185,10 +210,8 @@ public:
     // only spawned units, nothing else to keep consistent. routeWalkerDistances: walked / left along its own line.
     std::vector<Entity> routeWalkerTargets(Simulation& sim, const WalkerQuery& q) const;
     bool routeWalkerDistances(Simulation& sim, Entity unit, Real& walked, Real& left) const;
-    const std::vector<RouteDef>& routeDefs() const { return routeDefs_; }
-    // Multiscreen (map "screen"): the current screen and whether a point is on it (always true
+    // Multiscreen (map "screen", routesData(w).screen): the current screen and whether a point is on it (always true
     // without a screen). Garrisons off the screen do not grow. setScreenCenter clamps to the screen bounds.
-    const ScreenDef& screen() const { return screen_; }
     bool onScreen(Simulation& sim, Vec3 p) const override;            // map "screen", else the env map scroller screen
     bool screenView(Simulation& sim, Vec3& center, Vec2& size) const;   // current screen (either source); false: none
     Vec3 screenCenter(Simulation& sim) const;
@@ -314,8 +337,9 @@ public:
     Entity releaseUnit(Simulation& sim, Entity from, Entity target, uint16_t unit, uint8_t owner, uint32_t group);
     // the first effect filter of a payload (through area / projectile / chain delivery) accepts `e` for `owner`
     bool payloadAccepts(Simulation& sim, int payload, Entity e, uint8_t owner) const;
-    // false: a native module keeps the player in the match (kHookDefeat); match modes and rDefeat ask it
-    bool defeatAllowed(Simulation& sim, uint8_t slot) { return !native_.has(kHookDefeat) || native_.allowDefeat(*this, sim, slot); }
+    // false: game code keeps the side in the match (DefeatGuard on its seat entity, ECS-only E4.2); match modes and
+    // rDefeat ask it
+    bool defeatAllowed(Simulation& sim, uint8_t slot) const { return !sideIf<DefeatGuard>(sim.world(), slot); }
     // the map the match was set up from; kept only for games with native modules (their setup reads its blocks)
     const Json& mapData() const { return matchMap_; }   // same as matchMap()
     // ---- fidelity mechanics (Originals.cpp)
@@ -329,7 +353,7 @@ public:
     bool canCrew(Simulation& sim, Entity unit, Entity vehicle) const;
 
     // ---- agent-mech mechanics (Mech*.cpp)
-    bool mechOn(Simulation& sim) const { return rules_.mech.any || sim.world().resource<GameState>()->mechActive; }
+    bool mechOn(Simulation& sim) const { return rules_->mech.any || sim.world().resource<GameState>()->mechActive; }
     bool applyMechCommand(Simulation& sim, const Command& cmd);   // true: handled (kCmdStance...; smart click on a transport)
     void sysMech(Simulation& sim);                                 // stances, retreat, transports
     void hashMech(Simulation& sim, Hasher& h, Entity e);           // per object, only components that exist
@@ -425,7 +449,7 @@ public:
 
 private:
     std::shared_ptr<HostSystems> systems_;   // whole-match systems chosen by data (HostSystems.h)
-    ModesRules modes_;               // match modes of this match (read-only after setup, Modes.cpp)
+    std::shared_ptr<const ModesRules> modes_ = std::make_shared<ModesRules>();   // = world resource ModesConfig (Modes.cpp)
     // gameplay time scale (trigger variable "gameplay_scale"): whether this tick runs the gameplay
     // systems; recomputed from the (hashed, saved) variables at the start of every tick
     bool gameplayRun_ = true;
@@ -452,7 +476,6 @@ private:
     void visionSphereFast(Simulation& sim);
     void visionFlatRef(Simulation& sim);
     void visionSphereRef(Simulation& sim);
-    std::shared_ptr<VisionCache> vcache_;   // derived, never state (see Vision.cpp)
     bool visionRef_ = false;
     void sysTransit(Simulation& sim);
     void applyTransit(Simulation& sim, const Command& cmd);
@@ -506,7 +529,6 @@ private:
     void initProjectileProgram(Simulation& sim, Projectile& p, Vec3 start) const override;
     int liveResult(Simulation& sim);                 // the result the state shows now (result(): frozen once decided)
     void freezeOutcome(Simulation& sim);             // "outcome" system: latches the first result + its report blob
-    friend class Arsenal;   // free fire launches weapon projectile programs at a point (Arsenal.cpp)
     void bakeProjectileProgram(Projectile& p, const ProjectileFlight& f) const;
     void sysProjectilePrograms(Simulation& sim, const std::vector<Entity>& projectiles);
     // skill objects (SkillObjects.cpp): objects spawned from units, goals, magnets, death payloads
@@ -565,12 +587,6 @@ private:
     void tagReleased(Simulation& sim, Entity unit, uint32_t group, Entity from, Entity to);   // Economy.cpp
     void ioRoutes(Archive& a, GameState& gs);
     void hashRoutes(Simulation& sim, Hasher& h);
-    std::vector<RouteDef> routeDefs_;                 // map "routes" (static after setup)
-    std::vector<std::vector<std::vector<Vec2>>> routeLines_;   // per route: its sub-splines (buildRouteLines)
-    std::vector<Vec3> routeAnchors_;                  // 2 per route: the end positions (first / last control point)
-    std::vector<std::vector<Entity>> routeBlockers_;  // per route: entities that close it while alive
-    ScreenDef screen_;                                // map "screen"
-    std::vector<std::vector<std::pair<Entity, std::array<Real, 21>>>> routeCoverage_;   // per route: tower -> covered length per range step
     std::vector<int> routeLanes(Simulation& sim, Entity from, Entity to, bool flying) const;   // ground lanes of an open route / flying lanes
     std::vector<int> flyingLanes(Simulation& sim, Entity from, Entity to);                   // made on first use
     int routeIndex(Simulation& sim, Entity a, Entity b) const;
@@ -602,32 +618,13 @@ private:
     Entity findNearestResource(Simulation& sim, uint8_t owner, Vec3 p, int res, Real maxDist);
     void grantKill(Simulation& sim, Entity victim, uint8_t killer);
 
-    Rules rules_;
-    std::vector<AIPlayerRules> aiPlayers_;   // by slot, from map players[i].ai (setup)
-    TriggerSet triggers_;
-    struct SlotClaim { uint64_t target = 0; int slot = 0; uint64_t claimer = 0; };
-    std::vector<SlotClaim> slotClaims_;   // rebuilt every tick from Combat slots (derived, not state)
-    struct DeathSpawn { uint16_t type; uint8_t owner; Vec3 pos; int count; };
-    std::vector<DeathSpawn> deathSpawns_; // filled and emptied inside sysDeath (infection)
-    struct AreaDeath { Entity area; Vec3 pos; };
-    std::vector<AreaDeath> areaDeaths_;   // filled and emptied inside sysDeath (onDeath areas: souls)
-    mutable std::vector<uint16_t> gatherCount_;   // derived per tick: workers harvesting at each node (by entity index)
-    mutable uint32_t gatherCountTick_ = UINT32_MAX;
+    // rules.json of this match, read-only after setup; the same object is the world resource RulesConfig (gameRules(w)).
+    // Setup alone edits it before the first tick; live rules tuning swaps in a new copy (LiveEdits.cpp).
+    std::shared_ptr<Rules> rules_ = std::make_shared<Rules>();
+    std::shared_ptr<const TriggerSet> triggers_ = std::make_shared<TriggerSet>();   // = world resource TriggersConfig
     void assaultOriginals(Simulation& sim, Entity unit, Entity structure);   // gains for units lost in an assault
     void captureOriginals(Simulation& sim, Entity structure, uint8_t from, uint8_t to);
     void flushDeathSpawns(Simulation& sim);
-    std::unique_ptr<GridFields> fields_;   // grid fields config + kernels (state: GridFieldStore resource)
-    std::unique_ptr<Raid> raid_;           // extraction raids (state: RaidStore resource)
-    friend class DirectControl;                  // free fire launches weapon projectiles (initProjectileProgram)
-    std::unique_ptr<Prompts> prompts_;     // rules "prompts" (state: PromptStore resource)
-    std::unique_ptr<Sensors> sensors_;     // type "radar" / "sonar" / "jammer" ... (no state)
-    std::unique_ptr<FieldOps> fieldOps_;   // rules / type field operations (state: FieldOpsStore resource)
-    std::unique_ptr<Career> career_;       // rules "careers" (state: CareerStore resource)
-    std::unique_ptr<Commerce> commerce_;   // rules "commerce" (state: CommerceStore resource)
-    std::unique_ptr<Arsenal> arsenal_;     // rules "arsenal" (state: ArsenalStore resource)
-    std::unique_ptr<Traffic> traffic_;     // rules "traffic" (state: TrafficStore resource)
-    std::unique_ptr<Driving> driving_;     // rules "driving": the grid-map host of the vehicle system (engine/vehicles)
-    std::unique_ptr<DirectControl> directControl_;     // rules "topDown" (state: DirectControlStore resource)
     struct OrcaGpuDeleter { void operator()(nav::OrcaGpuBatch* p) const; };   // Avoidance.cpp
     compute::ComputeContext compute_{};                // setCompute: host-owned profiler and policy (not sim state)
     gfx::Device* computeDevice_ = nullptr;             // host-owned dedicated compute device
@@ -644,11 +641,7 @@ private:
     struct LiquaGpuDeleter { void operator()(fluid::LiquaGpuStepper* p) const; };   // GameCore.cpp
     std::unique_ptr<fluid::LiquaGpuStepper, LiquaGpuDeleter> liquaGpu_;   // LIQUA substeps on computeDevice_
     void setLiquaCompute();   // setCompute: GPU availability of "fluid.liqua_substep" (GameCore.cpp)
-    std::unique_ptr<Progression> progression_;   // rules "progression" (state: ProgressionStore resource)
-    std::unique_ptr<Encounters> encounters_;   // rules "encounters" (state: EncounterStore resource)
-    std::unique_ptr<Environment> env_;     // map environment (Environment.h; state: EnvState resource)
     std::vector<NativeDefinition> nativeDefinitions_;
-    std::vector<Entity> mapPlaced_;
     NativeModules native_;
     bool nativeFiltering_ = false;   // inside NativeModule::filterCommand's re-entry (never set between commands)
     Json matchMap_;                  // see matchMap()

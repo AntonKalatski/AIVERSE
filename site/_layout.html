@@ -19,7 +19,7 @@
 <body>
 <header class="top">
 <nav class="wrap" aria-label="{{mainMenu}}">
-<a class="brand" href="./"><img src="{{B}}favicon.svg" width="34" height="32" alt=""><img class="wordmark" src="{{B}}brand/wordmark.svg" width="126" height="19" alt="AIVERSE"></a>
+<a class="brand" href="./"><svg aria-hidden="true" width="34" height="32" viewBox="-280 -280 560 530"><g fill="currentColor"><polygon points="-72,-220 0,-262 71,-220 71,-58 0,-100 -72,-58"/><polygon points="-72,-220 0,-262 71,-220 71,-58 0,-100 -72,-58" transform="rotate(120)"/><polygon points="-72,-220 0,-262 71,-220 71,-58 0,-100 -72,-58" transform="rotate(240)"/></g><polygon points="0,-78 78,0 0,78 -78,0" fill="#E9C3A4"/></svg><img class="wordmark" src="{{B}}brand/wordmark.svg" width="126" height="19" alt="AIVERSE"></a>
 <div class="menu">
 <a href="./#systems" data-nav="systems">{{navSystems}}</a>
 <a href="./#genres" data-nav="genres">{{navGenres}}</a>
@@ -30,8 +30,21 @@
 <a href="devlog.html" data-nav="devlog">{{navDevlog}}</a>
 <a href="docs.html" data-nav="docs">{{navDocs}}</a>
 </div>
+<div class="top-tools">
+<label class="theme-picker" title="{{themeLabel}}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="theme-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+<path class="theme-moon" d="M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z"/>
+</svg>
+<select id="site-theme" aria-label="{{themeLabel}}">
+<option value="system">{{themeSystem}}</option>
+<option value="light">{{themeLight}}</option>
+<option value="dark">{{themeDark}}</option>
+</select>
+</label>
 {{LANG_MENU}}
 <a class="btn btn-ink btn-sm" href="https://github.com/chromealex/AIVERSE">GitHub</a>
+</div>
 </nav>
 </header>
 
@@ -46,7 +59,8 @@
 <div class="foot-cols">
 <div><span>{{footEngine}}</span><a href="./#pillars">{{footFeatures}}</a><a href="./#genres">{{navGenres}}</a><a href="./#templates">{{footTemplates}}</a><a href="catalog.html">{{navCatalog}}</a><a href="brand.html">{{brandTitle}}</a></div>
 <div><span>{{footDevelopers}}</span><a href="docs.html">{{navDocs}}</a><a href="devlog.html">{{navDevlog}}</a><a href="roadmap.html">{{navRoadmap}}</a><a href="releases.html">{{navReleases}}</a></div>
-<div><span>{{footCommunity}}</span><a href="https://github.com/chromealex/AIVERSE">GitHub</a><a href="https://t.me/aiverseengine">Telegram</a></div>
+<div><span>{{footCommunity}}</span><a href="https://github.com/chromealex/AIVERSE">GitHub</a>
+</div><a href="https://t.me/aiverseengine">Telegram</a></div>
 </div>
 <small id="generated">{{footNote}}</small>
 </div>

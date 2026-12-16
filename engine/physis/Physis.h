@@ -320,6 +320,43 @@ inline void advanceSnowpack(World& world,SurfaceProvider&& getParameters) {
     world.resource<SnowpackState>()->lastTick=nextTick;
 }
 
+// External snow/ice authority (2026-12-14). A game whose seasons are scripted by its own calendar (snow cover
+// and river ice follow the game's clock, not the weather) owns Surface.snowpack and Surface.ice; the climate
+// pass keeps temperature, precipitation and wetness. One writer per field: with this resource set PHYSIS never
+// writes snowpack or ice, and only writeSnowIce() below does. Map: "physis.snowIce": "external" (install()).
+// Not persistent by itself: install() sets it from the map on every load; the Surface values are saved as usual.
+struct SurfaceAuthority { bool externalSnowIce = false; };
+
+inline bool externalSnowIce(const World& world) {
+    const auto* authority = world.resourceConst<SurfaceAuthority>();
+    return authority && authority->externalSnowIce;
+}
+
+// Writes snowpack (metres of snow water-equivalent, 0..10) and ice (0..1) of one grid cell (grid coordinates).
+// Only for the external authority; returns false outside the grid.
+inline bool writeSnowIce(World& world, std::int32_t x, std::int32_t z, Real snowpack, Real ice) {
+    if (!externalSnowIce(world)) throw std::logic_error("PHYSIS snow/ice are simulated here: set physis.snowIce external");
+    const Entity entity = cellAt(world, x, z);
+    auto* surface = entity == kNullEntity ? nullptr : world.tryGet<Surface>(entity);
+    if (!surface) return false;
+    surface->snowpack = fxClamp(snowpack, Real{}, Real::fromInt(10));
+    surface->ice = fxClamp(ice, Real{}, Real::fromInt(1));
+    return true;
+}
+
+// Same values on every cell of the grid (a season that covers the whole map evenly).
+inline void writeSnowIce(World& world, Real snowpack, Real ice) {
+    if (!externalSnowIce(world)) throw std::logic_error("PHYSIS snow/ice are simulated here: set physis.snowIce external");
+    const auto* state = world.resourceConst<State>();
+    if (!state) throw std::logic_error("PHYSIS not initialized");
+    const Real s = fxClamp(snowpack, Real{}, Real::fromInt(10)), i = fxClamp(ice, Real{}, Real::fromInt(1));
+    for (const Entity entity : state->cells)
+        if (auto* surface = world.alive(entity) ? world.tryGet<Surface>(entity) : nullptr) {
+            if (surface->snowpack != s) surface->snowpack = s;
+            if (surface->ice != i) surface->ice = i;
+        }
+}
+
 // Standalone system pass: call only after atmosphere and before tick increment.
 // Hosts that bypass advanceWith() may call this once with their own scheduling.
 template<class SurfaceProvider>
@@ -328,6 +365,8 @@ inline void advanceSurface(World& world, SurfaceProvider&& getParameters) {
     if (!state) throw std::logic_error("PHYSIS not initialized");
     const auto& cells = state->cells;
     const bool advancedSnow=world.resourceConst<SnowpackState>()!=nullptr;
+    const bool external=externalSnowIce(world);   // the game writes snowpack and ice (writeSnowIce)
+    if(advancedSnow&&external)throw std::logic_error("PHYSIS snowpack model and external snow/ice authority both set");
     if(advancedSnow)advanceSnowpack(world,getParameters);
     // Parallel lanes write disjoint Surface components: resolve COW first.
     if (cellPassIsParallel(cells.size())) world.prepareExistingWrite<Surface>();
@@ -348,6 +387,7 @@ inline void advanceSurface(World& world, SurfaceProvider&& getParameters) {
             surface->wetness + atmosphere->rain * parameters.wettingRate -
             parameters.dryingRate, Real{}, Real::fromInt(1));
         const bool frozen = atmosphere->temperature <= parameters.freezingPoint;
+        if(external)continue;
         if(!advancedSnow)surface->snowpack = fxClamp(
             surface->snowpack + atmosphere->snow * parameters.snowAccumulationRate -
             (frozen ? Real{} : parameters.meltRate),

@@ -22,7 +22,7 @@ Read this file completely before changing anything. The linked contracts are bin
 - Default HTML5 builds to [fast startup](docs/agents/contracts/build-testing.md#html5-fast-startup). Verify the first interactive screen on a cold and a repeat visit.
 - Every applicable feature exposes native API, skill, MCP and Studio, with appropriate persistence, tests and examples. Visible features require real captures and web demos subject to the publishing contract.
 - **Merged to `main` — update the site.** The agent that squashes user-visible work (a feature, a noticeable fix, a roadmap item) into `main` adds or updates its devlog entry with frames, flips the roadmap items to `done`, regenerates `docs/devlog/live/` with `python3 tools/site/build.py feed`, then checks that the `Site` workflow published the pushed `main` (if that run failed: `python3 tools/site/build.py check` and `python3 tools/site/build.py publish` from clean `origin/main`). Purely internal changes (refactoring, tests, infrastructure, agent rules) need no site update. See [Release and site](docs/agents/contracts/release-site.md#ход-разработки-на-сайте--обязательная-запись-2026-11-21-указание-пользователя).
-- Current release: 4.1.0 released; next 4.2.0. MAIN integrator owns release tags and publication.
+- Current release: 4.2.0 released; next 5.0.0. MAIN integrator owns release tags and publication.
 
 ## Contract routing
 

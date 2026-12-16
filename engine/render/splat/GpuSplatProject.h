@@ -38,7 +38,7 @@ inline constexpr char kProjectBody[] = R"S(
         float k=ccount;
         if(p.depth.w>0.0f){
             float rpx=rr*p.focal.y/max(cd-rr,p.depth.x);
-            k=clamp(ceil(p.depth.w*rpx*rpx),16.0f,ccount);
+            k=min(max(ceil(p.depth.w*rpx*rpx),16.0f),ccount);
         }
         if(float(i&255u)>=k) return;
     }

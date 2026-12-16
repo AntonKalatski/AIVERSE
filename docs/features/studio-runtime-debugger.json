@@ -49,7 +49,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "The native vitals case exercised the simulation field owner, a valid HP update and unchanged HP after rejecting stale ticks, stale raw values, unsupported fields, invalid decimals and a dormant entity.",
+      "note": "The native vitals case exercised the simulation field owner, a valid HP update and unchanged HP after rejecting stale ticks, stale raw values, unsupported fields, invalid decimals and a dormant entity. 5.0 layer review. StudioRuntimeEdit.h now includes the region bridge from engine/mechanics/world. The runtime editing contract is unchanged.",
       "evidence": [
         "tests/runtime_vitals_test.cpp",
         "docs/evidence/integration-ad5786f5a-linux.log.txt"

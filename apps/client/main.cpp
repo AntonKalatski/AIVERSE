@@ -86,6 +86,8 @@ int aiverseMain(int argc, char** argv) {
     static GameClient client;
     static ClientBoot boot;   // splash / loading screen (ClientSplash.h)
     static size_t autostartMap = size_t(-1);
+    static std::string pulseReplay;
+    static bool replayFailed = false;
     g_client = &client;
     platform::AppConfig cfg;
     cfg.title = "AIVERSE";
@@ -97,6 +99,8 @@ int aiverseMain(int argc, char** argv) {
 #endif
     platform::AppCallbacks cb;
     cb.frame = [](gfx::Device& d, double dt) { boot.frame(d, dt); };
+    if (const char* path = std::getenv("AIVERSE_PULSE_CAPTURE"); path && *path)
+        cb.afterFrame = [](gfx::Device&) { client.pulseAfterFrame(); };
     cb.event = [](const Event& e) { boot.event(e); };
     cb.shutdown = [] { boot.shutdown(); };
 #if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
@@ -211,6 +215,15 @@ int aiverseMain(int argc, char** argv) {
     static bool sizeFromArgs = false;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
+        if (a == "--pulse-replay") {
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+            return 2;
+#else
+            if (!pulseReplay.empty() || ++i >= argc || !*argv[i]) return 2;
+            pulseReplay = argv[i];
+            continue;
+#endif
+        }
         if (a == "--spectate") g_client->spectate();
         if (a == "--howto") g_client->showHowto();
         // --ui-screen name [--ui-params json] [--ui-profile json] [--ui-lua code]: one screen of the game (MCP ui_preview)
@@ -233,9 +246,21 @@ int aiverseMain(int argc, char** argv) {
             setenv("AIVERSE_SHADER_WARMUP", argv[++i], 1);
 #endif
         }
+        // --adaptive-fake-ms <ms> (web URL ?adaptive-fake-ms=40): AIVERSE_ADAPTIVE_FAKE_MS, extra load the quality
+        // governor sees on every frame (testing). tools/webgpu/record_pack.sh uses it to walk the whole quality ladder,
+        // so the WGSL pack also holds the programs of the lower tiers a slow phone steps down to.
+        if (a == "--adaptive-fake-ms" && i + 1 < argc) {
+#ifdef _WIN32
+            _putenv_s("AIVERSE_ADAPTIVE_FAKE_MS", argv[++i]);
+#else
+            setenv("AIVERSE_ADAPTIVE_FAKE_MS", argv[++i], 1);
+#endif
+        }
         // --gfx vulkan|gl: RHI backend on Windows, Linux, Android (game.json "graphics", GraphicsSettings.h)
         if (a == "--gfx" && i + 1 < argc) cfg.graphics = argv[++i];
     }
+    if (!pulseReplay.empty() && (!cb.afterFrame || autostartMap == size_t(-1) || !previewScreen.empty()))
+        return 2;
     if (!previewScreen.empty()) {   // Lua long strings: the JSON goes in verbatim
         auto lng = [](const std::string& t) { return "[==[" + t + "]==]"; };
         std::string code;
@@ -267,7 +292,16 @@ int aiverseMain(int argc, char** argv) {
     };
     cb.init = [mode](gfx::Device& d) {
         activatePlayerMods();   // game.json "mods": content overlay before any game content loads (docs/mods.md)
-        boot.init(d, *g_client, mode, [] { if (autostartMap != size_t(-1)) g_client->autostart(autostartMap); });
+        boot.init(d, *g_client, mode, [] {
+            if (!pulseReplay.empty()) {
+                if (!g_client->autostartPulseReplay(pulseReplay, autostartMap)) {
+                    std::fprintf(stderr, "[pulse] cannot start the requested match replay\n");
+                    replayFailed = true;
+                    platform::requestQuit();
+                }
+            } else if (autostartMap != size_t(-1)) g_client->autostart(autostartMap);
+        });
     };
-    return platform::run(cfg, cb);
+    const int result = platform::run(cfg, cb);
+    return replayFailed ? 2 : result;
 }

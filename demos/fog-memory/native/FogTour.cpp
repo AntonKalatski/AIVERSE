@@ -15,6 +15,8 @@ using namespace aiverse::game;
 
 class FogTour final : public NativeModule {
 public:
+    // tick: unitsOf, postMessage, move/attack commands, dealDamage on the tower
+    FogTour() { tickAccess_ = nativeOpsAccess(NativeOps::Match | NativeOps::Units | NativeOps::World); }
     void setup(GameCore& game, Simulation&, NativeState& state, const Json& config) const override {
         auto type = [&](const char* id) {
             const int t = game.rules().findType(id);

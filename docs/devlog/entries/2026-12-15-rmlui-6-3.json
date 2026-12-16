@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-15-rmlui-6-3",
+  "date": "2026-12-15",
+  "system": "ui",
+  "title": "Интерфейс игры на RmlUi 6.3",
+  "titleEn": "Game UI on RmlUi 6.3",
+  "summary": "Встроенная копия RmlUi обновлена с 6.1 до 6.3: CSS-переменные, @font-face, плейсхолдеры в полях ввода и исправления прокрутки.",
+  "summaryEn": "The vendored RmlUi moves from 6.1 to 6.3: CSS variables, @font-face, input placeholders and scrolling fixes.",
+  "body": [
+    "Копия RmlUi заменена целиком тем же набором файлов из тега 6.3. Свои изменения сохранены: шрифты через stb_truetype, Lua-скрипты только в текстовом виде, атрибут style заменяет прежний, как в HTML (теперь и для CSS-переменных), пустое значение стиля из Lua удаляет свойство. Перенесённые ранее исправления (#371, #573) уже входят в 6.3.",
+    "Прокрутка пальцем с инерцией осталась своей: обработка касаний самого RmlUi не включается, поэтому один жест не прокручивает список дважды. На iPhone и iPad главное меню теперь прокручивается до конца, и кнопка выхода видна полностью."
+  ],
+  "bodyEn": [
+    "The RmlUi copy is replaced as a whole with the same file set from tag 6.3. Local changes are kept: stb_truetype fonts, text-only Lua scripts, a style attribute replaces the previous one as in HTML (now also for CSS variables), and an empty Lua style value removes the property. The earlier backports (#371, #573) are part of 6.3.",
+    "Finger scrolling with inertia stays our own: RmlUi's touch handling is never fed, so one gesture never scrolls a list twice. On iPhone and iPad the main menu now scrolls to its end and the quit button is fully visible."
+  ],
+  "status": "done",
+  "verified": "Автор PR #610: Windows MSVC Debug, Linux clang ASan + UBSan и gcc -Werror (31 тест интерфейса), MinGW (aiverse_tests 279958 проверок без ошибок), веб-сборка со smoke в Chromium; меню и пауза в Chrome на Galaxy S7 и J5, Safari на iPhone 8 и iPad рядом со сборкой на 6.1. После слияния с main 4688a4fa на Linux: aiverse_ui_viewport_tests (экранный диктор, прокрутка пальцем, встроенный интерфейс), aiverse_ui_sprite_tests и tests/notices прошли. index.wasm +50,9 КБ (+0,33 %).",
+  "verifiedEn": "PR #610 author: Windows MSVC Debug, Linux clang ASan + UBSan and gcc -Werror (31 UI tests), MinGW (aiverse_tests 279958 checks, no failures), web build with a Chromium smoke run; main menu and pause in Chrome on Galaxy S7 and J5, Safari on iPhone 8 and iPad next to a 6.1 build. After merging with main 4688a4fa on Linux: aiverse_ui_viewport_tests (screen reader, touch scrolling, embedded UI), aiverse_ui_sprite_tests and tests/notices passed. index.wasm +50.9 KB (+0.33 %).",
+  "limits": "Ощущение инерционной прокрутки и подхват броска пальцем на устройствах не проверялись; Mac и iOS-сборка проходят через Mac gate после вливания.",
+  "limitsEn": "Fling feel and catching a fling with a finger were not checked on devices; the Mac and iOS builds go through the Mac gate after landing.",
+  "branch": "feature/rmlui-6.3",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "PR #610",
+      "href": "https://github.com/chromealex/AIVERSE/pull/610"
+    }
+  ]
+}

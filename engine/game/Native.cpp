@@ -1,6 +1,7 @@
 #include "Native.h"
 #include <cstdio>
 #include "GameCore.h"
+#include "Internal.h"
 #include "NativeLua.h"
 #include <set>
 #include <stdexcept>
@@ -243,7 +244,30 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
             break;
         }
     }
-    sim.addSystem("nativeModules", [this, &rts](Simulation& s) { tick(rts, s); });
+    // One system per module, in rules.json order (the same order tick() used): declared when the module declares
+    // tickAccess(). The instance is looked up at run time, so a code or Lua twin swap (relink) needs no new system.
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        const auto run = [this, &rts, i](Simulation& s) {
+            entries_[i].instance->tick(rts, s, s.world().resource<NativeStore>()->modules[i]);
+        };
+        // Declared at load: a code version or Lua twin swapped in later keeps this declaration (twins copy it).
+        SystemAccess access = entries_[i].instance->tickAccess().value_or(nativeOpsAccess(NativeOps::All));
+        access.name = "native." + entries_[i].id;
+        access.writeResource<NativeStore>().hasOrderedEffects();
+        sim.addSystem(std::move(access), run);
+    }
+}
+
+SystemAccess nativeOpsAccess(NativeOps ops) {
+    SystemAccess a;
+    if (has(ops, NativeOps::Match)) a.write<PlayerInfo>().readResource<PlayerRoster>().writeResource<GameState>();
+    if (has(ops, NativeOps::Economy)) a.write<PlayerEconomy>().readResource<SideRoster>();
+    if (has(ops, NativeOps::Units)) a.read<Unit, Owner, Transform>();
+    if (has(ops, NativeOps::World))
+        for (const char* system : {"orders", "scripts", "triggers", "weapons", "projectiles", "death"})
+            a.include(coreSystemAccess(system));
+    a.writeResource<NativeStore>().hasOrderedEffects();
+    return a;
 }
 std::shared_ptr<NativeModule> NativeModules::luaTwinFor(size_t i, const std::string& source, std::string* why) {
     auto& e = entries_[i];
@@ -297,13 +321,6 @@ bool NativeModules::offerCode(const std::string& id, const std::string& hash, st
     }
     return fail("module '" + id + "' is not loaded");
 }
-void NativeModules::tick(GameCore& rts, Simulation& sim) const {
-    for (size_t i = 0; i < entries_.size(); ++i) {
-        auto& state = sim.world().resource<NativeStore>()->modules[i];
-        entries_[i].instance->tick(rts, sim, state);
-        sim.world().flush();
-    }
-}
 void NativeModules::command(GameCore& rts, Simulation& sim, const Command& cmd) const {
     for (size_t i = 0; i < entries_.size(); ++i) if (entries_[i].command && entries_[i].command == cmd.type) {
         entries_[i].instance->command(rts, sim, sim.world().resource<NativeStore>()->modules[i], cmd);
@@ -323,40 +340,9 @@ bool NativeModules::filterCommand(GameCore& rts, Simulation& sim, Command& cmd) 
             !entries_[i].instance->filterCommand(rts, sim, sim.world().resource<NativeStore>()->modules[i], cmd)) return false;
     return true;
 }
-void NativeModules::garrisonGrowth(GameCore& rts, Simulation& sim, Entity e, uint8_t owner, Real& rate, int& cap) const {
-    for (size_t i = 0; i < entries_.size(); ++i)
-        if (entries_[i].instance->hooks() & kNativeHookGarrison)
-            entries_[i].instance->garrisonGrowth(rts, sim, sim.world().resource<NativeStore>()->modules[i], e, owner, rate, cap);
-}
-bool NativeModules::upgradeOrder(GameCore& rts, Simulation& sim, Entity e, uint8_t player, uint16_t& type, Real& cost, Real& time) const {
-    for (size_t i = 0; i < entries_.size(); ++i)
-        if ((entries_[i].instance->hooks() & kNativeHookUpgrade) &&
-            !entries_[i].instance->upgradeOrder(rts, sim, sim.world().resource<NativeStore>()->modules[i], e, player, type, cost, time)) return false;
-    return true;
-}
 #define AIVERSE_NATIVE_EACH(bit) \
     auto* store = sim.world().resource<NativeStore>(); \
     if (store) for (size_t i = 0; i < entries_.size() && i < store->modules.size(); ++i) if (entries_[i].instance->hooks() & (bit))
-void NativeModules::unitSpeed(GameCore& rts, Simulation& sim, Entity e, Real& add, Real& mul) const {
-    AIVERSE_NATIVE_EACH(kHookSpeed) entries_[i].instance->unitSpeed(rts, sim, store->modules[i], e, add, mul);
-}
-bool NativeModules::allowSend(GameCore& rts, Simulation& sim, Entity from, Entity to) const {
-    AIVERSE_NATIVE_EACH(kHookSend) if (!entries_[i].instance->allowSend(rts, sim, store->modules[i], from, to)) return false;
-    return true;
-}
-void NativeModules::damage(GameCore& rts, Simulation& sim, Entity target, Entity source, Real& dmg) const {
-    AIVERSE_NATIVE_EACH(kHookDamage) if (entries_[i].instance->damage(rts, sim, store->modules[i], target, source, dmg)) return;
-}
-void NativeModules::unitDied(GameCore& rts, Simulation& sim, Entity e, uint8_t owner, Vec3 pos, bool silent) const {
-    AIVERSE_NATIVE_EACH(kHookDeath) entries_[i].instance->unitDied(rts, sim, store->modules[i], e, owner, pos, silent);
-}
-void NativeModules::assault(GameCore& rts, Simulation& sim, Entity s, uint8_t attacker, uint8_t defender, int attackerLost, int defenderLost) const {
-    AIVERSE_NATIVE_EACH(kHookAssault) entries_[i].instance->assault(rts, sim, store->modules[i], s, attacker, defender, attackerLost, defenderLost);
-}
-bool NativeModules::allowDefeat(GameCore& rts, Simulation& sim, uint8_t player) const {
-    AIVERSE_NATIVE_EACH(kHookDefeat) if (!entries_[i].instance->allowDefeat(rts, sim, store->modules[i], player)) return false;
-    return true;
-}
 void NativeModules::sceneBodies(GameCore& rts, Simulation& sim, std::vector<NativeModule::Body>& out) const {
     AIVERSE_NATIVE_EACH(kHookScene) entries_[i].instance->sceneBodies(rts, sim, store->modules[i], out);
 }

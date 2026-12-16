@@ -7,7 +7,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/TerraWeaveHorizonWindPatch.h"
 #include "engine/render/TerraWeaveHorizonWindCompression.h"
-#include "engine/world/AsyncChunkStream.h"
+#include "engine/mechanics/world/AsyncChunkStream.h"
 #include "engine/world/TerraWeaveHorizon.h"
 #include "engine/world/TerraWeaveWindShadowCachePolicy.h"
 #include <algorithm>

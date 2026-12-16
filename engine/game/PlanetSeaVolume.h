@@ -4,7 +4,7 @@
 // determinants, centimetre radii, integer cm^3. Not analytic shoreline
 // clipping, disconnected basins, waves or a second water flow solver.
 #pragma once
-#include "PlanetTerrainWater.h"
+#include "engine/world/PlanetTerrainWater.h"
 #include "engine/sim/Simulation.h"
 #include <algorithm>
 #include <map>

@@ -1,0 +1,10 @@
+{
+  "sha": "6750cb9d2909a6e395373d1525232c3e718467eb",
+  "argv": [
+    "$BUILD_ROOT/aiverse_tests",
+    "direct_control_module_actions"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/topdown-module-actions-2026-12-14.log.txt",
+  "sha256": "ad83ffe9b78f24e26cd4adf4f8368d5b7a593ac6e2326002f5285aa8635aec8f"
+}

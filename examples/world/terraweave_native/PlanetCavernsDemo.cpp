@@ -3,7 +3,7 @@
 #include "engine/physis/PhysisIntegration.h"
 #include "engine/platform/Platform.h"
 #include "engine/world/TerraWeaveCavernsGraphSolvers.h"
-#include "engine/physics/TerraWeaveCavernsNativeCheckpoint.h"
+#include "engine/view/game/caverns/TerraWeaveCavernsNativeCheckpoint.h"
 #include <algorithm>
 #include <array>
 #include <cstdio>

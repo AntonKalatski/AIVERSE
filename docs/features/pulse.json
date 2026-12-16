@@ -1,0 +1,381 @@
+{
+  "schema": 1,
+  "id": "pulse",
+  "owner": "agents",
+  "changed_paths": [
+    ".github/workflows/perf-regress.yml",
+    ".github/workflows/pulse-portable.yml",
+    "CMakeLists.txt",
+    "README.de.md",
+    "README.es.md",
+    "README.fr.md",
+    "README.ja.md",
+    "README.ko.md",
+    "README.md",
+    "README.pt-BR.md",
+    "README.ru.md",
+    "README.zh-CN.md",
+    "apps/client/ClientLoading.cpp",
+    "apps/client/ClientPulse.h",
+    "apps/client/ClientPulseRecovery.h",
+    "apps/client/ClientPulseRoute.h",
+    "apps/client/ClientScript.cpp",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientMatch.cpp",
+    "apps/client/MatchFiles.h",
+    "apps/client/main.cpp",
+    "apps/editor/core/MapDoc.cpp",
+    "apps/editor/core/MapDoc.h",
+    "apps/editor/core/PulseOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioGameSurface.cpp",
+    "apps/studio-native/StudioPulseMap.h",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/PulseDiagnostics.tsx",
+    "apps/studio-web/src/panels/PulseProjectPlan.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/PulseProfilerPanel.css",
+    "apps/studio-web/src/panels/generated/PulseProfilerPanel.tsx",
+    "apps/studio-web/src/panels/pulse.ts",
+    "apps/studio-web/src/panels/pulseMap.ts",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/tests/pulse.test.mjs",
+    "docs/agent-handoffs/pulse-5.md",
+    "docs/agent-handoffs/pulse-analysis.md",
+    "docs/agent-handoffs/pulse-baseline.md",
+    "docs/agent-handoffs/pulse-client.md",
+    "docs/agent-handoffs/pulse-experiment.md",
+    "docs/agent-handoffs/pulse-gl-mode.md",
+    "docs/agent-handoffs/pulse-guides.md",
+    "docs/agent-handoffs/pulse-history-analysis.md",
+    "docs/agent-handoffs/pulse-initial.md",
+    "docs/agent-handoffs/pulse-integration.md",
+    "docs/agent-handoffs/pulse-match-admission.md",
+    "docs/agent-handoffs/pulse-memory.md",
+    "docs/agent-handoffs/pulse-mobile-checks.md",
+    "docs/agent-handoffs/pulse-recorder.md",
+    "docs/agent-handoffs/pulse-reproduction.md",
+    "docs/agent-handoffs/pulse-route.md",
+    "docs/agent-handoffs/pulse-source.md",
+    "docs/agent-handoffs/pulse-studio-economy.md",
+    "docs/agent-handoffs/pulse-studio.md",
+    "docs/agent-handoffs/pulse-web-cache.md",
+    "docs/agent-handoffs/pulse-web-harness.md",
+    "docs/agent-handoffs/unified-test-runner.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse-replay.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse-route.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
+    "docs/devlog/entries/2026-12-15-agents-pulse.json",
+    "docs/devlog/live/entries/2026-12-15.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-15-agents-pulse-replay/01.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-replay/02.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-replay/03.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-replay/04.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-route/01.jpg",
+    "docs/devlog/media/2026-12-15-agents-pulse-route/02.jpg",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/01.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/02.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/03.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/04.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/05.png",
+    "docs/devlog/media/2026-12-15-agents-pulse-studio/06.png",
+    "docs/devlog/media/2026-12-15-agents-pulse/01.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/pulse-5-devices.json",
+    "docs/evidence/pulse-5-integrated.json",
+    "docs/evidence/pulse-5-integrated.log.txt",
+    "docs/evidence/pulse-5-investigation.json",
+    "docs/evidence/pulse-5-investigation.log.txt",
+    "docs/evidence/pulse-5-main-export.json",
+    "docs/evidence/pulse-5-main-export.log.txt",
+    "docs/evidence/pulse-5-main.json",
+    "docs/evidence/pulse-5-main.log.txt",
+    "docs/evidence/pulse-5-metal.json",
+    "docs/evidence/pulse-5-platform.json",
+    "docs/evidence/pulse-5-platform.log.txt",
+    "docs/evidence/pulse-5-verified.json",
+    "docs/evidence/pulse-5-verified.log.txt",
+    "docs/evidence/pulse-capture-analysis.json",
+    "docs/evidence/pulse-capture-analysis.log.txt",
+    "docs/evidence/pulse-main-500.json",
+    "docs/evidence/pulse-main-500.log.txt",
+    "docs/evidence/pulse-metal-host.json",
+    "docs/evidence/pulse-metal-host.log.txt",
+    "docs/evidence/pulse-release-plan-500.json",
+    "docs/evidence/pulse-release-plan-500.log.txt",
+    "docs/evidence/pulse-target-420.json",
+    "docs/evidence/pulse-target-420.log.txt",
+    "docs/features/pulse.json",
+    "docs/handoff/studio-html5/pulse-profiler.md",
+    "docs/pulse.md",
+    "docs/ru/pulse.md",
+    "docs/runtime-flags.md",
+    "engine/assets/ui/lib/meta.lua",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/game/Script.cpp",
+    "engine/game/ScriptEngine.cpp",
+    "engine/gfx/metal/GfxMetal.mm",
+    "engine/gfx/vulkan/GfxVulkan.cpp",
+    "engine/platform/ThreadCpuClock.h",
+    "engine/platform/android/PlatformAndroid.cpp",
+    "engine/platform/ios/PlatformIOS.mm",
+    "engine/platform/linux/PlatformLinux.cpp",
+    "engine/platform/macos/PlatformMac.mm",
+    "engine/platform/web/PlatformWeb.cpp",
+    "engine/platform/windows/PlatformWin32.cpp",
+    "engine/pulse/Identity.h",
+    "engine/pulse/LuaScopes.h",
+    "engine/pulse/Observations.h",
+    "engine/pulse/PlatformTiming.h",
+    "engine/pulse/Recorder.h",
+    "engine/pulse/SourceScopes.h",
+    "engine/sim/Simulation.cpp",
+    "engine/ui/UiLua.cpp",
+    "site/docs.json",
+    "skills/catalog.json",
+    "skills/verification/aiverse-pulse/SKILL.md",
+    "tests/extra-test-suites.txt",
+    "tests/pulse/android.sh",
+    "tests/pulse/client.cpp",
+    "tests/pulse/device_timing.h",
+    "tests/pulse/gl_device.cpp",
+    "tests/pulse/ios_metal.mm",
+    "tests/pulse/ios_metal.py",
+    "tests/pulse/match.cpp",
+    "tests/pulse/pipeline.py",
+    "tests/pulse/recorder.cpp",
+    "tests/pulse/recovery.cpp",
+    "tests/pulse/route.cpp",
+    "tests/pulse/source.cpp",
+    "tests/pulse/test_analysis.py",
+    "tests/pulse/test_baseline.py",
+    "tests/pulse/test_diagnose.py",
+    "tests/pulse/test_experiment.py",
+    "tests/pulse/test_overhead.py",
+    "tests/pulse/test_regression.py",
+    "tests/pulse/test_reproduce.py",
+    "tests/pulse/test_resolve.py",
+    "tests/pulse/test_survey.py",
+    "tests/pulse/vulkan_device.cpp",
+    "tests/pulse/web-pre.js",
+    "tests/pulse/web.mjs",
+    "tools/flags/runtime_flags.json",
+    "tools/layers/engine_tiers.json",
+    "tools/mcp/audit_registry.py",
+    "tools/pulse/analyze.py",
+    "tools/pulse/baseline.py",
+    "tools/pulse/diagnose.py",
+    "tools/pulse/experiment.py",
+    "tools/pulse/overhead.py",
+    "tools/pulse/query.py",
+    "tools/pulse/regression.py",
+    "tools/pulse/reproduce.py",
+    "tools/pulse/resolve.py",
+    "tools/pulse/survey.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Native recorder, replay, recovery and browser export checked. The full HTML5 client produced 16 playable intervals per visit in Chromium.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/evidence/pulse-5-devices.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Host observation only. No ECS state, authority or compute policy writes. Layer check passed.",
+      "evidence": [
+        "engine/pulse/Recorder.h",
+        "apps/client/ClientPulse.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Release tests cover scoped source samples, timing, recovery, recorder, client adapter, route and replay file digest checks.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "tests/pulse/route.cpp",
+        "docs/agent-handoffs/pulse-source.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Catalog validated 339 skills. Used the documented workflow for a local project, frame, survey and repeated match.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "skills/verification/aiverse-pulse/SKILL.md",
+        "docs/agent-handoffs/pulse-guides.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "All eight read-only operations registered and tested. Real Metal survey, summary, frame and match report verified via standalone MCP.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Native Studio linked to updated web bundle. Map identity and dirty project checks passed. Real map, trace and ABBA reports exercised through the local test transport.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/agent-handoffs/pulse-studio.md"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Local trace inspection has no editable scene properties.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Local JSONL and explicit snapshot reports only. A forced client interruption retained 120 readable frames. No new authoritative state.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/agent-handoffs/pulse-route.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Read-only trace queries do not introduce authorable graphs.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "4,800 Mac Metal frame intervals. Three exceeded the 60 FPS budget, none repeated on four retries each. Twelve callback runs were noisy. Both reference pairs were unstable and rejected.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/agent-handoffs/pulse-baseline.md",
+        "docs/evidence/pulse-5-metal.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Diagnostic capture checks passed on Mac Metal and GL, physical iPhone and simulator Metal, software GLES and Vulkan, Windows and Linux test subsets, Android emulator, WASM and HTML5 gameplay. Scope and measurements in pulse-5-devices.json. Physical Android and hardware Vulkan are NOT RUN, tracked separately as pulse-device-validation. No device performance certification.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/agent-handoffs/pulse-mobile-checks.md",
+        "docs/evidence/pulse-5-devices.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Standalone target only needs C++20. Offline tools use Python standard library.",
+      "evidence": [
+        "CMakeLists.txt",
+        "tools/pulse/analyze.py"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Recorded a skirmish match with aiverse_headless. Four repeated client runs matched the observed playback ticks, events and camera.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "tests/pulse/pipeline.py",
+        "docs/agent-handoffs/pulse-match-admission.md"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "CLI diagnosis, camera and match reproduction, survey and recovery checked on local recordings. Compiled and ran the C++ guide example.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/pulse.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "59a3b363aa on the 5.0.0 line passed 19/19 Release and 17/17 Debug PULSE tests. Mac quick passed 980, skipped seven, zero failures. Source export, runtime flags, layers, catalog, Studio and MCP passed. Hosted subsets on c48d6973d8.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/evidence/pulse-5-devices.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Integration stages, observed results and open release checks are recorded for 5.0.0.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "Updated both 5.0.0 guides with checked examples and the local agent workflow.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/pulse.md",
+        "docs/ru/pulse.md",
+        "site/docs.json",
+        "docs/agent-handoffs/pulse-guides.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Five completed 5.0.0 roadmap rows, bilingual devlog, guides and four real Studio frames in the checked site feed. Editor tool with local traces (Studio capture exception in release-site). Site workflow publishes after the push.",
+      "evidence": [
+        "docs/agent-handoffs/pulse-5.md",
+        "docs/evidence/pulse-5-main-export.json",
+        "docs/devlog/entries/2026-12-15-agents-pulse-studio.json",
+        "docs/devlog/entries/2026-12-15-agents-pulse-route.json",
+        "docs/devlog/entries/2026-12-15-agents-pulse-replay.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-pulse"
+    ],
+    "mcp_tools": [
+      "pulse_summary",
+      "pulse_hotspots",
+      "pulse_situations",
+      "pulse_frame",
+      "pulse_compare",
+      "pulse_experiment_report",
+      "pulse_survey_report",
+      "pulse_reproduction_report"
+    ],
+    "studio_panels": [
+      "pulse_profiler"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.ops"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/pulse-5-main-export.json"
+  ]
+}

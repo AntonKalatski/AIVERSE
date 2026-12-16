@@ -1,0 +1,35 @@
+layer edges by debt id: {}
+engine tier inversions: 0 (debt 0)
+layers: OK
+runtime flags: 383 listed, 0 problems
+compute_twin_catalog: OK, 204 algorithms (57 bit-exact, 58 tolerance/conservative, 89 exempt), 39 support headers
+ 25/988 Test #275: export_configure ................................   Passed   30.61 sec
+ 40/988 Test #430: library_voxel ...................................   Passed   24.67 sec
+ 65/988 Test   #1: engine_layers ...................................   Passed    8.78 sec
+ 70/988 Test #215: pulse_mcp .......................................   Passed    6.90 sec
+135/988 Test #210: pulse_baseline ..................................   Passed    6.29 sec
+185/988 Test #214: pulse_pipeline ..................................   Passed    3.50 sec
+219/988 Test #211: pulse_overhead ..................................   Passed    2.42 sec
+265/988 Test #209: pulse_diagnose ..................................   Passed    2.09 sec
+273/988 Test #208: pulse_resolve ...................................   Passed    1.66 sec
+311/988 Test #207: pulse_reproduce .................................   Passed    1.75 sec
+368/988 Test #213: pulse_analysis ..................................   Passed    1.40 sec
+429/988 Test  #62: speech_lua ......................................   Passed    0.60 sec
+513/988 Test #976: world_streaming .................................   Passed    0.72 sec
+514/988 Test #212: pulse_experiment ................................   Passed    0.97 sec
+529/988 Test #205: pulse_survey ....................................   Passed    0.75 sec
+545/988 Test #367: ecs_native_persistence_test .....................   Passed    0.49 sec
+609/988 Test #203: pulse_source ....................................   Passed    0.99 sec
+753/988 Test #173: view_genre_boundary .............................   Passed    0.43 sec
+756/988 Test #206: pulse_regression ................................   Passed    0.48 sec
+768/988 Test #417: library_snapshot_delta ..........................   Passed    0.46 sec
+769/988 Test #204: pulse_match .....................................   Passed    0.29 sec
+779/988 Test #264: project_migrate .................................   Passed    0.29 sec
+785/988 Test #202: pulse_recovery ..................................   Passed    0.49 sec
+795/988 Test  #45: i18n_text .......................................   Passed    0.29 sec
+867/988 Test #201: pulse_route .....................................   Passed    0.55 sec
+930/988 Test #200: pulse_client ....................................   Passed    0.59 sec
+966/988 Test #199: pulse_recorder ..................................   Passed    0.05 sec
+100% tests passed, 0 tests failed out of 988
+Total Test time (real) = 1386.34 sec
+PASS ctest

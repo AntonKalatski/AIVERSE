@@ -1,10 +1,13 @@
 // AIVERSE XR stage X8: conversions shared by the native ARCore / ARKit backends — raw and column-major poses, the
 // display-oriented ARKit camera, plane outline winding and centring, the ARCore / ARKit light estimates, and the
-// desktop stub of makeNativeArBackend.
+// desktop stub of makeNativeArBackend. X8f: the camera frustum from SDK projections, real-world depth (DEPTH16,
+// confidence filter, view sampling) and its window depth for occlusion, the recorded fov.
 #include "engine/xr/ArNativeBackend.h"
 #include "engine/xr/ArNativeMapping.h"
+#include "engine/render/Math3D.h"
 
 #include <cmath>
+#include <cstring>
 #include <cstdlib>
 #include <iostream>
 
@@ -207,6 +210,90 @@ int main() {
         CHECK(ax::makeNativeArBackend(&why) == nullptr);
         CHECK(why.find("AIVERSE_ARCORE") != std::string::npos);
         CHECK(ax::makeNativeArBackend() == nullptr);
+    }
+
+    // ---- X8f: frustum from an SDK projection (column-major, the layout render::mat4 uses) ----
+    {
+        namespace rn = aiverse::render;
+        const float l = -0.42f, r = 0.55f, d = -0.71f, u = 0.66f, n = 0.1f;
+        for (bool zo : {false, true}) {
+            const rn::mat4 p = rn::mat4::frustum(l * n, r * n, d * n, u * n, n, 100.0f, zo);
+            const ax::ArFov f = ax::arFovFromProjection(p.m);
+            CHECK(f.valid);
+            CHECK(near(f.left, l) && near(f.right, r) && near(f.down, d) && near(f.up, u));
+        }
+        float bad[16] = {};
+        CHECK(!ax::arFovFromProjection(bad).valid);
+        // Symmetric perspective: slopes = ±tan(fov/2) (×aspect horizontally).
+        const rn::mat4 sym = rn::mat4::perspective(1.0f, 0.5f, 0.1f, 50.0f, false);
+        const ax::ArFov fs = ax::arFovFromProjection(sym.m);
+        CHECK(near(fs.up, std::tan(0.5)) && near(fs.down, -std::tan(0.5)) && near(fs.right, 0.5 * std::tan(0.5)));
+    }
+
+    // ---- X8f: window depth of a real distance = depth of a scene point at that distance, both conventions ----
+    {
+        namespace rn = aiverse::render;
+        const float n = 0.05f, fr = 100.0f;
+        for (bool zo : {false, true}) {
+            const rn::mat4 p = rn::mat4::perspective(1.1f, 1.6f, n, fr, zo);
+            for (float m : {0.06f, 0.3f, 1.0f, 2.5f, 7.0f, 40.0f, 99.0f}) {
+                // A point m metres in front: view z = -m.
+                const float cz = p.at(2, 2) * -m + p.at(2, 3), cw = p.at(3, 2) * -m;
+                const float ndc = cz / cw, want = zo ? ndc : ndc * 0.5f + 0.5f;
+                CHECK(near(ax::arDepthToWindow(m, n, fr, zo), want, 1e-5));
+            }
+            CHECK(ax::arDepthToWindow(0, n, fr, zo) == 1.0f);       // unknown: far plane, hides nothing
+            CHECK(ax::arDepthToWindow(500, n, fr, zo) == 1.0f);     // beyond far: clamped
+            CHECK(ax::arDepthToWindow(0.3f, n, fr, zo) < ax::arDepthToWindow(1.0f, n, fr, zo));
+        }
+        CHECK(ax::arDepthToWindow(1, 0, 10, true) == 1.0f);        // bad clip planes
+    }
+
+    // ---- X8f: ARCore DEPTH16 (row stride with padding), confidence filter, sampling, occlusion ----
+    {
+        const int w = 4, h = 2, stride = 12;   // 4 pixels + 2 bytes padding per row
+        std::vector<std::uint8_t> raw(std::size_t(stride) * h, 0xEE);
+        const std::uint16_t mm[2][4] = {{500, 1000, 0, 65535}, {250, 2000, 3000, 4000}};
+        for (int y = 0; y < h; ++y) std::memcpy(raw.data() + y * stride, mm[y], 8);
+        ax::ArDepthImage d;
+        CHECK(!ax::arDepthFromMillimetres(d, w, h, reinterpret_cast<const std::uint16_t*>(raw.data()), 6));
+        CHECK(ax::arDepthFromMillimetres(d, w, h, reinterpret_cast<const std::uint16_t*>(raw.data()), stride));
+        CHECK(d.valid() && d.confidence.empty());
+        CHECK(near(d.metres[0], 0.5) && near(d.metres[1], 1.0) && d.metres[2] == 0 && near(d.metres[3], 65.535));
+        CHECK(near(d.metres[4], 0.25) && near(d.metres[7], 4.0));
+        // View = image (identity); nearest sample of the pixel the view point falls in.
+        CHECK(near(ax::arDepthAt(d, 0.1f, 0.2f), 0.5));
+        CHECK(near(ax::arDepthAt(d, 0.9f, 0.9f), 4.0));
+        CHECK(ax::arDepthAt(d, 1.2f, 0.5f) == 0);                   // outside the depth map: unknown
+        CHECK(ax::arOccludes(d, 0.1f, 0.2f, 1.0f));                 // real 0.5 m in front of a virtual 1 m surface
+        CHECK(!ax::arOccludes(d, 0.1f, 0.2f, 0.4f));                // virtual surface nearer: stays visible
+        CHECK(!ax::arOccludes(d, 0.6f, 0.2f, 1.0f));                // unknown depth hides nothing
+        // Flipped view (portrait-like map): u -> 1 - u.
+        d.viewToDepth = {-1, 0, 0, 1, 1, 0};
+        CHECK(near(ax::arDepthAt(d, 0.1f, 0.2f), 65.535));
+        // ARKit confidence: low samples (and NaN / negative) become unknown.
+        d.confidence = {2, 0, 1, 2, 1, 1, 0, 2};
+        d.metres[4] = std::nanf("");
+        d.metres[5] = -1;
+        ax::arDepthFilter(d, 1);
+        CHECK(near(d.metres[0], 0.5) && d.metres[1] == 0 && d.metres[4] == 0 && d.metres[5] == 0 && d.metres[6] == 0);
+        CHECK(near(d.metres[7], 4.0));
+        d.confidence.resize(3);
+        CHECK(!d.valid());
+    }
+
+    // ---- X8f: the recorded camera fov round-trips; a broken one is dropped ----
+    {
+        ax::ArFrame f;
+        f.fov = {-0.5f, 0.6f, -0.7f, 0.8f, true};
+        const ax::ArFrame back = ax::arFrameFromJson(ax::arFrameToJson(f));
+        CHECK(back.fov.valid && near(back.fov.left, -0.5) && near(back.fov.up, 0.8));
+        aiverse::Json j = ax::arFrameToJson(f);
+        aiverse::Json bad = aiverse::Json::array();
+        for (double v : {0.5, 0.6, -0.7, 0.8}) bad.push(aiverse::Json::number(v, 3));
+        j.set("fov", std::move(bad));
+        CHECK(!ax::arFrameFromJson(j).fov.valid);
+        CHECK(!ax::arFrameFromJson(ax::arFrameToJson(ax::ArFrame{})).fov.valid);
     }
 
     std::cout << "AR native mapping passed\n";

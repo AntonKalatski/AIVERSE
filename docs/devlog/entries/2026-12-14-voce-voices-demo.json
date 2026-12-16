@@ -1,0 +1,58 @@
+{
+  "id": "2026-12-14-voce-voices-demo",
+  "date": "2026-12-14",
+  "system": "audio",
+  "title": "VOCE: живые голоса из внешних моделей, панель Studio и говорящее лицо в браузере",
+  "summary": "Главным героям можно запечь реплики открытым нейроголосом вроде Piper или облачным синтезом, а губы и субтитры подстроятся под запись. В Studio появилась панель «Speech», у агентов есть MCP-операции speech_*, а на сайте можно послушать демо с говорящим лицом.",
+  "body": [
+    "Голос в audio.json получает ключ baked с папкой реплик. Если файл реплики есть, играет он; если нет, реплику синтезирует сам движок голосом с теми же настройками, так что игра не замолкает, пока озвучка не готова. Губы, время слов и субтитры движок берёт из своего разбора текста и растягивает по записи кусками: начало и конец речи совпадают с записью, а паузы на запятых и точках ложатся на тихие места записи.",
+    "Реплики запекаются в редакторе, игра внешние программы не запускает. Скрипт tools/speech/bake_lines.py собирает строки из audio/speech_lines.json и из вызовов sound.say в Lua и отдаёт их программе, указанной в audio/speech_providers.json: это может быть Piper на процессоре или свой скрипт облачного синтеза с ключом из окружения. Русский голос Piper озвучил две реплики за 2,7 секунды.",
+    "Панель Studio «Speech» показывает голоса игры, крутит высоту, тембр, темп, дыхание и хрипотцу ползунками, проговаривает строку с волной, словами, фонемами и полосой форм рта, сохраняет голос и запекает недостающие реплики. Агентам доступны те же действия: speech_voices, speech_preview, speech_voice_set, speech_lines и speech_bake, а навык aiverse-speech описывает, как дать персонажу голос.",
+    "Экранный диктор на Android читает голосом системы и сам включается при TalkBack. В главном меню появился раздел «Доступность»: диктор, системный или игровой голос, чтение под указателем.",
+    "Демо demos/voce-speech: семь реплик на русском и английском с ударениями, числами и вопросом, девять голосов, сид персонажа и скорость. Лицо открывает рот по фонемам, а субтитр подсвечивает слово, которое звучит."
+  ],
+  "status": "done",
+  "verified": "Linux: тесты звука VOCE (58 проверок, включая запечённые реплики и выравнивание по паузам), тест MCP-операций с подставной программой озвучки, typecheck и сборка web Studio, тесты панелей. Реплики Piper проверены в движке без предупреждений. Демо запущено в настоящем клиенте на Vulkan: кадр с открытым ртом и подсвеченным словом, речь и голос диктора записаны в микс. Веб-сборка демо (Emscripten 6.0.13, WebGL2, 11,1 МБ) проверена в Chromium: звук доходит до выхода браузера, рот и субтитр следуют за словами; первый кадр карты за 12,1 с при первом заходе и 8,1 с при повторном на программном рендере SwiftShader. Панель Studio снята на настоящих ответах движка.",
+  "limits": "Нейроголос прямо на устройстве ещё не подключён: SYNAPSE уже запускает голоса Piper у себя в ветке, подключение будет после обоих слияний. Модели голосов Piper в репозиторий не входят (у данных своя лицензия). Android-часть диктора не собиралась (нет NDK в облаке), Mac, Windows и телефоны в этом этапе не запускались. Панель Studio не открывалась в родном окне Studio.",
+  "branch": "claude/project-thread-56mb4r",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-14-voce-voices-demo/talking-face-demo.jpg",
+      "caption": "Демо в игровом клиенте: голос heroine произносит «утра», рот открыт, слово подсвечено в субтитре.",
+      "captionEn": "The demo in the game client: the heroine voice says the last word, the mouth is open and the word is highlighted in the caption."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-voce-voices-demo/piper-baked-line.png",
+      "caption": "Реплика, запечённая Piper: слова и губы движок разложил по паузам записи.",
+      "captionEn": "A line baked with Piper: the engine laid words and lips along the recording's pauses."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-14-voce-voices-demo/studio-speech-panel.png",
+      "caption": "Панель Studio «Speech»: ползунки голоса, проговор строки и список запечённых реплик.",
+      "captionEn": "The Studio Speech panel: voice sliders, a spoken line and the list of baked lines."
+    }
+  ],
+  "links": [
+    {
+      "title": "Демо: говорящее лицо",
+      "href": "https://chromealex.github.io/AIVERSE/demos/voce-speech/?map=0"
+    },
+    {
+      "title": "Голоса и внешние модели",
+      "href": "docs/speech.md"
+    }
+  ],
+  "author": "audio",
+  "titleEn": "VOCE: lifelike voices from external models, a Studio panel and a talking face in the browser",
+  "summaryEn": "Lead characters can have their lines baked with an open neural voice such as Piper or a cloud TTS, and lips and captions follow the recording. Studio got a Speech panel, agents got speech_* MCP operations, and the site has a demo with a talking face.",
+  "bodyEn": [
+    "A voice in audio.json gets a baked key with a folder of lines. When a line's file exists it plays; when it does not, the engine synthesizes the line with the voice's own settings, so the game keeps talking while voice-over is unfinished. Lips, word times and captions come from the engine's own reading of the text, stretched onto the recording piece by piece: speech start and end match the recording, and pauses at commas and full stops land on its quiet stretches.",
+    "Lines are baked in the editor; the game never runs external programs. tools/speech/bake_lines.py collects lines from audio/speech_lines.json and from sound.say calls in Lua and hands them to the program named in audio/speech_providers.json: Piper on the CPU, or your own cloud TTS script with its key taken from the environment. The Russian Piper voice baked two lines in 2.7 seconds.",
+    "The Studio Speech panel lists the game's voices, tunes pitch, timbre, rate, breath and roughness with sliders, speaks a line with its waveform, words, phonemes and mouth-shape strip, saves the voice and bakes missing lines. Agents get the same actions: speech_voices, speech_preview, speech_voice_set, speech_lines and speech_bake, and the aiverse-speech skill explains how to give a character a voice.",
+    "On Android the screen reader speaks with the system voice and turns itself on under TalkBack. The main menu got an Accessibility section: the reader, system or game voice, reading under the pointer.",
+    "Demo demos/voce-speech: seven Russian and English lines with stress marks, numbers and a question, nine voices, a character seed and speed. The face opens its mouth by phoneme and the caption highlights the word being spoken."
+  ],
+  "verifiedEn": "Linux: VOCE audio tests (58 checks, including baked lines and pause alignment), the MCP operations test with a stand-in voice program, web Studio typecheck and build, panel tests. Piper lines checked in the engine with no warnings. The demo ran in the real game client on Vulkan: a frame with an open mouth and a highlighted word, the speech and the reader's voice captured in the mix. The demo's web build (Emscripten 6.0.13, WebGL2, 11.1 MB) was checked in Chromium: sound reaches the browser's output, the mouth and caption follow the words; first map frame in 12.1 s on a cold visit and 8.1 s on a repeat visit with the SwiftShader software renderer. The Studio panel was captured on real engine replies.",
+  "limitsEn": "Neural voices on the device are not wired yet: SYNAPSE already runs Piper voices on its branch, the hookup comes after both land. Piper voice models are not in the repository (their data has its own licence). The reader's Android part was not compiled (no NDK in the cloud); Mac, Windows and phones were not run in this stage. The Studio panel was not opened in the native Studio window."
+}

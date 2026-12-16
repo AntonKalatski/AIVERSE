@@ -10,7 +10,7 @@
 #include "engine/view/VisibilityField.h"
 #include "engine/render/NativeMeshBatch.h"
 #include "engine/render/FramePublicationEpoch.h"
-#include "engine/render/CameraModelSnapshot.h"
+#include "engine/view/CameraModelSnapshot.h"
 #include "engine/render/CameraPostFxPool.h"
 #include "engine/render/CameraFrameRecorder.h"
 #include "engine/render/OwnerPrepareCommit.h"
@@ -323,9 +323,8 @@ TEST(map_path_requests) {
 TEST(aiverse_train_and_gather) {
     auto sim = makeSim(kSkirmish, "maps/valley.json", 1);
     World& w = sim->world();
-    auto& gs = mod(*sim).state(*sim);
     int gold = mod(*sim).rules().findResource("gold");
-    Real before = gs.players[1].stock[size_t(gold)];
+    Real before = sideEconomy(w, 1).stock[size_t(gold)];
     Entity hall = findType(*sim, "townhall", 1), worker = findType(*sim, "peasant", 1), mine;
     w.each<game::ResourceStock, Transform>([&](Entity e, game::ResourceStock&, Transform& t) {
         if (!mine.valid() && mod(*sim).rules().types[w.get<game::Unit>(e).type].id == "goldmine" && t.pos.x < Real::fromInt(20)) mine = e;
@@ -338,7 +337,7 @@ TEST(aiverse_train_and_gather) {
     int peasants = 0;
     w.each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim).rules().types[u.type].id == "peasant") ++peasants; });
     CHECK(peasants == 6);
-    CHECK(gs.players[1].stock[size_t(gold)] > before - Real::fromInt(75)); // gathered more than the peasant cost
+    CHECK(sideEconomy(w, 1).stock[size_t(gold)] > before - Real::fromInt(75)); // gathered more than the peasant cost
 }
 
 TEST(construction_shared_grid_preview) {
@@ -616,7 +615,7 @@ TEST(mech_power_deficit_slows_and_disables) {
       }})";
     auto sim = makeSimJson(rules, flatMap(24, 12, R"(,"entities":[{"type":"plant","owner":1,"pos":[3,3]},{"type":"tower","owner":1,"pos":[8,3]},{"type":"tower","owner":1,"pos":[10,3]},{"type":"dummy","owner":2,"pos":[20,8]}])"));
     run(*sim, 1);
-    auto& eco = mod(*sim).state(*sim).players[1];
+    auto& eco = sideEconomy(sim->world(), 1);
     CHECK(eco.productionMult == Real::fromRatio(1, 2));
     Entity tower = findType(*sim, "tower", 1);
     CHECK(sim->world().get<game::Unit>(tower).flags & game::kUnitDisabled);
@@ -1492,7 +1491,7 @@ TEST(build_button_checks_only_immediate_cost) {
         auto sim = makeSimJson(rules.dump(), flatMap(12, 12, ""));
         auto& core = mod(*sim);
         const int goldSlot = core.rules().findResource("gold");
-        core.state(*sim).players[1].stock[size_t(goldSlot)] = Real::fromInt(gold);
+        sideEconomy(sim->world(), 1).stock[size_t(goldSlot)] = Real::fromInt(gold);
         const auto before = sim->checksum();
         int missing = -1;
         CHECK(core.canAffordBuildStart(*sim, 1, core.rules().findType("tower"), &missing) == expected);
@@ -1977,7 +1976,7 @@ TEST(mech_dungeon_rooms_portal_recruit) {
     run(*sim, 0.5);
     CHECK(m.roomCellsOf(*sim, 1, m.rules().findRoom("lair")) == 4);
     CHECK(stockOf(*sim, 1, "gold") == gold - Real::fromInt(40));
-    CHECK(gs.players[1].supplyCap == Real::fromInt(4));       // lair capacity per cell
+    CHECK(sideEconomy(sim->world(), 1).supplyCap == Real::fromInt(4));       // lair capacity per cell
     run(*sim, 12);
     int goblins = countType(*sim, "goblin", 1);
     CHECK(goblins >= 1 && goblins <= 4);                       // recruited up to the lair capacity
@@ -1990,7 +1989,6 @@ TEST(mech_dungeon_rooms_portal_recruit) {
 TEST(mech_dungeon_needs_work_and_leaving) {
     auto sim = makeSimJson(kDungeonRules, dungeonMap(R"(,{"type":"portal","owner":1,"pos":[8,9]},{"type":"goblin","owner":1,"pos":[6,4]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 1, 3, 2, 2, m.rules().findRoom("lair")));
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 1, 7, 2, 2, m.rules().findRoom("hatchery")));
     sim->submit(rectCmd(1, game::kCmdPaintRoom, 5, 3, 2, 2, m.rules().findRoom("library")));
@@ -2006,7 +2004,7 @@ TEST(mech_dungeon_needs_work_and_leaving) {
     CHECK(nd.hunger < Real::fromInt(1));                      // ate in the hatchery
     CHECK(nd.happiness > Real::fromRatio(9, 10));
     // unpaid wages make it unhappy; it walks out through the portal
-    gs.players[1].stock[size_t(m.rules().findResource("gold"))] = Real{};
+    game::sideEconomy(sim->world(), 1).stock[size_t(m.rules().findResource("gold"))] = Real{};
     bool left = false;
     for (int i = 0; i < 20 * 20 && !left; ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvCreatureLeft && ev.a == gob) left = true; }
     CHECK(left);
@@ -2017,23 +2015,22 @@ TEST(mech_dungeon_needs_work_and_leaving) {
 TEST(mech_dungeon_hand_slap_possess) {
     auto sim = makeSimJson(kDungeonRules, dungeonMap(R"(,{"type":"goblin","owner":1,"pos":[6,4]},{"type":"goblin","owner":2,"pos":[18,4]})"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
     World& w = sim->world();
     Entity gob = findType(*sim, "goblin", 1), enemy = findType(*sim, "goblin", 2);
     run(*sim, 0.5);
     Command pick; pick.player = 1; pick.type = game::kCmdPickUp; pick.units = {gob, enemy};
     sim->submit(pick);
     run(*sim, 0.2);
-    CHECK(gs.hand[1].size() == 1 && (w.get<game::Unit>(gob).flags & game::kUnitInHand));
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.size() == 1 && (w.get<game::Unit>(gob).flags & game::kUnitInHand));
     CHECK(!(w.get<game::Unit>(enemy).flags & game::kUnitInHand));
     Command mv; mv.player = 1; mv.type = game::kCmdMove; mv.units = {gob}; mv.point = {Real::fromInt(2), Real{}, Real::fromInt(8)};
     sim->submit(mv);                                           // units in the hand ignore orders
     sim->submit(rectCmd(1, game::kCmdDrop, 16, 4, 1, 1, 0));    // not own floor: refused
     run(*sim, 0.5);
-    CHECK(gs.hand[1].size() == 1);
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.size() == 1);
     sim->submit(rectCmd(1, game::kCmdDrop, 2, 8, 1, 1, 0));
     run(*sim, 0.2);
-    CHECK(gs.hand[1].empty() && !(w.get<game::Unit>(gob).flags & game::kUnitInHand));
+    CHECK(game::sideOf<game::SideHand>(w, 1).units.empty() && !(w.get<game::Unit>(gob).flags & game::kUnitInHand));
     CHECK((w.get<Transform>(gob).pos - Vec3{Real::fromRatio(5, 2), Real{}, Real::fromRatio(17, 2)}).xz().length() < Real::fromInt(1));
     Real speed = m.stat(*sim, gob, game::Stat::Speed);
     Command slap; slap.player = 1; slap.type = game::kCmdSlap; slap.units = {gob};
@@ -2046,7 +2043,7 @@ TEST(mech_dungeon_hand_slap_possess) {
     Command pos; pos.player = 1; pos.type = game::kCmdPossess; pos.units = {gob};
     sim->submit(pos);
     run(*sim, 0.2);
-    CHECK(gs.possessed[1] == gob && (w.get<game::Unit>(gob).flags & game::kUnitPossessed));
+    CHECK(game::sideOf<game::SidePossessed>(w, 1).unit == gob && (w.get<game::Unit>(gob).flags & game::kUnitPossessed));
     Real x0 = w.get<Transform>(gob).pos.x;
     for (int i = 0; i < 20; ++i) {
         Command d; d.player = 1; d.type = game::kCmdDirect; d.point = {Real::fromInt(1), Real{}, Real{}};
@@ -2057,7 +2054,7 @@ TEST(mech_dungeon_hand_slap_possess) {
     Command rel; rel.player = 1; rel.type = game::kCmdPossess;
     sim->submit(rel);
     run(*sim, 0.2);
-    CHECK(!gs.possessed[1].valid() && !(w.get<game::Unit>(gob).flags & game::kUnitPossessed));
+    CHECK(!game::sideOf<game::SidePossessed>(w, 1).unit.valid() && !(w.get<game::Unit>(gob).flags & game::kUnitPossessed));
 }
 
 TEST(campaign_guard_needs_awareness_before_targeting_and_capture) {
@@ -2218,17 +2215,16 @@ TEST(mech_player_abilities_and_tech_levels) {
         R"({"type":"town","owner":1,"pos":[3,4]},{"type":"town","owner":2,"pos":[21,4]},{"type":"soldier","owner":2,"pos":[12,4]},{"type":"soldier","owner":2,"pos":[12.5,5]},{"type":"barracks","owner":1,"pos":[6,4]})",
         "AAAAAAAAAAAABBBBBBBBBBBB"));
     auto& m = mod(*sim);
-    auto& gs = m.state(*sim);
-    gs.players[1].stock[0] = Real::fromInt(300);
+    sideEconomy(sim->world(), 1).stock[0] = Real::fromInt(300);
     Command a; a.player = 1; a.type = game::kCmdPlayerAbility; a.param = 0; a.point = {Real::fromInt(12), Real{}, Real::fromRatio(9, 2)};
     CHECK(m.canUsePlayerAbility(*sim, 1, 0));
     sim->submit(a);
     run(*sim, 0.2);
     CHECK(countType(*sim, "soldier", 2) == 0);
-    CHECK(gs.playerAbilities[1][0].charges == 0 && !m.canUsePlayerAbility(*sim, 1, 0));
+    CHECK(game::sideOf<game::SideAbilities>(sim->world(), 1).list[0].charges == 0 && !m.canUsePlayerAbility(*sim, 1, 0));
     Real money = stockOf(*sim, 1, "money");
     run(*sim, 3.5);
-    CHECK(gs.playerAbilities[1][0].charges == 1 && stockOf(*sim, 1, "money") == money - Real::fromInt(20)); // rearmed for a cost
+    CHECK(game::sideOf<game::SideAbilities>(sim->world(), 1).list[0].charges == 1 && stockOf(*sim, 1, "money") == money - Real::fromInt(20)); // rearmed for a cost
     // repeatable tech: 3 levels, cost 10, 20, 30, effects compound
     Entity br = findType(*sim, "barracks", 1);
     int drill = m.rules().findTech("drill");
@@ -2237,7 +2233,7 @@ TEST(mech_player_abilities_and_tech_levels) {
         sim->submit(r);
         run(*sim, 1);
     }
-    CHECK(gs.players[1].researched[size_t(drill)] == 3);
+    CHECK(sideEconomy(sim->world(), 1).researched[size_t(drill)] == 3);
     CHECK(stockOf(*sim, 1, "money") == money - Real::fromInt(20 + 60));
     Entity sol = findType(*sim, "soldier", 1);
     CHECK(sol.valid() && m.stat(*sim, sol, game::Stat::Damage) == Real::parse("3.375"));

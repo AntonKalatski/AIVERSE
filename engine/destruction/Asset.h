@@ -5,7 +5,8 @@
 //
 // {"format":"aiverse.destruction","version":1,"id":"crate","model":"models/crate.glb","material":0,
 //  "interiorMaterial":"stone","chunks":[{"id":"crate","node":"crate","parent":-1,"anchored":true,"health":200,
-//  "armor":0,"mass":12,"box":[x0,y0,z0,x1,y1,z1]}, ...],"bonds":[{"a":1,"b":2,"strength":120}, ...]}
+//  "armor":0,"mass":12,"box":[x0,y0,z0,x1,y1,z1]}, ...],"bonds":[{"a":1,"b":2,"strength":120}, ...],
+//  "runtimeFracture":{"pieces":8,"grid":12,"maxLevel":2,"minSize":0.25,"bondPerFace":4}}   (last key optional, D8)
 //
 // Numbers: chunk boxes are read through the deterministic decimal parser in the deterministic numeric mode (Json::fx)
 // and as doubles in the float mode, so the same file gives the same simulation state on every machine of a mode.
@@ -14,6 +15,7 @@
 #pragma once
 #include "engine/data/Json.h"
 #include "engine/destruction/Destruction.h"
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +41,7 @@ struct Asset {
     std::uint32_t material = 0;
     std::vector<AssetChunk> chunks;
     std::vector<AssetBond> bonds;
+    std::optional<RuntimeFracture> runtime;  // D5/D8: optional "runtimeFracture" object (split leaf chunks at runtime)
 };
 
 inline std::uint64_t assetKey(const std::string& id) {
@@ -126,6 +129,25 @@ inline bool parseAsset(const Json& j, Asset& out, std::string* error = nullptr) 
         if (s <= 0 || s > fracture::kMaxBondStrength) return fail(where + "strength 1..1e9");
         a.bonds.push_back({static_cast<int>(x), static_cast<int>(y), s});
     }
+    const Json& rf = j["runtimeFracture"];
+    if (!rf.isNull()) {
+        if (!rf.isObject()) return fail("runtimeFracture must be an object");
+        RuntimeFracture f;
+        const std::int64_t pieces = rf.getInt("pieces", f.pieces), grid = rf.getInt("grid", f.grid),
+                           maxLevel = rf.getInt("maxLevel", f.maxLevel), bond = rf.getInt("bondPerFace", f.bondPerFace);
+        if (pieces < kMinSplitSites || pieces > kMaxSplitSites) return fail("runtimeFracture.pieces 2..32");
+        if (grid < kMinSplitGrid || grid > kMaxSplitGrid) return fail("runtimeFracture.grid 2..32");
+        if (maxLevel < 1 || maxLevel >= kMaxLevels) return fail("runtimeFracture.maxLevel 1..7");
+        if (bond < 1 || bond > fracture::kMaxBondStrength) return fail("runtimeFracture.bondPerFace 1..1e9");
+        if (rf.has("minSize") && !rf["minSize"].isNumber()) return fail("runtimeFracture.minSize must be a number");
+        f.pieces = static_cast<std::uint32_t>(pieces);
+        f.grid = static_cast<std::uint32_t>(grid);
+        f.maxLevel = static_cast<std::uint16_t>(maxLevel);
+        f.bondPerFace = bond;
+        if (rf.has("minSize")) f.minSize = jsonReal(rf["minSize"]);
+        if (f.minSize < Real{}) return fail("runtimeFracture.minSize must not be negative");
+        a.runtime = f;
+    }
     out = std::move(a);
     return true;
 }
@@ -163,6 +185,15 @@ inline Json assetJson(const Asset& a) {
         bonds.push(o);
     }
     j.set("bonds", bonds);
+    if (a.runtime) {
+        auto rf = Json::object();
+        rf.set("pieces", Json::number(static_cast<std::int64_t>(a.runtime->pieces)));
+        rf.set("grid", Json::number(static_cast<std::int64_t>(a.runtime->grid)));
+        rf.set("maxLevel", Json::number(static_cast<std::int64_t>(a.runtime->maxLevel)));
+        rf.set("minSize", realJson(a.runtime->minSize));
+        rf.set("bondPerFace", Json::number(a.runtime->bondPerFace));
+        j.set("runtimeFracture", rf);
+    }
     return j;
 }
 
@@ -180,6 +211,7 @@ inline Entity instantiate(World& world, const Asset& asset, Vec3 offset, DebrisM
     const Entity owner = createDestructible(world, {assetKey(asset.id), asset.material, debris});
     if (!owner.valid()) return kNullEntity;
     created.push_back(owner);
+    if (asset.runtime) world.add<RuntimeFracture>(owner, *asset.runtime);
     std::vector<Entity> chunks;
     auto rollback = [&]() {
         for (auto it = created.rbegin(); it != created.rend(); ++it) world.destroy(*it);
@@ -204,6 +236,56 @@ inline Entity instantiate(World& world, const Asset& asset, Vec3 offset, DebrisM
     }
     if (chunksOut) *chunksOut = std::move(chunks);
     return owner;
+}
+
+// World-wide SHATTER settings as JSON (MCP destruction_preview "settings", demos, tools):
+// {"loadPaths", "sharedLoad", "bendingLoad", "debris": {"brittle", "scatter" m/s, "tumble" Q8, "topple" Q14, "splitOnDetach",
+// "splitOnImpact" m/s, "maxBodies", "lifetime" ticks}}. Unknown keys are refused; values are range-checked.
+inline bool applySettingsJson(World& world, const Json& j, std::string* error = nullptr) {
+    auto fail = [&](const std::string& why) {
+        if (error) *error = why;
+        return false;
+    };
+    if (!j.isObject()) return fail("settings must be an object");
+    const Entity r = ensureRoot(world);
+    Settings s = *world.tryGetConst<Settings>(r);
+    DebrisSettings d = *world.tryGetConst<DebrisSettings>(r);
+    for (const auto& [k, v] : j.members()) {
+        if (k == "loadPaths") s.loadPaths = v.boolean(s.loadPaths);
+        else if (k == "sharedLoad") s.sharedLoad = v.boolean(s.sharedLoad);
+        else if (k == "bendingLoad") s.bendingLoad = v.boolean(s.bendingLoad);
+        else if (k != "debris") return fail("unknown settings key: " + k);
+    }
+    const Json& dj = j["debris"];
+    if (!dj.isNull()) {
+        if (!dj.isObject()) return fail("settings.debris must be an object");
+        for (const auto& [k, v] : dj.members()) {
+            const double x = v.toDouble(0);
+            if (k == "brittle") d.brittle = v.boolean(d.brittle);
+            else if (k == "splitOnDetach") d.splitOnDetach = v.boolean(d.splitOnDetach);
+            else if (k == "scatter" || k == "splitOnImpact") {
+                if (!(x >= 0 && x <= 64)) return fail(k + ": 0..64 m/s");
+                (k == "scatter" ? d.scatter : d.splitOnImpact) = Real::fromRatio(static_cast<std::int64_t>(x * 256 + .5), 256);
+            } else if (k == "tumble") {
+                if (!(x >= 0 && x <= 2048)) return fail("tumble: 0..2048 (Q8, 256 = 1x)");
+                d.tumble = static_cast<std::int32_t>(x);
+            } else if (k == "topple") {
+                if (!(x >= 0 && x <= kMaxDebrisSpin)) return fail("topple: 0.." + std::to_string(kMaxDebrisSpin) + " (Q14 rad/tick)");
+                d.topple = static_cast<std::int32_t>(x);
+            } else if (k == "maxBodies") {
+                if (!(x >= 1 && x <= double(kMaxDebrisBodies))) return fail("maxBodies: 1.." + std::to_string(kMaxDebrisBodies));
+                d.maxBodies = static_cast<std::uint32_t>(x);
+            } else if (k == "lifetime") {
+                if (!(x >= 0 && x <= 1e9)) return fail("lifetime: ticks >= 0");
+                d.lifetime = static_cast<std::uint32_t>(x);
+            } else
+                return fail("unknown settings.debris key: " + k);
+        }
+    }
+    world.get<Settings>(r) = s;
+    world.get<DebrisSettings>(r) = d;
+    world.get<Settings>(r).loadPending = true;
+    return true;
 }
 
 }  // namespace aiverse::destruction

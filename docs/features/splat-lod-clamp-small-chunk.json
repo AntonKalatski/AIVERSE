@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "id": "splat-lod-clamp-small-chunk",
+  "owner": "render",
+  "changed_paths": [
+    "engine/render/splat/SplatProject.h",
+    "engine/render/splat/GpuSplatProject.h",
+    "tests/render/splat_project.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The chunked LOD keep count is computed as min(max(x, kSplatLodMinCount), ccount) in projectSplatCpu (SplatProject.h) and in its GLSL twin (GpuSplatProject.h) instead of clamp(x, 16, ccount). The last chunk of a cloud holds count % 256 splats; with 1..15 splats ccount < 16 and the old clamp had min > max (undefined behaviour in C++ and GLSL; MSVC Debug asserts). The new form keeps the whole short chunk and gives the same value as before for every chunk of 16 or more splats.",
+      "evidence": [
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One expression changed in the existing CPU reference and the same expression in its GPU twin, which stay in step. No new owner or API.",
+      "evidence": [
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No declaration changes; projectSplatCpu and the shader body keep their signatures and inputs.",
+      "evidence": [
+        "engine/render/splat/SplatProject.h"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: clamp is replaced by min and max of the same operands, one per splat, as before.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Built and run on Windows (MSVC, Debug). Linux CI (gcc, GPU tests on lavapipe/Mesa): splat_project, splat_gpu_gles and splat_gpu_vulkan passed; macOS, iOS, Android and web not run; Mac quick gate not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Splat projection is rendering, outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/render/splat_project.cpp gains a case with a 10-splat cloud (one chunk) under LOD 0.002 that must keep all 10 splats. A local Windows MSVC Debug run asserts on the unfixed code (invalid bounds passed to std::clamp) and passes with the fix (output in the handoff); no recorded test report under docs/evidence yet, Linux CI including the GPU twin tests passed.",
+      "evidence": [
+        "tests/render/splat_project.cpp",
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths, test evidence and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The reason for min/max is commented at the CPU expression and recorded in the handoff.",
+      "evidence": [
+        "engine/render/splat/SplatProject.h",
+        "docs/agent-handoffs/splat-lod-clamp-small-chunk-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction fixes an LOD bound without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -73,7 +73,7 @@ Gradle 프로젝트, xcodebuild 데이터, 에디터의 크기 추정)은 숨김
 
 에디터에도 같은 기능이 있습니다: **빌드** 메뉴. 생성된 iOS / Android 프로젝트는 독립적이어서(엔진 소스와 콘텐츠가 복사됨) 그대로 다른
 사람에게 넘길 수 있습니다. iOS 기기에서 실행하려면 Xcode에서 프로젝트를 열고 Signing에서 팀을 고릅니다(또는 `--team <TeamID>`, 혹은
-game.json의 `"appleTeamId"`).
+game.json의 `"appleTeamId"`). 팀을 지정하고 `--install`을 주면 서명된 기기용 앱을 빌드해 연결되었거나 Wi-Fi로 페어링된 iPhone에 설치 후 실행합니다(`xcrun devicectl`).
 
 식별자, 이름, 버전, 화면 방향, 아이콘(`icon.png`, 1024×1024, 없으면 생성)은 `game.json`에 있습니다.
 

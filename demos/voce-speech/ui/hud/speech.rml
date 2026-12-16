@@ -1,0 +1,56 @@
+<rml>
+<head>
+  <title>VOCE speech</title>
+  <link type="text/rcss" href="../theme.rcss"/>
+  <style>
+    body { pointer-events: none; font-family: ui; }
+    .panel { position: absolute; left: 16dp; top: 16dp; width: 400dp; padding: 12dp; background-color: #1b2026ee; color: #f1ede6; pointer-events: auto; border-radius: 8dp; }
+    h1 { font-size: 18dp; margin-bottom: 4dp; }
+    .hint { font-size: 12dp; color: #a9b0b8; margin-bottom: 8dp; }
+    .row { margin-top: 6dp; }
+    .label { font-size: 12dp; color: #a9b0b8; }
+    button { margin: 2dp 3dp 2dp 0dp; padding: 3dp 7dp; font-size: 13dp; }
+    button.on { decorator: none; background-color: #6b4f3a; color: #ffe2c8; }
+    .stage { position: absolute; right: 24dp; top: 16dp; width: 300dp; height: 300dp; background-color: #1b2026ee; border-radius: 150dp; pointer-events: none; }
+    .eye { position: absolute; top: 90dp; width: 34dp; height: 34dp; border-radius: 17dp; background-color: #f1ede6; }
+    .mouth-box { position: absolute; left: 0dp; top: 170dp; width: 300dp; height: 90dp; }
+    .mouth { margin: 0dp auto; background-color: #b5524b; border-radius: 24dp; border-width: 4dp; border-color: #f1ede6; }
+    .caption { position: absolute; left: 20%; right: 20%; bottom: 40dp; padding: 10dp 14dp; background-color: #000000c0; color: #f1ede6; font-size: 20dp; text-align: center; border-radius: 6dp; }
+    .word { color: #e9c3a4; }
+    .vis { font-size: 12dp; color: #a9b0b8; }
+  </style>
+</head>
+<body>
+  <div class="panel" data-model="script">
+    <h1>VOCE: text to speech in the engine</h1>
+    <div class="hint">"neural" / "neural_male": lines voiced ahead by Kokoro neural voices through the engine. Other voices: VOCE synthesizes every line here, in your browser. The face follows the phonemes.</div>
+    <div class="label">Line</div>
+    <div class="row">
+      <button data-for="l, i : lines" data-class-on="i + 1 == line" data-event-click="event('line', i + 1)">{{l.short}}</button>
+    </div>
+    <div class="label row">Voice</div>
+    <div class="row">
+      <button data-for="v : voices" data-class-on="v == voice" data-event-click="event('voice', v)">{{v}}</button>
+    </div>
+    <div class="row"><span class="label">Character seed {{seed}}</span>
+      <button data-event-click="event('seed', -1)">−</button><button data-event-click="event('seed', 1)">+</button>
+      <span class="label">Speed {{speed}}</span>
+      <button data-event-click="event('speed', -1)">−</button><button data-event-click="event('speed', 1)">+</button>
+    </div>
+    <div class="row">
+      <button class="speak" data-event-click="event('say')">Speak</button>
+      <button data-event-click="event('stop')">Stop</button>
+      <button data-event-click="event('queue')">Queue three lines</button>
+    </div>
+    <div class="row hint">{{text}}</div>
+    <div class="row vis">{{status}}</div>
+    <div class="row hint">Screen reader for blind players: Ctrl+Alt+R reads the focused button.</div>
+  </div>
+  <div class="stage" data-model="script">
+    <div class="eye" style="left: 82dp;"></div>
+    <div class="eye" style="left: 184dp;"></div>
+    <div class="mouth-box"><div class="mouth" data-style-width="mouthW" data-style-height="mouthH" data-style-margin-top="mouthTop"></div></div>
+  </div>
+  <div class="caption" data-model="script" data-if="captionOn">{{before}}<span class="word">{{word}}</span>{{after}}</div>
+</body>
+</rml>

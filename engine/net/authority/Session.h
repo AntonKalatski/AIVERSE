@@ -1,7 +1,7 @@
 #pragma once
 #include "engine/net/Conn.h"
 #include "engine/actor/ActorModule.h"
-#include "engine/net/SnapshotDelta.h"
+#include "engine/core/SnapshotDelta.h"
 #include <deque>
 #include <filesystem>
 #include <array>

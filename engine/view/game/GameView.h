@@ -7,6 +7,7 @@
 #include "engine/view/AppearanceAssetRegistry.h"
 #include "engine/view/game/GameViewTypes.h"
 #include "engine/view/game/FieldSceneLayer.h"
+#include "engine/view/game/SeasonSurface.h"
 #include "engine/view/game/ViewCanvas.h"
 #include "engine/view/game/GamePlanetCamera.h"
 #include "engine/view/game/GameSpriteShadow.h"
@@ -47,7 +48,7 @@
 #include "../../render/SunShadowActorSource.h"
 #include "../../sim/Simulation.h"
 #include "../../game/GameData.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "engine/render/graph/GraphTelemetry.h"
 #include "GamePlanetFlora.h"
 #include "GameModelResourceProvider.h"
@@ -177,6 +178,7 @@ inline render::mat4 authoredPoseFrame(const SceneObject& o, float facingYaw, ren
 
 struct LiquidSceneFrame;
 class GameLiquidsView;
+class GameLiquidCameraZones;
 
 struct GameScene {
     std::shared_ptr<render::PaintLayers> paintLayers;
@@ -214,6 +216,9 @@ struct GameScene {
     // grid fields (GameFieldView): definitions (with map overrides) and the layers to draw (read only, valid this frame)
     const std::vector<GridFieldDef>* fieldDefs = nullptr;
     std::vector<FieldSceneLayer> fields;
+    // PHYSIS snow and ice (terrain.cover "level": "physis") and the NEREID map water rise (metres) of this frame
+    SeasonSurface seasonSurface;
+    float waterRise = 0;
     // drag-to-send arrows (Mushroom-Wars input) and box selection are drawn by the client
     bool gameplayOverlays=true; // authoring Scene opts out; native game hosts retain module HUD
     // LIQUA particle liquids of this frame (sceneFromSim; null = the world has no LiquaVolume). GameLiquids.h
@@ -1291,6 +1296,7 @@ private:
     Indirect<world::NereidWaterScene> nereidLegacy_;   // map water cells drawn by NEREID (GameWaterNereid.h)
     std::string nereidLegacySignature_;
     void drawNereidLegacyWater(render::Renderer3D& r,bool terrainReady);
+    void applySeasonPresentation(const GameScene& s,const MapGrid& grid);
     bool hasTerrain_ = false;
     std::vector<ViewEvent> events_;
     std::vector<ViewEffect> effects_;
@@ -1373,6 +1379,14 @@ private:
     std::unique_ptr<roads::RoadView> roads_;   // spline roads: map roadNetwork (engine/roads/RoadView.cpp)
     std::unique_ptr<GameShoreView> shores_; // water shores: map waterNetwork (GameShoreView.cpp, docs/water.md)
     std::unique_ptr<GameLiquidsView> liquids_; // LIQUA particle liquids (GameLiquids.cpp, docs/liqua.md)
+    // LIQUA "zone": {"follow": "camera"} volumes, view-only around the camera (GameLiquids.h); built lazily once the
+    // map's water and ground are known (liquidZoneMap_ from setTerrainDetail, rebuilt when the water changes)
+    std::unique_ptr<GameLiquidCameraZones> liquidZones_;
+    std::shared_ptr<const Json> liquidZoneMap_;
+    std::shared_ptr<const Json> liquidZoneWater_;
+    bool liquidZonesDirty_ = false;
+    double liquidZoneTime_ = -1;
+    std::unique_ptr<LiquidSceneFrame> liquidZoneFrame_;
     // Staged GPU kits may still own RHI handles after a refused full-idle
     // rollback. Do not drop their owner until a later host recovery/shutdown.
     std::unique_ptr<roads::RoadView> pendingRoadRecovery_;

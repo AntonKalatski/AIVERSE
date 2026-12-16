@@ -155,6 +155,28 @@ int main() {
         std::printf("splat_project chunks: visible %u, culled-by-chunk %u of %zu chunks, LOD 0.002 keeps %u\n", plain.visible,
                     chunkCulled, o.chunks.size(), lod.visible);
     }
+    // A chunk with fewer splats than kSplatLodMinCount (the last chunk of a small cloud) keeps all of them under LOD;
+    // the LOD count must not be clamped with min > max (undefined, asserts in debug standard libraries).
+    {
+        const uint32_t n = 10;
+        SplatCloud c;
+        c.resize(n, 1);
+        for (uint32_t i = 0; i < n; ++i) {
+            c.position[size_t(i) * 3] = 0.1f * float(i);
+            for (int k = 0; k < 3; ++k) c.scale[size_t(i) * 3 + size_t(k)] = 0.05f;
+            c.rotation[size_t(i) * 4 + 3] = 1.0f;
+            c.opacity[i] = 0.9f;
+        }
+        const SplatChunkOrder o = buildSplatChunkOrder(c);
+        AIVERSE_TEST_CHECK(o.chunks.size() == 1 && o.chunks[0].count == n);
+        const mat4 eyeView = mat4::lookAt({0.5f, 0.0f, 30.0f}, {0.5f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f});
+        const float eye[3] = {0.5f, 0.0f, 30.0f};
+        SplatViewParams p = makeSplatViewParams(eyeView.m, eye, 600.0f, 600.0f, 1200.0f, 700.0f, 0.2f, c);
+        SplatViewParams pl = p; setSplatChunked(pl, 0.002f);
+        SplatCpuProjection lod;
+        projectAndSortSplatsCpu(packSplatRecordsChunked(c, o), packSplatShChunked(c, o), pl, lod);
+        AIVERSE_TEST_CHECK(lod.visible == n);
+    }
     std::printf("splat_project: ok\n");
     return 0;
 }

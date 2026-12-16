@@ -204,7 +204,7 @@ version 9) and hashed. `templates/fps_survival` uses it. Tests: `houseBots`, `up
 ## Rotated colliders
 
 A map collider with `"yaw"` (turns) is `{"id","center","half","yaw"}`: a box turned about +Y, stored as its 12
-surface triangles (`engine/world/OrientedBox.h`), so casts, the motor and hits use the exact turned box. Its
+surface triangles (`engine/mechanics/world/OrientedBox.h`), so casts, the motor and hits use the exact turned box. Its
 collision ids are allocated from `kRotatedColliderBase`; the navmesh treats it by its bounding box. Test:
 `rotatedColliders`.
 

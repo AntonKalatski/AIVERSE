@@ -1,0 +1,26 @@
+ 1/10 Test #488: video_core .......................   Passed    0.04 sec
+ 2/10 Test #489: video_codec_config ...............   Passed    0.00 sec
+ 3/10 Test #490: video_codec_interop ..............   Passed    4.99 sec
+ 4/10 Test #491: video_clip .......................   Passed    0.90 sec
+ 5/10 Test #492: video_camera .....................   Passed    0.91 sec
+ 6/10 Test #493: video_player .....................   Passed    0.24 sec
+ 7/10 Test #494: video_ops ........................   Passed    0.13 sec
+ 8/10 Test #495: video_clip_ops ...................   Passed    2.96 sec
+ 9/10 Test #497: video_ffmpeg_interop .............   Passed    1.41 sec
+10/10 Test #498: video_demo_frames ................   Passed   16.03 sec
+100% tests passed, 0 tests failed out of 10
+OPEN video=webcodecs audio=builtin path=/clip.mov
+DONE path=/clip.mov video=webcodecs/h264 audio=builtin/pcm_s16le frames=60 dropped=0 320x180 bytes=432538
+  streams: video h264 High 320x180 60 frames, audio pcm_s16le 48000 Hz x2, length 2.000 s
+  min PSNR 33.5 dB over 60 pictures; flash at 1.000 s, click at 1.000 s
+PASS
+OPEN video=webcodecs audio=builtin path=
+[clip] replay saved: 60 pictures, 2.00 s
+DONE path=/clip.mov replay frames=60 duration=2.000 bytes=432538
+  streams: video h264 High 320x180 60 frames, audio pcm_s16le 48000 Hz x2, length 2.000 s
+  min PSNR 33.5 dB over 60 pictures; flash at 1.000 s, click at 1.000 s
+PASS
+emcc -Werror (client clip/cutscene, web encoder): PASS
+mingw -Werror: PASS
+twin catalog: no video/clip findings
+numeric mode debt: ok (18 files / 67 uses of the fixed-point representation (Fixed::raw/fromRaw/kFracBits/kOne); 294 files / 1477 Q16 bridge uses (q16/fromQ16/kQ16One))

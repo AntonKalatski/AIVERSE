@@ -1,6 +1,6 @@
 #pragma once
 #include "engine/core/Graphs.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <algorithm>
 #include <optional>
 namespace aiverse::lib::bots {

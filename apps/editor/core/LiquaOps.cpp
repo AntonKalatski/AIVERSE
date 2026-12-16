@@ -53,13 +53,26 @@ Json summary(const LiquaVolumeDesc& d) {
     j.set("nereid", Json::fromBool(d.nereid));
     j.set("terrain", Json::fromBool(d.terrain));
     j.set("walls", Json::fromBool(d.renderWalls));
+    j.set("bounds", Json::string(p.open ? "open" : "box"));
+    if (p.open && d.limitAuthored) {
+        j.set("limitLo", vec(p.limitLo.x.toDouble(), p.limitLo.y.toDouble(), p.limitLo.z.toDouble()));
+        j.set("limitHi", vec(p.limitHi.x.toDouble(), p.limitHi.y.toDouble(), p.limitHi.z.toDouble()));
+    }
     j.set("resolution", Json::string(d.renderResolution == 1 ? "full" : d.renderResolution == 2 ? "half" : "auto"));
+    if (d.zone) {   // particles only around a point; "camera": view-only in the game
+        Json z = Json::object();
+        z.set("radius", Json::number(d.zoneDesc.radius.toDouble(), 4));
+        z.set("depth", Json::number(d.zoneDesc.depth.toDouble(), 4));
+        z.set("follow", Json::string(d.zoneCamera ? "camera" : "fixed"));
+        if (d.zoneDesc.hasLevel) z.set("level", Json::number(d.zoneDesc.level.toDouble(), 4));
+        j.set("zone", std::move(z));
+    }
     LiquaVolume vol;
     if (liquaBuildVolume(d, vol)) j.set("particles", Json::number(int64_t(vol.solver.size())));
     return j;
 }
 
-const char* kVolumeSchema = R"({"type":"object","description":"A LIQUA volume as in the map's liqua.volumes (docs/liqua.md): id, box {lo,hi}, h, spacing, substeps, iterations, gravity, ambient, density, materials [{preset, overrides}], fills [{lo,hi,material,temperature}], emitters [{position,velocity,radius,material,temperature}], drains [{lo,hi}], nereid, terrain (the game map's ground is a boundary; ignored by the headless preview), render {radius, resolution auto|full|half, walls}."})";
+const char* kVolumeSchema = R"({"type":"object","description":"A LIQUA volume as in the map's liqua.volumes (docs/liqua.md): id, box {lo,hi}, h, spacing, substeps, iterations, gravity, ambient, density, materials [{preset, overrides}], fills [{lo,hi,material,temperature}], emitters [{position,velocity,radius,material,temperature}], drains [{lo,hi}], nereid, terrain (the game map's ground is a boundary; ignored by the headless preview), bounds box|open (open: no container walls, the liquid flows over the whole map; box only anchors where fills and emitters start; neighbour search is hashed so the area is unbounded), limit {lo,hi} (open only: particles leaving it are removed; default the map's extents), zone {radius, depth, margin, center [x,z], level, follow fixed|camera} (open only: particles only in a cylinder around center or, in the game view, the camera; filled from the NEREID water there (the map's nereidWater surfaces) or from level; fills and emitters not allowed; camera zones are view-only and never touch the simulation), render {radius, resolution auto|full|half, walls (box only)}."})";
 } // namespace
 
 void registerLiquaOps(Workspace& ws) {
@@ -154,7 +167,7 @@ void registerLiquaOps(Workspace& ws) {
         "Run one liquid volume headless for some seconds (default 1, at most 10; 60 ticks per second) with its emitters "
         "and drains, without touching the map or a running game. Reports particles, emitted, drained, frozen (solid "
         "lava), mean and max height, horizontal extent, max speed, mean temperature and a state hash (equal hashes = "
-        "identical result in the deterministic numeric mode). Pass id (a map volume) or volume (unsaved JSON).",
+        "identical result in the deterministic numeric mode); lost = particles that left an open volume's limit; zoneSpawned / zoneReturned = a zone volume filled from its level / given back. Pass id (a map volume) or volume (unsaved JSON).",
         Json::parse(std::string(R"({"type":"object","properties":{"id":{"type":"string"},"volume":)") + kVolumeSchema +
                     R"(,"seconds":{"type":"number","minimum":0,"maximum":10}}})"),
         [&ws](const Json& p) {
@@ -178,6 +191,11 @@ void registerLiquaOps(Workspace& ws) {
             r.set("particles", Json::number(int64_t(st.particles)));
             r.set("emitted", Json::number(int64_t(st.emitted)));
             r.set("drained", Json::number(int64_t(st.drained)));
+            r.set("lost", Json::number(int64_t(st.lost)));
+            if (d.zone) {   // headless: the zone's level is its water (no map NEREID bodies)
+                r.set("zoneSpawned", Json::number(int64_t(st.zoneSpawned)));
+                r.set("zoneReturned", Json::number(int64_t(st.zoneReturned)));
+            }
             r.set("frozen", Json::number(int64_t(st.frozen)));
             r.set("meanY", Json::number(st.meanY, 4));
             r.set("maxY", Json::number(st.maxY, 4));

@@ -7,7 +7,7 @@
 #include "engine/buildings/BuildingMaterialAssets.h"
 #include "engine/render/ModelResourceCache.h"
 #include "engine/render/Renderer3D.h"
-#include "engine/world/SpatialWorld.h"
+#include "engine/mechanics/world/SpatialWorld.h"
 #include <span>
 #include <set>
 #include <map>

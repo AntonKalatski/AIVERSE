@@ -2,7 +2,7 @@
 #pragma once
 #include "Audio.h"
 #include "SpeechPlayer.h"
-#include "../view/game/ScriptSound.h"
+#include "ScriptSound.h"
 
 namespace aiverse::game {
 
@@ -27,6 +27,7 @@ public:
     bool speaking(uint32_t voice, ScriptSpeechState& out) const override;
     uint32_t speakerVoice(uint64_t speaker, size_t* queued) const override;
     void silence(uint64_t speaker, float fade) override;
+    bool prepare(const std::string& voice, const std::string& text, uint32_t seed) override { return speech_.prepare(voice, text, seed); }
     std::vector<ScriptCaption> captions() const override;
     // Speech voices: load(bank) after AudioEngine::loadBank; update() once per frame.
     audio::SpeechPlayer& speech() { return speech_; }

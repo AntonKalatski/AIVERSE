@@ -682,6 +682,14 @@ def brand_font_zips(fonts):
                 z.writestr(info, f.read_bytes())
 
 
+def with_theme(html, script):
+    """Resolve the appearance before the first paint, without another request."""
+    meta = '<meta name="theme-color" content="#F3EFE8">'
+    if html.count(meta) != 1:
+        raise ValueError('expected one theme-color meta tag')
+    return html.replace(meta, f'{meta}\n<script>{script}</script>', 1)
+
+
 def cmd_build(args):
     entries, errors = check()
     manifest_docs, doc_errors = check_docs()
@@ -698,7 +706,7 @@ def cmd_build(args):
         sys.exit('--out must be outside the repository or under build/ or dist/')
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(SITE, out, ignore=shutil.ignore_patterns('manifest.json', 'docs.json', '_layout.html', '_brand.html', 'i18n', '.DS_Store'))
+    shutil.copytree(SITE, out, ignore=shutil.ignore_patterns('manifest.json', 'docs.json', '_layout.html', '_brand.html', 'theme.js', 'i18n', '.DS_Store'))
     brand_font_zips(out / 'brand' / 'fonts')
     manifest = json.loads((SITE / 'manifest.json').read_text(encoding='utf-8'))
     try:
@@ -750,7 +758,8 @@ def cmd_build(args):
         for link in e.get('links') or []:
             if not link['href'].startswith('https://'):
                 link['href'] = f'{manifest["repoBlob"]}/{link["href"]}'
-    layout = (SITE / '_layout.html').read_text(encoding='utf-8')
+    theme = (SITE / 'theme.js').read_text(encoding='utf-8')
+    layout = with_theme((SITE / '_layout.html').read_text(encoding='utf-8'), theme)
     rel_data = load_releases()
     rel_data['_shipped'] = shipped_entries(rel_data)
     for r in rel_data.get('releases') or []:
@@ -785,7 +794,7 @@ def cmd_build(args):
             f = d / name
             if not f.is_file():
                 sys.exit(f'site page missing: {f.relative_to(out)}')
-            text = fill_tokens(f.read_text(encoding='utf-8'), ctx, name)
+            text = fill_tokens(with_theme(f.read_text(encoding='utf-8'), theme), ctx, name)
             # One menu for every page: the static pages take the header of _layout.html, so a new
             # menu item (gallery, roadmap, ...) cannot go missing from them.
             head_re = re.compile(r'<header class="top">.*?</header>', re.S)

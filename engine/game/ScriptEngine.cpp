@@ -7,6 +7,7 @@
 #include "StdLua.h"
 #include "UserScriptEvidence.h"
 #include <stdexcept>
+#include "engine/pulse/LuaScopes.h"
 
 namespace aiverse::game {
 using namespace script;
@@ -410,17 +411,17 @@ struct ScriptEngine::Impl {
     // grid field threshold crossings recorded since the last scripts phase (GridFields.cpp); handlers may
     // write fields: crossings they cause are dispatched in the next tick
     void tickFieldHooks(Simulation& sim) {
-        GridFields* gf = m.gridFields();
+        const GridFieldsData* gf = gridFieldsData(sim.world());
         GridFieldStore* fs = sim.world().resource<GridFieldStore>();
         if (!gf || !fs || fs->crossings.empty()) return;
         std::vector<GridFieldStore::Crossing> cross;
         cross.swap(fs->crossings);
         for (const auto& c : cross) {
-            const GridFields::Hook& hk = gf->hooks()[c.hook];
-            const GridFieldDef& d = gf->defs()[size_t(hk.field)];
+            const GridFieldHook& hk = gf->hooks[c.hook];
+            const GridFieldDef& d = gf->defs[size_t(hk.field)];
             const int fw = sim.world().resource<GridFieldStore>()->fields[size_t(hk.field)].w;
             const int cx = c.cell % fw, cz = c.cell / fw;
-            const Vec3 at = gf->centerOf(hk.field, cx, cz);
+            const Vec3 at = gridFieldCenterOf(*gf, hk.field, cx, cz);
             for (size_t hi = 0; hi < handlers.size(); ++hi) {
                 if (handlers[hi].ev != EvFieldThreshold || handlers[hi].area != int(c.hook) || store(sim).disabled[hi]) continue;
                 lua_State* L = vm.L;
@@ -534,15 +535,15 @@ int addHandler(lua_State* L, Vm& vm, Ev ev, int fnIdx, uint32_t period, int area
 // (rise: from below to >= value; fall: from >= value to below). e: field, x, z, cx, cz, value, player
 [[maybe_unused]] int lOnFieldThreshold(lua_State* L, Vm& vm) {
     const char* id = lua_tostring(L, 1);
-    GridFields* gf = implOf(vm).m.gridFields();
-    const int fi = id && gf ? gf->find(id) : -1;
+    const GridFieldsData* gf = vm.sim ? gridFieldsData(vm.sim->world()) : nullptr;
+    const int fi = id && gf ? gridFieldFind(*gf, id) : -1;
     if (fi < 0) return fail(vm, std::string("on_field_threshold: unknown field '") + (id ? id : "?") + "'");
     Real v;
     if (!argFx(L, vm, 2, v, "on_field_threshold: value")) return -1;
     std::string dir = lua_isnoneornil(L, 4) ? "rise" : (lua_tostring(L, 4) ? lua_tostring(L, 4) : "");
     if (dir != "rise" && dir != "fall") return fail(vm, "on_field_threshold: direction \"rise\" or \"fall\"");
     if (!vm.loading) return fail(vm, "handlers are registered while the script files load (at the top level of a file)");
-    const int hook = gf->addHook(fi, gf->defs()[size_t(fi)].raw(v), dir == "fall");
+    const int hook = gridFieldAddHook(vm.sim->world(), fi, gf->defs[size_t(fi)].raw(v), dir == "fall");
     return addHandler(L, vm, EvFieldThreshold, 3, 0, hook);
 }
 int lStrictIndex(lua_State* L, Vm& vm) {
@@ -831,7 +832,7 @@ void ScriptEngine::callStd(Simulation& sim, StdFn fn, std::initializer_list<int6
     lua_rawgeti(L, LUA_REGISTRYINDEX, ref);
     lua_pushinteger(L, sim.tick());
     for (int64_t a : args) lua_pushinteger(L, a);
-    if (lua_pcall(L, 1 + int(args.size()), 0, 0) != LUA_OK) {
+    if (pulse::sourcePcall(L, 1 + int(args.size()), 0, pulse::SourceScopes::Kind::SimLua) != LUA_OK) {
         if (!im.stdFailed[size_t(fn)]) {
             im.stdFailed[size_t(fn)] = true;
             im.logLine(true, std::string("standard library: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "error"));
@@ -977,9 +978,8 @@ void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
     ScriptStore& st = sim.world().resource<ScriptStore>() ? *sim.world().resource<ScriptStore>() : sim.world().setResource<ScriptStore>();
     const size_t slot = size_t(c.player) * commands_.size() + size_t(c.param);
     if (slot < st.cmdReady.size() && st.cmdReady[slot] > sim.tick()) return;
-    GameState& gs = im.m.state(sim);
-    if (c.player >= gs.players.size()) return;
-    auto& stock = gs.players[c.player].stock;
+    if (c.player >= sideEconomySlots(sim.world())) return;
+    auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) if (r >= stock.size() || stock[r] < a) return;
     if (!d.native.empty()) {   // handled by a project C++ module (rules nativeModules, NativeModule::scriptCommand)
         if (!im.m.native().scriptCommand(im.m, sim, d.native, d, c)) return;
@@ -1022,7 +1022,7 @@ void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
 
 // An accepted script command (Lua or native handler): its cost is paid and its cooldown starts.
 void ScriptEngine::payScriptCommand(Simulation& sim, ScriptStore& st, const ScriptCommandDef& d, const Command& c, size_t slot) {
-    auto& stock = impl_->m.state(sim).players[c.player].stock;
+    auto& stock = sideEconomy(sim.world(), c.player).stock;
     for (auto& [r, a] : d.cost) stock[r] -= a;
     if (d.cooldown > Real{}) {
         const size_t need = (sim.players().size() + 1) * commands_.size();

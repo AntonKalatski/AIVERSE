@@ -1,7 +1,7 @@
 // Completed local Surface read and render-only grid reconstruction.
 // A terrain grid is atomic within the shared diagnostic payload budget.
 #pragma once
-#include "engine/game/Surface.h"
+#include "engine/spatial/Surface.h"
 #include "engine/data/Json.h"
 #include "apps/studio-native/StudioPlanetPreview.h"
 #include "apps/studio-native/StudioForestCameraFocus.h"

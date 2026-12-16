@@ -163,7 +163,7 @@ inline void projectSplatCpu(const SplatGpuRecord* recs, const float* sh, const S
         float k = ccount;
         if (p.depth[3] > 0.0f) {
             const float rpx = rr * p.focal[1] / std::max(cd - rr, p.depth[0]);
-            k = std::clamp(std::ceil(p.depth[3] * rpx * rpx), float(kSplatLodMinCount), ccount);
+            k = std::min(std::max(std::ceil(p.depth[3] * rpx * rpx), float(kSplatLodMinCount)), ccount);   // ccount < min for a short last chunk
         }
         if (float(i & (kSplatChunkSize - 1u)) >= k) return;
     }

@@ -1,0 +1,8 @@
+real voice: voices/ru-irinia-medium.onnx
+  Здравствуй 0.08-0.79
+  путник 1.31-1.79
+  Дорога 2.35-2.69
+  на 2.69-2.77
+  север 2.77-3.11
+  закрыта 3.11-3.65
+speech_neural: 74 passed, 0 failed

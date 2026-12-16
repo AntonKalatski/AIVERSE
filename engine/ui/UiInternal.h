@@ -110,6 +110,8 @@ public:
     bool loadPendingFonts();   // true when a font was loaded
 
     bool LoadFontFace(const Rml::String& file_name, int face_index, bool fallback_face, Rml::Style::FontWeight weight) override;
+    bool LoadFontFace(const Rml::String& file_name, int face_index, const Rml::String& family, Rml::Style::FontStyle style,
+                      Rml::Style::FontWeight weight, bool fallback_face) override;   // RCSS @font-face (RmlUi 6.3)
     bool LoadFontFace(Rml::Span<const Rml::byte> data, int face_index, const Rml::String& family, Rml::Style::FontStyle style,
                       Rml::Style::FontWeight weight, bool fallback_face) override;
     Rml::FontFaceHandle GetFontFaceHandle(const Rml::String& family, Rml::Style::FontStyle style, Rml::Style::FontWeight weight, int size) override;

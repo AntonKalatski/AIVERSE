@@ -26,9 +26,9 @@ void GameClient::directControlConfigure() {
     tdHooked_ = nullptr;
     tdInput_ = {};
     tdAbilityKeysHeld_.clear();
-    const DirectControl* td = sim_ ? mod().directControl() : nullptr;
-    if (!td || !td->active()) { directControl_ = {}; tdPredict_.reset(); return; }
-    directControl_.configure(manifest_, td->rules(), mod().rules(), mapCamera_);   // game.json directControl.camera + the map's "camera"
+    const DirectControlRules* td = sim_ ? directControlRules(sim_->world()) : nullptr;
+    if (!td) { directControl_ = {}; tdPredict_.reset(); return; }
+    directControl_.configure(manifest_, (*td), mod().rules(), mapCamera_);   // game.json directControl.camera + the map's "camera"
     {   // game.json directControl.prediction (render only)
         const Json& pj = manifest_["topDown"]["prediction"];
         DirectControlPredictionConfig pc;
@@ -66,7 +66,7 @@ void GameClient::directControlConfigure() {
     }
     tdAbilityKeysHeld_.assign(directControl_.config().buttons.size(),false);
     if (!directControlActive()) return;
-    Entity h = td->heroOf(*sim_, human_);
+    Entity h = directControlHeroOf(*sim_, human_);
     auto& g = mod().state(*sim_).grid;
     if (h.valid()) {
         const Vec3 p = sim_->world().get<Transform>(h).pos;
@@ -82,6 +82,13 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
         return std::find(actions.begin(),actions.end(),name)!=actions.end();
     };
     const bool semantic=inputShortcuts_.system().context("Units.DirectControl")!=nullptr;
+    // game.json topDown.moduleActions: project InputFlow actions that send a native module command
+    if (!uiWants && !ui_.textInputFocused())
+        for (const auto& ma : directControl_.config().moduleActions)
+            if (triggered(ma.action)) {
+                Command c; c.type = ma.command; c.param = ma.param;
+                issue(c);
+            }
     switch (e.type) {
     case EventType::FocusLost:   // held buttons cancel; the escape preview stops (Drone Fall: losing focus stops it)
         directControl_.cancelAll(); directControl_.escape().cancel(); tdMouseHeld_ = tdFireHeld_ = false;
@@ -119,7 +126,7 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
             }
         }
         if (commerceKey(e.key)) return true;   // deals at a door (rules "commerce"): E, then 1..9
-        if (mod().arsenal() && mod().arsenal()->active()) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
+        if (game::arsenalRules(sim_->world())) {   // weapons (rules "arsenal"): Z / X cycle, 1..9 pick a slot
             int64_t pick = 0;
             if (semantic) {
                 if (triggered("TopDownWeaponNext"))pick=kWeaponNext;
@@ -138,7 +145,7 @@ bool GameClient::directControlEvent(const Event& e, bool uiWants,
         }
         if ((semantic && triggered("TopDownEnter")) ||
             (!semantic && (e.key == Key::F || e.key == Key::Enter))) {   // get into the nearest vehicle / out of the car (rules "driving")
-            if (mod().driving() && mod().driving()->active()) { Command c; c.type = kCmdDirectControlEnter; issue(c); }
+            if (game::drivingData(sim_->world()) && game::drivingData(sim_->world())->rules.enabled) { Command c; c.type = kCmdDirectControlEnter; issue(c); }
             return true;
         }
         return true;   // WASD etc. steer the hero, not RTS hotkeys
@@ -182,9 +189,9 @@ void GameClient::directControlFrame(double dt) {
             tdAbilityKeysHeld_[i]=false;
         }
     }
-    DirectControl* td = mod().directControl();
+    const DirectControlRules* td = directControlRules(sim_->world());
     World& w = sim_->world();
-    const Entity hero = td->heroOf(*sim_, human_);
+    const Entity hero = directControlHeroOf(*sim_, human_);
     DirectControlFrameInput in;
     tdClock_ += float(std::max(0.0, dt));
     in.time = tdClock_;
@@ -192,7 +199,7 @@ void GameClient::directControlFrame(double dt) {
     const DirectControlAimAssistConfig& assist = directControl_.config().assist;
     tdTargets_.clear();
     if (hero.valid() && ((assist.touch && directControlTouchUi()) || assist.pad || assist.mouse)) {
-        tdTargets_ = td->aimCandidates(*sim_, human_, Real::fromRatio(int64_t(assist.range * 256), 256));
+        tdTargets_ = directControlAimCandidates(*sim_, mod(), human_, Real::fromRatio(int64_t(assist.range * 256), 256));
         const Vec3 hp = w.get<Transform>(hero).pos;
         for (auto& t : tdTargets_)
             in.targets.push_back({t.e.packed(), float((t.pos.x - hp.x).toDouble()), float((t.pos.z - hp.z).toDouble())});
@@ -248,16 +255,16 @@ void GameClient::directControlFrame(double dt) {
         const DirectControlButtonConfig& bc = directControl_.config().buttons[size_t(ev.button)];
         if (bc.weaponStep != 0) {   // weapon switch buttons (rules "arsenal")
             const bool press = ev.phase == direct_control::Phase::Tap || ev.phase == direct_control::Phase::Press;
-            if (press && mod().arsenal() && mod().arsenal()->active()) { Command c; c.type = kCmdDirectControlWeapon; c.param = bc.weaponStep > 0 ? kWeaponNext : kWeaponPrev; issue(c); }
+            if (press && game::arsenalRules(sim_->world())) { Command c; c.type = kCmdDirectControlWeapon; c.param = bc.weaponStep > 0 ? kWeaponNext : kWeaponPrev; issue(c); }
             continue;
         }
         if (bc.abilityIndex < 0 || !hero.valid()) continue;
         if (bc.abilityIndex == direct_control::kEscapeAbility) {   // starts the preview; the destination goes out when it ends
             if (ev.phase != direct_control::Phase::Tap && ev.phase != direct_control::Phase::Press) continue;
-            if (esc.active || td->escapeBudget(*sim_, human_) <= Real{} || sim_->tick() < td->escapeReadyAt(*sim_, human_)) continue;
+            if (esc.active || directControlEscapeBudget(*sim_, mod(), human_) <= Real{} || sim_->tick() < directControlEscapeReadyAt(*sim_, human_)) continue;
             const Vec3 p = w.get<Transform>(hero).pos;
             esc.begin(float(p.x.toDouble()), float(p.z.toDouble()), float(mod().stat(*sim_, hero, Stat::Speed).toDouble()),
-                      float(td->rules().escape.duration.toDouble()));
+                      float(td->escape.duration.toDouble()));
             continue;
         }
         if (esc.active) continue;   // Drone Fall: combat actions wait for the escape
@@ -287,20 +294,19 @@ bool GameClient::directControlPassable(Entity hero, float x, float z) {
 
 bool GameClient::directControlPaused() const {
     if (!directControlActive() || netMatch_ || !directControl_.escape().active) return false;
-    const DirectControl* td = const_cast<GameClient*>(this)->mod().directControl();
-    return td && td->rules().escape.pause;
+    const DirectControlRules* td = directControlRules(sim_->world());
+    return td && td->escape.pause;
 }
 
 DirectControlPrediction::Positions GameClient::directControlPositions() {
     DirectControlPrediction::Positions out;
-    DirectControl* td = mod().directControl();
     World& w = sim_->world();
     for (auto& p : sim_->players()) {
-        if (Entity h = td->heroOf(*sim_, p.slot); h.valid()) {
+        if (Entity h = directControlHeroOf(*sim_, p.slot); h.valid()) {
             const Vec3 v = w.get<Transform>(h).pos;
             out[h.packed()] = {float(v.x.toDouble()), float(v.z.toDouble())};
         }
-        for (Entity m : td->squadOf(*sim_, p.slot)) {
+        for (Entity m : directControlSquadOf(*sim_, p.slot)) {
             const Vec3 v = w.get<Transform>(m).pos;
             out[m.packed()] = {float(v.x.toDouble()), float(v.z.toDouble())};
         }
@@ -312,7 +318,6 @@ DirectControlPrediction::Positions GameClient::directControlPositions() {
 // squad member blends rollback corrections in instead of jumping.
 void GameClient::directControlPresent(double dt, float alpha) {
     if (!directControlActive()) return;
-    DirectControl* td = mod().directControl();
     if (netMatch_ && net_ && net_->session() && tdHooked_ != net_->session()) {
         tdHooked_ = net_->session();
         tdHooked_->setRollbackHook([this](bool before) {
@@ -322,7 +327,7 @@ void GameClient::directControlPresent(double dt, float alpha) {
         });
     }
     World& w = sim_->world();
-    const Entity hero = td->heroOf(*sim_, human_);
+    const Entity hero = directControlHeroOf(*sim_, human_);
     float wx = 0, wz = 0, hx = 0, hz = 0;
     bool have = false;
     for (auto& o : scene_->objects) if (hero.valid() && o.entity == hero) { hx = o.pos.x; hz = o.pos.z; have = true; break; }
@@ -338,7 +343,7 @@ void GameClient::directControlPresent(double dt, float alpha) {
         if (!o.entity.valid() || !w.alive(o.entity)) continue;
         const bool local = o.entity == hero;
         const Unit* ou = w.tryGet<Unit>(o.entity);   // scene objects also hold projectiles / pickups
-        if (!local && !(ou && (ou->flags & kUnitPossessed)) && !(ou && td->isFollower(*sim_, o.entity))) continue;
+        if (!local && !(ou && (ou->flags & kUnitPossessed)) && !(ou && directControlIsFollower(*sim_, o.entity))) continue;
         float dx, dz;
         tdPredict_.offset(o.entity.packed(), local, dx, dz);
         o.pos.x += dx; o.pos.z += dz;
@@ -349,12 +354,12 @@ void GameClient::directControlPresent(double dt, float alpha) {
 
 void GameClient::directControlCamera(double dt) {
     if (!directControlActive()) return;
-    const Entity hero = mod().directControl()->heroOf(*sim_, human_);
+    const Entity hero = directControlHeroOf(*sim_, human_);
     float3 pos{};
     bool have = false;
     // at the wheel the hero is off the map (not in the scene): the camera follows his car
     Entity follow = hero;
-    const Entity car = mod().driving() && mod().driving()->active() && hero.valid() ? mod().driving()->vehicleOf(*sim_, hero) : kNullEntity;
+    const Entity car = game::drivingData(sim_->world()) && game::drivingData(sim_->world())->rules.enabled && hero.valid() ? game::drivingVehicleOf(*sim_, hero) : kNullEntity;
     if (car.valid()) follow = car;
     for (auto& o : scene_->objects) if (o.entity == follow && follow.valid()) { pos = o.pos; have = true; break; }   // interpolated + predicted
     if (!have && follow.valid() && sim_->world().alive(follow)) {   // not drawn this frame: the simulation position
@@ -372,7 +377,7 @@ void GameClient::directControlDraw() {
     if (!directControlActive()) return;
     const bool touchUi = directControlTouchUi();
     std::vector<float> ready;
-    const Entity hero = mod().directControl()->heroOf(*sim_, human_);
+    const Entity hero = directControlHeroOf(*sim_, human_);
     World& w = sim_->world();
     for (auto& b : directControl_.config().buttons) {
         float r = 1;

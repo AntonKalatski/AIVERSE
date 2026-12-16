@@ -3,6 +3,7 @@
 // Debug hooks (env):  AIVERSE_SCREENSHOT=out.ppm  AIVERSE_EXIT_AFTER_FRAMES=N  -> capture frame N and exit.
 #include "LinuxKey.h"
 #include "../PlatformCommon.h"
+#include "../../pulse/PlatformTiming.h"
 #include "../GraphicsSettings.h"
 #include "../WindowPresence.h"
 #include "../../gfx/Gfx.h"
@@ -315,16 +316,16 @@ int run(const AppConfig& cfgIn, AppCallbacks cb) {
                 if (!detail::writePPM(path, w, h, up.data())) std::fprintf(stderr, "screenshot: cannot write %s\n", path.c_str());
             });
         }
-        device->beginFrame(S.fbW, S.fbH);
+        aiverse::pulse::timed(aiverse::pulse::Phase::Begin, [&] { device->beginFrame(S.fbW, S.fbH); });
         if (S.cb.frame) S.cb.frame(*device, dt);
-        device->endFrame();
+        aiverse::pulse::timed(aiverse::pulse::Phase::End, [&] { device->endFrame(); });
         if (S.cb.afterFrame) S.cb.afterFrame(*device);
         ++frameNo;
         if (capture.active() && frameNo >= capture.frames) {
             if (!capture.path.empty() && !vulkan) saveScreenshot(capture.path, S.fbW, S.fbH);
             S.quit = true;
         }
-        if (!vulkan) eglSwapBuffers(ed, surf);
+        if (!vulkan) aiverse::pulse::timed(aiverse::pulse::Phase::Present, [&] { eglSwapBuffers(ed, surf); });
     }
     if (S.cb.shutdown) S.cb.shutdown();
     device.reset();

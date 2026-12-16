@@ -1,11 +1,11 @@
     // Pedestrians and vehicle bodies: parked/possessed cars are not Mobile agents.
     struct VehicleBody { Entity e; Vec2 pos,axis,velocity; Real length,width; };
     std::vector<VehicleBody> vehicleBodies;
-    if(driving_&&driving_->active()) w.each<Unit,Transform>([&](Entity e,const Unit&u,const Transform&t){
+    if(const DrivingData* drvd=drivingData(w)) w.each<Unit,Transform>([&](Entity e,const Unit&u,const Transform&t){
         if(u.hp <= Real{}||(u.flags&kUnitOffMap))return;
-        for(const auto&v:driving_->rules().vehicles)if(v.type==u.type){
+        for(const auto&v:drvd->rules.vehicles)if(v.type==u.type){
             Vec2 axis=normalize(u.facing.xz());if(!q16(axis.lengthSq()))axis={kOne,Real{}};
-            Vec2 velocity{};if(auto*c=driving_->car(sim,e))velocity=c->controller.velocity.xz()/driving_->rules().metersPerCell;
+            Vec2 velocity{};if(auto*c=drivingCar(sim,e))velocity=c->controller.velocity.xz()/drvd->rules.metersPerCell;
             vehicleBodies.push_back({e,t.pos.xz(),axis,velocity,v.length/2,v.width/2});break;
         }
     });
@@ -49,9 +49,9 @@
 
     CrossingWait crossingScratch;   // a game without traffic keeps no waiting state (CrossingWait is not registered)
     auto vehicleCrossingWait=[&](Entity person,Vec2 pos,Vec2 preferred,Real radius){
-        const bool keep=traffic_&&traffic_->active();
+        const bool keep=trafficData(w)!=nullptr;
         auto wait=[&]()->CrossingWait&{if(!keep){crossingScratch={};return crossingScratch;}if(!w.has<CrossingWait>(person))w.add<CrossingWait>(person);return w.get<CrossingWait>(person);};
-        if(auto*cw=traffic_&&traffic_->active()?w.tryGet<CrossingWait>(person):nullptr)cw->reason=0;
+        if(auto*cw=trafficData(w)?w.tryGet<CrossingWait>(person):nullptr)cw->reason=0;
         if(!q16(preferred.lengthSq()))return false;
         bool danger=false,occluded=false;
         for(const auto&v:vehicleBodies){if(v.e==person)continue;

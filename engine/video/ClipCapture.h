@@ -20,6 +20,7 @@
 #include "engine/gfx/Gfx.h"
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace aiverse::video {
 
@@ -30,6 +31,12 @@ public:
     // `audio` may be null (picture only). Sound needs a running mixer (a device, the null backend, or render()).
     bool start(ClipConfig config, audio::AudioEngine* audio, std::string* error = nullptr) {
         stop();
+        // Unthreaded with an asynchronous encoder (web) a stopped clip may still be finishing (pumpFinish): replacing
+        // its recorder would leave that file without its index. An instant replay keeps no file open: it may go.
+        if (recorder_ && !recorder_->status().path.empty()) {
+            if (error) *error = "the previous clip is still finishing";
+            return false;
+        }
         audio_ = audio && config.sound && audio->running() ? audio : nullptr;
         config.sound = audio_ != nullptr;
         if (audio_) { config.sampleRate = uint32_t(audio_->sampleRate()); config.channels = 2; }
@@ -41,7 +48,10 @@ public:
             tap_->drain();   // nothing from before the start
             audio_->setOutputTapEnabled(true);
         }
-        pending_ = std::make_shared<std::atomic<bool>>(false);
+        pending_ = std::make_shared<std::atomic<uint64_t>>(0);
+        waited_ = 0;
+        soundFrames_ = 0;
+        rate_ = audio_ ? config.sampleRate : 0;
         return true;
     }
     bool recording() const { return recorder_ && recorder_->recording(); }
@@ -51,12 +61,20 @@ public:
     void frame(gfx::Device& device, int64_t timeUs, bool picture = true) {
         if (!recorder_) return;
         moveSound();
-        if (picture && recorder_->recording() && !pending_->load() && recorder_->frameDue(timeUs)) {
-            pending_->store(true);
+        fillSilence(timeUs);
+        // A device keeps one read-back request per frame and the last one wins: when someone else (a screenshot,
+        // a loader) replaced ours, its callback never comes. Give up on it after a few frames and ask again; a
+        // late answer to the old request is ignored by its serial.
+        if (pending_->load() != 0 && ++waited_ > kGiveUpFrames) pending_->store(0);
+        if (picture && recorder_->recording() && pending_->load() == 0 && recorder_->frameDue(timeUs)) {
+            const uint64_t serial = ++serial_;
+            pending_->store(serial);
+            waited_ = 0;
             std::weak_ptr<ClipRecorder> weak = recorder_;
             auto pending = pending_;
-            device.captureNextFrame([weak, pending, timeUs](int w, int h, std::vector<uint8_t> rgba) {
-                pending->store(false);
+            device.captureNextFrame([weak, pending, serial, timeUs](int w, int h, std::vector<uint8_t> rgba) {
+                uint64_t mine = serial;
+                if (!pending->compare_exchange_strong(mine, 0)) return;   // given up on: a newer request is out
                 if (auto r = weak.lock(); r && w > 0 && h > 0) r->pushFrame(w, h, std::move(rgba), timeUs);
             });
         }
@@ -69,6 +87,7 @@ public:
         moveSound();
         if (audio_) audio_->setOutputTapEnabled(false);
         const bool ok = recorder_->stop(&last_);
+        lastReplay_ = recorder_->replayStatus();
         if (result) *result = last_;
         // Unthreaded with an asynchronous encoder: keep the recorder until it finishes (pump()).
         if (recorder_->finished()) recorder_.reset();
@@ -88,6 +107,15 @@ public:
     }
     ClipStatus status() const { return recorder_ ? recorder_->status() : last_; }
 
+    // Instant replay (ClipConfig::replaySeconds > 0): writes the last N seconds to `path`; replayStatus().saved grows
+    // when the file is closed. Recording goes on.
+    bool saveReplay(const std::string& path) {
+        if (!recorder_) return false;
+        moveSound();
+        return recorder_->saveReplay(path);
+    }
+    ReplayStatus replayStatus() const { return recorder_ ? recorder_->replayStatus() : lastReplay_; }
+
 private:
     void moveSound() {
         if (!tap_ || !recorder_) return;
@@ -96,14 +124,33 @@ private:
             n -= n % 2;
             tap_->read(buf, n);
             recorder_->pushSound(std::span<const float>(buf, n));
+            soundFrames_ += n / 2;
         }
+    }
+    // The mixer gives nothing while the audio device is stopped (a browser before the first click, a device that
+    // went away): the clip would then play later sound too early. When the sound falls more than half a second
+    // behind the recording clock, silence fills the gap up to the usual output latency.
+    void fillSilence(int64_t timeUs) {
+        if (!tap_ || !recorder_ || !rate_ || timeUs <= 0) return;
+        const uint64_t expected = uint64_t(timeUs) * rate_ / 1000000;
+        if (expected <= soundFrames_ + rate_ / 2) return;
+        const uint64_t fill = expected - rate_ / 10 - soundFrames_;
+        std::vector<float> silence(size_t(std::min<uint64_t>(fill, uint64_t(rate_) * 60)) * 2, 0.f);
+        recorder_->pushSound(silence);
+        soundFrames_ += silence.size() / 2;
     }
 
     std::shared_ptr<ClipRecorder> recorder_;
-    std::shared_ptr<std::atomic<bool>> pending_;
+    uint64_t soundFrames_ = 0;   // stereo frames handed to the recorder since start()
+    uint32_t rate_ = 0;
+    static constexpr int kGiveUpFrames = 8;
+    std::shared_ptr<std::atomic<uint64_t>> pending_ = std::make_shared<std::atomic<uint64_t>>(0);
+    uint64_t serial_ = 0;
+    int waited_ = 0;
     audio::AudioEngine* audio_ = nullptr;
     std::shared_ptr<audio::PcmFeed> tap_;
     ClipStatus last_;
+    ReplayStatus lastReplay_;
 };
 
 } // namespace aiverse::video

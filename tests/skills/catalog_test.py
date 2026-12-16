@@ -109,6 +109,10 @@ gameplay={'сохранение игры':'aiverse-save-migrations','save game':
 for query,owner in gameplay.items():
     top=[e['id'] for _,e in m.search(entries,query)[:3]]
     assert owner in top,(query,top)
+# A planet's flora and fauna, as game developers ask for it, finds GENESIS.
+for query in ('планета с флорой и фауной','procedural planet with flora and fauna','сгенерировать животных и растения для планеты',
+              'генерация животных','life on an exoplanet'):
+    assert 'aiverse-genesis-world' in [e['id'] for _,e in m.search(entries,query)[:3]],query
 # Walking words alone are not the first-person camera.
 for query in ('анимация ходьбы для зомби','NPCs walk around the village','add a walkable bridge for units','ботинки для героя'):
     assert 'first-person-camera' not in [i['id'] for i in m.match_intents(query)] and 'bots-ai-opponents' not in [i['id'] for i in m.match_intents(query)],query

@@ -46,7 +46,7 @@ PRESENTATION_DIRS = ("engine/view/", "engine/fx/", "engine/audio/", "apps/client
 EXEMPT = {"engine/sim/Simulation.h", "engine/sim/Simulation.cpp", "engine/sim/SystemAccess.h"}
 
 SYSTEM_CALL = re.compile(r"\b(?:addSystem|insertSystem)\s*\(")
-DECLARED_ARG = re.compile(r"\s*(?:\d+\s*,\s*)?(?:std::move\s*\(\s*)?(?:aiverse::)?(?:SystemAccess\b|\w*[Aa]ccess\w*\s*[,)]|"
+DECLARED_ARG = re.compile(r"\s*(?:\d+\s*,\s*)?(?:std::move\s*\(\s*)?(?:aiverse::)?(?:SystemAccess\b|\w*[Aa]ccess\w*\s*[,)(]|"
                           r"\w*[Dd]ecl\w*\s*[,)])")
 COMPONENT = re.compile(r"\bstruct\s+(\w+Component\w*)\s*(?:final\s*)?\{")
 CLASS_DEF = re.compile(r"^\s*class\s+(\w+)\s*(?:final\s*)?(?::[^{;]*)?\{", re.M)

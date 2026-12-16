@@ -1,0 +1,23 @@
+PC bear 118592 surface triangles, additional 211568/36144/0, 498884 vertices
+PC split locks 16727, extra tips 33454
+FUR checks passed: 236300
+100% tests passed, 0 tests failed out of 1
+PC and control exports repeat. Mobile GLB is identical to v119.
+COAT_SHADOW triangles=2 rays=30 blocked=5
+COAT_SHADOW triangles=1 rays=30 blocked=0
+COAT_SHADOW triangles=2 rays=30 blocked=0
+LOD_REPORT nodes=0 transitions=0 mainTriangles=330160 shadowTriangles=330160
+RASTER_REPORT rate=4 resolved=1
+LOD_REPORT nodes=0 transitions=0 mainTriangles=330160 shadowTriangles=330160
+RASTER_REPORT rate=4 resolved=1
+LOD_REPORT nodes=0 transitions=0 mainTriangles=330160 shadowTriangles=330160
+RASTER_REPORT rate=4 resolved=1
+LOD_REPORT nodes=0 transitions=0 mainTriangles=330160 shadowTriangles=330160
+RASTER_REPORT rate=4 resolved=1
+LOD_REPORT nodes=0 transitions=0 mainTriangles=330160 shadowTriangles=330160
+RASTER_REPORT rate=4 resolved=1
+v119 topology, materials, UVs and fur settings retained. Only mask1 and noseDetail changed
+Closed nose mesh with consistent winding 17000 triangles
+before 12145 nose samples at 1 mm spacing, 1641 with rear surface ahead of muzzle
+after 11776 nose samples at 1 mm spacing, 0 with rear surface ahead of muzzle
+646 inner nostril samples, minimum clearance mm 6.176

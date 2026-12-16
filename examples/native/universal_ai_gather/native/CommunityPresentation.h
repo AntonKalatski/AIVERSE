@@ -8,7 +8,7 @@ namespace ai_gather_demo {
 inline Json communityPresentation(g::GameCore& game,Simulation& sim,std::uint8_t viewer){
     if(viewer!=1)return Json();
     const World& w=sim.world();
-    const auto& placed=game.mapPlaced();
+    const auto& placed=g::mapPlaced(w);
     if(placed.size()<7)return Json();
     const auto base=placed[1];
     const auto* story=w.tryGetConst<CommunityStory>(base);

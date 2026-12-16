@@ -75,7 +75,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "SceneObject::modelType and projectProductionAppearance resolve an active upgrade from the ECS queue. Compatibility review for issues #210–224: GameView.h adds projectile provenance/sample storage and a position query; structure upgrade appearance ownership is unchanged. Current order_upgrade_mcp, studio_session and complete aiverse_tests passed; previously captured upgrade scenes remain historical visual evidence.\n2026-12-02 integration: The GameView snow/planet additions are opt-in. order_upgrade_mcp passed using the existing ownership and upgrade flow.",
+      "note": "SceneObject::modelType and projectProductionAppearance resolve an active upgrade from the ECS queue. Compatibility review for issues #210–224: GameView.h adds projectile provenance/sample storage and a position query; structure upgrade appearance ownership is unchanged. Current order_upgrade_mcp, studio_session and complete aiverse_tests passed; previously captured upgrade scenes remain historical visual evidence.\n2026-12-02 integration: The GameView snow/planet additions are opt-in. order_upgrade_mcp passed using the existing ownership and upgrade flow. 5.0 layer review. GameView.h includes the grid from engine/nav/MapGrid.h. Appearance selection and scene interfaces are unchanged.",
       "evidence": [
         "engine/view/game/GameView.h",
         "engine/view/game/GameView.cpp",

@@ -54,7 +54,7 @@ class Notices(unittest.TestCase):
                 content = content[e['offset']:e['offset'] + e['length']]
             self.assertIn(content.decode().strip(), result)
         for author in ['Alex Silaev', 'Loup Vaillant', 'Bruno Levy', 'Nicolas De Carli',
-                       'Alexey Tourbin', 'Jackson L. Allan', 'Jutta Degener', 'Markus Schöngart',
+                       'Alexey Tourbin', 'Jackson L. Allan', 'Jutta Degener',
                        'Tristan Grimmer', 'David Reid', 'Yuta Mori', 'Tino Reichardt']:
             self.assertIn(author, result)
         before = out.stat().st_mtime_ns

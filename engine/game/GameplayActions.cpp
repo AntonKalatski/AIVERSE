@@ -68,8 +68,8 @@ bool GameCore::addBuff(Simulation& sim, Entity e, Stat st, Real add, Real mul, R
 
 bool GameCore::transformUnit(Simulation& sim, Entity e, uint16_t type) {
     World& w = sim.world();
-    if (type >= rules_.types.size() || !w.alive(e) || !w.has<Unit>(e)) return false;
-    if (rules_.types[type].structure != rules_.types[w.get<Unit>(e).type].structure) return false;
+    if (type >= rules_->types.size() || !w.alive(e) || !w.has<Unit>(e)) return false;
+    if (rules_->types[type].structure != rules_->types[w.get<Unit>(e).type].structure) return false;
     detail::changeUnitType(*this, sim, e, type);
     return true;
 }
@@ -79,10 +79,9 @@ void GameCore::setUnitOwner(Simulation& sim, Entity e, uint8_t p) {
     Owner& o = w.get<Owner>(e);
     const uint8_t old = o.player;
     if (old == p) return;
-    GameState& gs = state(sim);
     const uint16_t ty = w.get<Unit>(e).type;
-    if (old < gs.players.size() && !gs.players[old].typeCountAll.empty() && gs.players[old].typeCountAll[ty] > 0) gs.players[old].typeCountAll[ty]--;
-    if (p < gs.players.size() && !gs.players[p].typeCountAll.empty()) gs.players[p].typeCountAll[ty]++;
+    if (old < sideEconomySlots(w) && !sideEconomy(w, old).typeCountAll.empty() && sideEconomy(w, old).typeCountAll[ty] > 0) sideEconomy(w, old).typeCountAll[ty]--;
+    if (p < sideEconomySlots(w) && !sideEconomy(w, p).typeCountAll.empty()) sideEconomy(w, p).typeCountAll[ty]++;
     o.player = p;
     if (auto* pr = w.tryGet<Production>(e)) pr->queue.clear();   // the old owner's queue (paid by them)
     if (auto* ord = w.tryGet<Orders>(e)) ord->queue.clear();

@@ -52,7 +52,7 @@ public:
             if(error)*error="Retirement requires an attached scene and live entity";
             return false;
         }
-        const auto* passenger=ecs.tryGet<BuildingLiftPassenger>(actor);
+        const auto* passenger=ecs.tryGetConst<BuildingLiftPassenger>(actor);
         if(passenger&&passenger->attached&&passenger->sceneId!=scene.sceneId()){
             if(error)*error="Actor belongs to a different lift scene";
             return false;

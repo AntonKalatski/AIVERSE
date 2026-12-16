@@ -1,7 +1,7 @@
 #include "ProjectLocalization.h"
 #include "TextDirection.h"
 #include "../data/JsonCompose.h"
-#include "../game/Localize.h"
+#include "SourceStrings.h"
 
 #include <algorithm>
 #include <fstream>

@@ -22,13 +22,13 @@ bool has(const std::vector<std::string>& v, const std::string& s) { return v.emp
 
 // The premises whose door the hero stands at (the nearest in range), -1: none.
 int GameClient::commerceDoor() {
-    const game::Commerce* c = sim_ ? mod().commerce() : nullptr;
-    if (!c || !c->active() || spectator_ || !mod().directControl() || !mod().directControl()->active()) return -1;
-    const Entity hero = mod().directControl()->heroOf(*sim_, human_);
+    const game::CommerceRules* c = sim_ ? game::commerceRules(sim_->world()) : nullptr;
+    if (!c || spectator_ || !directControlRules(sim_->world())) return -1;
+    const Entity hero = directControlHeroOf(*sim_, human_);
     if (!hero.valid() || !sim_->world().alive(hero)) return -1;
     const Vec3 hp = sim_->world().get<Transform>(hero).pos;
-    const Real range = c->rules().range > Real{} ? c->rules().range : Real::fromInt(3);
-    const auto& ps = c->store(*sim_)->premises;
+    const Real range = c->range > Real{} ? c->range : Real::fromInt(3);
+    const auto& ps = game::commerceStore(*sim_)->premises;
     int best = -1;
     Real bestD = range;
     for (size_t i = 0; i < ps.size(); ++i) {
@@ -42,27 +42,27 @@ int GameClient::commerceDoor() {
 
 std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise, std::string& title) {
     std::vector<CommerceChoice> out;
-    game::Commerce* c = mod().commerce();
-    const auto& st = *c->store(*sim_);
+    const game::CommerceRules* c = game::commerceRules(sim_->world());
+    const auto& st = *game::commerceStore(*sim_);
     const game::Premise& p = st.premises[size_t(premise)];
-    const auto& R = c->rules();
-    const game::CommerceAccount* mineAcc = c->account(*sim_, human_);
+    const auto& R = *c;
+    const game::CommerceAccount* mineAcc = game::commerceAccount(*sim_, human_);
     if (!mineAcc) return out;
     const game::CommerceAccount& acc = *mineAcc;
-    const bool mine = p.runBy() != 0 && c->slotOf(*sim_, p.runBy()) == human_;
+    const bool mine = p.runBy() != 0 && game::commerceSlotOf(*sim_, p.runBy()) == human_;
     title = p.kind;
     if (!title.empty()) title[0] = char(std::toupper(static_cast<unsigned char>(title[0])));
-    if (game::Career* cr = mod().career(); cr && cr->active())   // the place where one signs up for a service
-        for (size_t k = 0; k < cr->rules().careers.size(); ++k) {
-            const game::CareerType& ct = cr->rules().careers[k];
+    if (const game::CareerRules* cr = game::careerRules(sim_->world()))   // the place where one signs up for a service
+        for (size_t k = 0; k < cr->careers.size(); ++k) {
+            const game::CareerType& ct = cr->careers[k];
             if (!ct.open || ct.office.empty() || ct.office != p.kind) continue;
-            const int r = cr->rank(*sim_, human_, int(k));
+            const int r = game::careerRank(sim_->world(), human_, int(k));
             title = ct.name + (r >= 0 ? ": " + ct.ranks[size_t(r)].name : std::string());
             out.push_back({r >= 0 ? "Quit the service" : "Join: " + ct.name, CommerceOp::None, premise, r >= 0 ? 2 : 1, int(k)});
         }
     if (p.isPublic) {
         if (p.kind == "bank") {
-            title = fmt("Bank: debt %lld of %lld", whole(acc.debt), whole(c->creditLimit(*sim_, human_)));
+            title = fmt("Bank: debt %lld of %lld", whole(acc.debt), whole(game::commerceCreditLimit(*sim_, human_)));
             out.push_back({"Borrow 500", CommerceOp::Borrow, premise, 500});
             out.push_back({"Borrow 2000", CommerceOp::Borrow, premise, 2000});
             if (acc.debt > Real{}) {
@@ -88,7 +88,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
         title = fmt("Home: %lld in the stash", whole(p.stashCash));
         out.push_back({"Put 500 in the stash", CommerceOp::Stash, premise, 500});
         if (p.stashCash > Real{}) out.push_back({"Take 500 from the stash", CommerceOp::Unstash, premise, 500});
-        if (mod().arsenal() && mod().arsenal()->active()) {
+        if (game::arsenalRules(sim_->world())) {
             out.push_back({"Put weapons away", CommerceOp::StashWeapons, premise, 0});
             out.push_back({"Take weapons", CommerceOp::TakeWeapons, premise, 0});
         }
@@ -106,7 +106,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
         out.push_back({p.manager ? std::string("Dismiss the manager") : fmt("Hire a manager (%lld a week)", whole(R.managerWageWeek)), CommerceOp::Manager, premise, 0});
         out.push_back({"Close the business", CommerceOp::Close, premise, 0});
     }
-    if (p.tenant != 0 && c->slotOf(*sim_, p.tenant) == human_) {
+    if (p.tenant != 0 && game::commerceSlotOf(*sim_, p.tenant) == human_) {
         out.push_back({fmt("Buy the place (%lld)", whole(p.price)), CommerceOp::Buy, premise, 0});
         out.push_back({"End the lease", CommerceOp::Leave, premise, 0});
     } else out.push_back({fmt("Sell (%lld)", whole(p.price * R.sellShare)), CommerceOp::Sell, premise, 0});
@@ -115,8 +115,8 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
 
 // E opens / closes the list at a door; with the list open 1..9 make the deal. true: the key is used up.
 bool GameClient::commerceKey(Key key) {
-    if (game::Prompts* pr = sim_ ? mod().prompts() : nullptr; pr && pr->active() && !spectator_) {   // a talk / an offer from a script
-        const game::Prompt* open = pr->of(*sim_, human_);
+    if (sim_ && game::promptStore(*sim_) && !spectator_) {   // a talk / an offer from a script
+        const game::Prompt* open = game::promptOf(*sim_, human_);
         if (open) {
             if (int(key) < int(Key::Num1) || int(key) > int(Key::Num9)) return key == Key::E;
             const int pick = int(key) - int(Key::Num1);
@@ -141,7 +141,7 @@ bool GameClient::commerceKey(Key key) {
         issue(c);
         return true;
     }
-    if (const char* why = mod().commerce()->refusal(*sim_, human_, ch.op, ch.premise, ch.value)) { notice(why); return true; }
+    if (const char* why = game::commerceRefusal(*sim_, mod(), human_, ch.op, ch.premise, ch.value)) { notice(why); return true; }
     Command c;
     c.type = game::kCmdCommerce;
     c.param = game::commercePack(ch.op, ch.premise, ch.value);
@@ -151,19 +151,19 @@ bool GameClient::commerceKey(Key key) {
 
 // Top bar: the debt, the day, and what the door in front of the hero offers.
 void GameClient::commerceTop(std::vector<UiItem>& top) {
-    game::Commerce* c = sim_ ? mod().commerce() : nullptr;
-    if (!c || !c->active() || spectator_) return;
-    const game::CommerceAccount* mineAcc = c->account(*sim_, human_);
+    const game::CommerceRules* c = sim_ ? game::commerceRules(sim_->world()) : nullptr;
+    if (!c || spectator_) return;
+    const game::CommerceAccount* mineAcc = game::commerceAccount(*sim_, human_);
     if (!mineAcc) return;
     const game::CommerceAccount& acc = *mineAcc;
-    top.push_back({fmt("Day %u", unsigned(c->day(*sim_) + 1)), "", "", false});
+    top.push_back({fmt("Day %u", unsigned(game::commerceDay(*sim_) + 1)), "", "", false});
     if (acc.debt > Real{}) top.push_back({fmt("Debt: %lld", whole(acc.debt)), "", "", acc.missed > 0});
-    if (game::Career* cr = mod().career(); cr && cr->active())   // the ranks on the paths the player follows
-        for (size_t k = 0; k < cr->rules().careers.size(); ++k)
-            if (const int r = cr->rank(*sim_, human_, int(k)); r >= 0)
-                top.push_back({cr->rules().careers[k].name + ": " + cr->rules().careers[k].ranks[size_t(r)].name, "", "", false});
-    if (game::Prompts* pr = mod().prompts(); pr && pr->active())
-        if (const game::Prompt* open = pr->of(*sim_, human_)) {   // a talk / an offer: it replaces the door menu while open
+    if (const game::CareerRules* cr = game::careerRules(sim_->world()))   // the ranks on the paths the player follows
+        for (size_t k = 0; k < cr->careers.size(); ++k)
+            if (const int r = game::careerRank(sim_->world(), human_, int(k)); r >= 0)
+                top.push_back({cr->careers[k].name + ": " + cr->careers[k].ranks[size_t(r)].name, "", "", false});
+    if (game::promptStore(*sim_))
+        if (const game::Prompt* open = game::promptOf(*sim_, human_)) {   // a talk / an offer: it replaces the door menu while open
             if (!open->title.empty()) top.push_back({open->title, "", "", false});
             for (auto& l : open->lines) top.push_back({l, "", "", false});
             for (size_t i = 0; i < open->options.size(); ++i) top.push_back({fmt("%d %s", int(i + 1), open->options[i].c_str()), "", "", false});
@@ -178,7 +178,7 @@ void GameClient::commerceTop(std::vector<UiItem>& top) {
     if (!comMenu_) return;
     for (size_t i = 0; i < choices.size() && i < 9; ++i)
         top.push_back({fmt("%d %s", int(i + 1), choices[i].label.c_str()), "", "",
-                       choices[i].career < 0 && c->refusal(*sim_, human_, choices[i].op, choices[i].premise, choices[i].value) != nullptr});
+                       choices[i].career < 0 && game::commerceRefusal(*sim_, mod(), human_, choices[i].op, choices[i].premise, choices[i].value) != nullptr});
 }
 
 } // namespace aiverse::client

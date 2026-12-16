@@ -254,8 +254,8 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
     if (p.has("tech")) c.param = need(R.findTech(p.getStr("tech")), "tech", p.getStr("tech"));
     if (p.has("player_ability")) c.param = need(R.findPlayerAbility(p.getStr("player_ability")), "player ability", p.getStr("player_ability"));
     if (c.type == kCmdDirectControl || c.type == kCmdDirectControlAbility) {   // directly controlled heroes (DirectControl.h): readable stick fields
-        const game::DirectControl* td = refs.mod.directControl();
-        const Entity hero = td ? td->heroOf(refs.sim, c.player) : kNullEntity;
+        const game::DirectControlRules* td = game::directControlRules(refs.sim.world());
+        const Entity hero = td ? game::directControlHeroOf(refs.sim, c.player) : kNullEntity;
         if (hero.valid() && c.units.empty()) c.units = {hero};   // ability ids resolve against the hero's type
         if (c.type == kCmdDirectControl && !p.has("param")) {
             direct_control::Input in;
@@ -266,10 +266,10 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
             };
             Vec3 mv, av;
             if (vec(p["move"], mv)) {
-                in.moveAngle = game::DirectControl::angleOf(mv);
+                in.moveAngle = game::directControlAngleOf(mv);
                 in.moveMag = int32_t(std::min<int64_t>(direct_control::kMagMax, (mv.length() * 1000).toInt()));
             }
-            if (vec(p["aim"], av)) { in.aim = true; in.aimAngle = game::DirectControl::angleOf(av); }
+            if (vec(p["aim"], av)) { in.aim = true; in.aimAngle = game::directControlAngleOf(av); }
             in.fire = p.getBool("fire", false);
             c.param = direct_control::pack(in);
         }
@@ -278,8 +278,8 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
         const std::string op = p.getStr("op", "choose");
         const int64_t o = op == "choose" ? int64_t(game::kProgChoose) : op == "reroll" ? int64_t(game::kProgReroll) : op == "close" ? int64_t(game::kProgClose) : op == "open" ? int64_t(game::kProgOpen) : int64_t(0);
         need(o ? 0 : -1, "progression op (choose, reroll, close, open)", op);
-        const game::Progression* pg = refs.mod.progression();
-        const auto* pr = pg && pg->active() ? pg->progress(refs.sim, c.player) : nullptr;
+        const game::ProgressionConfig* pg = game::progressionConfig(refs.sim.world());
+        const auto* pr = pg ? game::progressionProgress(refs.sim, c.player) : nullptr;
         c.param = game::progressionParam(o, int(p.getInt("card", 1) - 1), pr ? pr->offer.revision : 0);
     }
     if (p.has("ability")) {
@@ -305,7 +305,7 @@ Command commandFromJson(const SimRefs& refs, const Json& p, uint8_t defPlayer) {
                  : ph == "tap" ? direct_control::Phase::Tap : direct_control::Phase(need(-1, "phase (tap, press, release, cancel)", ph) & 0);
         if (const Json& d = p["dir"]; d.isArray()) {
             const Vec3 v{toFixed(d[0].toDouble(0)), Real{}, toFixed(d[1].toDouble(0))};
-            if (v.x != Real{} || v.z != Real{}) { ab.hasAngle = true; ab.angle = game::DirectControl::angleOf(v); }
+            if (v.x != Real{} || v.z != Real{}) { ab.hasAngle = true; ab.angle = game::directControlAngleOf(v); }
         }
         ab.distance = int32_t(std::clamp(p["distance"].toDouble(0) * 1000.0, 0.0, 1000.0));
         ab.hasPoint = p.has("at");

@@ -1,0 +1,11 @@
+{
+  "sha": "83a7478721f55f2099da502a9f42b343a55fcb38",
+  "argv": [
+    "py",
+    "-3",
+    "tests/perf/android_bench_python_test.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/android-bench-python-tests-main2.log.txt",
+  "sha256": "608023c9e1812827fc4bc29c78e17733a949e4100200e8439dd6614423ab2729"
+}

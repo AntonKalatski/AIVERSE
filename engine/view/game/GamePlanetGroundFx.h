@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <vector>
 #include "../../render/Renderer3D.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include "GameGroundFx.h"
 #include "GamePlanetRender.h"
 

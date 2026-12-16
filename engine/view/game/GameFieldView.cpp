@@ -1,7 +1,7 @@
 #include "engine/gfx/MetalShaderSource.h"
 #include "GameFieldView.h"
 #include "GameView.h"
-#include "../../game/MapGrid.h"
+#include "engine/nav/MapGrid.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

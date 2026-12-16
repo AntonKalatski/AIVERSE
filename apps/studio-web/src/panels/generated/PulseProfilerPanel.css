@@ -1,0 +1,67 @@
+.pulse-profiler {min-width:0;font-variant-numeric:tabular-nums}
+.pulse-profiler small {color:var(--au-text-muted);overflow-wrap:anywhere}
+.pulse-profiler .au-panel__actions {align-items:end}
+.pulse-profiler .au-panel__heading {flex-basis:7rem}
+.pulse-profiler .au-tabs {flex-wrap:wrap;max-width:100%}
+.pulse-profiler .au-section__actions {max-width:100%}
+.pulse-profiler .au-panel__body {overflow-wrap:anywhere}
+.pulse-profiler .pulse-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));
+  border-block:1px solid var(--au-line);background:var(--au-panel-raised);margin:0;gap:var(--au-space-1)}
+.pulse-stats > div {padding:var(--au-space-2);min-width:0}
+.pulse-stats dt {font-size:var(--au-font-sm);color:var(--au-text-muted)}
+.pulse-stats dd {margin:0;font-size:var(--au-font-lg);font-weight:600}
+.pulse-columns {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--au-space-4)}
+.pulse-scroll {overflow:auto;max-height:22rem}
+.pulse-list {overflow:auto;max-height:17rem}
+.pulse-list .au-list-row {font-variant-numeric:tabular-nums}
+.pulse-pair,.pulse-key {display:flex;flex-wrap:wrap;align-items:center;gap:var(--au-space-2);justify-content:space-between}
+.pulse-key {padding-block:var(--au-space-2);font-size:var(--au-font-sm)}
+.pulse-pair .au-input {max-width:8rem}
+.pulse-map {--pulse-width:3.2rem;display:grid;gap:var(--au-space-1);padding:var(--au-space-1);text-align:center;align-items:stretch}
+.pulse-line {display:contents}
+.pulse-map > span,.pulse-line > span {color:var(--au-text-muted);align-content:center;font-size:var(--au-font-xs)}
+.pulse-gap,.pulse-tile {min-height:2.6rem;border-radius:var(--au-radius-sm)}
+.pulse-gap {background:var(--au-canvas);border:1px dashed var(--au-line)}
+.pulse-profiler .pulse-line .au-button {padding:0}
+.pulse-line .au-button[aria-pressed=true] {outline:2px solid var(--au-accent)}
+.pulse-tile {display:grid;place-items:center;flex:1;background:color-mix(in srgb,currentColor 18%,var(--au-panel))}
+.pulse-success {color:var(--au-success)}
+.pulse-warning {color:var(--au-warning)}
+.pulse-danger {color:var(--au-danger)}
+.pulse-timing {display:grid;grid-template-columns:1fr max-content;gap:var(--au-space-1);margin-block:var(--au-space-2)}
+.pulse-timing .au-progress {height:var(--au-space-1);grid-column:1/-1}
+.pulse-profiler table {width:100%;border-collapse:collapse;white-space:nowrap}
+.pulse-profiler th,.pulse-profiler td {padding:var(--au-space-2);text-align:right;border-bottom:1px solid var(--au-line)}
+.pulse-profiler th:first-child {text-align:left}
+@container (max-width:600px) {
+  .pulse-columns {grid-template-columns:minmax(0,1fr);gap:var(--au-space-2)}
+  .pulse-profiler .au-panel__actions {justify-content:start}
+  .pulse-profiler .au-panel__body {padding:var(--au-space-2)}
+}
+
+@container (max-width:320px) {
+  .pulse-map {--pulse-width:2.35rem;gap:2px}
+  .pulse-tile {font-size:var(--au-font-xs)}
+  .pulse-key {font-size:var(--au-font-xs)}
+}
+
+.pulse-timeline {position:relative;display:flex;align-items:stretch;height:8rem;
+  margin:var(--au-space-1);background:var(--au-canvas)}
+.pulse-timeline .au-button {flex:1 0 0;min-width:9px;align-items:end;padding:0 1px;border:0;border-radius:0}
+.pulse-timeline .au-button[aria-pressed=true] {outline:2px solid var(--au-accent);background:var(--au-active)}
+.pulse-timeline .au-button > span {width:100%;min-height:1px;background:currentColor}
+.pulse-timeline i {pointer-events:none;position:absolute;inset-inline:0;border-bottom:1px dashed var(--au-text)}
+
+.pulse-plan-scroll {max-height:30rem}
+.pulse-plan {position:relative;isolation:isolate;width:100%;margin-inline:auto;overflow:hidden}
+.pulse-plan svg {position:absolute;inset:0;width:100%;height:100%;filter:saturate(.6) brightness(.78)}
+.pulse-plan .au-button.pulse-point {position:absolute;display:block;padding:0;min-height:0;
+  background:transparent;border:none;border-radius:0;box-shadow:inset 0 0 0 1px var(--au-canvas)}
+.pulse-plan .pulse-point.pulse-success {color:var(--au-success)}
+.pulse-plan .pulse-point.pulse-warning {color:var(--au-warning)}
+.pulse-plan .pulse-point.pulse-danger {color:var(--au-danger)}
+.pulse-plan .pulse-point:is(:hover,:focus-visible,[aria-current=true]) {outline:2px solid var(--au-text);outline-offset:-2px;z-index:1}
+.pulse-heat {position:absolute;inset:0;background:currentColor;pointer-events:none}
+.pulse-peak {position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:.65rem;height:.65rem;
+  background:currentColor;box-shadow:0 0 0 2px var(--au-canvas),0 0 0 3px var(--au-text);pointer-events:none}
+.pulse-point[aria-current=true] .pulse-peak {width:.95rem;height:.95rem}

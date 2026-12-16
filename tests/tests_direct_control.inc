@@ -36,12 +36,12 @@ std::string directControlMap(const std::string& entities, bool wall = true) {
     return R"({"size":[32,16],"players":[{"name":"A","team":1},{"name":"B","team":2}],"terrain":{"rows":[)" + rows + "]},\"entities\":[" + entities + "]}";
 }
 
-game::DirectControlPilot& pilot(Simulation& sim, uint8_t p) { return mod(sim).directControl()->store(sim)->pilots[p]; }
+game::DirectControlPilot& pilot(Simulation& sim, uint8_t p) { return game::sideOf<game::DirectControlPilot>(sim.world(), p); }
 Vec3 tdPos(Simulation& sim, Entity e) { return sim.world().get<Transform>(e).pos; }
 void steer(Simulation& sim, uint8_t p, Vec3 dir, int mag = 1000, bool aim = false, Vec3 aimDir = {}) {
     game::direct_control::Input in;
-    in.moveAngle = game::DirectControl::angleOf(dir); in.moveMag = mag;
-    in.aim = aim; in.aimAngle = aim ? game::DirectControl::angleOf(aimDir) : 0;
+    in.moveAngle = game::directControlAngleOf(dir); in.moveMag = mag;
+    in.aim = aim; in.aimAngle = aim ? game::directControlAngleOf(aimDir) : 0;
     Command c; c.player = p; c.type = game::kCmdDirectControl; c.param = game::direct_control::pack(in);
     sim.submit(c);
 }
@@ -64,18 +64,18 @@ TEST(direct_control_input_packing_and_quantization) {
     CHECK(game::direct_control::quantizeMag(40, 1, 50) == 0 && game::direct_control::quantizeMag(60, 1, 50) == 1000);
     CHECK(game::direct_control::quantizeMag(260, 4, 50) == 500 && game::direct_control::quantizeMag(1000, 0, 0) == 1000);
     // binary-turn directions: 0 = +z, a quarter = +x
-    Vec3 d = game::DirectControl::direction(16384);
+    Vec3 d = game::directControlDirection(16384);
     CHECK(d.x == Real::fromInt(1) && fxAbs(d.z) <= fromQ16(2));
-    CHECK(game::DirectControl::angleOf(kEast) == 16384 && game::DirectControl::angleOf(kSouth) == 0 && game::DirectControl::angleOf(kNorth) == 32768);
+    CHECK(game::directControlAngleOf(kEast) == 16384 && game::directControlAngleOf(kSouth) == 0 && game::directControlAngleOf(kNorth) == 32768);
 }
 
 TEST(direct_control_rules_parse_and_errors) {
     std::vector<std::string> ids = {"drone", "dummy"};
-    auto r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone", "move": {"turnRate": 360}, "autoFire": {"cone": 90, "retarget": "keep"}})"), ids);
+    auto r = game::parseDirectControl(Json::parse(R"({"heroes": "drone", "move": {"turnRate": 360}, "autoFire": {"cone": 90, "retarget": "keep"}})"), ids);
     CHECK(r.enabled && r.heroTypes.size() == 1 && r.turnRate == Real::fromInt(1) && r.retarget == game::RetargetMode::Keep);
     CHECK(fxAbs(r.autoCos - Real::fromRatio(7071, 10000)) < Real::fromRatio(1, 100));   // cos 45
-    CHECK(!game::DirectControl::parse(Json(), ids).enabled);
-    auto throws = [&](const char* j) { try { game::DirectControl::parse(Json::parse(j), ids); return false; } catch (const std::exception&) { return true; } };
+    CHECK(!game::parseDirectControl(Json(), ids).enabled);
+    auto throws = [&](const char* j) { try { game::parseDirectControl(Json::parse(j), ids); return false; } catch (const std::exception&) { return true; } };
     CHECK(throws(R"({"heroes": ["ghost"]})"));
     CHECK(throws(R"({"heroes": []})"));
     CHECK(throws(R"({"heroes": "drone", "autoFire": {"retarget": "random"}})"));
@@ -85,11 +85,10 @@ TEST(direct_control_rules_parse_and_errors) {
 
 TEST(direct_control_hero_accelerates_slides_and_respects_walls) {
     auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[6.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
-    auto& m = mod(*sim);
-    CHECK(m.directControl() && m.directControl()->active());
-    Entity hero = m.directControl()->heroOf(*sim, 1);
+    CHECK(game::directControlRules(sim->world()));
+    Entity hero = game::directControlHeroOf(*sim, 1);
     CHECK(hero.valid() && (sim->world().get<game::Unit>(hero).flags & game::kUnitPossessed));
-    CHECK(!m.directControl()->heroOf(*sim, 2).valid());   // player 2 has no drone
+    CHECK(!game::directControlHeroOf(*sim, 2).valid());   // player 2 has no drone
     steer(*sim, 1, kEast);
     sim->step(); sim->step(); sim->step();   // the command executes after the input delay
     const Real v1 = pilot(*sim, 1).vel.length();
@@ -127,7 +126,7 @@ TEST(direct_control_hero_accelerates_slides_and_respects_walls) {
 
 TEST(direct_control_hero_bodies_push_out_of_units) {
     auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"dummy","owner":1,"pos":[7.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})", false));
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     Entity block = findType(*sim, "dummy", 1);
     steer(*sim, 1, kEast);
     Real minGap = Real::fromInt(100);
@@ -143,8 +142,7 @@ TEST(direct_control_autofire_nearest_line_of_fire_and_moving) {
     // enemy A at 3 cells behind the wall (x 12), enemy B at 5 cells in the open
     auto sim = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[10.5,8.5]},
         {"type":"dummy","owner":2,"pos":[13.5,8.5]},{"type":"dummy","owner":2,"pos":[10.5,13.5]})"));
-    auto& m = mod(*sim);
-    Entity hero = m.directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     Entity behind, open;
     sim->world().each<game::Unit, Owner, Transform>([&](Entity e, game::Unit&, Owner& o, Transform& t) {
         if (o.player != 2) return;
@@ -194,11 +192,11 @@ TEST(direct_control_face_target_while_walking) {
     for (int i = 0; i < 6; ++i) {
         run(*sim, 0.1);
         CHECK(pilot(*sim, 1).target == dummy);
-        const Vec3 f = sim->world().get<game::Unit>(mod(*sim).directControl()->heroOf(*sim, 1)).facing;
-        const Vec3 to = tdPos(*sim, dummy) - tdPos(*sim, mod(*sim).directControl()->heroOf(*sim, 1));
+        const Vec3 f = sim->world().get<game::Unit>(game::directControlHeroOf(*sim, 1)).facing;
+        const Vec3 to = tdPos(*sim, dummy) - tdPos(*sim, game::directControlHeroOf(*sim, 1));
         if (i >= 2) CHECK(f.dot(to / to.length()) > Real::fromRatio(95, 100));   // after the first turn (turnRate)
     }
-    CHECK(tdPos(*sim, mod(*sim).directControl()->heroOf(*sim, 1)).x > Real::fromRatio(55, 10));   // it did walk east
+    CHECK(tdPos(*sim, game::directControlHeroOf(*sim, 1)).x > Real::fromRatio(55, 10));   // it did walk east
 }
 
 TEST(direct_control_aim_snaps_inside_the_cone) {
@@ -211,7 +209,7 @@ TEST(direct_control_aim_snaps_inside_the_cone) {
     steer(*sim, 1, {}, 0, true, kEast);
     run(*sim, 0.3);
     CHECK(pilot(*sim, 1).target == far);
-    CHECK(sim->world().get<game::Unit>(mod(*sim).directControl()->heroOf(*sim, 1)).facing.x > Real::fromRatio(9, 10));   // faces the aim / target
+    CHECK(sim->world().get<game::Unit>(game::directControlHeroOf(*sim, 1)).facing.x > Real::fromRatio(9, 10));   // faces the aim / target
     steer(*sim, 1, {}, 0, true, kNorth);   // nothing in that cone: holds fire
     run(*sim, 0.3);
     CHECK(!pilot(*sim, 1).target.valid());
@@ -230,7 +228,7 @@ TEST(direct_control_ability_fires_along_the_aim) {
     sim->submit(c);
     run(*sim, 0.3);
     CHECK(!sim->world().alive(foe) || sim->world().get<game::Unit>(foe).hp <= Real::fromInt(300 - 90));
-    const auto* st = sim->world().tryGet<game::AbilityState>(mod(*sim).directControl()->heroOf(*sim, 1));
+    const auto* st = sim->world().tryGet<game::AbilityState>(game::directControlHeroOf(*sim, 1));
     CHECK(st && st->readyAt[0] > sim->tick());   // cooling down: a second press is ignored
     c.param = 5;   // no such ability
     sim->submit(c);
@@ -258,16 +256,16 @@ TEST(direct_control_respawn_bots_determinism_save_and_rollback) {
     // the bots steered their heroes (commands of type kCmdDirectControl) and the heroes fought
     CHECK(pilot(*s1, 1).inputTick > 0 && pilot(*s1, 2).inputTick > 0);
     // a hero that dies respawns at home after 2 s
-    Entity h1 = mod(*s1).directControl()->heroOf(*s1, 1);
+    Entity h1 = game::directControlHeroOf(*s1, 1);
     if (h1.valid()) {
         s1->world().get<game::Unit>(h1).hp = Real{};
         run(*s1, 0.2);
-        CHECK(!mod(*s1).directControl()->heroOf(*s1, 1).valid() && pilot(*s1, 1).respawnAt > 0);
+        CHECK(!game::directControlHeroOf(*s1, 1).valid() && pilot(*s1, 1).respawnAt > 0);
         // the respawn: checked on the tick the hero reappears (after that its bot may already walk it away; how far
         // depends on the match so far, which differs between the numeric modes)
         Entity h2;
         int waited = 0;
-        for (; waited < 3 * int(s1->tickRate()) && !h2.valid(); ++waited) { s1->step(); h2 = mod(*s1).directControl()->heroOf(*s1, 1); }
+        for (; waited < 3 * int(s1->tickRate()) && !h2.valid(); ++waited) { s1->step(); h2 = game::directControlHeroOf(*s1, 1); }
         CHECK(waited >= int(s1->tickRate()) * 3 / 2);   // ~1.8 s after the 0.2 s above
         CHECK(h2.valid() && h2 != h1 && (tdPos(*s1, h2) - Vec3{Real::fromRatio(35, 10), Real{}, Real::fromRatio(85, 10)}).xz().length() < Real::fromInt(2));
     }
@@ -295,7 +293,7 @@ TEST(direct_control_respawn_bots_determinism_save_and_rollback) {
 
 TEST(direct_control_games_without_the_block_are_untouched) {
     auto sim = makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", directControlMap(R"({"type":"u","owner":1,"pos":[3.5,3.5]})"));
-    CHECK(mod(*sim).directControl() && !mod(*sim).directControl()->active() && !mod(*sim).directControl()->store(*sim));
+    CHECK(!game::directControlRules(sim->world()) && !game::directControlStore(*sim));
     Command c; c.player = 1; c.type = game::kCmdDirectControl; c.param = 123;
     sim->submit(c);
     run(*sim, 0.5);   // ignored silently
@@ -303,7 +301,7 @@ TEST(direct_control_games_without_the_block_are_untouched) {
 
 TEST(direct_control_controls_sticks_keys_quantize_and_camera) {
     std::vector<std::string> ids = {"drone"};
-    game::DirectControlRules r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone", "input": {"sectors": 8, "magnitudeSteps": 2}})"), ids);
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "drone", "input": {"sectors": 8, "magnitudeSteps": 2}})"), ids);
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
@@ -391,6 +389,25 @@ TEST(direct_control_controls_sticks_keys_quantize_and_camera) {
     CHECK(cam.target.x >= 5 - 0.01f && cam.target.z >= 5 - 0.01f);   // bounds
 }
 
+TEST(direct_control_module_actions_parse_and_reject_out_of_range) {
+    std::vector<std::string> ids = {"bear"};
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "bear"})"), ids);
+    game::Rules rts;
+    rts.types.resize(1);
+    rts.types[0].id = "bear";
+    game::DirectControls tc;
+    tc.configure(Json::parse(R"({"topDown": {"moduleActions": [
+        {"action": "TaigaSwat", "command": 32768, "param": 0},
+        {"action": "TaigaTrack", "command": 65535, "param": 9},
+        {"action": "Engine", "command": 61, "param": 1},
+        {"action": "", "command": 32768},
+        {"action": "Big", "command": 70000}]}})"), r, rts);
+    const auto& ma = tc.config().moduleActions;
+    CHECK(ma.size() == 2);
+    CHECK(ma[0].action == "TaigaSwat" && ma[0].command == 32768 && ma[0].param == 0);
+    CHECK(ma[1].action == "TaigaTrack" && ma[1].command == 65535 && ma[1].param == 9);
+}
+
 TEST(direct_control_arena_template_bots_finish) {
     auto sim = makeSim(std::string(AIVERSE_TEMPLATES_DIR) + "/topdown_arena", "maps/arena.json", 1);
     game::ComputerPlayer a(1, 1), b(2, 1);
@@ -408,7 +425,7 @@ std::string tdRules(const std::string& extra, const std::string& aim = R"("aim":
 }
 Command abilityCmd(uint8_t p, int idx, direct_control::Phase ph, bool dir = false, Vec3 d = {}, int distance = 0) {
     direct_control::Ability a; a.index = idx; a.phase = ph;
-    if (dir) { a.hasAngle = true; a.angle = game::DirectControl::angleOf(d); a.distance = distance; }
+    if (dir) { a.hasAngle = true; a.angle = game::directControlAngleOf(d); a.distance = distance; }
     Command c; c.player = p; c.type = game::kCmdDirectControlAbility; c.param = direct_control::abilityParam(a);
     return c;
 }
@@ -418,7 +435,7 @@ TEST(direct_control_free_fire_along_the_aim_stops_on_walls) {
     const std::string rules = tdRules("", R"("aim": {"snapCone": 0, "freeFire": true},)");
     // a wall at x = 12 between the hero (9.5) and the mover (13.5): the shots fire, the wall eats them
     auto sim = makeSimJson(rules, directControlMap(R"({"type":"drone","owner":1,"pos":[9.5,8.5]},{"type":"mover","owner":2,"pos":[13.5,8.6]})"));
-    Entity foe = findType(*sim, "mover", 2), hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity foe = findType(*sim, "mover", 2), hero = game::directControlHeroOf(*sim, 1);
     sim->world().get<game::Mobile>(foe).vel = {};
     steer(*sim, 1, {}, 0, true, kEast);
     run(*sim, 1.0);
@@ -450,9 +467,9 @@ TEST(direct_control_ability_buttons_release_along_the_stick_hold_and_windup) {
                     {"id": "nova", "target": "none", "range": 0, "cooldown": 3, "castTime": 0.5, "autocast": false, "effects": [{"type": "damage", "amount": 50, "radius": 3}]})");
     const std::string map = directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"mover","owner":2,"pos":[4.5,12.5]},{"type":"mover","owner":2,"pos":[6.5,8.5]})", false);
     auto sim = makeSimJson(rules, map);
-    CHECK(mod(*sim).directControl()->rules().extended);
+    CHECK(game::directControlRules(sim->world())->extended);
     Entity south = findType(*sim, "mover", 2);
-    Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     // aim button: press does nothing, release casts along the button's stick (south, full range 8 -> clamped at 4 away)
     sim->submit(abilityCmd(1, 0, direct_control::Phase::Press, true, kSouth));
     run(*sim, 0.2);
@@ -496,16 +513,15 @@ TEST(direct_control_squad_follows_the_hero_in_a_ring) {
         {"type":"mover","owner":1,"pos":[3.5,10.5]},{"type":"mover","owner":1,"pos":[2.5,8.5]},{"type":"mover","owner":1,"pos":[1.5,1.5]},
         {"type":"dummy","owner":2,"pos":[30.5,1.5]})", false));
     run(*sim, 0.25);
-    auto* td = mod(*sim).directControl();
-    auto squad = td->squadOf(*sim, 1);
+    auto squad = game::directControlSquadOf(*sim, 1);
     CHECK(squad.size() == 3);   // size 3: the fourth mover is no follower
-    for (Entity e : squad) CHECK(td->isFollower(*sim, e) && (sim->world().get<game::Unit>(e).flags & game::kUnitFollower));
+    for (Entity e : squad) CHECK(game::directControlIsFollower(*sim, e) && (sim->world().get<game::Unit>(e).flags & game::kUnitFollower));
     // the hero walks east; the squad keeps up in its ring (movers are slower: give them time once the hero stops)
     steer(*sim, 1, kEast, 1000);
     run(*sim, 1.0);
     steer(*sim, 1, {}, 0);
     run(*sim, 4.0);
-    const Vec3 hp = tdPos(*sim, td->heroOf(*sim, 1));
+    const Vec3 hp = tdPos(*sim, game::directControlHeroOf(*sim, 1));
     CHECK(hp.x > Real::fromInt(8));
     for (Entity e : squad) {
         const Real d = (tdPos(*sim, e) - hp).xz().length();
@@ -525,7 +541,7 @@ TEST(direct_control_squad_follows_the_hero_in_a_ring) {
     CHECK(copy->deserialize(save, &err) && copy->checksum() == sim->checksum());
     steer(*sim, 1, kSouth); steer(*copy, 1, kSouth);
     run(*sim, 1.0); run(*copy, 1.0);
-    CHECK(copy->checksum() == sim->checksum() && mod(*copy).directControl()->squadOf(*copy, 1).size() == 3);
+    CHECK(copy->checksum() == sim->checksum() && game::directControlSquadOf(*copy, 1).size() == 3);
 }
 
 TEST(direct_control_escape_moves_the_squad_within_the_budget) {
@@ -533,8 +549,7 @@ TEST(direct_control_escape_moves_the_squad_within_the_budget) {
     auto sim = makeSimJson(rules, directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"mover","owner":1,"pos":[3.5,8.5]},
         {"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
     run(*sim, 0.25);
-    auto* td = mod(*sim).directControl();
-    CHECK(td->escapeBudget(*sim, 1) == Real::fromInt(6));   // speed 6 * 1 s
+    CHECK(game::directControlEscapeBudget(*sim, mod(*sim), 1) == Real::fromInt(6));   // speed 6 * 1 s
     auto escapeTo = [&](Real x, Real z) {
         direct_control::Ability a; a.index = direct_control::kEscapeAbility; a.hasPoint = true;
         Command c; c.player = 1; c.type = game::kCmdDirectControlAbility; c.param = direct_control::abilityParam(a); c.point = {x, Real{}, z};
@@ -542,31 +557,31 @@ TEST(direct_control_escape_moves_the_squad_within_the_budget) {
         run(*sim, 0.25);
     };
     std::string why;
-    CHECK(!td->escapeAllowed(*sim, 1, {Real::fromRatio(115, 10), Real{}, Real::fromRatio(85, 10)}, &why));   // 7 away: over budget
+    CHECK(!game::directControlEscapeAllowed(*sim, mod(*sim), 1, {Real::fromRatio(115, 10), Real{}, Real::fromRatio(85, 10)}, &why));   // 7 away: over budget
     escapeTo(Real::fromRatio(95, 10), Real::fromRatio(85, 10));   // 5 east
-    Entity hero = td->heroOf(*sim, 1);
+    Entity hero = game::directControlHeroOf(*sim, 1);
     CHECK((tdPos(*sim, hero) - Vec3{Real::fromRatio(95, 10), Real{}, Real::fromRatio(85, 10)}).xz().length() < Real::fromRatio(1, 2));
-    for (Entity m : td->squadOf(*sim, 1)) CHECK((tdPos(*sim, m) - tdPos(*sim, hero)).xz().length() < Real::fromInt(2));
-    CHECK(td->escapeReadyAt(*sim, 1) > sim->tick());
+    for (Entity m : game::directControlSquadOf(*sim, 1)) CHECK((tdPos(*sim, m) - tdPos(*sim, hero)).xz().length() < Real::fromInt(2));
+    CHECK(game::directControlEscapeReadyAt(*sim, 1) > sim->tick());
     escapeTo(Real::fromRatio(55, 10), Real::fromRatio(85, 10));   // cooling down: ignored
     CHECK(tdPos(*sim, hero).x > Real::fromInt(9));
     run(*sim, 3.0);
     // the wall (x = 12, rows 2..13): 3 cells away in a straight line, far more to walk around it -> refused
-    CHECK(!td->escapeAllowed(*sim, 1, {Real::fromRatio(135, 10), Real{}, Real::fromRatio(85, 10)}, &why) && why == "too far to walk");
-    CHECK(td->escapeAllowed(*sim, 1, {Real::fromRatio(115, 10), Real{}, Real::fromRatio(85, 10)}));
+    CHECK(!game::directControlEscapeAllowed(*sim, mod(*sim), 1, {Real::fromRatio(135, 10), Real{}, Real::fromRatio(85, 10)}, &why) && why == "too far to walk");
+    CHECK(game::directControlEscapeAllowed(*sim, mod(*sim), 1, {Real::fromRatio(115, 10), Real{}, Real::fromRatio(85, 10)}));
 }
 
 TEST(direct_control_plain_games_keep_their_hash_layout) {
     // no squad / escape / hold / windup / free fire: the extended pilot state is neither hashed nor saved
     auto a = makeSimJson(kDirectControlRules, directControlMap(R"({"type":"drone","owner":1,"pos":[4.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})"));
-    CHECK(!mod(*a).directControl()->rules().extended);
+    CHECK(!game::directControlRules(a->world())->extended);
     // a press / release pair is a tap there (release casts along the aim) and leaves no state behind
     a->submit(abilityCmd(1, 0, direct_control::Phase::Press, true, kEast));
     run(*a, 0.25);
     CHECK(pilot(*a, 1).held == -1);
     a->submit(abilityCmd(1, 0, direct_control::Phase::Release, true, kEast));
     run(*a, 0.25);
-    auto* st = a->world().tryGet<game::AbilityState>(mod(*a).directControl()->heroOf(*a, 1));
+    auto* st = a->world().tryGet<game::AbilityState>(game::directControlHeroOf(*a, 1));
     CHECK(st && st->readyAt[0] > a->tick());
 }
 
@@ -618,7 +633,7 @@ TEST(direct_control_client_prediction_and_correction_smoothing) {
 
 TEST(direct_control_controls_aim_buttons_and_escape_preview) {
     std::vector<std::string> ids = {"drone"};
-    game::DirectControlRules r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone", "escape": {"duration": 5}})"), ids);
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "drone", "escape": {"duration": 5}})"), ids);
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
@@ -658,17 +673,17 @@ TEST(direct_control_aim_candidates_follow_the_manual_aim_rules) {
         {"type":"dummy","owner":1,"pos":[5.5,7.5]},{"type":"dummy","owner":2,"pos":[14.5,8.5]})", false));
     run(*sim, 0.1);
     const uint64_t before = sim->checksum();
-    auto c = mod(*sim).directControl()->aimCandidates(*sim, 1);
+    auto c = game::directControlAimCandidates(*sim, mod(*sim), 1);
     CHECK(c.size() == 2);
     CHECK(c.size() == 2 && c[0].e.index < c[1].e.index);
     CHECK(sim->checksum() == before);
-    CHECK(mod(*sim).directControl()->aimCandidates(*sim, 1, Real::fromInt(30)).size() == 3);   // a wider range override
-    CHECK(mod(*sim).directControl()->aimCandidates(*sim, 1, Real::fromInt(3)).size() == 1);
+    CHECK(game::directControlAimCandidates(*sim, mod(*sim), 1, Real::fromInt(30)).size() == 3);   // a wider range override
+    CHECK(game::directControlAimCandidates(*sim, mod(*sim), 1, Real::fromInt(3)).size() == 1);
 }
 
 TEST(direct_control_aim_assist_bends_touch_aim_and_taps_fire) {
     std::vector<std::string> ids = {"drone"};
-    game::DirectControlRules r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone"})"), ids);
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "drone"})"), ids);
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
@@ -689,7 +704,7 @@ TEST(direct_control_aim_assist_bends_touch_aim_and_taps_fire) {
     CHECK(tc.pointerDown(1, 800, 450, W, H, true));
     tc.pointerMove(1, 850, 450);
     game::direct_control::Input q = tc.compose(in, 0);
-    CHECK(q.aim && std::abs(deg(q.aimAngle) - deg(game::DirectControl::angleOf({Real::fromInt(4), Real{}, Real::fromRatio(3, 2)}))) < 0.5f);
+    CHECK(q.aim && std::abs(deg(q.aimAngle) - deg(game::directControlAngleOf({Real::fromInt(4), Real{}, Real::fromRatio(3, 2)}))) < 0.5f);
     CHECK(tc.assistTarget() == 11);
     // aim 35 degrees off the locked target: kept (stickiness 1.4 * 30); a fresh target would not be taken
     tc.pointerMove(1, 828, 491);
@@ -732,7 +747,7 @@ TEST(direct_control_aim_assist_bends_touch_aim_and_taps_fire) {
 
 TEST(direct_control_speed_camera_zooms_out_and_looks_ahead) {
     std::vector<std::string> ids = {"drone"};
-    game::DirectControlRules r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone"})"), ids);
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "drone"})"), ids);
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";
@@ -782,17 +797,16 @@ TEST(direct_control_squad_followers_keep_walking_while_they_fire) {
     auto sim = makeSimJson(rules, directControlMap(R"({"type":"drone","owner":1,"pos":[3.5,8.5]},{"type":"gunner","owner":1,"pos":[2.5,8.5]},
         {"type":"dummy","owner":2,"pos":[8.5,13.5]},{"type":"dummy","owner":2,"pos":[14.5,13.5]},{"type":"dummy","owner":2,"pos":[20.5,13.5]})", false));
     run(*sim, 0.5);
-    auto* td = mod(*sim).directControl();
-    auto squad = td->squadOf(*sim, 1);
+    auto squad = game::directControlSquadOf(*sim, 1);
     CHECK(squad.size() == 1);
     Real worst{};
     steer(*sim, 1, kEast, 1000);
     for (int i = 0; i < 12; ++i) {   // 3 s east: the hero walks ~17 cells
         run(*sim, 0.25);
-        const Real d = (tdPos(*sim, squad[0]) - tdPos(*sim, td->heroOf(*sim, 1))).xz().length();
+        const Real d = (tdPos(*sim, squad[0]) - tdPos(*sim, game::directControlHeroOf(*sim, 1))).xz().length();
         if (i >= 4 && d > worst) worst = d;
     }
-    CHECK(tdPos(*sim, td->heroOf(*sim, 1)).x > Real::fromInt(16));
+    CHECK(tdPos(*sim, game::directControlHeroOf(*sim, 1)).x > Real::fromInt(16));
     CHECK(worst < Real::fromInt(4));   // kept up with the hero (slot radius 1.5)
     int hurt = 0;
     sim->world().each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) {
@@ -847,29 +861,29 @@ TEST(direct_control_bot_tuning_pickups_kiting_and_reachability) {
     const std::string ents = R"({"type":"drone","owner":1,"pos":[14.5,8.5]},{"type":"medkit","owner":0,"pos":[20.5,8.5]},{"type":"medkit","owner":0,"pos":[4.5,8.5]},{"type":"dummy","owner":2,"pos":[30.5,1.5]})";
     const std::string bot = R"("bot": {"orbRange": "weapon", "kite": {"swarmHealth": 0.9, "swarmCount": 2}, "pickups": [{"type": "medkit", "hurtBelow": 0.7, "range": 30}], "pathCheck": true},)";
     auto sim = makeSimJson(rulesWith(bot), boxMap(ents));
-    auto* td = mod(*sim).directControl();
-    const auto& B = td->rules().bot;
+    const auto* td = game::directControlRules(sim->world());
+    const auto& B = td->bot;
     CHECK(B.orbWeapon && B.swarmHealthMilli == 900 && B.swarmCount == 2 && B.pickups.size() == 1 && B.pathCheck);
-    CHECK(td->botOrbRange(*sim, 1) == Real::fromInt(6));   // the drone's weapon range
+    CHECK(game::directControlBotOrbRange(*sim, mod(*sim), 1) == Real::fromInt(6));   // the drone's weapon range
     Vec3 g; Real s;
-    CHECK(!td->botPickupGoal(*sim, 1, g, s));   // full health: no pickup run
-    const Entity hero = td->heroOf(*sim, 1);
+    CHECK(!game::directControlBotPickupGoal(*sim, mod(*sim), 1, g, s));   // full health: no pickup run
+    const Entity hero = game::directControlHeroOf(*sim, 1);
     sim->world().get<game::Unit>(hero).hp = Real::fromInt(300);
-    CHECK(td->botPickupGoal(*sim, 1, g, s) && g.x == Real::fromRatio(45, 10));   // the boxed one is nearer but unreachable
-    CHECK(!td->reachable(*sim, hero, {Real::fromRatio(205, 10), Real{}, Real::fromRatio(85, 10)}));
+    CHECK(game::directControlBotPickupGoal(*sim, mod(*sim), 1, g, s) && g.x == Real::fromRatio(45, 10));   // the boxed one is nearer but unreachable
+    CHECK(!game::directControlReachable(*sim, mod(*sim), hero, {Real::fromRatio(205, 10), Real{}, Real::fromRatio(85, 10)}));
     // without pathCheck the nearest one wins (the old behaviour)
     auto plain = makeSimJson(rulesWith(R"("bot": {"pickups": [{"type": "medkit", "hurtBelow": 0.7, "range": 30}]},)"), boxMap(ents));
-    plain->world().get<game::Unit>(mod(*plain).directControl()->heroOf(*plain, 1)).hp = Real::fromInt(300);
-    CHECK(mod(*plain).directControl()->botPickupGoal(*plain, 1, g, s) && g.x == Real::fromRatio(205, 10));
-    CHECK(mod(*plain).directControl()->botOrbRange(*plain, 1) == Real::fromInt(14));
+    plain->world().get<game::Unit>(game::directControlHeroOf(*plain, 1)).hp = Real::fromInt(300);
+    CHECK(game::directControlBotPickupGoal(*plain, mod(*plain), 1, g, s) && g.x == Real::fromRatio(205, 10));
+    CHECK(game::directControlBotOrbRange(*plain, mod(*plain), 1) == Real::fromInt(14));
     // kiting: two armed foes close by at 80% health are a crowd with swarmHealth 0.9 / swarmCount 2, not by default
     const std::string crowd = R"({"type":"drone","owner":1,"pos":[8.5,3.5]},{"type":"mover","owner":2,"pos":[9.5,3.5]},{"type":"mover","owner":2,"pos":[8.5,4.5]})";
     auto k1 = makeSimJson(rulesWith(bot), boxMap(crowd));
     auto k0 = makeSimJson(rulesWith(""), boxMap(crowd));
     Command c;
-    for (auto* k : {k1.get(), k0.get()}) { k->step(); k->world().get<game::Unit>(mod(*k).directControl()->heroOf(*k, 1)).hp = Real::fromInt(480); }   // a step fills the spatial hash
-    CHECK(mod(*k1).directControl()->steerCommand(*k1, 1, tdPos(*k1, mod(*k1).directControl()->heroOf(*k1, 1)), Real::fromInt(1000), c));
-    CHECK(!mod(*k0).directControl()->steerCommand(*k0, 1, tdPos(*k0, mod(*k0).directControl()->heroOf(*k0, 1)), Real::fromInt(1000), c));
+    for (auto* k : {k1.get(), k0.get()}) { k->step(); k->world().get<game::Unit>(game::directControlHeroOf(*k, 1)).hp = Real::fromInt(480); }   // a step fills the spatial hash
+    CHECK(game::directControlSteerCommand(*k1, mod(*k1), 1, tdPos(*k1, game::directControlHeroOf(*k1, 1)), Real::fromInt(1000), c));
+    CHECK(!game::directControlSteerCommand(*k0, mod(*k0), 1, tdPos(*k0, game::directControlHeroOf(*k0, 1)), Real::fromInt(1000), c));
     // errors
     bool threw = false;
     try { makeSimJson(rulesWith(R"("bot": {"orbRange": "far"},)"), boxMap(ents)); } catch (const std::exception& e) { threw = std::string(e.what()).find("topDown.bot.orbRange") != std::string::npos; }
@@ -880,7 +894,7 @@ TEST(direct_control_bot_tuning_pickups_kiting_and_reachability) {
 // planes follow the distance, the fog scales with the lens; "projection": "ortho"; the map's "camera" block overrides.
 TEST(direct_control_camera_fov_far_yaw_ortho_and_map_override) {
     std::vector<std::string> ids = {"drone"};
-    game::DirectControlRules r = game::DirectControl::parse(Json::parse(R"({"heroes": "drone"})"), ids);
+    game::DirectControlRules r = game::parseDirectControl(Json::parse(R"({"heroes": "drone"})"), ids);
     game::Rules rts;
     rts.types.resize(1);
     rts.types[0].id = "drone";

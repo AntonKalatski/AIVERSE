@@ -26,9 +26,6 @@
  "engine/animation/director/MotionProvider.h": {
   "virtual_sim": 3
  },
- "engine/audio/GameAudio.cpp": {
-  "undeclared_system": 1
- },
  "engine/audio/GameAudio.h": {
   "entity_map": 2
  },
@@ -51,9 +48,6 @@
   "undeclared_system": 1
  },
  "engine/fluid/LiquaNereid.h": {
-  "undeclared_system": 1
- },
- "engine/fx/GameFx.cpp": {
   "undeclared_system": 1
  },
  "engine/fx/GameFx.h": {
@@ -101,50 +95,20 @@
  "engine/game/AIControllers.h": {
   "virtual_sim": 5
  },
- "engine/game/Arsenal.h": {
-  "entity_store": 1
- },
- "engine/game/Encounters.h": {
-  "entity_store": 3
- },
- "engine/game/Environment.h": {
-  "entity_store": 1
- },
- "engine/game/FieldOps.h": {
-  "entity_store": 3
- },
- "engine/game/GameCore.cpp": {
-  "undeclared_system": 42
- },
  "engine/game/GameCore.h": {
   "entity_store": 1
  },
  "engine/game/GameHost.h": {
-  "virtual_sim": 39
- },
- "engine/game/HostSystems.h": {
-  "virtual_sim": 8
- },
- "engine/game/Native.cpp": {
-  "undeclared_system": 1
+  "virtual_sim": 25
  },
  "engine/game/Native.h": {
-  "virtual_sim": 26
+  "virtual_sim": 18
  },
  "engine/game/Planets.cpp": {
   "undeclared_system": 1
  },
- "engine/game/Progression.h": {
-  "entity_store": 1
- },
- "engine/game/Raid.h": {
-  "entity_store": 1
- },
  "engine/game/ScriptHooks.h": {
   "virtual_sim": 4
- },
- "engine/game/Traffic.h": {
-  "entity_store": 3
  },
  "engine/game/Vision.cpp": {
   "entity_store": 1
@@ -173,11 +137,11 @@
  "engine/mechanics/EcsWeaponLaunchSystems.h": {
   "undeclared_system": 2
  },
- "engine/nav/CaveEcsSteering.h": {
-  "undeclared_system": 3
+ "engine/mechanics/world/AsyncChunkStream.h": {
+  "virtual_sim": 1
  },
- "engine/nav/CaveSimulationNavigation.h": {
-  "undeclared_system": 4
+ "engine/mechanics/world/RegionLifecycleRuntime.h": {
+  "undeclared_system": 2
  },
  "engine/nav/CompositePlanner.h": {
   "virtual_sim": 3
@@ -205,6 +169,9 @@
  },
  "engine/physis/PhysisProjectConfig.h": {
   "undeclared_system": 1
+ },
+ "engine/sim/HostSystems.h": {
+  "virtual_sim": 8
  },
  "engine/sim/SceneHierarchySystem.h": {
   "undeclared_system": 1
@@ -242,6 +209,12 @@
  "engine/view/game/GameAnimate.cpp": {
   "entity_map": 1
  },
+ "engine/view/game/GameAudio.cpp": {
+  "undeclared_system": 1
+ },
+ "engine/view/game/GameFx.cpp": {
+  "undeclared_system": 1
+ },
  "engine/view/game/GameLights.cpp": {
   "entity_map": 1
  },
@@ -260,8 +233,11 @@
  "engine/view/game/GameViewScript.cpp": {
   "undeclared_system": 1
  },
- "engine/world/AsyncChunkStream.h": {
-  "virtual_sim": 1
+ "engine/world/CaveEcsSteering.h": {
+  "undeclared_system": 3
+ },
+ "engine/world/CaveSimulationNavigation.h": {
+  "undeclared_system": 4
  },
  "engine/world/FractureEcs.h": {
   "undeclared_system": 1
@@ -269,17 +245,11 @@
  "engine/world/MorphEcs.h": {
   "undeclared_system": 1
  },
- "engine/world/PhysisNatureFallHost.h": {
-  "entity_store": 1
- },
  "engine/world/PhysisPlanetSnowContacts.h": {
   "undeclared_system": 1
  },
  "engine/world/PhysisPlanetSnowIntegration.h": {
   "undeclared_system": 1
- },
- "engine/world/RegionLifecycleRuntime.h": {
-  "undeclared_system": 2
  },
  "engine/world/TerraWeaveCavernsPlanetEnvironmentEpoch.h": {
   "undeclared_system": 1

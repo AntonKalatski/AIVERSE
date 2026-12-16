@@ -18,13 +18,13 @@ void GameCore::mechTickWorld(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const MechRules& M = rules_.mech;
+    const MechRules& M = rules_->mech;
 
     // ---- gates and bridges: open their footprint once complete
     if (M.gates || M.bridges) {
         std::vector<Entity> open;
         w.each<Unit, Footprint>([&](Entity e, Unit& u, Footprint&) {
-            const MechType& mt = rules_.types[u.type].mech;
+            const MechType& mt = rules_->types[u.type].mech;
             if ((mt.gate || mt.bridge) && !(u.flags & kUnitUnderConstruction) && u.hp > Real{} && !w.has<BridgeLaid>(e)) open.push_back(e);
         });
         for (Entity e : open) {
@@ -32,7 +32,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
             BridgeLaid bl;
             bl.laid = true;
             g.block(f.x, f.y, f.w, f.h, -1);
-            if (rules_.types[w.get<Unit>(e).type].mech.bridge)
+            if (rules_->types[w.get<Unit>(e).type].mech.bridge)
                 for (int y = f.y; y < f.y + f.h; ++y)
                     for (int x = f.x; x < f.x + f.w; ++x) {
                         if (!g.inside(x, y)) continue;
@@ -47,14 +47,14 @@ void GameCore::mechTickWorld(Simulation& sim) {
             struct Push { Entity u, gate; };
             std::vector<Push> push;
             w.each<Unit, Footprint, BridgeLaid>([&](Entity e, Unit& u, Footprint& f, BridgeLaid& bl) {
-                const uint8_t gate = rules_.types[u.type].mech.gate;
+                const uint8_t gate = rules_->types[u.type].mech.gate;
                 const bool locked = !bl.laid;
                 if (!gate) return;
                 const uint8_t owner = w.get<Owner>(e).player;
                 const Vec3 c = w.get<Transform>(e).pos;
                 gs.hash.query(c, Real::fromInt(std::max(f.w, f.h)), [&](Entity x) {
                     if (x == e || !w.has<Mobile>(x) || !w.has<Unit>(x)) return;
-                    if (!(rules_.types[w.get<Unit>(x).type].layer & kLayerGround) || (!locked && friendOf(sim, owner, w.get<Owner>(x).player, gate))) return;
+                    if (!(rules_->types[w.get<Unit>(x).type].layer & kLayerGround) || (!locked && friendOf(sim, owner, w.get<Owner>(x).player, gate))) return;
                     const Vec3 p = w.get<Transform>(x).pos;
                     const int cx = g.cellX(p.x), cy = g.cellY(p.z);
                     if (cx >= f.x && cy >= f.y && cx < f.x + f.w && cy < f.y + f.h) push.push_back({x, e});
@@ -75,7 +75,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
                 }
                 t.pos = back;
                 stopMoving(sim, p.u);
-                if (auto* c = w.tryGet<Combat>(p.u); c && !rules_.types[w.get<Unit>(p.u).type].weapons.empty() && hostile(sim, w.get<Owner>(p.u).player, w.get<Owner>(p.gate).player)) { c->target = p.gate; c->autoTarget = true; }
+                if (auto* c = w.tryGet<Combat>(p.u); c && !rules_->types[w.get<Unit>(p.u).type].weapons.empty() && hostile(sim, w.get<Owner>(p.u).player, w.get<Owner>(p.gate).player)) { c->target = p.gate; c->autoTarget = true; }
             }
         }
     }
@@ -86,7 +86,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
         std::vector<Hit> hits;
         w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& t) {
             if (u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
-            const UnitType& ut = rules_.types[u.type];
+            const UnitType& ut = rules_->types[u.type];
             if (ut.structure) return;
             const int cx = g.cellX(t.pos.x), cy = g.cellY(t.pos.z);
             if (!g.inside(cx, cy)) return;
@@ -95,14 +95,14 @@ void GameCore::mechTickWorld(Simulation& sim) {
                 if (!(ut.layer & h.layers) || (h.tags && !(ut.tags & h.tags))) continue;
                 bool in = false;
                 if (h.field >= 0) in = g.fieldRes[ci] == h.field && g.fieldAmt[ci] > Real{};
-                else { int a = triggers_.findArea(h.area); in = a >= 0 && triggers_.areas[size_t(a)].contains(t.pos); }
+                else { int a = triggers_->findArea(h.area); in = a >= 0 && triggers_->areas[size_t(a)].contains(t.pos); }
                 if (in) hits.push_back({e, &h});
             }
         });
         for (auto& hit : hits) {
             if (!w.alive(hit.e)) continue;
             if (hit.h->damage > Real{}) dealDamage(sim, hit.e, hit.h->damage / 2, 0, kNullEntity, 0);
-            if (hit.h->status >= 0 && rules_.advancedEffects) {
+            if (hit.h->status >= 0 && rules_->advancedEffects) {
                 EffectCtx ctx; ctx.owner = 0; ctx.target = hit.e; ctx.point = ctx.origin = w.get<Transform>(hit.e).pos;
                 addStatus(sim, hit.e, hit.h->status, Real::fromInt(1), ctx);
             }
@@ -124,13 +124,13 @@ void GameCore::mechTickWorld(Simulation& sim) {
             const int old = cur;
             cur = ph;
             for (auto& p : sim.players()) {
-                if (p.slot >= gs.players.size()) continue;
+                if (p.slot >= sideEconomySlots(w)) continue;
                 if (old >= 0) {
                     int16_t os = c.phases[size_t(old)].status;
-                    for (auto& in : gs.players[p.slot].statuses) if (os >= 0 && in.def == uint16_t(os)) in.until = sim.tick();
+                    for (auto& in : sideEconomy(w, p.slot).statuses) if (os >= 0 && in.def == uint16_t(os)) in.until = sim.tick();
                 }
                 int16_t ns = c.phases[size_t(ph)].status;
-                if (ns >= 0 && rules_.advancedEffects) { EffectCtx ctx; ctx.owner = p.slot; addPlayerStatus(sim, p.slot, ns, Real::fromInt(1000000), ctx); }
+                if (ns >= 0 && rules_->advancedEffects) { EffectCtx ctx; ctx.owner = p.slot; addPlayerStatus(sim, p.slot, ns, Real::fromInt(1000000), ctx); }
             }
             gs.trig.vars["cycle." + c.id] = Real::fromInt(ph);
             sim.emit({kEvCyclePhase, 0, kNullEntity, kNullEntity, int64_t(ci) << 8 | ph, {}});
@@ -141,7 +141,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
     if (M.ammo) {
         std::vector<Entity> add, needDock;
         w.each<Unit>([&](Entity e, Unit& u) {
-            const MechType& mt = rules_.types[u.type].mech;
+            const MechType& mt = rules_->types[u.type].mech;
             if (mt.ammo.empty() || u.hp <= Real{}) return;
             auto* am = w.tryGet<Ammo>(e);
             if (!am) { add.push_back(e); return; }
@@ -152,7 +152,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
         });
         for (Entity e : add) {
             Ammo a;
-            const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+            const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
             for (size_t i = 0; i < mt.ammo.size() && i < 4; ++i) a.left[i] = mt.ammo[i];
             a.init = true;
             w.add<Ammo>(e, a);
@@ -162,7 +162,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
             const Vec3 p = w.get<Transform>(e).pos;
             Entity best; Real bd{};
             w.each<Unit, Owner, Transform>([&](Entity d, Unit& du, Owner& o, Transform& t) {
-                if (o.player != owner || du.hp <= Real{} || (du.flags & kUnitUnderConstruction) || rules_.types[du.type].mech.dockSlots == 0) return;
+                if (o.player != owner || du.hp <= Real{} || (du.flags & kUnitUnderConstruction) || rules_->types[du.type].mech.dockSlots == 0) return;
                 Real dd = dist2D(t.pos, p);
                 if (!best.valid() || dd < bd) { best = d; bd = dd; }
             });
@@ -177,7 +177,7 @@ void GameCore::mechTickWorld(Simulation& sim) {
 
 bool GameCore::mechUseAmmo(Simulation& sim, Entity e, size_t weapon) {
     World& w = sim.world();
-    const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
+    const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
     if (weapon >= mt.ammo.size() || mt.ammo[weapon] <= 0) return true;
     auto* am = w.tryGet<Ammo>(e);
     if (!am || weapon >= 4) return true;
@@ -191,8 +191,8 @@ bool GameCore::runRearm(Simulation& sim, Entity e, Order& o) {
     if (!w.alive(o.target) || !w.has<Unit>(o.target)) return true;
     auto* am = w.tryGet<Ammo>(e);
     if (!am) return true;
-    const MechType& mt = rules_.types[w.get<Unit>(e).type].mech;
-    const MechType& dt = rules_.types[w.get<Unit>(o.target).type].mech;
+    const MechType& mt = rules_->types[w.get<Unit>(e).type].mech;
+    const MechType& dt = rules_->types[w.get<Unit>(o.target).type].mech;
     auto* m = w.tryGet<Mobile>(e);
     if (o.state < 2) {
         if (contactDistance(sim, e, o.target) > Real::fromRatio(3, 2)) {
@@ -235,7 +235,7 @@ void GameCore::mechBridgeDied(Simulation& sim, Entity e) {
         const Vec3 c = g.cellCenter(ci % g.w, ci / g.w);
         gs.hash.query(c, Real::fromRatio(3, 4), [&](Entity x) {
             if (!w.has<Unit>(x) || !w.has<Mobile>(x)) return;
-            const uint8_t layer = rules_.types[w.get<Unit>(x).type].layer;
+            const uint8_t layer = rules_->types[w.get<Unit>(x).type].layer;
             if ((layer & kLayerGround) && !(layer & (kLayerAir | kLayerNaval))) {
                 const Vec3 p = w.get<Transform>(x).pos;
                 if (g.cellX(p.x) == ci % g.w && g.cellY(p.z) == ci / g.w) w.get<Unit>(x).hp = Real{};
@@ -246,12 +246,12 @@ void GameCore::mechBridgeDied(Simulation& sim, Entity e) {
 
 void GameCore::mechTunnelGather(Simulation& sim, Entity exit) {
     World& w = sim.world();
-    const int16_t net = rules_.types[w.get<Unit>(exit).type].mech.tunnel;
+    const int16_t net = rules_->types[w.get<Unit>(exit).type].mech.tunnel;
     const uint8_t owner = w.get<Owner>(exit).player;
     if (!w.has<Transport>(exit)) w.add<Transport>(exit, Transport{});
     std::vector<Entity> others;
     w.each<Transport, Unit, Owner>([&](Entity e, Transport& tp, Unit& u, Owner& o) {
-        if (e != exit && o.player == owner && rules_.types[u.type].mech.tunnel == net && !tp.cargo.empty()) others.push_back(e);
+        if (e != exit && o.player == owner && rules_->types[u.type].mech.tunnel == net && !tp.cargo.empty()) others.push_back(e);
     });
     Transport& dst = w.get<Transport>(exit);
     const Vec3 at = w.get<Transform>(exit).pos;
@@ -260,7 +260,7 @@ void GameCore::mechTunnelGather(Simulation& sim, Entity exit) {
         for (Entity p : src.cargo) {
             if (!w.alive(p)) continue;
             dst.cargo.push_back(p);
-            dst.used += rules_.types[w.get<Unit>(p).type].mech.cargoSize;
+            dst.used += rules_->types[w.get<Unit>(p).type].mech.cargoSize;
             if (auto* b = w.tryGet<Boarded>(p)) b->carrier = exit;
             w.get<Transform>(p).pos = w.get<Transform>(p).prevPos = at;
         }
@@ -271,13 +271,13 @@ void GameCore::mechTunnelGather(Simulation& sim, Entity exit) {
 
 void GameCore::hashMechGlobal(Simulation& sim, Hasher& h) {
     const MechState& m = state(sim).mech;
-    if (rules_.mech.conveyors) hashLogistics(sim, h);
-    if (rules_.mech.turns) { h.u32(0x7E5A); h.u32(m.turnPlayer); h.u32(m.turnIndex); h.u32(m.turnStart); }
+    if (rules_->mech.conveyors) hashLogistics(sim, h);
+    if (rules_->mech.turns) { h.u32(0x7E5A); h.u32(m.turnPlayer); h.u32(m.turnIndex); h.u32(m.turnStart); }
     for (auto& p : m.prices) h.fx(p);
     h.u32(uint32_t(m.groundItems.size()));
     for (auto& gi : m.groundItems) { h.v3(gi.pos); h.u32(gi.item); h.i32(gi.charges); }
-    for (auto& d : m.decks) for (int x : d) h.i32(x);
-    for (auto& r : m.allyRequest) for (auto x : r) h.u32(x);
+    for (size_t s = 0; s < sideCount<SideDeck>(sim.world()); ++s) for (int x : sideOf<SideDeck>(static_cast<const World&>(sim.world()), s).abilities) h.i32(x);
+    for (size_t s = 0; s < sideCount<SideAllyRequests>(sim.world()); ++s) for (auto x : sideOf<SideAllyRequests>(static_cast<const World&>(sim.world()), s).to) h.u32(x);
     for (int p : m.cyclePhase) h.i32(p);
     h.u32(m.nextGroup);
     for (auto& o : m.objectives) { h.str(o.id); h.u32(o.state); }

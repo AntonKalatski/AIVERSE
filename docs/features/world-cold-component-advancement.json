@@ -8,7 +8,7 @@
     "docs/agents/feature-policy.json",
     "docs/devlog/systems.json",
     "docs/region-entity-ledger.md",
-    "engine/world/RegionColdStore.h",
+    "engine/mechanics/world/RegionColdStore.h",
     "skills/world/aiverse-region-lifecycle/SKILL.md",
     "tests/world/region_cold_store_test.cpp",
     "tests/world/region_gamecore_integration_test.cpp"
@@ -24,21 +24,21 @@
       "status": "pass",
       "note": "Clock representability and successful staged updates precede clock writes.",
       "evidence": [
-        "engine/world/RegionColdStore.h"
+        "engine/mechanics/world/RegionColdStore.h"
       ]
     },
     "architecture": {
       "status": "pass",
       "note": "Uses the existing authoritative tick, stable IDs and staged group transaction.",
       "evidence": [
-        "engine/world/RegionColdStore.h"
+        "engine/mechanics/world/RegionColdStore.h"
       ]
     },
     "native_api": {
       "status": "pass",
       "note": "ColdAdvancePlan::addElapsed is opt-in and uses the existing codec.",
       "evidence": [
-        "engine/world/RegionColdStore.h"
+        "engine/mechanics/world/RegionColdStore.h"
       ]
     },
     "skill": {
@@ -93,7 +93,7 @@
       "status": "pass",
       "note": "No new targets, libraries, persistence keys or dependencies.",
       "evidence": [
-        "engine/world/RegionColdStore.h"
+        "engine/mechanics/world/RegionColdStore.h"
       ]
     },
     "headless": {
