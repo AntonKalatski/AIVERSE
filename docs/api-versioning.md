@@ -50,4 +50,5 @@ Roadmap items: `build/api-version-policy`, `build/project-migrate-5` (plan: [rel
 Steps edit files as text, so comments and formatting stay; build outputs (`Builds/`, `build/`), hidden folders and
 `node_modules` are never touched. A conflict (for example both `"royale"` and `"lastStanding"` in one map) is
 reported as an error and nothing is written. The report also lists notices: 4.x saves and replays do not load in
-5.0. Later 5.0 stages add their own steps here (renamed rules and input contexts) as they remove the old names.
+5.0, and files that still use the gameplay hooks retired in E4.2 (native `kHook*`, Lua twin `unit_speed`, `allow_send`, ...)
+need a hand port to the components in [native-modules.md](native-modules.md#gameplay-data-50-replaces-the-gameplay-hooks). Later 5.0 stages add their own steps here (renamed rules and input contexts) as they remove the old names.

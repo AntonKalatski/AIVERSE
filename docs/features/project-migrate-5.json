@@ -117,10 +117,11 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Linux gcc Release, tested commit fdde693d04: aiverse_project_migrate_tests 0 failures; aiverse_tests 280058 checks 0 failed; skill_catalog/routing/audit, ecs_only_engine, numeric_mode_debt, compute_twin_catalog, mods_mcp pass; audit_registry tools/list == mcp_registry.",
+      "note": "Linux gcc Release, tested commit fdde693d04: aiverse_project_migrate_tests 0 failures; aiverse_tests 280058 checks 0 failed; skill_catalog/routing/audit, ecs_only_engine, numeric_mode_debt, compute_twin_catalog, mods_mcp pass; audit_registry tools/list == mcp_registry. E4.2 notice step (retired gameplay hooks) tested at d221eeb39e: project_migrate 0 failures.",
       "evidence": [
         "docs/agent-handoffs/project-migrate-5-initial.md",
-        "docs/evidence/project-migrate-5-linux.json"
+        "docs/evidence/project-migrate-5-linux.json",
+        "docs/evidence/project-migrate-5-e42-notice.json"
       ]
     },
     "handoff": {
@@ -156,6 +157,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/project-migrate-5-linux.json"
+    "docs/evidence/project-migrate-5-linux.json",
+    "docs/evidence/project-migrate-5-e42-notice.json"
   ]
 }

@@ -1,0 +1,11 @@
+{
+  "sha": "d221eeb39ec2ed7b9d0f1a0379158916b095b074",
+  "argv": [
+    "sh",
+    "-c",
+    "ninja -C ../build-ui aiverse_project_migrate_tests >/dev/null && ../build-ui/aiverse_project_migrate_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/project-migrate-5-e42-notice.log.txt",
+  "sha256": "59a2c556ceaaf9a0291c445484e9a47a1f0f9c29a026bbbf94552f87b24a2080"
+}

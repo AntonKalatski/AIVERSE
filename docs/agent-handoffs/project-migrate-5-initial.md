@@ -34,3 +34,10 @@ version; E4 adopts `engine/core/ApiVersion.h` for native modules and Lua.
   owner); native/Lua version in E4 (ECS thread).
 - Refusing unmigrated projects at load: decide at P5 (now they still open).
 - macOS / Windows: Mac quick gate after landing.
+
+## 2026-12-16: E4.2 follow-up
+- ECS E4.2 (main c9f5d38f) retired the native gameplay hooks and Lua twin hook functions (save version 18).
+  docs/breaking-changes-5.0.md has the row; `--migrate` / `project_migrate` now add a notice naming the project's
+  .cpp/.h/.lua files that still use `kHook*` / `kNativeHook*` or define a retired Lua hook (hand port, no edit).
+- Tested commit d221eeb39e (docs/evidence/project-migrate-5-e42-notice.json): aiverse_project_migrate_tests 0 failures;
+  clang and gcc -Werror syntax checks of the changed files pass.

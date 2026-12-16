@@ -63,6 +63,9 @@ int main() {
     put(root / "maps/plain.json", R"({"size": [8, 8], "note": "royale"})");
     put(root / "rules.json", R"({"topDown": {"respawn": 3}})");
     put(root / "native/CMakeLists.txt", "aiverse_native_module(m SOURCES m.cpp LINK aiverse_fps)\n");
+    put(root / "native/m.cpp", "uint32_t hooks() const override { return kHookSpeed | kHookDeath; }\n");
+    put(root / "scripts/twin.lua", "function unit_speed (u, s) return s end\nfunction unit_speeds() end\n");
+    put(root / "scripts/clean.lua", "function unit_speeds() end -- not a retired hook\n");
     put(root / "Builds/web/maps/arena.json", R"({"royale": {}})");   // build output: never touched
     const std::string arenaBefore = slurp(root / "maps/arena.json");
     const std::string plainBefore = slurp(root / "maps/plain.json");
@@ -78,7 +81,9 @@ int main() {
         sawProject |= c.step == "project-file" && c.file == "Old Game.aiverse";
     }
     CHECK(sawMap && sawCmake && sawProject);
-    CHECK(dry.notices.size() == 2);   // 4.x saves; rules topDown
+    CHECK(dry.notices.size() == 3);   // 4.x saves; rules topDown; retired hooks
+    CHECK(dry.notices[2].find("native/m.cpp, scripts/twin.lua") != std::string::npos &&
+          dry.notices[2].find("clean.lua") == std::string::npos);
     CHECK(slurp(root / "maps/arena.json") == arenaBefore && migrate::projectFormat(root) == 4);   // dry run wrote nothing
     const Json dj = dry.toJson();
     CHECK(dj.getStr("apiVersion") == "5.0" && dj["changes"].size() == 3 && !dj.getBool("applied"));
@@ -94,7 +99,7 @@ int main() {
     CHECK(migrate::projectFormat(root) == 5);
 
     migrate::MigrationReport again = migrate::migrateProject(root, false, "5.0.0");
-    CHECK(again.errors.empty() && again.fromFormat == 5 && again.changes.empty() && again.notices.empty());
+    CHECK(again.errors.empty() && again.fromFormat == 5 && again.changes.empty() && again.notices.size() == 1);   // hooks stay until ported
 
     // ---- conflicts block every write; newer projects and non-projects are refused
     put(root / "maps/both.json", R"({"royale": {}, "lastStanding": {}})");
