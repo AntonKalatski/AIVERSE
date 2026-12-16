@@ -1,0 +1,184 @@
+{
+  "schema": 1,
+  "id": "simd-hot-loops",
+  "owner": "compute",
+  "changed_paths": [
+    "AGENTS.md",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/simd-hot-loops.md",
+    "docs/agents/contracts/architecture-common.md",
+    "docs/agents/contracts/index.json",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/evidence/simd-hot-loops-ctest.json",
+    "docs/evidence/simd-hot-loops-ctest.log.txt",
+    "docs/evidence/simd-hot-loops-parity.json",
+    "docs/evidence/simd-hot-loops-parity.log.txt",
+    "docs/features/simd-hot-loops.json",
+    "docs/features/spatium-adaptive-queries.json",
+    "docs/simd.md",
+    "engine/core/simd/Simd.h",
+    "engine/core/simd/StrictFp.h",
+    "engine/spatial/SpatialPredicates.h",
+    "engine/spatial/SpatialSimd.h",
+    "engine/spatial/TemporalVisibilityTypes.h",
+    "libraries/include/aiverselib/Grid.h",
+    "libraries/include/aiverselib/algorithms/GridFields.h",
+    "libraries/include/aiverselib/algorithms/GridSimd.h",
+    "skills/catalog.json",
+    "skills/core/aiverse-simd/SKILL.md",
+    "skills/workflow/aiverse-new-feature/SKILL.md",
+    "tests/simd/grid_simd_tests.cpp",
+    "tests/simd/simd_bench.cpp",
+    "tests/simd/spatial_query_simd_tests.cpp",
+    "tools/simd/run_parity.sh",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Shared SIMD layer (SSE2, AVX2 at run time, NEON, WASM SIMD128, scalar) and stage-1 kernels: SPATIUM flat query batch, grid propagate and morphology rows.",
+      "evidence": [
+        "engine/core/simd/Simd.h",
+        "engine/spatial/SpatialSimd.h",
+        "libraries/include/aiverselib/algorithms/GridSimd.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One detection layer in engine/core (foundation tier, layers check OK); kernels keep the scalar reference and take a SimdBackend argument; no new dispatcher, no x86 baseline change.",
+      "evidence": [
+        "docs/simd.md",
+        "docs/agents/contracts/architecture-common.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "simdResolve/simdBackendAvailable/simdSetOverride, spatialQueryFlags/spatialQueryCollect, gridPropagate/gridMorphology backend argument.",
+      "evidence": [
+        "engine/core/simd/Simd.h",
+        "engine/spatial/SpatialSimd.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "New skill aiverse-simd; new-feature skill names the rule.",
+      "evidence": [
+        "skills/core/aiverse-simd/SKILL.md",
+        "skills/workflow/aiverse-new-feature/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Internal CPU code paths; no editor operation or authoring data.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "No Studio control; the AIVERSE_SIMD environment cap is the A/B switch.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No editable properties.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "No save, replay or network format change: every SIMD backend returns the scalar bits, so recorded data and lockstep checksums are unchanged (headless checksums equal with AIVERSE_SIMD=scalar and auto).",
+      "evidence": [
+        "docs/agent-handoffs/simd-hot-loops.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph behaviour.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "aiverse_simd_bench scalar vs each backend, results checked equal before timing: SPATIUM frustum scan 5.9x AVX2 / 5.7x WASM, grid propagate 9-37x, dilate ~21x (docs/simd.md table).",
+      "evidence": [
+        "docs/simd.md",
+        "tests/simd/simd_bench.cpp",
+        "docs/evidence/simd-hot-loops-parity.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Parity PASS: x86-64 GCC and Clang (scalar/SSE2/AVX2), AArch64 GCC and Clang under qemu (NEON), WASM with and without -msimd128 under node; web client built with -msimd128 started in Chromium (cold 4.37 s, repeat 4.01 s, 0 errors). Native Mac/Android runs NOT RUN (requested after landing).",
+      "evidence": [
+        "docs/evidence/simd-hot-loops-parity.json",
+        "docs/agent-handoffs/simd-hot-loops.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Compiler intrinsics headers only (emmintrin/immintrin, arm_neon, wasm_simd128).",
+      "evidence": [
+        "engine/core/simd/Simd.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Headless matches (skirmish, wildfire, planets, fourages, seed 7) give equal checksums with AIVERSE_SIMD=scalar and auto.",
+      "evidence": [
+        "docs/agent-handoffs/simd-hot-loops.md"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Parity tests and the bench show the API use.",
+      "evidence": [
+        "tests/simd/spatial_query_simd_tests.cpp",
+        "tests/simd/grid_simd_tests.cpp"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "CTest SIMD/SPATIUM/NAV (78) and library tests; tools/simd/run_parity.sh over all reachable backends.",
+      "evidence": [
+        "docs/evidence/simd-hot-loops-ctest.json",
+        "docs/evidence/simd-hot-loops-parity.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHAs, evidence, limits and next stage.",
+      "evidence": [
+        "docs/agent-handoffs/simd-hot-loops.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/simd.md, owner rule in AGENTS.md and architecture-common.md.",
+      "evidence": [
+        "docs/simd.md",
+        "AGENTS.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Performance and agent-rule work with nothing visible; the devlog entry comes with the first stage that has a frame (devlog skill rule).",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-simd"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/simd-hot-loops-parity.json",
+    "docs/evidence/simd-hot-loops-ctest.json"
+  ]
+}

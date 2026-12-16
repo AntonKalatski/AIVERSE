@@ -4,6 +4,7 @@
 #include <optional>
 #include <span>
 #include <vector>
+#include "algorithms/GridSimd.h"
 namespace aiverse::lib {
 // Row-major, zero-based IDs. Four neighbors; -1 means blocked/unreachable.
 inline std::optional<std::vector<std::int32_t>> gridDistance(
@@ -54,17 +55,31 @@ inline std::optional<std::vector<std::size_t>> gridFloodFill(std::size_t w,std::
     return q;
 }
 enum class GridMorphology {Dilate,Erode};
-inline std::optional<std::vector<uint8_t>> gridMorphology(std::size_t w,std::size_t h,std::span<const uint8_t> mask,GridMorphology op,std::size_t iterations=1,GridConnectivity mode=GridConnectivity::Four){
+// SIMD (docs/simd.md): interior rows run grid_simd::morphRow over 0/1 bytes, borders and the Scalar backend run
+// the per-neighbour reference; every backend returns the same bits.
+inline std::optional<std::vector<uint8_t>> gridMorphology(std::size_t w,std::size_t h,std::span<const uint8_t> mask,GridMorphology op,std::size_t iterations=1,GridConnectivity mode=GridConnectivity::Four,
+                                                         aiverse::simd::SimdBackend backend=aiverse::simd::SimdBackend::Auto){
     if(!validGrid(w,h,mask.size())||iterations>256)return {};
     std::vector<uint8_t> a(mask.size()),b(mask.size());
     for(std::size_t i=0;i<a.size();++i)a[i]=mask[i]!=0;
+    const auto be=aiverse::simd::simdResolve(backend);
+    const bool vector=be!=aiverse::simd::SimdBackend::Scalar&&w>=3&&h>=3;
+    auto cell=[&](std::size_t u){
+        bool value=a[u]!=0;
+        if(op==GridMorphology::Erode&&(u%w==0||u%w==w-1||u/w==0||u/w==h-1))value=false;
+        gridNeighbors(w,h,u,mode,[&](auto v){value=op==GridMorphology::Dilate?(value||a[v]):(value&&a[v]);});
+        b[u]=value;
+    };
     for(std::size_t pass=0;pass<iterations;++pass){
-        for(std::size_t u=0;u<a.size();++u){
-            bool value=a[u]!=0;
-            if(op==GridMorphology::Erode&&(u%w==0||u%w==w-1||u/w==0||u/w==h-1))value=false;
-            gridNeighbors(w,h,u,mode,[&](auto v){value=op==GridMorphology::Dilate?(value||a[v]):(value&&a[v]);});
-            b[u]=value;
-        }a.swap(b);
+        if(!vector){for(std::size_t u=0;u<a.size();++u)cell(u);}
+        else for(std::size_t y=0;y<h;++y){
+            const std::size_t row=y*w;
+            if(y==0||y==h-1){for(std::size_t x=0;x<w;++x)cell(row+x);continue;}
+            cell(row);
+            std::size_t x=grid_simd::morphRow(be,a.data()+row,b.data()+row,w,1,w-1,op==GridMorphology::Dilate,mode==GridConnectivity::Eight);
+            for(;x<w;++x)cell(row+x);
+        }
+        a.swap(b);
     }return a;
 }
 inline std::optional<std::vector<uint8_t>> gridBoundary(std::size_t w,std::size_t h,std::span<const uint8_t> mask,GridConnectivity mode=GridConnectivity::Four){

@@ -1,5 +1,6 @@
 #pragma once
 #include "../Grid.h"
+#include "GridSimd.h"
 #include <algorithm>
 #include <limits>
 namespace aiverse::lib {
@@ -47,14 +48,28 @@ inline std::optional<std::vector<int64_t>> gridSignedSquaredDistance(size_t w,si
     return a;
 }
 // Max field propagation, nonnegative integer attenuation per edge, blocked cells zero.
-inline std::optional<std::vector<uint32_t>> gridPropagate(size_t w,size_t h,std::span<const uint8_t> passable,std::span<const uint32_t> source,uint32_t loss,size_t iterations,GridConnectivity mode=GridConnectivity::Four){
+// SIMD (docs/simd.md): interior rows run grid_simd::propagateRow, borders and the Scalar backend run the
+// per-neighbour reference below; every backend returns the same bits (integer lanes).
+inline std::optional<std::vector<uint32_t>> gridPropagate(size_t w,size_t h,std::span<const uint8_t> passable,std::span<const uint32_t> source,uint32_t loss,size_t iterations,GridConnectivity mode=GridConnectivity::Four,
+                                                         aiverse::simd::SimdBackend backend=aiverse::simd::SimdBackend::Auto){
     if(!validGrid(w,h,passable.size())||source.size()!=passable.size()||iterations>256)return {};
     std::vector<uint32_t> a(source.begin(),source.end()),b(a.size());
     for(size_t i=0;i<a.size();++i)if(!passable[i])a[i]=0;
+    const auto be=aiverse::simd::simdResolve(backend);
+    const bool vector=be!=aiverse::simd::SimdBackend::Scalar&&w>=3&&h>=3;
+    auto cell=[&](size_t i){b[i]=a[i];if(!passable[i])return;
+        gridNeighbors(w,h,i,mode,[&](size_t v){b[i]=std::max(b[i],a[v]>loss?a[v]-loss:0u);});};
     for(size_t pass=0;pass<iterations;++pass){
-        for(size_t i=0;i<a.size();++i){b[i]=a[i];if(!passable[i])continue;
-            gridNeighbors(w,h,i,mode,[&](size_t v){b[i]=std::max(b[i],a[v]>loss?a[v]-loss:0u);});}
-        if(a==b)break;a.swap(b);
+        if(!vector){for(size_t i=0;i<a.size();++i)cell(i);}
+        else for(size_t y=0;y<h;++y){
+            const size_t row=y*w;
+            if(y==0||y==h-1){for(size_t x=0;x<w;++x)cell(row+x);continue;}
+            cell(row);
+            size_t x=grid_simd::propagateRow(be,a.data()+row,b.data()+row,passable.data()+row,w,1,w-1,loss,mode==GridConnectivity::Eight);
+            for(;x<w;++x)cell(row+x);
+        }
+        if(a==b)break;
+        a.swap(b);
     }return a;
 }
 }

@@ -1,0 +1,180 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+      Start 739: spatium_base
+ 1/79 Test #739: spatium_base ........................   Passed    0.01 sec
+      Start 740: spatium_collision
+ 2/79 Test #740: spatium_collision ...................   Passed    0.36 sec
+      Start 741: spatium_world_cast
+ 3/79 Test #741: spatium_world_cast ..................   Passed    7.75 sec
+      Start 742: spatium_budgeted_buckets
+ 4/79 Test #742: spatium_budgeted_buckets ............   Passed    0.07 sec
+      Start 743: spatium_candidate_mask
+ 5/79 Test #743: spatium_candidate_mask ..............   Passed    0.01 sec
+      Start 744: spatium_caverns
+ 6/79 Test #744: spatium_caverns .....................   Passed    0.75 sec
+      Start 745: spatium_clip
+ 7/79 Test #745: spatium_clip ........................   Passed    0.01 sec
+      Start 746: spatium_dense_buckets
+ 8/79 Test #746: spatium_dense_buckets ...............   Passed    0.05 sec
+      Start 747: spatium_grid
+ 9/79 Test #747: spatium_grid ........................   Passed    0.02 sec
+      Start 748: spatium_migration
+10/79 Test #748: spatium_migration ...................   Passed    0.00 sec
+      Start 749: spatium_morton_bvh
+11/79 Test #749: spatium_morton_bvh ..................   Passed    0.03 sec
+      Start 750: spatium_morton_maintenance
+12/79 Test #750: spatium_morton_maintenance ..........   Passed    0.01 sec
+      Start 751: spatium_quantized_bvh
+13/79 Test #751: spatium_quantized_bvh ...............   Passed    0.02 sec
+      Start 752: spatium_temporal_visibility
+14/79 Test #752: spatium_temporal_visibility .........   Passed    0.01 sec
+      Start 753: spatium_terrain_selection
+15/79 Test #753: spatium_terrain_selection ...........   Passed    0.11 sec
+      Start 754: spatium_terraweave
+16/79 Test #754: spatium_terraweave ..................   Passed    0.03 sec
+      Start 755: spatium_water_bvh
+17/79 Test #755: spatium_water_bvh ...................   Passed    0.02 sec
+      Start 756: spatium_wide_bvh
+18/79 Test #756: spatium_wide_bvh ....................   Passed    0.04 sec
+      Start 757: spatium_morton_snapshot_policy
+19/79 Test #757: spatium_morton_snapshot_policy ......   Passed    0.00 sec
+      Start 758: spatium_morton_delta
+20/79 Test #758: spatium_morton_delta ................   Passed    0.00 sec
+      Start 759: spatium_morton_measured_route
+21/79 Test #759: spatium_morton_measured_route .......   Passed    0.00 sec
+      Start 760: spatium_legacy_clip_envelope
+22/79 Test #760: spatium_legacy_clip_envelope ........   Passed    0.03 sec
+      Start 761: spatium_morton_batch_workload
+23/79 Test #761: spatium_morton_batch_workload .......   Passed    0.00 sec
+      Start 762: spatium_morton_batch_trial_budget
+24/79 Test #762: spatium_morton_batch_trial_budget ...   Passed    0.00 sec
+      Start 763: spatium_device_background_budget
+25/79 Test #763: spatium_device_background_budget ....   Passed    0.00 sec
+      Start 764: spatium_metal_icb_instance_rows
+26/79 Test #764: spatium_metal_icb_instance_rows .....   Passed    0.00 sec
+      Start 765: spatium_metal_icb_roster
+27/79 Test #765: spatium_metal_icb_roster ............   Passed    0.00 sec
+      Start 766: spatium_metal_icb_reservations
+28/79 Test #766: spatium_metal_icb_reservations ......   Passed    0.07 sec
+      Start 767: spatium_metal_frame_cost
+29/79 Test #767: spatium_metal_frame_cost ............   Passed    0.00 sec
+      Start 768: spatium_presentation_work_budget
+30/79 Test #768: spatium_presentation_work_budget ....   Passed    0.00 sec
+      Start 769: spatium_ddgi_cell_range
+31/79 Test #769: spatium_ddgi_cell_range .............   Passed    0.05 sec
+      Start 770: spatium_exact_metric
+32/79 Test #770: spatium_exact_metric ................   Passed    0.05 sec
+      Start 771: spatium_segment_cells
+33/79 Test #771: spatium_segment_cells ...............   Passed    0.68 sec
+      Start 772: spatium_pairs_knn
+34/79 Test #772: spatium_pairs_knn ...................   Passed    0.54 sec
+      Start 773: spatium_trees_lists
+35/79 Test #773: spatium_trees_lists .................   Passed    0.24 sec
+      Start 774: spatium_incremental_visibility
+36/79 Test #774: spatium_incremental_visibility ......   Passed    0.26 sec
+      Start 775: spatium_hzb
+37/79 Test #775: spatium_hzb .........................   Passed    0.01 sec
+      Start 776: spatium_cpu_occlusion
+38/79 Test #776: spatium_cpu_occlusion ...............   Passed    0.01 sec
+      Start 777: spatium_swept_events
+39/79 Test #777: spatium_swept_events ................   Passed    0.05 sec
+      Start 778: spatium_treelet
+40/79 Test #778: spatium_treelet .....................   Passed    1.13 sec
+      Start 779: spatium_curves
+41/79 Test #779: spatium_curves ......................   Passed    0.20 sec
+      Start 780: spatium_shadow_casters
+42/79 Test #780: spatium_shadow_casters ..............   Passed    0.05 sec
+      Start 781: spatium_portals
+43/79 Test #781: spatium_portals .....................   Passed    0.05 sec
+      Start 782: spatium_interest
+44/79 Test #782: spatium_interest ....................   Passed    0.10 sec
+      Start 783: spatium_structures44
+45/79 Test #783: spatium_structures44 ................   Passed    5.32 sec
+      Start 784: spatium_queries44
+46/79 Test #784: spatium_queries44 ...................   Passed    0.94 sec
+      Start 785: spatium_lights_jfa44
+47/79 Test #785: spatium_lights_jfa44 ................   Passed    1.31 sec
+      Start 786: spatium_queries45
+48/79 Test #786: spatium_queries45 ...................   Passed    0.44 sec
+      Start 787: spatium_structures45
+49/79 Test #787: spatium_structures45 ................   Passed    1.03 sec
+      Start 788: spatium_structures47
+50/79 Test #788: spatium_structures47 ................   Passed    0.31 sec
+      Start 789: spatium_structures48
+51/79 Test #789: spatium_structures48 ................   Passed    0.76 sec
+      Start 790: spatium_topology49
+52/79 Test #790: spatium_topology49 ..................   Passed    0.24 sec
+      Start 791: spatium_migrations
+53/79 Test #791: spatium_migrations ..................   Passed    1.43 sec
+      Start 792: spatium_migrations_render
+54/79 Test #792: spatium_migrations_render ...........   Passed    0.07 sec
+      Start 793: spatium_migrations_voxel
+55/79 Test #793: spatium_migrations_voxel ............   Passed    0.02 sec
+      Start 794: nav_path_migration
+56/79 Test #794: nav_path_migration ..................   Passed    0.20 sec
+      Start 795: nav_search
+57/79 Test #795: nav_search ..........................   Passed    1.27 sec
+      Start 796: nav_links
+58/79 Test #796: nav_links ...........................   Passed    1.77 sec
+      Start 797: nav_generation
+59/79 Test #797: nav_generation ......................   Passed    0.41 sec
+      Start 798: nav_corridor
+60/79 Test #798: nav_corridor ........................   Passed    0.03 sec
+      Start 799: nav_circles
+61/79 Test #799: nav_circles .........................   Passed    0.31 sec
+      Start 800: nav_groups
+62/79 Test #800: nav_groups ..........................   Passed    0.10 sec
+      Start 801: nav_scheduler
+63/79 Test #801: nav_scheduler .......................   Passed    0.06 sec
+      Start 802: nav_volume
+64/79 Test #802: nav_volume ..........................   Passed    0.14 sec
+      Start 803: nav_sparse_hierarchy
+65/79 Test #803: nav_sparse_hierarchy ................   Passed   17.25 sec
+      Start 804: nav_sparse_flow
+66/79 Test #804: nav_sparse_flow .....................   Passed    4.15 sec
+      Start 805: nav_sparse_anyangle
+67/79 Test #805: nav_sparse_anyangle .................   Passed    0.98 sec
+      Start 806: nav_sparse_anyangle_lines
+68/79 Test #806: nav_sparse_anyangle_lines ...........   Passed    0.09 sec
+      Start 807: nav_sparse_anyangle_links
+69/79 Test #807: nav_sparse_anyangle_links ...........   Passed    2.13 sec
+      Start 808: nav_sparse_anyangle_budget
+70/79 Test #808: nav_sparse_anyangle_budget ..........   Passed    0.20 sec
+      Start 809: nav_sparse_anyangle_big
+71/79 Test #809: nav_sparse_anyangle_big .............   Passed    7.71 sec
+      Start 810: nav_sphere
+72/79 Test #810: nav_sphere ..........................   Passed    1.51 sec
+      Start 811: nav_sphere_lod
+73/79 Test #811: nav_sphere_lod ......................   Passed    3.76 sec
+      Start 812: nav_sphere_route
+74/79 Test #812: nav_sphere_route ....................   Passed    1.40 sec
+      Start 813: nav_composite
+75/79 Test #813: nav_composite .......................   Passed    0.73 sec
+      Start 814: spatium_lod_obb44
+76/79 Test #814: spatium_lod_obb44 ...................   Passed    0.61 sec
+      Start 815: simd_spatial_query
+77/79 Test #815: simd_spatial_query ..................   Passed    0.01 sec
+      Start 816: simd_grid
+78/79 Test #816: simd_grid ...........................   Passed    3.29 sec
+      Start 817: simd_bench
+79/79 Test #817: simd_bench ..........................   Passed    2.19 sec
+
+100% tests passed, 0 tests failed out of 79
+
+Label Time Summary:
+NAV            =  44.20 sec*proc (20 tests)
+Performance    =   2.19 sec*proc (1 test)
+SIMD           =   5.49 sec*proc (3 tests)
+SPATIUM        =  25.30 sec*proc (56 tests)
+
+Total Test time (real) =  75.05 sec
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+    Start 324: aiverse_library_tests
+1/2 Test #324: aiverse_library_tests ............   Passed    0.00 sec
+    Start 325: library_noise
+2/2 Test #325: library_noise ....................   Passed    0.03 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   0.06 sec
